@@ -140,7 +140,13 @@ user. In round 3 the user rejected one of the 20 (mcguf07-site), sent the others
 prison-companion-rescue a Restored candidate and asked for more research on the other 18, each now saying what
 further research could still find: 17 candidates, 2 built, 3 fixed, 3 waits, 50 needs research, 9 rejected. The second Restored
 set (restore-build-2, 2026-11-25) built the three candidates the user approved (the Hussite road encounter, the prison rescue, the
-clothmakers' day shop): 14 candidates, 5 built, 3 fixed, 3 waits, 50 needs research, 9 rejected.
+clothmakers' day shop): 14 candidates, 5 built, 3 fixed, 3 waits, 50 needs research, 9 rejected. The text audit of
+2026-11-26 (every block of the message files, each lead checked against the cards' code) added eight rows, all `needs research`:
+the wartime and fair texts of the city cards, the lords' wars and feuds, the revolt notices, the unposted quest notices, the
+companions' impatience, the winter camp, and the day jobs' city states; the smaller-pieces study (2026-11-27) two more,
+the mishap village's ruin text and the Wild Hunt's schrat thanks. They also flagged rows whose evidence they put in doubt
+(the Hussite road encounter's consequences, the arms outfitter's text, the rumour blocks' notices menu): 94 rows, 14 candidates,
+5 built, 3 fixed, 3 waits, 60 needs research, 9 rejected.
 Every decision is recorded in its row and in [The user's decisions](#the-users-decisions).
 
 ### Rows skipped, by reason
