@@ -462,10 +462,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-4d8935** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S057/CityChurchByDay.cs:148` `CityChurchByDay.Confess`  
   original: `R057+0x0956` (1838:0956, asm), `R057+0x0948` (1838:0948, asm)  
   why: confession can take no time or negative time: standing / -10 + 11 hours is 0 at standing 110..119 and negative from 120 (reachable: a quest's resolution adds standing without a limit, R029+0x3E06); PassHours then turns the clock back, and the hour can become negative (R057+0x03CC).
-- **B-f30456** `bug`, flag `FixChurchTenthMember` - `src/Darklands.Cards/Scripts/S057/CityChurchByDay.cs:210` `CityChurchByDay.GiveATenth`  
+- **B-f30456** `bug`, flag `FixChurchTenthMember` - `src/Darklands.Cards/Scripts/S057/CityChurchByDay.cs:210` `CityChurchByDay.PhantomLack`  
   original: `R057+0x067C` (1838:067C, asm), `R029+0x14A4` (0E76:14A4, draft)  
   why: party-ability-top(8) returns the skill value, which the original then uses as a member number.
-- **B-8bb92c** `bug`, flag `FixChurchTenthMember` - `src/Darklands.Cards/Scripts/S057/CityChurchByDay.cs:214` `CityChurchByDay.GiveATenth`  
+- **B-8bb92c** `bug`, flag `FixChurchTenthMember` - `src/Darklands.Cards/Scripts/S057/CityChurchByDay.cs:216` `CityChurchByDay.PhantomLack`  
   original: `R057+0x067C` (1838:067C, asm), `R029+0x14A4` (0E76:14A4, draft)  
   why: the loop's wrap test (`cmp ax, si; jge`) lets the index reach the party size, one past the last member: that empty slot costs a visit, and the loop visits at most n-1 members, so the last member goes without. Fixed (FixChurchTenthMember): the first member is the best Religion member's NUMBER (the member the query leaves behind, as the original's own plan), the walk wraps at the party size, and every member after him in turn is reachable while the gift lasts. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)

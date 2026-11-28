@@ -197,8 +197,9 @@ public sealed class FixedCardsSet3Tests
 
     /// <summary>
     /// FixChurchTenthMember (B-f30456): a four-member party, the best Religion at member 2, each lacking 2 points of Divine Favor and a gift
-    /// that reaches everybody. Original: the best Religion's value (40) is taken for a member's number, the walk wraps to member 0 and
-    /// the last member is never reached; fixed: member 2 first, then 3, 0 and 1: all four.
+    /// that reaches everybody (a share of 40). Original: the best Religion's value (40) is taken for a member's number (a phantom past the
+    /// party that lacks 31, D-adef9f), the walk wraps to member 0 and the last member is never reached; fixed: member 2 first, then 3, 0 and 1:
+    /// all four.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -211,10 +212,30 @@ public sealed class FixedCardsSet3Tests
         }
         var state = Game(41, b => b.FixChurchTenthMember = true, fixedGame, location: 3);
         var members = FourMembers(state, [20, 30, 40, 25], _ => 58);
-        state.Party.Purse = Money.From(0, 0, 4800);
+        state.Party.Purse = Money.From(0, 0, 9600);
         new CityChurchByDay().Run(Context(state, new PlayScreen([3, 6])));
         var favour = members.Select(m => m.Attributes[(int)Attribute.DivineFavor]).ToList();
         Assert.Equal(fixedGame ? new[] { 60, 60, 60, 60 } : new[] { 60, 60, 60, 58 }, favour);
+    }
+
+    /// <summary>
+    /// The original's phantom member (D-adef9f, replayed: best Religion 40, after seven different screens): it lacks 31 of the share, so a share
+    /// of 31 raises nobody and 32 raises member 0 (the walk wraps to him); each member lacks 2.
+    /// </summary>
+    [Theory]
+    [InlineData(7440, new[] { 58, 58, 58, 58 })]
+    [InlineData(7680, new[] { 60, 58, 58, 58 })]
+    public void TheOriginalsPhantomMemberTakes31OfTheShare(int purse, int[] expected)
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        var state = Game(43, _ => { }, false, location: 3);
+        var members = FourMembers(state, [20, 30, 40, 25], _ => 58);
+        state.Party.Purse = Money.From(0, 0, purse);
+        new CityChurchByDay().Run(Context(state, new PlayScreen([3, 6])));
+        Assert.Equal(expected, members.Select(m => m.Attributes[(int)Attribute.DivineFavor]).ToList());
     }
 
     /// <summary>A small gift (a share of 0): fixed, only the best Religion member (member 2) is healed, whoever is first in line.</summary>

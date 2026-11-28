@@ -209,14 +209,19 @@ public sealed class CityChurchByDay : Card
     // orig: R057+0x067C (1838:067C) asm (the index at R057+0x06C2..0x0704, party-ability-top R029+0x14A4 returning the value)
     // BUG: party-ability-top(8) returns the skill value, which the original then uses as a member number.
     // DIVERGENCE: a number of 5 or more (nearly every best Religion) indexes past the party table (DS:9EE9), into the last formatted screen text, which the original
-    //   reads as a member (its Divine Favor, the maximum and then, through R029+0x0A72, writes the clamped lack back there); it depends on the text shown before, not on
-    //   the game state, so it cannot be reproduced (card 0x34, Snew-mines36: lack 76, nobody is raised). Here such a slot reads as an empty member: the gift goes on to the able members.
+    //   reads as a member (its Divine Favor, the maximum and then, through R029+0x0A72, writes the clamped lack back there). Replayed against the original (best
+    //   Religion 40, four members, after seven different screens: the city walk, a side street, a market bought in or browsed, the church's Mass line, the cathedral,
+    //   a won fight): that phantom always lacked 31, so a share up to 31 raised nobody. Here (Faithful) such a phantom lacks PhantomLack, its write is dropped (screen
+    //   memory the model does not hold), and the gift goes on to the able members; other best Religion values past the table were not replayed.
     // BUG: the loop's wrap test (`cmp ax, si; jge`) lets the index reach the party size, one past the last member: that empty slot costs
     //   a visit, and the loop visits at most n-1 members, so the last member goes without.
     //   Fixed (FixChurchTenthMember): the first member is the best Religion member's NUMBER (the member the query leaves behind, as the
     //   original's own plan), the walk wraps at the party size, and every member after him in turn is reachable while the gift lasts.
     //   Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
     // C: all values are 16-bit words: the gift is the low word of the tenth, compared signed.
+    /// <summary>What the phantom member a best Religion past the party table names lacks of Divine Favor (replayed: 31 after every screen tried).</summary>
+    private const int PhantomLack = 31;
+
     private static void GiveATenth(CardContext c)
     {
         var gift = (short)(c.State.Party.Purse.TotalPfennigs / 10);
@@ -228,8 +233,12 @@ public sealed class CityChurchByDay : Card
         {
             first = c.LastQueryMember;
         }
-        var lack = c.AttributeMaximum(first, 6) - c.Attribute(first, 6);
-        c.AddAttribute(first, 6, Math.Clamp(lack, 0, 99));
+        var phantom = !fixedMember && first >= Party.MaxMembers;
+        var lack = phantom ? PhantomLack : c.AttributeMaximum(first, 6) - c.Attribute(first, 6);
+        if (!phantom)
+        {
+            c.AddAttribute(first, 6, Math.Clamp(lack, 0, 99));
+        }
         var given = 1;
         share -= Math.Clamp(lack, 0, 99);
         if (share > 0)

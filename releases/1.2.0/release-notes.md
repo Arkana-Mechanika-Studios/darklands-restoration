@@ -26,6 +26,11 @@ Original rules are the faithful game, checked against the original in every rele
   or camp in that town (since 0.9.0). The camp now shows an empty line for him and his lessons teach nothing, in every rule set.
   The Bowyers' guild master now hires a teacher of the Bowyers' own journeyman's skill (in every rule set, Original included;
   the 1992 lesson, which added a point to the next member's Edged Weapons, stays in the testers' exact mode only).
+- **The church tenth with the Original rules.** When the party gives a tenth, the original takes the party's best Religion
+  value for a member's number, which points past the party; that phantom member always took the first 31 of each member's
+  share, so a small tenth healed nobody's Divine Favor. Our game gave the whole share to the members. It now keeps the
+  phantom's 31, as the original does. Proven against the original by replays after seven different
+  screens. The Fixed rules start the tenth at the best Religion member and are unchanged.
 
 New recorded sessions, after GitHub issue 7: a game saved in the wilderness next to a count's castle, a robber knight's
 tower, a monastery, a village, a cave, a mine and a ruin is loaded and the place entered, saved there and loaded again,
