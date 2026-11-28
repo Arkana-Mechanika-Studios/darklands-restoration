@@ -46,7 +46,7 @@ public sealed class FluentLocalizer : ILocalizer
         _original = original ?? throw new ArgumentNullException(nameof(original));
         _pseudo = pseudoTransform && string.Equals(locale, PseudoLocale.Tag, StringComparison.OrdinalIgnoreCase);
 
-        var step = LinguiniBuilder.Builder().CultureInfo(CultureFor(locale)).SkipResources().SetUseIsolating(false);
+        var step = LinguiniBuilder.Builder().CultureInfo(PluralCultureFor(locale)).SkipResources().SetUseIsolating(false);
         if (functions is not null)
         {
             foreach (var (name, impl) in functions)
@@ -261,6 +261,34 @@ public sealed class FluentLocalizer : ILocalizer
         }
 
         return CultureInfo.GetCultureInfo("en");
+    }
+
+    /// <summary>
+    /// The culture whose plural rules the bundle uses: the locale's when the plural rules know its language, else English's. The
+    /// pseudo locale (<c>qps</c>, a pack written by --pseudo-language-pack) is a culture the system knows but the plural rules do not:
+    /// its first select on a number (a coin's count in MoneyWords) stopped the game.
+    /// </summary>
+    // Not in the original: the 1.1 translation packs (docs/LOCALISATION.md).
+    private static CultureInfo PluralCultureFor(string locale)
+    {
+        var culture = CultureFor(locale);
+        return HasPluralRules(culture) ? culture : CultureInfo.GetCultureInfo("en");
+    }
+
+    /// <summary>Whether the plural rules know a culture: a select on a number formats without throwing.</summary>
+    private static bool HasPluralRules(CultureInfo culture)
+    {
+        try
+        {
+            var probe = LinguiniBuilder.Builder().CultureInfo(culture).SkipResources().SetUseIsolating(false).UncheckedBuild();
+            probe.AddResource("probe =\n    { $n ->\n        [one] a\n       *[other] b\n    }\n", out _);
+            probe.TryGetMessage("probe", new Dictionary<string, IFluentType> { ["n"] = (FluentNumber)1.0 }, out _, out _);
+            return true;
+        }
+        catch (Exception ex) when (ex is IndexOutOfRangeException or ArgumentException or KeyNotFoundException or NullReferenceException)
+        {
+            return false;
+        }
     }
 
     private static Dictionary<string, IFluentType>? ConvertArgs(IReadOnlyDictionary<string, object?>? args)

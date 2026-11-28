@@ -21,6 +21,21 @@ public class FluentLocalizerTests
         return l;
     }
 
+    // the pseudo locale (a pack written by --pseudo-language-pack) and a language the plural rules do not know select with English's
+    //   plurals; the first coin amount of a pseudo pack stopped the game (the plural rules threw for "qps")
+    [Theory]
+    [InlineData("qps")]
+    [InlineData("qps-ploc")]
+    [InlineData("de")]
+    public void A_number_select_works_in_every_locale(string locale)
+    {
+        // the pack's own words (no pseudo transform), a select on the count as the money words have it
+        var l = new FluentLocalizer(locale, Original(), null, pseudoTransform: false);
+        Assert.Empty(l.AddOverlay("test.ftl", "rp-greet =\n    { $count ->\n        [one] one coin\n       *[other] { $count } coins\n    }\n"));
+        Assert.Equal("one coin", l.Get("rp:greet", new Dictionary<string, object?> { ["count"] = 1 }));
+        Assert.Equal("3 coins", l.Get("rp:greet", new Dictionary<string, object?> { ["count"] = 3 }));
+    }
+
     [Fact]
     public void Translated_key_wins_over_original()
     {

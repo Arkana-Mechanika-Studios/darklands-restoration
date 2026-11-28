@@ -113,4 +113,6 @@ More of the same, also each with its entry in `docs/FIXED.md` and before / after
   cards make up (a hermit, a village's Schulz, a rival dragon slayer) and the saint's name on the burnt ship are in the
   pack's words too; a member who joins keeps
   the original's name, as the saved game stores it. A test now fails if a card fills a name into its text without the pack.
+- A pseudo-locale pack (`--pseudo-language-pack`, for checking that texts fit) no longer stops the game at the first amount of
+  money: a language the plural rules do not know counts with English's plurals.
 - Without a pack every screen is the original's, as before.
