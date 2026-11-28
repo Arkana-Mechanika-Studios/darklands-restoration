@@ -20,7 +20,7 @@ id); this file is generated from it. Nothing here changes behaviour.
 ## Summary
 
 - Part A (not-modelled, deliberate-fix, other in core logic): 57 entries; recommendations: document: 2, justify: 41, keep: 14.
-- Part B (undefined-memory in core logic): 161 entries; determinism: deterministic: 1, n/a: 83, no: 63, partly: 10, yes: 4.
+- Part B (undefined-memory in core logic): 162 entries; determinism: deterministic: 1, n/a: 83, no: 63, partly: 10, yes: 5.
 - Entries without a recommendation yet: 0.
 
 ## Work list
@@ -503,7 +503,7 @@ Each is a core-logic divergence where the C# does something the original does no
 
 Where the original reads or writes outside its defined data, the outcome can still be a fixed function of the program state (a table that follows in the data image, a known stack leftover, a global the previous card left), in which case it can be reproduced exactly. `deterministic`: `yes` (a fixed value or a pure function of modelled state), `partly` (fixed in the shipped data or reachable states, unreproducible elsewhere), `no` (depends on unmodelled memory such as heap addresses or machine state), `n/a` (not reachable in play).
 
-### rules (40)
+### rules (41)
 
 - **D-92e987** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:47` `ItemStores.Open`  
   original: `R035+0x1350` (1462:1350, matched)  
@@ -525,10 +525,14 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R036+0x0082` (1462:0082, draft)  
   divergence: the detail words (DS:8A4E) are global in the original and keep the last stay's text; here each stay starts empty (only shown once an activity sets them).  
   deterministic: **n/a** (checked against the original); action: **document** - DS:8A4E[5][20] is only used by the camp line formatting (R036+0x1368 with DS:3AC0[act]) for activities 3 ('Make %d %s'), 4 ('Earn %d pf/day as %s') and 6 ('Train or Study (%s)'); every path that sets those activities (1e41 potion, 197e day laborer/best job, 1474 teacher) strcpy's DS:8A4E first, activities are reset to 0 at the start of 0082, and activities 1,2,5 use no string. So the previous stay's text is never displayed and the C# difference is invisible (DS:3AC0 strings checked in the EXE image).
-- **D-ab9bcb** `undefined-memory` - `src/Darklands.Core/Rules/CampStay.cs:167` `CampStay.Teacher`  
+- **D-ab9bcb** `undefined-memory` - `src/Darklands.Core/Rules/CampStay.cs:170` `CampStay.Teacher`  
   original: `R036+0x08EC` (1462:08EC, draft), `R036+0x1858` (1462:1858, draft), `R036+0x147A` (1462:147A, draft)  
   divergence: with no teacher of the skill here (the list's rows stale: TeacherList) R036+0x08EC (key T) and R036+0x1858 (the day's cost) read the fee of events[-1] unguarded (1462:0BAF, 1462:18ED: les bx, es:[bx+1B2C] with bx = -4): the far pointer at 2E38:1B28, the tail of text-slot-named[4], 0 in play, so the fee is the word at 0000:001E (the INT 7 vector's segment, F000 under DOSBox: the "-4096pfs" players see); here no fee is shown or added. The day itself (R036+0x147A) finds no teacher and the member relaxes.  
   deterministic: **no** (checked against the original); action: **keep** - event-search==-1 (stale DS:8A38 teacher skill from another town/stay; the C# keeps that stale list like the original) leads to R136+0xF458[0]->f1e, i.e. events[-1] = the far pointer at 2e38:1B28 = last 4 bytes of text-slot-named[4] (the $NamedFiveName buffer, bytes 26..29; zero unless a name >= 27 chars was copied there). With a null pointer it reads the interrupt table at 0000:001E (INT 7 vector segment word) as the fee: shown as 'Npfs' (line ~579) and added to the day's cost (1858, no guard); that depends on the DOS/BIOS environment, not on game state. Only the practice step (843) has the e!=-1 guard. Keep 'no fee'.
+- **D-a91d14** `undefined-memory` - `src/Darklands.Core/Rules/CampStay.cs:478` `CampStay.DoTheActivity`  
+  original: `R036+0x147A` (1462:147A, draft)  
+  divergence: a teacher whose skill is no skill (the Bowyers' guild master hires one of skill 0x80, B-08941b) teaches nothing: the original practises byte 0x80 of the skills, the next member's Edged Weapons; here that would index past the member's skills (an exception that ended the game: the crash guard, every mode). What the teacher should teach is set 3b's question (Q1, Q1b).  
+  deterministic: **yes** (checked against the original); action: **keep** - camp-lesson R036+0x147A practises the teacher's skill byte with no limit; the Bowyers' guild master's teacher (event type 0x80, B-08941b) gives 0x80, which in the original is byte 0x80 of the pupil's skills = skill 0 (Edged Weapons) of the next party record. Here that index was past the member's 19 skills: the camp's teacher box threw (ArgumentOutOfRangeException, the game ended when the pointer passed over Train or Study) and the lesson would have thrown too. The crash guard, every mode: the box shows an empty line for such a teacher and the lesson teaches nothing (the fee is still paid). Tests CampTeacherSkillGuardTests (both fail without the guard). What the teacher should teach, and the exact lesson behind a switch, is set 3b (Q1, Q1b).
 - **D-bf0484** `undefined-memory` - `src/Darklands.Core/Rules/InnRoster.cs:58` `InnRoster.List`  
   original: `R038+0x23EC` (1462:23EC, draft), `R038+0x02F8` (1462:02F8, draft)  
   divergence: rows past the 20th write past the row table into the record buffer, which the next read replaces (from the 39th the name drawn is changed); here the rows are listed and the table keeps its 20 entries.  

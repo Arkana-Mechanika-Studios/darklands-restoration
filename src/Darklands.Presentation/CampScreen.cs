@@ -509,7 +509,10 @@ public sealed class CampScreen(GameUi ui, PartyPanel panel, IReadOnlyList<Formul
     private void OpenTeacherBox()
     {
         var canvas = ui.Canvas;
-        var lines = string.Join("\n", _stay.TeacherList().Select(skill => ui.Word(OriginalWords.SkillNames, skill)));
+        // DIVERGENCE: a teacher whose skill is no skill (the Bowyers' guild master's, skill 0x80, B-08941b) gets an empty line, so the rows
+        //   stay the teachers'; the original reads a word past the skill names' table there, where looking it up here threw (the game
+        //   ended as the pointer passed over "Train or Study": the crash guard, every mode).
+        var lines = string.Join("\n", _stay.TeacherList().Select(skill => CampStay.IsSkill(skill) ? ui.Word(OriginalWords.SkillNames, skill) : ""));
         _teacherBox = canvas.Save(TeacherBoxX, TeacherBoxY, TeacherBoxWidth, 0x41);
         canvas.Fill(TeacherBoxX, TeacherBoxY, TeacherBoxWidth, 0x41, Palette.Blank);
         canvas.Outline(TeacherBoxX, TeacherBoxY, TeacherBoxWidth - 1, 0x40, 1);

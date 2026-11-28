@@ -130,6 +130,9 @@ public sealed class CampStay
     /// <summary>Whether any teacher is here.</summary>
     public bool TeachersHere => _s.Events.At(EventKinds.Teacher, _s.CurrentLocation);
 
+    /// <summary>Whether a teacher's skill number is one of the skills (0..18); the Bowyers' guild master's teacher has 0x80 (B-08941b).</summary>
+    public static bool IsSkill(int skill) => skill is >= 0 and < Character.SkillCount;
+
     // orig: R036+0x1D24 (1462:1D24) draft (bytes match); the same scan repeated inline in R036+0x0082 and R036+0x147A
     // BUG: j counts every teacher event met, so rows are numbered by log position and the scan stops after "count here" events of any town.
     //   Fixed (FixTeacherRows): j counts the teachers here only, so every one of them is listed and each row is its own. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1).
@@ -472,7 +475,14 @@ public sealed class CampStay
                     }
                     // BUG: no limit at the teacher's ability, which a guild text says a pupil "cannot progress beyond" (MSGFILES):
                     // any teacher can take a skill to 99.
-                    Practice.PracticeSkill(_s, i, teacher.Type, 1, teacher.Extra * 20 / 100, -1);
+                    // DIVERGENCE: a teacher whose skill is no skill (the Bowyers' guild master hires one of skill 0x80, B-08941b) teaches nothing:
+                    //   the original practises byte 0x80 of the skills, the next member's Edged Weapons; here that would index past the
+                    //   member's skills (an exception that ended the game: the crash guard, every mode). What the teacher should teach
+                    //   is set 3b's question (Q1, Q1b).
+                    if (IsSkill(teacher.Type))
+                    {
+                        Practice.PracticeSkill(_s, i, teacher.Type, 1, teacher.Extra * 20 / 100, -1);
+                    }
                 }
                 break;
         }

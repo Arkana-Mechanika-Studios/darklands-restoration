@@ -21,6 +21,11 @@ Original rules are the faithful game, checked against the original in every rele
   a walk to a clicked point, as in the original, where our game walked on. Wrong since 0.9.0. Found by the new sessions
   below (`lta-robber-cairn`). Before and after pictures: `docs/FIXED.md`, "The message box on the world map".
 
+- **A crash at the camp after hiring a Bowyers' guild teacher.** The Bowyers' guild master's teacher is listed under a skill
+  number no skill has; our game looked its name up and stopped as soon as the pointer passed over "Train or Study" at an inn
+  or camp in that town (since 0.9.0). The camp now shows an empty line for him and his lessons teach nothing, in every rule set.
+  What he should teach comes with the Fixed rules (F-1 set 3b).
+
 New recorded sessions, after GitHub issue 7: a game saved in the wilderness next to a count's castle, a robber knight's
 tower, a monastery, a village, a cave, a mine and a ruin is loaded and the place entered, saved there and loaded again,
 and then the place's choices taken; and games the original itself saved at those places are loaded from the start
