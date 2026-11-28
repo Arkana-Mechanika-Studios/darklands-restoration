@@ -1,4 +1,5 @@
 using Darklands.Core.Characters;
+using Darklands.Core.Economy;
 using Darklands.Core.Events;
 using Darklands.Core.World;
 using static Darklands.Core.Characters.Attribute;
@@ -346,6 +347,9 @@ public static class SaintBook
 
     // ---- F-1 set 2 (the user's decisions of 2026-11-27): the saints' help as their texts say. Not in the original. ----
 
+    // Nancy, St.Nicholas's place (location 0x59: record 89 of DARKLAND.LOC)
+    private const int Nancy = 0x59;
+
     /// <summary>No help (the original's side of a gift only the Fixed rules give).</summary>
     private static readonly Boon None = (_, _, _) => { };
 
@@ -405,6 +409,19 @@ public static class SaintBook
     /// <summary>St. Christopher's travel: a week in which an overland step takes 2/3 of its time (DayProtections.ChristopherTravel).</summary>
     private static readonly Boon ChristophersTravel = (s, who, given) =>
         DayProtections.Start(s, PrayedFor(s, who, given), DayProtections.ChristopherTravel, 1, 168);
+
+    /// <summary>
+    /// St. Eustace in the Fixed rules (after Riding and Woodwise): Edged, Polearms, Thrown, Bows and Mechanical Missile +15..29, and a week of
+    /// faster steps through woods (DayProtections.EustaceTravel).
+    /// </summary>
+    private static readonly Boon EustacesHelp = (s, who, given) =>
+    {
+        foreach (var k in new[] { EdgedWeapons, Polearms, ThrownWeapons, Bows, MissileDevices })
+        {
+            Boost(k, 15, 29)(s, who, given);
+        }
+        DayProtections.Start(s, PrayedFor(s, who, given), DayProtections.EustaceTravel, 1, 168);
+    };
 
     /// <summary>The standing +<paramref name="a"/>/<paramref name="b"/> here (the nearest city in the open country) if that city has a monastery or a university.</summary>
     private static Boon StandingAtLearning(int a, int b) => (s, _, _) =>
@@ -474,6 +491,9 @@ public static class SaintBook
     //   of 65536 pfennigs or more loses a quarter of the remainder only.
     // BUG: R039+0x4375..0x4394 shifts only AX of purse-in-pfennigs (root 1367:00F2, DX:AX) right by two (`shr ax,2` at R039+0x4384) and
     //   pays that: the quarter wraps at 65536 pfennigs (about 273 florins), a larger purse pays far less than a quarter.
+    //   Fixed (FixEdwardPurse): a true quarter of the whole purse from its 32-bit pfennig total (the purse is set from the total, not
+    //   subtracted in 16-bit pfennigs, which wraps from 32768), and only when at least one member's Virtue was raised, as the manual
+    //   ties the cost to the raising. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
     private static readonly Boon VirtueForAllAtAPrice = (s, _, _) =>
     {
         var anyone = false;
@@ -491,6 +511,30 @@ public static class SaintBook
         if (anyone)
         {
             s.Party.Purse = s.Party.Purse.Subtract(0, 0, (ushort)s.Party.Purse.TotalPfennigs >> 2);
+        }
+    };
+
+    /// <summary>
+    /// St.Edward in the Fixed rules (FixEdwardPurse): the same Virtue raising; the price is a true quarter of the whole purse (its 32-bit pfennig
+    /// total less a quarter, rounded down), paid only when at least one member's Virtue was raised.
+    /// </summary>
+    private static readonly Boon VirtueForAllAtATrueQuarter = (s, _, _) =>
+    {
+        var raised = false;
+        for (var i = 0; i < s.Party.Slots.Count; i++)
+        {
+            if (s.Party.Slots[i].OccupiesSlot && MemberRules.Skill(s, i, (int)Virtue) < 20)
+            {
+                MemberRules.SetSkill(s, i, (int)Virtue, 20);
+                raised = true;
+            }
+        }
+        var total = s.Party.Purse.TotalPfennigs;
+        if (raised && total > 0)
+        {
+            var left = total - total / 4;
+            s.Party.Purse = new Money((short)(left / (Money.GroschenPerFlorin * Money.PfennigsPerGroschen)),
+                (short)(left / Money.PfennigsPerGroschen % Money.GroschenPerFlorin), (short)(left % Money.PfennigsPerGroschen));
         }
     };
 
@@ -683,8 +727,12 @@ public static class SaintBook
         // 41 St.Edward, Confessor
         // orig: R039+0x41A8
         // BUG: the text (DARKLAND.SNT) "heals a small amount of Endurance"; the code raises it for a day (see St.Adrian).
-        new("R039+0x41A8", [Boost(Endurance, 4, 7), Boost(Intelligence, 6, 11), Boost(Perception, 8, 15), Boost(Riding, 8, 15), .. AllWeapons(6, 11),
-            VirtueForAllAtAPrice]),
+        //   Fixed (FixEdwardHealingOnly): the same draw heals, up to the maximum and never above it, nothing taken back (as St.Anthony);
+        //   his price is mended under B-fe1d2c below. Decision: fix, in Fixed
+        //   (the user's choice, 2026-11-27, F-1 set 3).
+        new("R039+0x41A8", [Either(b => b.FixEdwardHealingOnly, Boost(Endurance, 4, 7), HealBy(Endurance, 4, 7)), Boost(Intelligence, 6, 11),
+            Boost(Perception, 8, 15), Boost(Riding, 8, 15), .. AllWeapons(6, 11),
+            Either(b => b.FixEdwardPurse, VirtueForAllAtAPrice, VirtueForAllAtATrueQuarter)]),
         // 42 St.Eligius
         // orig: R039+0x439E
         // BUG: the text (DARKLAND.SNT) "may improve edged weapons, hammers, maces, halberds, crossbows and handguns"; the code
@@ -707,8 +755,11 @@ public static class SaintBook
         // BUG: the text (DARKLAND.SNT) gives "a large increase to all weapon skills except impact and flail" and "may speed travel
         // through woods"; the code raises Edged, Thrown and Bow by 6..11 only (no Polearms, no Mechanical Missile) and starts
         // no event.
-        new("R039+0x4762", [Boost(Riding, 10, 19), Boost(Woodwise, 40, 69), Boost(EdgedWeapons, 6, 11), Boost(ThrownWeapons, 6, 11),
-            Boost(Bows, 6, 11)]),
+        //   Fixed (FixEustaceHelp): Edged, Polearms, Thrown, Bows and Mechanical Missile +15..29 (Riding and Woodwise as the code), and for a
+        //   week (168 hours) a step through woods (terrain 12..17, the game's own woods test) takes 2/3 of its time, not added to
+        //   St.Christopher's. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
+        new("R039+0x4762", [Boost(Riding, 10, 19), Boost(Woodwise, 40, 69),
+            Either(b => b.FixEustaceHelp, All(Boost(EdgedWeapons, 6, 11), Boost(ThrownWeapons, 6, 11), Boost(Bows, 6, 11)), EustacesHelp)]),
         // 48 St.Felix of Nola
         new("R039+0x4850", [Boost(Stealth, 40, 119), Boost(Woodwise, 10, 19), Boost(Agility, 8, 15)]),
         // 49 St.Finbar
@@ -888,7 +939,12 @@ public static class SaintBook
         // BUG: the text (DARKLAND.SNT) gives Agility, Charisma and "a tremendous increase to Riding", and reputation "in areas of
         // his patronage"; the code gives Flail Weapons and Endurance instead of Riding and Agility (St.Charity's and
         // St.Theodore Tiro's boosts), and the standing anywhere.
-        new("R039+0x75DA", [Standing(10, 20), Boost(FlailWeapons, 15, 29), Boost(Charisma, 6, 11), Boost(Endurance, 4, 8)]),
+        //   Fixed (FixNicholasText): only what his text names: Agility +8..15, Charisma +6..11, Riding +40..79 ("tremendous"); Flail Weapons
+        //   and Endurance removed; the standing +10..19 only in Nancy (location 0x59, DARKLAND.LOC record 89) or in the open country when Nancy
+        //   is the nearest city. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
+        new("R039+0x75DA", [Either(b => b.FixNicholasText, Standing(10, 20), Standing(10, 20, Nancy)),
+            Either(b => b.FixNicholasText, Boost(FlailWeapons, 15, 29), None), Boost(Charisma, 6, 11),
+            Either(b => b.FixNicholasText, Boost(Endurance, 4, 8), All(Boost(Agility, 8, 15), Boost(Riding, 40, 79)))]),
         // 100 St.Odilia
         new("R039+0x76C4", [Boost(Perception, 6, 11), Standing(15, 25, 0x36, 0x4C)]),
         // 101 St.Odo
@@ -970,7 +1026,12 @@ public static class SaintBook
         // BUG: St.Theodore Tiro raises Flail Weapons twice for a flail wielder: WeaponSkills already raises it for a
         // member holding a flail, and the saint then raises it again; his help also does not match DARKLAND.SNT (all
         // weapon skills, Charisma, Riding): no Riding, Endurance instead.
-        new("R039+0x8A88", [WeaponSkills(15, 24), Boost(FlailWeapons, 15, 29), Boost(Charisma, 6, 11), Boost(Endurance, 4, 8)]),
+        //   Fixed (FixTheodoreTiroText): exactly his text: all seven weapon skills +15..29 (St.Moses's figure for the same words), Riding
+        //   +25..49, Charisma +6..11; the weapon-in-hand boost, the second Flail and Endurance removed. Decision: fix, in Fixed (the user's
+        //   choice, 2026-11-27, F-1 set 3).
+        new("R039+0x8A88", [Either(b => b.FixTheodoreTiroText, All(WeaponSkills(15, 24), Boost(FlailWeapons, 15, 29)), All(AllWeapons(15, 29))),
+            Either(b => b.FixTheodoreTiroText, None, Boost(Riding, 25, 49)), Boost(Charisma, 6, 11),
+            Either(b => b.FixTheodoreTiroText, Boost(Endurance, 4, 8), None)]),
         // 124 St.Thomas the Apostle
         new("R039+0x986A", [Boost(SpeakCommon, 4, 7), Boost(Healing, 10, 19), Boost(Artifice, 12, 23), Boost(Woodwise, 4, 7), Boost(Strength, 4, 8),
             Boost(Endurance, 4, 8)]),

@@ -1,4 +1,5 @@
 using Darklands.Core.Characters;
+using Darklands.Core.Items;
 
 namespace Darklands.Cards.Scripts;
 
@@ -89,8 +90,18 @@ public sealed class WildBoarsCharge : Card
     /// <summary>The riding hint: the best rider, at a chance of 1%.</summary>
     // C: the original asks the party's best riding skill (skill 0x11) but then passes the
     // constant 0 to limit-to-range(1, 99, .) (checked against the assembly): the chance is always 1.
+    // BUG: the boars' "outrun them" chance is always 1 %, whatever the riders and the horses (the wolves' card counts the Riding,
+    //   B-489fe7); the same player complaint as the wolves. To research for Fixed (F-1 findings, 2026-11-27).
+    //   Fixed (FixBoarsOutrunChance): the weakest rider's Riding plus his own best mount's quality (the Mount flag 0x2000), clamped
+    //   1..99, as the wolf pack and the wild hunt. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
     private static OptionHint OutrunChance(CardContext c)
     {
+        if (c.State.Behaviour.FixBoarsOutrunChance)
+        {
+            var worst = c.PartyMinSkill(0x11);
+            var rider = (byte)c.LastQueryMember;
+            return OptionHint.ChanceOf(Math.Clamp(c.BestQualityWithFlags(rider, ItemFlags.Mount) + worst, 1, 99), rider);
+        }
         c.PartyMaxSkill(0x11);
         // C: the member is the low byte of the best member.
         return OptionHint.ChanceOf(CardContext.ClampRange(1, 0x63, 0), (byte)c.LastQueryMember);

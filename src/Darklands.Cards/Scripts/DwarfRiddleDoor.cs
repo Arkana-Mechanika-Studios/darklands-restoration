@@ -20,6 +20,9 @@ public abstract class DwarfRiddleDoor : Card
     /// <summary>The cards beyond the door, by the mine quest's sort (0, 1, 2): what the dwarf does.</summary>
     protected abstract (int Sort0, int Sort1, int Sort2) Beyond { get; }
 
+    /// <summary>The door can hang at the king's own iron door of a sort-0 mine ($MineT24, $MineT25): see FixKingDoorRiddles.</summary>
+    protected virtual int KingsDoorSort0 => 0;
+
     /// <summary>Hours the way through the door takes.</summary>
     protected virtual int HoursThrough => 0;
 
@@ -107,6 +110,10 @@ public abstract class DwarfRiddleDoor : Card
             c.PassHours(HoursThrough);
         }
         var (sort0, sort1, sort2) = Beyond;
+        if (KingsDoorSort0 != 0 && c.State.Behaviour.FixKingDoorRiddles)
+        {
+            sort0 = KingsDoorSort0;
+        }
         c.Next = c.MineSort() switch
         {
             1 => sort1,

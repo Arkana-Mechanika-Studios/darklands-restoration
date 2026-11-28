@@ -289,8 +289,47 @@ public static partial class RuleTable
     /// <summary>The index of <c>fix.cards.night-walls-climbers</c> (<see cref="OriginalBehaviour.FixNightWallsClimbers"/>).</summary>
     public const int FixNightWallsClimbers = 93;
 
+    /// <summary>The index of <c>fix.cards.wolf-pack-mount-quality</c> (<see cref="OriginalBehaviour.FixWolfPackMountQuality"/>).</summary>
+    public const int FixWolfPackMountQuality = 94;
+
+    /// <summary>The index of <c>fix.cards.boars-outrun-chance</c> (<see cref="OriginalBehaviour.FixBoarsOutrunChance"/>).</summary>
+    public const int FixBoarsOutrunChance = 95;
+
+    /// <summary>The index of <c>fix.cards.king-door-riddles</c> (<see cref="OriginalBehaviour.FixKingDoorRiddles"/>).</summary>
+    public const int FixKingDoorRiddles = 96;
+
+    /// <summary>The index of <c>fix.cards.church-tenth-member</c> (<see cref="OriginalBehaviour.FixChurchTenthMember"/>).</summary>
+    public const int FixChurchTenthMember = 97;
+
+    /// <summary>The index of <c>fix.rules.teacher-ability-limit</c> (<see cref="OriginalBehaviour.FixTeacherAbilityLimit"/>).</summary>
+    public const int FixTeacherAbilityLimit = 98;
+
+    /// <summary>The index of <c>fix.events.facts-ignore-quests</c> (<see cref="OriginalBehaviour.FixFactsIgnoreQuests"/>).</summary>
+    public const int FixFactsIgnoreQuests = 99;
+
     /// <summary>The index of <c>fix.party-info.town-hover</c> (<see cref="OriginalBehaviour.FixPartyInfoTownHover"/>).</summary>
-    public const int FixPartyInfoTownHover = 94;
+    public const int FixPartyInfoTownHover = 100;
+
+    /// <summary>The index of <c>fix.potions.hardarmor-quality</c> (<see cref="OriginalBehaviour.FixHardarmorQuality"/>).</summary>
+    public const int FixHardarmorQuality = 101;
+
+    /// <summary>The index of <c>fix.rules.brew-mishap-risk</c> (<see cref="OriginalBehaviour.FixBrewMishapRisk"/>).</summary>
+    public const int FixBrewMishapRisk = 102;
+
+    /// <summary>The index of <c>fix.saints.nicholas-text</c> (<see cref="OriginalBehaviour.FixNicholasText"/>).</summary>
+    public const int FixNicholasText = 103;
+
+    /// <summary>The index of <c>fix.saints.theodore-tiro-text</c> (<see cref="OriginalBehaviour.FixTheodoreTiroText"/>).</summary>
+    public const int FixTheodoreTiroText = 104;
+
+    /// <summary>The index of <c>fix.saints.eustace-help</c> (<see cref="OriginalBehaviour.FixEustaceHelp"/>).</summary>
+    public const int FixEustaceHelp = 105;
+
+    /// <summary>The index of <c>fix.saints.edward-purse</c> (<see cref="OriginalBehaviour.FixEdwardPurse"/>).</summary>
+    public const int FixEdwardPurse = 106;
+
+    /// <summary>The index of <c>fix.saints.edward-healing-only</c> (<see cref="OriginalBehaviour.FixEdwardHealingOnly"/>).</summary>
+    public const int FixEdwardHealingOnly = 107;
 
     /// <summary>Every fix flag of the switch register, in its order (the index of each is its place here).</summary>
     public static IReadOnlyList<Rule> Flags { get; } =
@@ -389,6 +428,19 @@ public static partial class RuleTable
         new("fix.saints.anthony-healing-only", nameof(OriginalBehaviour.FixAnthonyHealingOnly), "gameplay", false, true, true),
         new("fix.saints.aquinas-religion", nameof(OriginalBehaviour.FixAquinasReligion), "gameplay", false, true, true),
         new("fix.cards.night-walls-climbers", nameof(OriginalBehaviour.FixNightWallsClimbers), "gameplay", false, true, true),
+        new("fix.cards.wolf-pack-mount-quality", nameof(OriginalBehaviour.FixWolfPackMountQuality), "gameplay", false, true, true),
+        new("fix.cards.boars-outrun-chance", nameof(OriginalBehaviour.FixBoarsOutrunChance), "gameplay", false, true, true),
+        new("fix.cards.king-door-riddles", nameof(OriginalBehaviour.FixKingDoorRiddles), "gameplay", false, true, true),
+        new("fix.cards.church-tenth-member", nameof(OriginalBehaviour.FixChurchTenthMember), "gameplay", false, true, true),
+        new("fix.rules.teacher-ability-limit", nameof(OriginalBehaviour.FixTeacherAbilityLimit), "gameplay", false, true, true),
+        new("fix.events.facts-ignore-quests", nameof(OriginalBehaviour.FixFactsIgnoreQuests), "gameplay", false, true, true),
         new("fix.party-info.town-hover", nameof(OriginalBehaviour.FixPartyInfoTownHover), "visual", true, true, true),
+        new("fix.potions.hardarmor-quality", nameof(OriginalBehaviour.FixHardarmorQuality), "gameplay", false, true, true),
+        new("fix.rules.brew-mishap-risk", nameof(OriginalBehaviour.FixBrewMishapRisk), "gameplay", false, true, true),
+        new("fix.saints.nicholas-text", nameof(OriginalBehaviour.FixNicholasText), "gameplay", false, true, true),
+        new("fix.saints.theodore-tiro-text", nameof(OriginalBehaviour.FixTheodoreTiroText), "gameplay", false, true, true),
+        new("fix.saints.eustace-help", nameof(OriginalBehaviour.FixEustaceHelp), "gameplay", false, true, true),
+        new("fix.saints.edward-purse", nameof(OriginalBehaviour.FixEdwardPurse), "gameplay", false, true, true),
+        new("fix.saints.edward-healing-only", nameof(OriginalBehaviour.FixEdwardHealingOnly), "gameplay", false, true, true),
     ];
 }

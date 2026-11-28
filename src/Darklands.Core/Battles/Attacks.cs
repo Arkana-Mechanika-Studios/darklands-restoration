@@ -342,7 +342,7 @@ public static class Attacks
         // Not in the original: the Fixed rules' day-long protections (F-1 set 1b, DayProtections): the weapon potions count with the
         //   weapons the manual names; the target's St. Patrick armour against missiles, St. Pantaleon armour against the four animals and
         //   St. Dunstan quality on metal armour (read from the running events; no member record changes); F-1 set 2: Great Power's
-        //   and St. Michael's weapon quality, St. Michael's armour quality
+        //   and St. Michael's weapon quality, St. Michael's armour quality; set 3: Hardarmor's thickness and quality on worn armour
         var weaponBonus = ca.WeaponBonus;
         var metalQuality = 0;
         var strikeQuality = (int)ca.StrikeQuality;
@@ -375,6 +375,12 @@ public static class Attacks
                 if (battle.Behaviour.FixMichaelArmsQuality && ct.ArmourType[location] >= 0)
                 {
                     metalQuality += Darklands.Core.Rules.DayProtections.Amount(game, member, Darklands.Core.Rules.DayProtections.MichaelArmourQuality);
+                }
+                // F-1 set 3: Hardarmor as the clue book has it: the worn piece at the place struck is thicker and better in quality
+                if (battle.Behaviour.FixHardarmorQuality && ct.ArmourType[location] >= 0)
+                {
+                    armour += Darklands.Core.Rules.DayProtections.Amount(game, member, Darklands.Core.Rules.DayProtections.HardarmorThickness);
+                    metalQuality += Darklands.Core.Rules.DayProtections.Amount(game, member, Darklands.Core.Rules.DayProtections.HardarmorQuality);
                 }
                 if (battle.Behaviour.FixPatrickMissileArmour && ca.Action.Has(CombatAction.Missile))
                 {

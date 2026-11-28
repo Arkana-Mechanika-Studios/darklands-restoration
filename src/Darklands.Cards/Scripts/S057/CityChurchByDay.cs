@@ -211,6 +211,11 @@ public sealed class CityChurchByDay : Card
     // DIVERGENCE: a number of 5 or more (nearly every best Religion) indexes past the party table (DS:9EE9), into the last formatted screen text, which the original
     //   reads as a member (its Divine Favor, the maximum and then, through R029+0x0A72, writes the clamped lack back there); it depends on the text shown before, not on
     //   the game state, so it cannot be reproduced (card 0x34, Snew-mines36: lack 76, nobody is raised). Here such a slot reads as an empty member: the gift goes on to the able members.
+    // BUG: the loop's wrap test (`cmp ax, si; jge`) lets the index reach the party size, one past the last member: that empty slot costs
+    //   a visit, and the loop visits at most n-1 members, so the last member goes without.
+    //   Fixed (FixChurchTenthMember): the first member is the best Religion member's NUMBER (the member the query leaves behind, as the
+    //   original's own plan), the walk wraps at the party size, and every member after him in turn is reachable while the gift lasts.
+    //   Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
     // C: all values are 16-bit words: the gift is the low word of the tenth, compared signed.
     private static void GiveATenth(CardContext c)
     {
@@ -218,6 +223,11 @@ public sealed class CityChurchByDay : Card
         c.State.Party.Purse = c.State.Party.Purse.Subtract(0, 0, gift);
         var share = gift / (c.PresentCount() * 6);
         var first = c.PartyMaxSkill(8);
+        var fixedMember = c.State.Behaviour.FixChurchTenthMember;
+        if (fixedMember)
+        {
+            first = c.LastQueryMember;
+        }
         var lack = c.AttributeMaximum(first, 6) - c.Attribute(first, 6);
         c.AddAttribute(first, 6, Math.Clamp(lack, 0, 99));
         var given = 1;
@@ -228,12 +238,12 @@ public sealed class CityChurchByDay : Card
             var member = first;
             do
             {
-                if (c.PresentCount() <= given++)
+                if (fixedMember ? c.PartySize <= given++ : c.PresentCount() <= given++)
                 {
                     break;
                 }
                 member++;
-                if (c.PresentCount() < member)
+                if (fixedMember ? c.PartySize <= member : c.PresentCount() < member)
                 {
                     member = 0;
                 }

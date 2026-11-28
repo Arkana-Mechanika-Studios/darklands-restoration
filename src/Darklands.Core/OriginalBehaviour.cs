@@ -748,6 +748,57 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rule set, F-1 set 2 (the user's choice, 2026-11-27); B-79145e
     public bool FixNightWallsClimbers { get => _on[RuleTable.FixNightWallsClimbers]; set => _on[RuleTable.FixNightWallsClimbers] = value; }
 
+    /// <summary>The wolf pack's "outrun them" chance ignores the horses; fixed: the weakest rider's Riding plus his own best mount's quality.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-3a767e
+    public bool FixWolfPackMountQuality { get => _on[RuleTable.FixWolfPackMountQuality]; set => _on[RuleTable.FixWolfPackMountQuality] = value; }
+
+    /// <summary>The wild boars' "outrun them" chance is always 1 %; fixed: the weakest rider's Riding plus his own best mount's quality.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-cf6e40
+    public bool FixBoarsOutrunChance { get => _on[RuleTable.FixBoarsOutrunChance]; set => _on[RuleTable.FixBoarsOutrunChance] = value; }
+
+    /// <summary>Two riddles at the dwarf king's door lead to the wrong card and the door list skips one door; fixed: the king's own card, the list repaired with the same draws.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-7ec55a
+    public bool FixKingDoorRiddles { get => _on[RuleTable.FixKingDoorRiddles]; set => _on[RuleTable.FixKingDoorRiddles] = value; }
+
+    /// <summary>The tenth at the city church gives its Divine Favor to a phantom member first and never to the last; fixed: the best-Religion member first, then the others in turn.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-f30456
+    public bool FixChurchTenthMember { get => _on[RuleTable.FixChurchTenthMember]; set => _on[RuleTable.FixChurchTenthMember] = value; }
+
+    /// <summary>A pupil gains past a guild teacher's ability; fixed: no gain at or above it, the fee paid.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-c0e7af
+    public bool FixTeacherAbilityLimit { get => _on[RuleTable.FixTeacherAbilityLimit]; set => _on[RuleTable.FixTeacherAbilityLimit] = value; }
+
+    /// <summary>A fact query also finds quests, skewing the dragon's blight, the mine statue and a robber knight's raids; fixed: fact reads and updates skip quests.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-d8f504
+    public bool FixFactsIgnoreQuests { get => _on[RuleTable.FixFactsIgnoreQuests]; set => _on[RuleTable.FixFactsIgnoreQuests] = value; }
+    /// <summary>Hardarmor gives thickness only; fixed: the clue book's thickness and quality on worn armour, about a day.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-87887e
+    public bool FixHardarmorQuality { get => _on[RuleTable.FixHardarmorQuality]; set => _on[RuleTable.FixHardarmorQuality] = value; }
+
+    /// <summary>A failed brew's mishap works backwards; fixed: low risk none, moderate an explosion in 1 of 3 mishaps, high in 3 of 4.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-ace31b
+    public bool FixBrewMishapRisk { get => _on[RuleTable.FixBrewMishapRisk]; set => _on[RuleTable.FixBrewMishapRisk] = value; }
+
+    /// <summary>St. Nicholas gives Flail, Endurance and standing anywhere; fixed: his text's Agility, Charisma and Riding, standing in Nancy.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-a1a2bc
+    public bool FixNicholasText { get => _on[RuleTable.FixNicholasText]; set => _on[RuleTable.FixNicholasText] = value; }
+
+    /// <summary>St. Theodore Tiro boosts the weapon in hand and Flail twice; fixed: all seven weapon skills, Riding and Charisma.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-bf6543
+    public bool FixTheodoreTiroText { get => _on[RuleTable.FixTheodoreTiroText]; set => _on[RuleTable.FixTheodoreTiroText] = value; }
+
+    /// <summary>St. Eustace raises three weapon skills a little; fixed: five by 15..29 and a week of faster travel in the woods.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-e8ecd2
+    public bool FixEustaceHelp { get => _on[RuleTable.FixEustaceHelp]; set => _on[RuleTable.FixEustaceHelp] = value; }
+
+    /// <summary>St. Edward's quarter of the purse wraps and is always charged; fixed: a true quarter, only when a Virtue was raised.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-fe1d2c
+    public bool FixEdwardPurse { get => _on[RuleTable.FixEdwardPurse]; set => _on[RuleTable.FixEdwardPurse] = value; }
+
+    /// <summary>St. Edward boosts Endurance for a day; fixed: he heals it, up to the maximum.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-32871d
+    public bool FixEdwardHealingOnly { get => _on[RuleTable.FixEdwardHealingOnly]; set => _on[RuleTable.FixEdwardHealingOnly] = value; }
+
     /// <summary>A Hussite band's friendship succeeds only on a roll equal to the chance; fixed: at or below it.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1 (the user's choice, 2026-11-25); B-7bfead
     public bool FixHussiteFriendship { get => _on[RuleTable.FixHussiteFriendship]; set => _on[RuleTable.FixHussiteFriendship] = value; }

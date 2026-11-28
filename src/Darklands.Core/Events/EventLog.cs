@@ -291,14 +291,20 @@ public sealed class EventLog
     // orig: event-follow-up R029+0x324C (0E76:324C) matched
     // BUG: asking for kind 0x1C (location facts) also returns the kind 8 events (R029+0x3279..0x3281: `cmp cx,0x1c`, `cmp ax,8`): every fact scan
     //   (place-flag, place-flag-value and the like) sees the quests. A city's politics quest (type 0, value = the city's number) answers
-    //   "fact 0" of that city, which should be the leaning.
+    //   "fact 0" of that city, which should be the leaning. Seen in play: a dragon quest of sort 1 answers for the blight (the nearest city's
+    //   number is read and grown instead), the mine statue at $MineT10 never curses in a sort-2 mine, a robber knight's raids start at a city's
+    //   number.
+    //   Fixed (FixFactsIgnoreQuests): fact reads and updates skip quests everywhere; ClearFacts and the expiry still take a quest with its
+    //   facts. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
     // C: the original reads events[i]->kind of empty slots through a null far pointer (0000:0022, the INT 8 vector's segment, a code
     // segment of 0x70 and up), which never equals an event kind (0x4A and below): an empty slot never matches, as here.
-    public int Next(int kind, int from)
+    public int Next(int kind, int from) => Next(kind, from, !_state.Behaviour.FixFactsIgnoreQuests);
+
+    private int Next(int kind, int from, bool questsAsFacts)
     {
         for (var i = Math.Max(from, 0); i < Capacity; i++)
         {
-            if (_slots[i] is { } e && (e.Kind == kind || (kind == EventKinds.LocationFact && e.Kind == EventKinds.Quest)))
+            if (_slots[i] is { } e && (e.Kind == kind || (questsAsFacts && kind == EventKinds.LocationFact && e.Kind == EventKinds.Quest)))
             {
                 return Last = i;
             }
@@ -516,7 +522,8 @@ public sealed class EventLog
         var i = 0;
         do
         {
-            i = Next(EventKinds.LocationFact, i);
+            // C: quests are taken with their facts here whatever FixFactsIgnoreQuests says: clearing is how a quest ends.
+            i = Next(EventKinds.LocationFact, i, true);
             if (i == -1)
             {
                 return n;

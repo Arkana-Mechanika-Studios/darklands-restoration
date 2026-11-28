@@ -132,6 +132,15 @@ public static class PotionEffects
                 //   its strength alone, against flame weapons (Arabian Fire, the dragon's breath), no charm. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
                 // BUG: Hardarmor gives 1, 2 or 3 levels of thickness (5 above quality 45) and no quality, where the manual has it
                 // better the armour's quality by 20 to 30 points and its thickness by one or two levels.
+                //   Fixed (FixHardarmorQuality): the clue book's table on worn armour, thickness +1 / +2 / +2 and quality +19 / +22 / +31 for
+                //   grades 25 / 35 / 45 (a potion above 45 takes the top row), about a day, counted at the blow (Attacks.HitDamage); nothing is
+                //   stored in the armour byte, and a dose of the earlier rule still running is taken back first. It wins over
+                //   the set 1b day rule above for Hardarmor (Firewall keeps that one). Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
+                if (s.Behaviour.FixHardarmorQuality)
+                {
+                    DayProtections.StartHardarmor(s, member, q);
+                    break;
+                }
                 if (s.Behaviour.FixArmourPotionsWearOff)
                 {
                     DayProtections.Start(s, member, DayProtections.Hardarmor, t);

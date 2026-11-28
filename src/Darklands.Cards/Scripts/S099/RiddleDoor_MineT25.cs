@@ -11,7 +11,10 @@ public sealed class RiddleDoor_MineT25 : DwarfRiddleDoor
 
     // orig: sort R099+0x0186 (1838:0186); reset R099+0x043A (1838:043A) matched
     // C: sort 0 leads to 0xE5 although this riddle can be the iron door of the mine's section 8: see $MineT24.
+    //   Fixed (FixKingDoorRiddles): 0xE6, see $MineT24. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
     protected override (int Sort0, int Sort1, int Sort2) Beyond => (0xE5, 0xE7, 0xEB);
+
+    protected override int KingsDoorSort0 => 0xE6;
 
     protected override MenuLine[] Answers(CardContext c) =>
     [

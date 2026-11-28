@@ -48,6 +48,12 @@ public static class DayProtections
     /// <summary>St. Christopher's faster travel, for a week (22; F-1 set 2): a step takes <see cref="TravelPart"/> of its time.</summary>
     public const int ChristopherTravel = 0x600 + 22;
 
+    /// <summary>St. Eustace's week of faster steps through woods (47; F-1 set 3): the same 2/3 of the time, not added to St. Christopher's.</summary>
+    public const int EustaceTravel = 0x600 + 47;
+
+    /// <summary>Hardarmor as the clue book has it (F-1 set 3): the quality added to worn armour (value 19/22/31) and the thickness (1/2/2).</summary>
+    public const int HardarmorQuality = 0x400 + Hardarmor, HardarmorThickness = 0x500 + Hardarmor;
+
     /// <summary>The part of a step's minutes a step takes while St. Christopher's travel runs: 2/3 (half again as fast).</summary>
     public const int TravelPart = 2, TravelWhole = 3;
 
@@ -164,6 +170,28 @@ public static class DayProtections
     {
         ArgumentNullException.ThrowIfNull(s);
         return Running(s, member, type).Select(x => x.Event.Value).DefaultIfEmpty(0).Max();
+    }
+
+    /// <summary>
+    /// Hardarmor in the Fixed rules (FixHardarmorQuality): the clue book's row for the potion's quality <paramref name="potionQuality"/> (grade 25:
+    /// thickness +1, quality +19; 35: +2, +22; 45 and above: +2, +31), about a day, read at the blow. A dose of the earlier rule (a marked event of
+    /// type <see cref="Hardarmor"/> that added to the armour nibble) is taken back first, so the two never stack.
+    /// </summary>
+    public static void StartHardarmor(GameState s, int member, int potionQuality)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.Party.OccupiedSlot(member) is null)
+        {
+            return;
+        }
+        foreach (var (slot, e) in Running(s, member, Hardarmor).ToList())
+        {
+            s.Events.Free(slot);
+            TakeBack(s, e);
+        }
+        var (thickness, quality) = potionQuality <= 25 ? (1, 19) : potionQuality <= 35 ? (2, 22) : (2, 31);
+        Start(s, member, HardarmorThickness, thickness);
+        Start(s, member, HardarmorQuality, quality);
     }
 
     /// <summary>Whether protection <paramref name="type"/> runs on any present member (a party-wide effect: St. Christopher's travel).</summary>

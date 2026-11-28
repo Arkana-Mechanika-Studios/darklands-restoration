@@ -434,6 +434,10 @@ public sealed class CampStay
         }
     }
 
+    /// <summary>The first data word of a teacher event a guild audience made under FixTeacherAbilityLimit (a teacher event leaves it 0).</summary>
+    // Not in the original: F-1 set 3 (the user's choice, 2026-11-27).
+    public const int GuildTeacherMark = 0x6754;
+
     // orig: the member loop of R036+0x147A (asm: si runs over party+0x4A, status byte at si-0x4A == 1)
     // C: attributes are signed bytes: Str (+0x4A) += gain, compared with its maximum (+0x51) by `jg`; Endurance (+0x49) = its maximum (+0x50); DF (+0x4F) += gain against +0x56 by `jge`. The sums stay below 128 for skills up to 99.
     private void DoTheActivity(int i)
@@ -475,6 +479,15 @@ public sealed class CampStay
                     }
                     // BUG: no limit at the teacher's ability, which a guild text says a pupil "cannot progress beyond" (MSGFILES):
                     // any teacher can take a skill to 99.
+                    //   Fixed (FixTeacherAbilityLimit): at a guild's teacher (the event the guild audience marked), a pupil whose skill is at or
+                    //   above the teacher's ability (the event's Extra) gains nothing that day; the fee is paid as now. Universities,
+                    //   monasteries and alchemists: no limit (their texts promise none). Decision: fix, in Fixed (the user's choice,
+                    //   2026-11-27, F-1 set 3, Q6).
+                    if (_s.Behaviour.FixTeacherAbilityLimit && teacher.Data1 == GuildTeacherMark
+                        && teacher.Type is >= 0 and < Character.SkillCount && m[(Skill)teacher.Type] >= teacher.Extra)
+                    {
+                        break;
+                    }
                     // DIVERGENCE: a teacher whose skill is no skill (the Bowyers' guild master hires one of skill 0x80, B-08941b) teaches nothing:
                     //   the original practises byte 0x80 of the skills, the next member's Edged Weapons; here that would index past the
                     //   member's skills (an exception that ended the game: the crash guard, every mode). What the teacher should teach

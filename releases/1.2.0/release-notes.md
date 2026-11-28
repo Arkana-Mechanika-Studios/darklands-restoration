@@ -66,6 +66,21 @@ More of the same, also each with its entry in `docs/FIXED.md` and before / after
   university.
 - The potion thrown at footpads is used up.
 - Outside a city's walls at night, the grapple and everybody climbing have the climbers' own chances, as by day.
+- Wolves and wild boars: the "outrun them" chance counts the horses (the weakest rider's Riding plus his own best mount).
+- The dwarf king's iron door: both riddles that led to his first warning lead to his own scene, and the door list holds each
+  door once.
+- The tenth at the city church restores the Divine Favor of the best-Religion member first and then everybody in turn.
+- A guild's teacher cannot take a pupil past the teacher's ability.
+- Quests are no longer taken for facts: the dragon's blight starts gentle and its reward goes to the right city, the mine
+  statue at $MineT10 curses as designed, and a robber knight's raids count from 0.
+- Hardarmor gives what the clue book's table says on the armour worn, thickness and quality, for about a day.
+- A failed brew's mishap follows the formula's risk the right way round: none at low risk, an explosion in 1 mishap in 3
+  at moderate risk and in 3 in 4 at high risk.
+- St. Nicholas, St. Theodore Tiro and St. Eustace give what their texts say (Nicholas: Agility, Charisma, Riding, his
+  standing only in Nancy; Theodore Tiro: all weapon skills, Riding, Charisma; Eustace: five weapon skills and a week of
+  faster steps through woods).
+- St. Edward charges a true quarter of the purse (it wrapped above about 273 florins), only when a Virtue was raised, and
+  heals Endurance instead of lifting it for a day.
 
 ## The Comfort interface
 

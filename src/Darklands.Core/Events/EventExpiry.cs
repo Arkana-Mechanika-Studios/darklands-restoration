@@ -111,8 +111,26 @@ public static class EventExpiry
         {
             // BUG: the formula's risk works backwards: the explosion (longer = 1, the inn barred 120 days) comes when
             // roll-below(4 - risk) is not 0, so a low-risk formula (0) explodes three times in four and a high-risk one (2) half the time.
-            var longer = s.Random.Below(4 - e.Data2) != 0 ? 1 : 0;
-            if (s.Random.Below(2) != 0 && s.CurrentLocation != GameState.Wilderness)
+            //   Fixed (FixBrewMishapRisk): a low-risk formula never makes a mishap; a moderate one half the time, an explosion in 1 of 3
+            //   mishaps (roll-below(3) is 0); a high-risk one half the time, an explosion in 3 of 4 (roll-below(4) is not 0), as the manual
+            //   has the risk. Two draws in the original's order, one generator step each, so everything drawn afterwards is the original's.
+            //   Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
+            var fixedRisk = s.Behaviour.FixBrewMishapRisk;
+            int longer;
+            if (!fixedRisk)
+            {
+                longer = s.Random.Below(4 - e.Data2) != 0 ? 1 : 0;
+            }
+            else if (e.Data2 <= 0)
+            {
+                s.Random.Below(4); // drawn and not used: no mishap at low risk
+                longer = 0;
+            }
+            else
+            {
+                longer = e.Data2 == 1 ? (s.Random.Below(3) == 0 ? 1 : 0) : (s.Random.Below(4) != 0 ? 1 : 0);
+            }
+            if (s.Random.Below(2) != 0 && s.CurrentLocation != GameState.Wilderness && (!fixedRisk || e.Data2 > 0))
             {
                 s.Events.Create(-2, s.CurrentLocation, 0x32, EventKinds.AlchemyMishap, e.Data1, longer, 0, longer * 0x870 + 0x2D0, 0, 0);
             }

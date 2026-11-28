@@ -149,6 +149,30 @@ row in the register; before / after pictures where it shows on the screen. What 
   | The grapple | ![The chance of success is hopeless](screenshots/fixed/night-walls-climbers/grapple-before.png) | ![The chance of success is good](screenshots/fixed/night-walls-climbers/grapple-after.png) |
   | Everybody climbs | ![The chance of success is excellent](screenshots/fixed/night-walls-climbers/everyone-before.png) | ![The chance of success is good](screenshots/fixed/night-walls-climbers/everyone-after.png) |
 
+- **Outrunning the wolves on horseback.** When the whole party was mounted, the "outrun them" line counted only the weakest
+  rider's Riding skill: the horses never counted ("the only advantage ... is so that I can fail to outrun wolves"). Now the
+  chance is that rider's Riding plus the quality of his own best mount, as at the wild hunt. *How you notice it:* the chance
+  on the line. *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-3a767e](faithfulness/ORIGINAL_BUGS.md).
+- **Outrunning wild boars on horseback.** The "outrun them" line against wild boars always showed 1 %, whatever the riders and
+  horses. Now it is the wolves' rule: the weakest rider's Riding plus his own best mount's quality. *How you notice it:* the
+  chance on the line. *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-cf6e40](faithfulness/ORIGINAL_BUGS.md).
+- **The dwarf king's iron door.** In a mine, two of the twelve riddles that can hang on the king's iron door
+  ($MineT24 and $MineT25) led, after a right answer, to the king's first warning instead of his own scene (the red hat, the
+  treasure), and the door list drew one riddle twice as often and another never. Now both lead to the king's scene, and the
+  list holds each door once. A mine already built keeps the doors it was built with. *How you notice it:* at the king's door.
+  *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-7ec55a](faithfulness/ORIGINAL_BUGS.md), [B-dbfb68](faithfulness/ORIGINAL_BUGS.md).
+- **The tenth at the city church.** The Divine Favor a donation restores went first to a phantom "member" (the best Religion
+  value taken for a member's number), then to members 1, 2, 3 in turn, and never to the last one. Now it goes to the member
+  with the best Religion first, then to the others in turn, every member in reach while the gift lasts. *How you notice it:*
+  the Divine Favor of the party after a donation. *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:*
+  [B-f30456](faithfulness/ORIGINAL_BUGS.md), [B-8bb92c](faithfulness/ORIGINAL_BUGS.md).
+- **Quests taken for facts.** The game's fact queries also found quests, so a quest could answer for a fact of its own
+  place. Now they skip quests. What you notice: the dragon's blight starts gentle (it no longer reads the nearest city's
+  number); the dragon's reward goes to the right city; the mine statue at $MineT10 curses as designed (harder than before);
+  a robber knight's raids count from 0 (a castle errand no longer counts as raids). A game in progress switches to the real
+  facts at once; a reward city already pushed off by the old reading stays wrong. Clearing a quest and its expiry still remove
+  the quest with its facts. *How you notice it:* in play, as described. *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-d8f504](faithfulness/ORIGINAL_BUGS.md).
+
 
 ## Potions and saints
 
@@ -225,9 +249,58 @@ give, the gifts their texts do not mention included: [SAINTS.md](SAINTS.md).
   | Before (the 1992 game): Religion 60 | Now: Religion 95 |
   |---|---|
   | ![Religion stays at 60](screenshots/fixed/saint-aquinas/before.png) | ![Religion 95 after the prayer](screenshots/fixed/saint-aquinas/after.png) |
+- **Hardarmor** gave thickness only (1, 2 or 3 levels, 5 for a stronger potion) and no quality, though the manual and the clue
+  book promise both. Now it does what the clue book's table says, on the armour the member wears: potion quality 25 makes
+  it one level thicker and 19 points better, 35 two levels and 22 points, 45 two levels and 31 points, for about a day (a
+  still stronger potion takes the last row). *How you notice it:* in fights, by the harm taken; nothing shows on the sheet.
+  A new potion replaces the one running, and a dose from a game saved earlier (the old thickness) is taken back first, so
+  they never add up. *Register:* [B-87887e](faithfulness/ORIGINAL_BUGS.md).
+- **St. Nicholas** gave Flail weapons and Endurance, which his text does not mention, and none of what it does: Agility
+  and "a tremendous increase to Riding". Now he gives exactly his text: Agility +8..15, Charisma +6..11 and Riding +40..79;
+  Flail weapons and Endurance are gone. His standing +10..19 now rises only in Nancy, his place (or in the open country when
+  Nancy is the nearest city), not in every town. *How you notice it:* on the sheet after the prayer. *Register:*
+  [B-a1a2bc](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (the 1992 game): Endurance 55 of 50, Flail 82, Riding 8 | Now: Agility 22, Riding 73, Flail 60, Endurance 50 |
+  |---|---|
+  | ![Before (the 1992 game): Endurance 55 of 50, Flail 82, Riding 8](screenshots/fixed/saint-nicholas/before.png) | ![Now: Agility 22, Riding 73, Flail 60, Endurance 50](screenshots/fixed/saint-nicholas/after.png) |
+- **St. Theodore Tiro** raised the skill of the weapon in hand and Flail again (a flail wielder twice), and gave Endurance
+  and no Riding. Now he gives exactly his text: all seven weapon skills +15..29, Riding +25..49 and Charisma +6..11; the
+  weapon-in-hand boost, the second Flail and Endurance are gone. *How you notice it:* on the sheet after the prayer.
+  *Register:* [B-bf6543](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (the 1992 game): Flail 78, Endurance 54 of 50, Riding 8 | Now: all seven weapon skills risen, Riding 49 |
+  |---|---|
+  | ![Before (the 1992 game): Flail 78, Endurance 54 of 50, Riding 8](screenshots/fixed/saint-theodore-tiro/before.png) | ![Now: all seven weapon skills risen, Riding 49](screenshots/fixed/saint-theodore-tiro/after.png) |
+- **St. Eustace** raised Edged, Thrown and Bow weapons by only 6..11 and did not speed travel through woods, as his text
+  says he does. Now Edged, Polearms, Thrown, Bow and Mechanical Missile weapons rise by 15..29 (Riding and Woodwise as
+  before), and for a week a step through woods takes two thirds of its time (as St. Christopher's week does on any ground;
+  the two do not add up). *How you notice it:* on the sheet after the prayer, and on the clock in the woods. *Register:*
+  [B-e8ecd2](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (the 1992 game): Edged 71, Thrown 67, Bow 67 | Now: Edged 80, Polearms 76, Thrown 76, Bow 85, Mechanical Missile 87 |
+  |---|---|
+  | ![Before (the 1992 game): Edged 71, Thrown 67, Bow 67](screenshots/fixed/saint-eustace/before.png) | ![Now: Edged 80, Polearms 76, Thrown 76, Bow 85, Mechanical Missile 87](screenshots/fixed/saint-eustace/after.png) |
+- **St. Edward's price.** His "quarter of the purse" was computed in 16 bits: a purse above about 273 florins paid far
+  less than a quarter (300 florins paid 6 and a few groschen, not 75), and the price was taken even when nobody's Virtue
+  was raised. Now it is a true quarter of the whole purse, and only when at least one member's Virtue was raised.
+  *How you notice it:* in the purse after the prayer. *Register:* [B-fe1d2c](faithfulness/ORIGINAL_BUGS.md).
+- **St. Edward's Endurance** was lifted above its maximum for a day and taken back afterwards, where his text says he
+  heals a small amount. Now, as St. Anthony's, the same 4..7 points heal Endurance up to the maximum, and nothing is
+  taken back. *How you notice it:* on the sheet after the prayer. *Register:* [B-32871d](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (the 1992 game): Endurance 56 of 50 | Now: Endurance 50 of 50 |
+  |---|---|
+  | ![Before (the 1992 game): Endurance 56 of 50](screenshots/fixed/saint-edward/before.png) | ![Now: Endurance 50 of 50](screenshots/fixed/saint-edward/after.png) |
 
 ## Camp
 
+- **A failed brew's mishap.** When a brew fails outside the wilderness, the inn can be barred (a smell, 30 days; an
+  explosion, 120 days). The formula's risk worked backwards: a low-risk formula blew the inn up three times in four of its
+  mishaps. Now a low-risk failure never makes a mishap (the ingredients are lost, as the manual says "nothing worse
+  happens"); a moderate one does half the time, and 1 mishap in 3 is an explosion; a high-risk one does half the time and 3
+  mishaps in 4 are explosions. *How you notice it:* in the inn's message after a failed brew. *Rules:* Fixed, Restored.
+  *Since:* 1.2.0. *Register:* [B-ace31b](faithfulness/ORIGINAL_BUGS.md).
 - **Stopping a brew gives back its ingredients.** Stopping a brew gave back empty stacks for the formula's unused
   ingredient slots. Now only the ingredients. *How you notice it:* in the alchemist's pack after a brew is stopped.
   *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-9d2829](faithfulness/ORIGINAL_BUGS.md),
@@ -243,6 +316,11 @@ give, the gifts their texts do not mention included: [SAINTS.md](SAINTS.md).
   screen, kept the music off and unfinished brews going. Now it ends the stay as the other ways do. *How you notice it:*
   in the Game menu after such a stay: Save and Load can be chosen. *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:*
   [B-2a4a58](faithfulness/ORIGINAL_BUGS.md).
+- **A guild teacher's limit.** The guild's text says its teacher's ability is the limit ("you cannot progress beyond
+  that"), yet a pupil kept gaining up to 99. Now, with a guild's teacher, a pupil whose skill has reached the teacher's ability
+  gains nothing that day; the fee is paid as before. Teachers of universities, monasteries and alchemists have no limit, as
+  their texts promise none. *How you notice it:* the skill stops rising at the teacher's ability. *Rules:* Fixed, Restored.
+  *Since:* 1.2.0. *Register:* [B-c0e7af](faithfulness/ORIGINAL_BUGS.md).
 
 ## Battles
 

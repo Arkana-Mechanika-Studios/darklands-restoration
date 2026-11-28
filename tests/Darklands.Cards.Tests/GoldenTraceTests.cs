@@ -272,6 +272,12 @@ public sealed class GoldenTraceTests
             nameof(OriginalBehaviour.FixHealingKeepsBoosts), nameof(OriginalBehaviour.FixGreatPowerQuality), nameof(OriginalBehaviour.FixFootpadsPotionUsedUp),
             nameof(OriginalBehaviour.FixDismasForTheParty), nameof(OriginalBehaviour.FixChristopherTravelAndHealing), nameof(OriginalBehaviour.FixMichaelArmsQuality),
             nameof(OriginalBehaviour.FixAnthonyHealingOnly), nameof(OriginalBehaviour.FixAquinasReligion), nameof(OriginalBehaviour.FixNightWallsClimbers),
+            // F-1 set 3 (2026-11-27)
+            nameof(OriginalBehaviour.FixWolfPackMountQuality), nameof(OriginalBehaviour.FixBoarsOutrunChance), nameof(OriginalBehaviour.FixKingDoorRiddles),
+            nameof(OriginalBehaviour.FixChurchTenthMember), nameof(OriginalBehaviour.FixTeacherAbilityLimit), nameof(OriginalBehaviour.FixFactsIgnoreQuests),
+            nameof(OriginalBehaviour.FixHardarmorQuality), nameof(OriginalBehaviour.FixBrewMishapRisk), nameof(OriginalBehaviour.FixNicholasText),
+            nameof(OriginalBehaviour.FixTheodoreTiroText), nameof(OriginalBehaviour.FixEustaceHelp), nameof(OriginalBehaviour.FixEdwardPurse),
+            nameof(OriginalBehaviour.FixEdwardHealingOnly),
             // GitHub issue 8 (2026-11-27): a display fix of the party information, no card reads it
             nameof(OriginalBehaviour.FixPartyInfoTownHover),
         };

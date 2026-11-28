@@ -14,8 +14,12 @@ public sealed class RiddleDoor_MineT24 : DwarfRiddleDoor
     //   meeting every ordinary dwarf door of the other sections leads to ($MineB02, R101+0x0622), while the other ten lead to 0xE6, the
     //   king's own card ($MineB03, R101+0x0850). In one draw of the door in six (and with the mine's sort 0) the party that answers
     //   right therefore meets the wrong card; what this costs the quest (the king's treasure is only offered back from 0xE6) is not proved here. Reproduced as the original.
-    //   Decision: later, an optional fixed rule after 1.0.
+    //   Fixed (FixKingDoorRiddles): the sort-0 answer of both leads to the king's own card 0xE6, as the other ten; and the builder's door
+    //   list at section 8 holds 0xE1 ($MineT30) where it lists 0xE0 twice (MineBuilder.ItemOfGap, same draws). Decision: fix, in Fixed
+    //   (the user's choice, 2026-11-27, F-1 set 3).
     protected override (int Sort0, int Sort1, int Sort2) Beyond => (0xE5, 0xE7, 0xEB);
+
+    protected override int KingsDoorSort0 => 0xE6;
 
     protected override MenuLine[] Answers(CardContext c) =>
     [

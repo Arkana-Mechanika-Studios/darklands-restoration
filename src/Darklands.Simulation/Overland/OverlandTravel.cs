@@ -152,7 +152,10 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
         var minutes = Terrain.MinutesPerStep(terrain);
         // Not in the original: St. Christopher's week (FixChristopherTravelAndHealing, F-1 set 2): a step takes 2/3 of its minutes, rounded to
         //   the nearest, at least one (the encounters are drawn per step, so their rate per step stays)
-        if (state.Behaviour.FixChristopherTravelAndHealing && DayProtections.RunsOnTheParty(state, DayProtections.ChristopherTravel))
+        // F-1 set 3: St. Eustace's week does the same through woods (terrain 12..17, as the bandit ambush on the road tests); the two do not
+        //   stack: a step takes 2/3 of its time when either counts
+        if ((state.Behaviour.FixChristopherTravelAndHealing && DayProtections.RunsOnTheParty(state, DayProtections.ChristopherTravel))
+            || (state.Behaviour.FixEustaceHelp && terrain is >= 12 and <= 17 && DayProtections.RunsOnTheParty(state, DayProtections.EustaceTravel)))
         {
             minutes = Math.Max(1, (minutes * DayProtections.TravelPart + DayProtections.TravelWhole / 2) / DayProtections.TravelWhole);
         }

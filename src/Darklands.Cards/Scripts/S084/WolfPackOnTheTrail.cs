@@ -1,4 +1,5 @@
 using Darklands.Core.Characters;
+using Darklands.Core.Items;
 
 namespace Darklands.Cards.Scripts;
 
@@ -151,10 +152,16 @@ public sealed class WolfPackOnTheTrail : Card
     //   Decision: covered, by fix.items.grade-flags-item-zero (in Fixed); nothing changes in play until B-3a767e, the mask, is fixed (the user's choice, 2026-11-25).
     // BUG: the mask is also wrong: R084+0x054F pushes 0x0200 then 0 (the long 0x02000000), while the mounts of this card are removed
     //   with the flag 0x2000 (RemoveItemsWithFlags in the same card).
+    //   Fixed (FixWolfPackMountQuality): the weakest rider's Riding plus his own best mount's quality (the Mount flag 0x2000), clamped
+    //   1..99, as the wild hunt card. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
     private static OptionHint RidingChance(CardContext c)
     {
         var worst = c.PartyMinSkill(0x11);
         var rider = (byte)c.LastQueryMember;
+        if (c.State.Behaviour.FixWolfPackMountQuality)
+        {
+            return OptionHint.ChanceOf(Math.Clamp(c.BestQualityWithFlags(rider, ItemFlags.Mount) + worst, 1, 99), rider);
+        }
         return OptionHint.ChanceOf(Math.Clamp(c.ItemQualityByFlags(rider, 0x02000000) + worst, 1, 99), rider);
     }
 

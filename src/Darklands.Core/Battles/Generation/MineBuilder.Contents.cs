@@ -880,7 +880,10 @@ internal sealed partial class MineBuilder
                             value = 0xCF + r - 1;
                             break;
                         case 8:
-                            int[] eighth = [0xDB, 0xDC, 0xDD, 0xDE, 0xDF, 0xE0, 0xE0, 0xE2, 0x153, 0x154, 0x155, 0x156];
+                            // BUG: the list holds 0xE0 twice and never 0xE1 ($MineT30), so $MineT29 hangs at the king's door twice as often.
+                            //   Fixed (FixKingDoorRiddles): the seventh entry is 0xE1, the same single draw. Decision: fix, in Fixed
+                            //   (the user's choice, 2026-11-27, F-1 set 3).
+                            int[] eighth = [0xDB, 0xDC, 0xDD, 0xDE, 0xDF, 0xE0, _g.Context.Behaviour.FixKingDoorRiddles ? 0xE1 : 0xE0, 0xE2, 0x153, 0x154, 0x155, 0x156];
                             value = eighth[r - 1];
                             break;
                     }

@@ -547,4 +547,37 @@ public sealed class OverlandTests
         }
         Assert.Equal(expectedHours, hours);
     }
+
+    /// <summary>
+    /// FixEustaceHelp (B-e8ecd2, F-1 set 3): while St. Eustace's week runs a woodland step (terrain 14: 18 minutes) takes 2/3 of its time (12):
+    /// ten steps are three hours in the original, two with the week running; a step off the woods (marsh) is not shortened; with St.
+    /// Christopher's week too the steps are no shorter still (the two do not stack).
+    /// </summary>
+    [Theory]
+    [InlineData(false, 14, false, 3)]
+    [InlineData(true, 14, false, 2)]
+    [InlineData(true, 4, false, 8)]
+    [InlineData(true, 14, true, 2)]
+    public void EustacesWeekMakesTheWoodlandStepsShorter(bool fixedGame, int terrain, bool andChristopher, int expectedHours)
+    {
+        var state = State();
+        state.Behaviour.FixEustaceHelp = fixedGame;
+        state.Behaviour.FixChristopherTravelAndHealing = fixedGame;
+        Darklands.Core.Rules.DayProtections.Start(state, 0, Darklands.Core.Rules.DayProtections.EustaceTravel, 1, 168);
+        if (andChristopher)
+        {
+            Darklands.Core.Rules.DayProtections.Start(state, 0, Darklands.Core.Rules.DayProtections.ChristopherTravel, 1, 168);
+        }
+        var map = MapOf(60, 60, (_, _) => terrain);
+        state.MapPosition = new MapPosition(20, 20);
+        var hours = 0;
+        var travel = new OverlandTravel(state, map, kind => false) { HourPassed = () => hours++ };
+        travel.Begin();
+        var (x, y) = PixelOf(20, 20);
+        for (var i = 0; i < 10; i++)
+        {
+            travel.Step(x, y);
+        }
+        Assert.Equal(expectedHours, hours);
+    }
 }

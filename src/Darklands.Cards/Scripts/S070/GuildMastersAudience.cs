@@ -1,6 +1,7 @@
 using Darklands.Core.Characters;
 using Darklands.Core.Economy;
 using Darklands.Core.Events;
+using Darklands.Core.Rules;
 using Attribute = Darklands.Core.Characters.Attribute;
 
 namespace Darklands.Cards.Scripts;
@@ -131,6 +132,9 @@ public sealed class GuildMastersAudience : Card
                     break;
                 case 8:
                     skill = Teacher(6);
+                    // BUG: guild 8's teacher teaches "skill" 0x80, which is no skill (0..18): a lesson practises skill byte 0x80 of the
+                    //   member (Practice.PracticeSkill: past the record's skills in the original, out of Skills' range here). To research
+                    //   first: whether a guild of code 8 exists in the shipped data, and what the original writes (F-1 findings, 2026-11-27).
                     Hire(c, skill, 0x80);
                     break;
                 default:
@@ -138,7 +142,11 @@ public sealed class GuildMastersAudience : Card
                     Hire(c, skill, 0x0E);
                     break;
             }
+            // BUG: the text names the fee as $Money1, 80 to 150 pfennigs a day, but the teacher event records 0x32 = 50 pfennigs (Hire),
+            //   which the camp charges: the party is told one price and pays another. To research (F-1 findings, 2026-11-27).
             c.Variables.Money[0] = Money.From(0, 0, Math.Clamp(c.Random(skill + 100), 80, 150));
+            // BUG: text 2 says "teach $Text1 ... our teacher's ability is $Text2", but the card sets neither slot (R070 sets only $Money1):
+            //   they print whatever an earlier card left there. With F-1 set 3's teacher's limit (Q6), to fill in Fixed.
             c.Screen.Text(2, TextFrame.BlankPage);
         }
         else
@@ -149,8 +157,16 @@ public sealed class GuildMastersAudience : Card
         menu[0] = OptionState.Shown;
     }
 
-    private static void Hire(CardContext c, int skill, int type) =>
-        c.Events.Create(-2, c.Here, skill, 0x28, type, 0x32, 0, 0xA8, 0, 0);
+    private static void Hire(CardContext c, int skill, int type)
+    {
+        var slot = c.Events.Create(-2, c.Here, skill, 0x28, type, 0x32, 0, 0xA8, 0, 0);
+        // Not in the original: the guild's teachers are marked (the event's first data word, which a teacher event leaves 0 and no
+        // reader of teachers asks for) so the camp can tell them from the others': FixTeacherAbilityLimit, F-1 set 3.
+        if (slot >= 0 && c.State.Behaviour.FixTeacherAbilityLimit)
+        {
+            c.Events[slot]!.Data1 = CampStay.GuildTeacherMark;
+        }
+    }
 
     private static int Insight(CardContext c) =>
         c.Skill(Who.Leader, (int)Skill.SpeakCommon) / 10 + (c.HereQuery(0) / 2 + (c.PartyGet(4) / 20 + c.Attribute(Who.Leader, (int)Attribute.Charisma) / 4));
