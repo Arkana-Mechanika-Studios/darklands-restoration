@@ -12,15 +12,15 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | area | bugs | with a fix flag | without |
 |---|---|---|---|
 | rules | 105 | 50 | 55 |
-| cards | 83 | 18 | 65 |
+| cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
 | battles | 69 | 33 | 36 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 16 | 11 | 5 |
-| total | 288 | 121 | 167 |
+| total | 295 | 131 | 164 |
 
-## Core logic (272)
+## Core logic (279)
 
 ### rules (105)
 
@@ -50,18 +50,18 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-9d82a1** `bug`, flag `FixCallOffScansEveryEvent`, `FixUnbrewEmptyIngredientSlots` - `src/Darklands.Core/Rules/Brewing.cs:284` `Brewing.CallOff`  
   original: `R036+0x1EC2` (1462:1EC2, draft)  
   why: the scan for the member's brews starts at the slot numbered as many as there are formulas (1462:1F71 `mov di, [bp - 8]`: the formula count the table loop of 1462:1F4A..1F6F added up is the scan's first slot), so a brew in a lower slot (every one in a game with fewer events than formulas) is never found: the brew goes on and its ingredients stay used (FixCallOffScansEveryEvent).
-- **B-459e15** `bug`, flag `FixTeacherRows` - `src/Darklands.Core/Rules/CampStay.cs:137` `CampStay.TeacherList`  
+- **B-459e15** `bug`, flag `FixTeacherRows` - `src/Darklands.Core/Rules/CampStay.cs:147` `CampStay.TeacherList`  
   original: `R036+0x1D24` (1462:1D24, draft), `R036+0x0082` (1462:0082, draft), `R036+0x147A` (1462:147A, draft)  
   why: j counts every teacher event met, so rows are numbered by log position and the scan stops after "count here" events of any town. Fixed (FixTeacherRows): j counts the teachers here only, so every one of them is listed and each row is its own. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1)
-- **B-630527** `bug`, no fix flag - `src/Darklands.Core/Rules/CampStay.cs:174` `CampStay.Teacher`  
+- **B-630527** `bug`, no fix flag - `src/Darklands.Core/Rules/CampStay.cs:184` `CampStay.Teacher`  
   original: `R036+0x08EC` (1462:08EC, draft), `R036+0x1858` (1462:1858, draft), `R036+0x147A` (1462:147A, draft)  
   why: event-search (R029+0x3B62, called at R036+0x156E and by key T and the day's cost) returns the lowest matching slot: with two teachers of one skill here (the alchemist and the university both teach Alchemy) the one in the lower slot always gives the lesson, its fee and its level, whichever row is chosen.
-- **B-c0e7af** `bug`, flag `FixTeacherAbilityLimit` - `src/Darklands.Core/Rules/CampStay.cs:480` `CampStay.DoTheActivity`  
+- **B-c0e7af** `bug`, flag `FixTeacherAbilityLimit` - `src/Darklands.Core/Rules/CampStay.cs:490` `CampStay.DoTheActivity`  
   original: `R036+0x147A` (1462:147A, draft)  
-  why: no limit at the teacher's ability, which a guild text says a pupil "cannot progress beyond" (MSGFILES): any teacher can take a skill to 99. Fixed (FixTeacherAbilityLimit): at a guild's teacher (the event the guild audience marked), a pupil whose skill is at or above the teacher's ability (the event's Extra) gains nothing that day; the fee is paid as now. Universities, monasteries and alchemists: no limit (their texts promise none). Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3, Q6).
-  decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3, Q6)
-- **B-8a1b71** `bug`, no fix flag - `src/Darklands.Core/Rules/CampStay.cs:536` `CampStay.GrowRisk`  
+  why: no limit at the teacher's ability, which a guild text says a pupil "cannot progress beyond" (MSGFILES): any teacher can take a skill to 99. Fixed (FixTeacherAbilityLimit): at a guild's teacher (the event the guild audience marked), a pupil whose skill is at or above the teacher's ability (the event's Extra) gains nothing that day; the fee is paid as now. Universities, monasteries and alchemists: no limit (their texts promise none). Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3, Q6). The guild masters' audience now tells the ability before the party pays (its texts 9 and 10, F-1 set 3b, the user's choice of 2026-11-28, Q0 = 1 / Q2c = 2: the held mark of set 3 is lifted).
+  decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3, Q6). The guild masters' audience now tells the ability before the party pays (its texts 9 and 10, F-1 set 3b, the user's choice of 2026-11-28, Q0 = 1 / Q2c = 2: the held mark of set 3 is lifted)
+- **B-8a1b71** `bug`, no fix flag - `src/Darklands.Core/Rules/CampStay.cs:551` `CampStay.GrowRisk`  
   original: `R036+0x1B80` (1462:1B80, draft)  
   why: the weapon-skill test reads +0x57, +0x5C, +0x59, +0x5A, +0x5B, +0x5D: Impact Weapons (+0x58) is not among them.
 - **B-af3f91** `bug`, no fix flag - `src/Darklands.Core/Rules/CityPolitics.cs:88` `CityPolitics.ConflictOutcome`  
@@ -115,24 +115,24 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-dc949d** `bug`, no fix flag - `src/Darklands.Core/Rules/LootSharing.cs:34` `LootSharing.ReplaceFallenLeader`  
   original: `R040+0x0000` (1462:0000, draft)  
   why: the second test reads party[leader] instead of party[i] (as in the source; loot-split-entry is byte-matched): reproduced, no fix flag.
-- **B-a84745** `bug`, flag `FixBestWeaponSkillNumber` - `src/Darklands.Core/Rules/MemberRules.cs:85` `MemberRules.BestWeaponSkill`  
+- **B-a84745** `bug`, flag `FixBestWeaponSkillNumber` - `src/Darklands.Core/Rules/MemberRules.cs:118` `MemberRules.BestWeaponSkill`  
   original: `R029+0x01C0` (0E76:01C0, draft)  
   why: `top-skill-so-far = i` sits outside the if (missing braces): it ends as 6 (FixBestWeaponSkillNumber).
-- **B-2ffc47** `bug`, flag `FixSetAttributeMaximumLimit` - `src/Darklands.Core/Rules/MemberRules.cs:161` `MemberRules.SetAttributeMaximum`  
+- **B-2ffc47** `bug`, flag `FixSetAttributeMaximumLimit` - `src/Darklands.Core/Rules/MemberRules.cs:194` `MemberRules.SetAttributeMaximum`  
   original: `R029+0x0B84` (0E76:0B84, draft)  
   why: the clamp's result is dropped and v is stored as a char (FixSetAttributeMaximumLimit).
-- **B-308359** `bug`, flag `FixHealingKeepsBoosts` - `src/Darklands.Core/Rules/MemberRules.cs:188` `MemberRules.HealAttribute`  
+- **B-308359** `bug`, flag `FixHealingKeepsBoosts` - `src/Darklands.Core/Rules/MemberRules.cs:221` `MemberRules.HealAttribute`  
   original: `R029+0x08F2` (0E76:08F2, draft)  
   why: healing works from above the maximum too: an attribute boosted past it (Ironarm, New-wind, a saint) is brought most of the way down to it, so Essence o'Grace drunk while Ironarm runs takes most of the boost away. Replayed: Ironarm grade 20 lifts Strength 45 -> 55 (maximum 45), Essence of Grace grade 20 then brings it to 51. Fixed (FixHealingKeepsBoosts): an attribute at or above its maximum is left alone, and a heal never goes past the maximum, as the clue book says ("restore lost strength and/or endurance, but never increase these beyond the initial value"). Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 2).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 2)
-- **B-8b2837** `bug`, flag `FixWholePartyBoosts` - `src/Darklands.Core/Rules/MemberRules.cs:294` `MemberRules.RaiseAttributeTemporarily`  
+- **B-8b2837** `bug`, flag `FixWholePartyBoosts` - `src/Darklands.Core/Rules/MemberRules.cs:327` `MemberRules.RaiseAttributeTemporarily`  
   original: `R029+0x4C04` (0E76:4C04, draft)  
   why: (-2) a member above the boost ends the call and the reduced boost carries over (FixWholePartyBoosts).
-- **B-6eb045** `bug`, flag `FixBoostRecordsApplied` - `src/Darklands.Core/Rules/MemberRules.cs:331` `MemberRules.RaiseAttributeTemporarily`  
+- **B-6eb045** `bug`, flag `FixBoostRecordsApplied` - `src/Darklands.Core/Rules/MemberRules.cs:364` `MemberRules.RaiseAttributeTemporarily`  
   original: `R029+0x4C04` (0E76:4C04, draft)  
   why: a temporary attribute boost that is not wholly applied lowers the attribute for good: the boost is cut only by the excess over the maximum and then recorded in full, but AddAttribute keeps the attribute within 1..99 and under the maximum plus the largest single boost (R029+0x4E0C); the expiry takes back the recorded amount, so a boost cut short (an attribute near 99, or a second boost overlapping a larger one, in either order) leaves the attribute lower than before. The whole-party path above does the same. Fixed (FixBoostRecordsApplied): the event keeps what was really added (set after the raise, which counts the event in its cap), so its end takes back exactly that. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1)
-- **B-c14d7c** `bug`, flag `FixWholePartyBoosts` - `src/Darklands.Core/Rules/MemberRules.cs:366` `MemberRules.RaiseSkillTemporarily`  
+- **B-c14d7c** `bug`, flag `FixWholePartyBoosts` - `src/Darklands.Core/Rules/MemberRules.cs:399` `MemberRules.RaiseSkillTemporarily`  
   original: `R029+0x4B08` (0E76:4B08, draft)  
   why: (-2) member-ability(-2) and raise-skill-by(-2) for each present member (FixWholePartyBoosts).
 - **B-014a8d** `bug`, flag `FixAttributeSums` - `src/Darklands.Core/Rules/PartyQueries.cs:126` `PartyQueries.MinAttributeSum`  
@@ -367,7 +367,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R032+0x0F60` (1462:0F60, draft)  
   why: a click lights any of the four shop rows (R032+0x0000: DS:8832 = (y - 0x55) >> 3), also one past a shorter list's end; P then buys DS:86A2[row], the code an earlier, longer listing of this run of the game left there (item 0 before any), at this shop's price and quality (local/batch/c2stale/barter_probe.py: with 1 item listed and row 3, R032+0x0F60 prices, rates and adds DS:86A2[3]).
 
-### cards (83)
+### cards (90)
 
 - **B-ad9d9e** `bug`, flag `FixGhostPartySlot` - `src/Darklands.Cards/CardContext.Party.cs:29` `CardContext.SetStatusAbleStale`  
   original: `R088+0x0440` (1859:0230, matched)  
@@ -432,6 +432,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-8af2a7** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S054/CouncilHall.cs:454` `CouncilHall.CallUponASaint`  
   original: `R054+0x25C6` (19DF:0B56, matched)  
   why: unlike the audience (ReceiveACommission), the saint's way in never asks for a finished commission (resolved-quest-at-owner(3, 0x0A, location-now)): a party that prays its way in to be paid gets a new commission instead.
+- **B-68a3c2** `bug`, flag `FixTeacherFeeTold` - `src/Darklands.Cards/Scripts/S054/CouncilHall.cs:532` `CouncilHall.TrainWithTheGuard`  
+  original: `R054+0x29F8` (19DF:0F88, matched)  
+  why: the text tells $Money1 per person per day (city size x 3 + n % 11 + 20 groschen), but the teacher events record 0x32 = 50 and 0x19 = 25 pfennigs, which the camp charges (dormant: the line is never offered). Fixed (FixTeacherFeeTold): the text tells what the camp charges (the dearest of the five), right if a mod opens the line. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+  decision: fix: in Fixed (the user's choice, 2026-11-28, F-1 set 3b)
 - **B-0c78c7** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S055/CityWallSallyPort.cs:77` `CityWallSallyPort.ForceChance`  
   original: `R055+0x12EC` (1932:034C, matched)  
   why: the original passes the highest Strength VALUE (DS:8DFC) where the member NUMBER belongs, both in the Strength lookup and as the member the hint is about; the Strength of that slot is what counts (almost always an empty slot here: 0).
@@ -471,16 +475,40 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-d962b2** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S057/HandbillThugs_Polit01.cs:314` `HandbillThugs_Polit01.Fight`  
   original: `R057+0x1F22` (1A02:0282, matched)  
   why: the case has no break; it fights the group of the main street and then, falling through, the group of the side street too, and only the second result counts.
+- **B-bad57a** `bug`, flag `FixTeacherFeeTold` - `src/Darklands.Cards/Scripts/S057/Monastery_CityM00.cs:244` `Monastery_CityM00.AskAboutTutors`  
+  original: `R057+0x1446` (192F:04D6, matched)  
+  why: the text tells $Money1, 1 to 15 groschen a day by the city's size and the purse, but the tutors' events record 0x32 = 50 and 0x19 = 25 pfennigs, which the camp charges: a poor party is told 12 pfennigs and charged 50, a rich one told more and charged less. Fixed (FixTeacherFeeTold): the text tells what the camp charges (the dearest of the three), then a page of our own gives each of the three tutors' own fee (text 8 names one price for fees that differ). Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b, Q2d).
+  decision: fix: in Fixed (the user's choice, 2026-11-28, F-1 set 3b, Q2d)
 - **B-0818ac** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S058/LeavingByTheGate.cs:293` `LeavingByTheGate.SettleStanding`  
   original: `R058+0x17DA` (191A:09BA, matched)  
   why: a second fight at the gate does not lower the standing further: the standing is the one read when the card was entered (R058+0x0E24), and after a fight that keeps the party at the gate the menu runs again with it, so the second fight sets it to that value - 40 again (R058+0x17DA).
 - **B-77a46d** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S058/LeavingByTheWall.cs:74` `LeavingByTheWall.Run`  
   original: `R058+0x2ED4` (1A1F:1064, matched)  
   why: the line that is closed for lack of money is 1 ("abandon the horses and crawl out through a sewer"), not the bribe line 2; kept as in the original.
+- **B-c4f5af** `bug`, flag `FixTeacherFeeTold` - `src/Darklands.Cards/Scripts/S062/BlacksmithsGuild.cs:236` `BlacksmithsGuild.OfferAJourneyman`  
+  original: `R062+0x217A` (19FE:051A, matched)  
+  why: the text tells $Money1, 80 to 150 pfennigs a day, but both teacher events record 0x32 = 50 pfennigs, which the camp charges. Fixed (FixTeacherFeeTold): the text tells what the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+  decision: fix: in Fixed (the user's choice, 2026-11-28, F-1 set 3b)
+- **B-5781dc** `bug`, flag `FixTeacherFeeTold` - `src/Darklands.Cards/Scripts/S063/SwordsmithsGuild.cs:238` `SwordsmithsGuild.OfferAJourneyman`  
+  original: `R063+0x2548` (1A3B:0518, matched)  
+  why: the text tells $Money1, 0 to 119 pfennigs (it can be 0) a day, but the teacher event record 0x32 = 50 pfennigs, which the camp charges. Fixed (FixTeacherFeeTold): the text tells what the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+  decision: fix: in Fixed (the user's choice, 2026-11-28, F-1 set 3b)
 - **B-10641a** `bug`, flag `FixAlchemistFormulaRange` - `src/Darklands.Cards/Scripts/S064/AlchemistFormulaSeller.cs:76` `AlchemistFormulaSeller.FormulaOnOffer`  
   original: `R064+0x2D38` (1B0B:0008, matched)  
   why: only formulas 0..21 are ever for sale: the offer is taken modulo 22 (the number of potions) but used as a formula number (potion = n / 3, grade = n % 3), so only the first seven potions and the first grade of the eighth are offered (unsigned div by 0x16, 1B0B:008E and the three after it). Fixed (FixAlchemistFormulaRange): modulo 66, the formulas' count, so the four slots are four potions of one grade from the whole range. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1)
+- **B-fbb629** `bug`, flag `FixTeacherFeeTold` - `src/Darklands.Cards/Scripts/S064/ArmorersGuild.cs:245` `ArmorersGuild.OfferJourneymen`  
+  original: `R064+0x1260` (190C:0520, matched)  
+  why: the text tells $Money1, 0 to 119 pfennigs (it can be 0) a day, but both teacher events record 0x32 = 50 pfennigs, which the camp charges. Fixed (FixTeacherFeeTold): the text tells what the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+  decision: fix: in Fixed (the user's choice, 2026-11-28, F-1 set 3b)
+- **B-58755c** `bug`, flag `FixTeacherFeeTold` - `src/Darklands.Cards/Scripts/S065/ArtificersGuild.cs:239` `ArtificersGuild.OfferAJourneyman`  
+  original: `R065+0x3178` (1AFE:0518, matched)  
+  why: the text tells $Money1, 80 to 150 pfennigs a day, but the teacher event records 0x32 = 50 pfennigs, which the camp charges. Fixed (FixTeacherFeeTold): the text tells what the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+  decision: fix: in Fixed (the user's choice, 2026-11-28, F-1 set 3b)
+- **B-2f5af4** `bug`, flag `FixTeacherFeeTold` - `src/Darklands.Cards/Scripts/S065/BowyersGuild.cs:242` `BowyersGuild.OfferAJourneyman`  
+  original: `R065+0x1152` (18FB:0522, matched)  
+  why: the text tells $Money1, 80 to 150 pfennigs a day, but the teacher event records 0x32 = 50 pfennigs, which the camp charges. Fixed (FixTeacherFeeTold): the text tells what the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+  decision: fix: in Fixed (the user's choice, 2026-11-28, F-1 set 3b)
 - **B-dac2b0** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S065/BowyersGuildAtNight.cs:85` `BowyersGuildAtNight.KnockToBuy`  
   original: `R065+0x21BC` (1A29:02AC, matched)  
   why: woken at night, the bowyers sell the smiths' goods: the night shop passes the smiths' categories (0xFF, 0x400) where the day shop passes the bowyers' (0x30, 0x83C).
@@ -496,15 +524,18 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-8a4d61** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S069/CityNews.cs:48` `CityNews.Run`  
   original: `R069+0x15A8` (195D:0358, matched)  
   why: this line (shown only with the politics quest here) sets following-card 0xAE like the gossip line (R069+0x15AE), the idle-news card; the politics talk of the city is card 0xBF.
-- **B-08941b** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S070/GuildMastersAudience.cs:135` `GuildMastersAudience.AskAboutTraining`  
+- **B-08941b** `bug`, flag `FixBowyersTeacherSkill` - `src/Darklands.Cards/Scripts/S070/GuildMastersAudience.cs:136` `GuildMastersAudience.AskAboutTraining`  
   original: `R070+0x1B04` (19AF:0394, matched)  
-  why: guild 8's teacher teaches "skill" 0x80, which is no skill (0..18): a lesson practises skill byte 0x80 of the member (Practice.PracticeSkill: past the record's skills in the original, out of Skills' range here). To research first: whether a guild of code 8 exists in the shipped data, and what the original writes (F-1 findings, 2026-11-27).
-- **B-8830f5** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S070/GuildMastersAudience.cs:145` `GuildMastersAudience.AskAboutTraining`  
+  why: guild 8's teacher teaches "skill" 0x80, which is no skill (0..18): a lesson practises skill byte 0x80 of the member, which is Edged Weapons of the NEXT member's record (for the fifth: memory no saved game holds), the camp's box names a word read past the skill names, and the rewrite had an exception there (B-08941b, set 3b). Fixed (FixBowyersTeacherSkill, data safety, every player mode): the Bowyers' own journeyman's skill, by the same (party seed + city) % 3 rule. Decision: fix, the 1992 behaviour exact behind the switch (the user's choice, 2026-11-28).
+  decision: fix: the 1992 behaviour exact behind the switch (the user's choice, 2026-11-28)
+- **B-8830f5** `bug`, flag `FixTeacherFeeTold` - `src/Darklands.Cards/Scripts/S070/GuildMastersAudience.cs:152` `GuildMastersAudience.AskAboutTraining`  
   original: `R070+0x1B04` (19AF:0394, matched)  
-  why: the text names the fee as $Money1, 80 to 150 pfennigs a day, but the teacher event records 0x32 = 50 pfennigs (Hire), which the camp charges: the party is told one price and pays another. To research (F-1 findings, 2026-11-27).
-- **B-fea303** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S070/GuildMastersAudience.cs:148` `GuildMastersAudience.AskAboutTraining`  
+  why: the text names the fee as $Money1, 80 to 150 pfennigs a day, but the teacher event records 0x32 = 50 pfennigs (Hire), which the camp charges: the party is told one price and pays another. (Text 2 itself names no fee: see below.) Fixed (FixTeacherFeeTold): the text tells what the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+  decision: fix: in Fixed (the user's choice, 2026-11-28, F-1 set 3b)
+- **B-fea303** `bug`, flag `FixTeacherAbilityLimit` - `src/Darklands.Cards/Scripts/S070/GuildMastersAudience.cs:157` `GuildMastersAudience.AskAboutTraining`  
   original: `R070+0x1B04` (19AF:0394, matched)  
-  why: text 2 says "teach $Text1 ... our teacher's ability is $Text2", but the card sets neither slot (R070 sets only $Money1): they print whatever an earlier card left there. With F-1 set 3's teacher's limit (Q6), to fill in Fixed.
+  why: text 2 says "teach $Text1 ... our teacher's ability is $Text2", but the card sets neither slot (R070 sets only $Money1): they print whatever an earlier card left there. In fact text 2 holds none of the three: the texts that do ("our guild can teach $Text1 for $Money1 per day ... our teacher's ability is $Text2, so you cannot progress beyond that") are $GUILD00's texts 9 and 10, which the card never shows (text 9 ends "I forgot to mention another...", for a guild with two teachers; text 10 is the last or only one). With the teacher's limit (FixTeacherAbilityLimit, set 3 Q6) the party is told before it pays. Fixed (FixTeacherAbilityLimit): after text 2 ("finally the leader returns") each teacher is named in 9 (not the last) or 10 (the last), with $Text1 = the skill, $Text2 = his ability and $Money1 = the fee the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b, Q0/Q2c).
+  decision: fix: in Fixed (the user's choice, 2026-11-28, F-1 set 3b, Q0/Q2c)
 - **B-fa0f93** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S071/AffairsElsewhere.cs:75` `AffairsElsewhere.Run`  
   original: `R071+0x15A4` (1992:0004, matched)  
   why: outside a city the news test misses a negation: unlike the branch above, this one tests the mine quest without it, so the "nothing of interest" text appears here only while the mine quest runs (and not the robber knight's).

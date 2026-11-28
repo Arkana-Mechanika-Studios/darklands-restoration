@@ -241,8 +241,20 @@ public sealed class Monastery_CityM00 : Card
             c.Events.Create(-2, c.Here, 0x32, TeacherOffer, 8, 0x32, 0, 0xA8, 0, 0);
             c.Events.Create(-2, c.Here, 0x32, TeacherOffer, 0x0B, 0x19, 0, 0xA8, 0, 0);
             c.Events.Create(-2, c.Here, 0x32, TeacherOffer, 0x0C, 0x19, 0, 0xA8, 0, 0);
+            // BUG: the text tells $Money1, 1 to 15 groschen a day by the city's size and the purse, but the tutors' events record 0x32 = 50 and
+            //   0x19 = 25 pfennigs, which the camp charges: a poor party is told 12 pfennigs and charged 50, a rich one told more and charged less.
+            //   Fixed (FixTeacherFeeTold): the text tells what the camp charges (the dearest of the three), then a page of our own gives each of
+            //   the three tutors' own fee (text 8 names one price for fees that differ). Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b,
+            //   Q2d).
+            c.Variables.Money[0] = TeacherFee.Told(c, c.Variables.Money[0], 8, 0x0B, 0x0C);
             ShowPicture(c, TutorPicture);
             c.Screen.Text(8);
+            // Fixed (FixTeacherFeeTold), Q2d: text 8 names one price for three tutors whose fees differ, so after it a page of our own gives each
+            //   tutor's own fee, one line per tutor under a heading, read from the three teacher events just made (text 8's own $Money1 stays the dearest; text 8 is shown whole first).
+            if (TeacherFee.Each(c, 8, 0x0B, 0x0C) is { } fees)
+            {
+                c.Screen.TextPage(fees);
+            }
             ShowPicture(c, Picture);
             CloseOption(TutorsOption);
             c.Next = CardNumber;

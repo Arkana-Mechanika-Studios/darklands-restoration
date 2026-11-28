@@ -242,7 +242,9 @@ public sealed class ArmorersGuild : Card
         }
         c.Variables.Texts[0] = c.ExeText("exe:DS:5C5D");  // "Weapon Skills"
         // C: unlike the blacksmiths' card, no clamp: just roll-below(0x78).
-        c.Variables.Money[0] = Core.Economy.Money.From(0, 0, c.Random(0x78));
+        // BUG: the text tells $Money1, 0 to 119 pfennigs (it can be 0) a day, but both teacher events record 0x32 = 50 pfennigs, which the camp charges.
+        //   Fixed (FixTeacherFeeTold): the text tells what the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+        c.Variables.Money[0] = TeacherFee.Told(c, Core.Economy.Money.From(0, 0, c.Random(0x78)), 0, 0x0E);
         c.PassHours(1);
         c.Screen.Text(0x17);
         c.Next = CityStreets;

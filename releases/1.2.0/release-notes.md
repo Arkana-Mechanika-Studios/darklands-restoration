@@ -24,7 +24,8 @@ Original rules are the faithful game, checked against the original in every rele
 - **A crash at the camp after hiring a Bowyers' guild teacher.** The Bowyers' guild master's teacher is listed under a skill
   number no skill has; our game looked its name up and stopped as soon as the pointer passed over "Train or Study" at an inn
   or camp in that town (since 0.9.0). The camp now shows an empty line for him and his lessons teach nothing, in every rule set.
-  What he should teach comes with the Fixed rules (F-1 set 3b).
+  The Bowyers' guild master now hires a teacher of the Bowyers' own journeyman's skill (in every rule set, Original included;
+  the 1992 lesson, which added a point to the next member's Edged Weapons, stays in the testers' exact mode only).
 
 New recorded sessions, after GitHub issue 7: a game saved in the wilderness next to a count's castle, a robber knight's
 tower, a monastery, a village, a cave, a mine and a ruin is loaded and the place entered, saved there and loaded again,
@@ -70,7 +71,11 @@ More of the same, also each with its entry in `docs/FIXED.md` and before / after
 - The dwarf king's iron door: both riddles that led to his first warning lead to his own scene, and the door list holds each
   door once.
 - The tenth at the city church restores the Divine Favor of the best-Religion member first and then everybody in turn.
-- A guild's teacher cannot take a pupil past the teacher's ability.
+- A guild's teacher cannot take a pupil past the teacher's ability, and the guild masters now say so: after the first reply
+  the leader names each teacher, the skill, his ability and the fee.
+- The texts that name a teacher's fee (the guilds' journeymen, the monastery's tutors) tell what the camp charges, not a made-up
+  figure; the monastery's three tutors, whose fees differ, then each have their own fee named on a short page after the text,
+  one line per tutor (two new translatable texts, `id:rw.fixed.tutor-fee*`).
 - Quests are no longer taken for facts: the dragon's blight starts gentle and its reward goes to the right city, the mine
   statue at $MineT10 curses as designed, and a robber knight's raids count from 0.
 - Hardarmor gives what the clue book's table says on the armour worn, thickness and quality, for about a day.

@@ -1,3 +1,5 @@
+using System.Globalization;
+using Darklands.Content.Formats.Text.Strings;
 using Darklands.Core.Characters;
 using Darklands.Core.Economy;
 using Darklands.Core.Events;
@@ -116,38 +118,59 @@ public sealed class GuildMastersAudience : Card
         {
             // C: (unsigned) location-now-query(0x21) % 15: the unsigned remainder; no "already there" test here.
             int Teacher(int skillQuery) => c.HereQuery(skillQuery) + (ushort)c.HereQuery(0x21) % 15 - 5;
-            int skill;
+            int ability;
+            List<int> taught = [];
             switch (guild)
             {
                 case 2:
                 case 0x10:
-                    skill = Teacher(4);
-                    Hire(c, skill, 0);
-                    Hire(c, skill, 1);
+                    ability = Teacher(4);
+                    taught = [0, 1];
                     break;
                 case 4:
-                    skill = Teacher(5);
-                    Hire(c, skill, 0);
-                    Hire(c, skill, 1);
+                    ability = Teacher(5);
+                    taught = [0, 1];
                     break;
                 case 8:
-                    skill = Teacher(6);
+                    ability = Teacher(6);
                     // BUG: guild 8's teacher teaches "skill" 0x80, which is no skill (0..18): a lesson practises skill byte 0x80 of the
-                    //   member (Practice.PracticeSkill: past the record's skills in the original, out of Skills' range here). To research
-                    //   first: whether a guild of code 8 exists in the shipped data, and what the original writes (F-1 findings, 2026-11-27).
-                    Hire(c, skill, 0x80);
+                    //   member, which is Edged Weapons of the NEXT member's record (for the fifth: memory no saved game holds), the camp's box
+                    //   names a word read past the skill names, and the rewrite had an exception there (B-08941b, set 3b).
+                    //   Fixed (FixBowyersTeacherSkill, data safety, every player mode): the Bowyers' own journeyman's skill, by the same
+                    //   (party seed + city) % 3 rule. Decision: fix, the 1992 behaviour exact behind the switch (the user's choice, 2026-11-28).
+                    taught = [c.State.Behaviour.FixBowyersTeacherSkill ? BowyersGuild.JourneymanKind(c) : CampStay.PastTheSkills];
                     break;
                 default:
-                    skill = Teacher(8);
-                    Hire(c, skill, 0x0E);
+                    ability = Teacher(8);
+                    taught = [0x0E];
                     break;
             }
+            foreach (var skill in taught)
+            {
+                Hire(c, ability, skill);
+            }
             // BUG: the text names the fee as $Money1, 80 to 150 pfennigs a day, but the teacher event records 0x32 = 50 pfennigs (Hire),
-            //   which the camp charges: the party is told one price and pays another. To research (F-1 findings, 2026-11-27).
-            c.Variables.Money[0] = Money.From(0, 0, Math.Clamp(c.Random(skill + 100), 80, 150));
-            // BUG: text 2 says "teach $Text1 ... our teacher's ability is $Text2", but the card sets neither slot (R070 sets only $Money1):
-            //   they print whatever an earlier card left there. With F-1 set 3's teacher's limit (Q6), to fill in Fixed.
+            //   which the camp charges: the party is told one price and pays another. (Text 2 itself names no fee: see below.)
+            //   Fixed (FixTeacherFeeTold): the text tells what the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+            c.Variables.Money[0] = TeacherFee.Told(c, Money.From(0, 0, Math.Clamp(c.Random(ability + 100), 80, 150)), [.. taught]);
             c.Screen.Text(2, TextFrame.BlankPage);
+            // BUG: text 2 says "teach $Text1 ... our teacher's ability is $Text2", but the card sets neither slot (R070 sets only $Money1): they
+            //   print whatever an earlier card left there. In fact text 2 holds none of the three: the texts that do ("our guild can teach $Text1 for
+            //   $Money1 per day ... our teacher's ability is $Text2, so you cannot progress beyond that") are $GUILD00's texts 9 and 10, which the card
+            //   never shows (text 9 ends "I forgot to mention another...", for a guild with two teachers; text 10 is the last or only one).
+            //   With the teacher's limit (FixTeacherAbilityLimit, set 3 Q6) the party is told before it pays. Fixed (FixTeacherAbilityLimit):
+            //   after text 2 ("finally the leader returns") each teacher is named in 9 (not the last) or 10 (the last), with $Text1 = the skill,
+            //   $Text2 = his ability and $Money1 = the fee the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b, Q0/Q2c).
+            if (c.State.Behaviour.FixTeacherAbilityLimit)
+            {
+                for (var k = 0; k < taught.Count; k++)
+                {
+                    c.Variables.Texts[0] = c.Word(OriginalWords.SkillNames, taught[k]);
+                    c.Variables.Texts[1] = ability.ToString(CultureInfo.InvariantCulture);
+                    c.Variables.Money[0] = TeacherFee.Charged(c, taught[k]) ?? c.Variables.Money[0];
+                    c.Screen.Text(k < taught.Count - 1 ? 9 : 10, TextFrame.BlankPage);
+                }
+            }
         }
         else
         {
@@ -157,9 +180,10 @@ public sealed class GuildMastersAudience : Card
         menu[0] = OptionState.Shown;
     }
 
-    private static void Hire(CardContext c, int skill, int type)
+    /// <summary>A teacher of <paramref name="skill"/> whose ability is <paramref name="ability"/> (the event's extra word), a week, 50 pfennigs a day.</summary>
+    private static void Hire(CardContext c, int ability, int skill)
     {
-        var slot = c.Events.Create(-2, c.Here, skill, 0x28, type, 0x32, 0, 0xA8, 0, 0);
+        var slot = c.Events.Create(-2, c.Here, ability, 0x28, skill, 0x32, 0, 0xA8, 0, 0);
         // Not in the original: the guild's teachers are marked (the event's first data word, which a teacher event leaves 0 and no
         // reader of teachers asks for) so the camp can tell them from the others': FixTeacherAbilityLimit, F-1 set 3.
         if (slot >= 0 && c.State.Behaviour.FixTeacherAbilityLimit)

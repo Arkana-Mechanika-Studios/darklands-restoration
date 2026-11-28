@@ -278,6 +278,8 @@ public sealed class GoldenTraceTests
             nameof(OriginalBehaviour.FixHardarmorQuality), nameof(OriginalBehaviour.FixBrewMishapRisk), nameof(OriginalBehaviour.FixNicholasText),
             nameof(OriginalBehaviour.FixTheodoreTiroText), nameof(OriginalBehaviour.FixEustaceHelp), nameof(OriginalBehaviour.FixEdwardPurse),
             nameof(OriginalBehaviour.FixEdwardHealingOnly),
+            // F-1 set 3b (2026-11-28)
+            nameof(OriginalBehaviour.FixBowyersTeacherSkill), nameof(OriginalBehaviour.FixTeacherFeeTold),
             // GitHub issue 8 (2026-11-27): a display fix of the party information, no card reads it
             nameof(OriginalBehaviour.FixPartyInfoTownHover),
         };

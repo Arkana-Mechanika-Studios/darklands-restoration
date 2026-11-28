@@ -275,7 +275,7 @@ public sealed class OriginalMessageTextTests
         foreach (var id in OriginalMessageText.OwnIds)
         {
             var words = text.Text(GameText.Of(id, ("name", "X"), ("number", 7), ("count", 2), ("date", "2026-11-21"), ("time", "19:23"), ("day", "21"),
-                ("month", "11"), ("monthName", "Nov"), ("amount", "2"), ("a", "1 florin"), ("b", "2 groschen"), ("c", "3 pfennigs"), ("rules", "Fixed"), ("by", "--rules")));
+                ("month", "11"), ("monthName", "Nov"), ("amount", "2"), ("a", "1 florin"), ("b", "2 groschen"), ("c", "3 pfennigs"), ("rules", "Fixed"), ("by", "--rules"), ("skill", "Latin"), ("fee", "2 groschen")));
             Assert.NotEqual(id, words);
             Assert.False(string.IsNullOrWhiteSpace(words), id);
             // a notice is a sentence; the settings screen's labels and values may be one word ("Close", "On")
@@ -285,6 +285,18 @@ public sealed class OriginalMessageTextTests
             }
         }
         Assert.Equal("", text.Text(GameText.None));
+    }
+
+    /// <summary>The Fixed monastery's tutors' page: its heading (no trailing period) and one tutor's line, in the original's English.</summary>
+    [Fact]
+    public void TheTutorsPageHasAHeadingAndALinePerTutor()
+    {
+        if (Text.Value is not { } text)
+        {
+            return;
+        }
+        Assert.Equal("Each tutor asks his own fee:", text.Text(GameText.Of(GameTextIds.TutorFees)));
+        Assert.Equal("Latin, 2 groschen a day", text.Text(GameText.Of(GameTextIds.TutorFee, ("skill", "Latin"), ("fee", "2 groschen"))));
     }
 
     private static string FindRepositoryRoot()

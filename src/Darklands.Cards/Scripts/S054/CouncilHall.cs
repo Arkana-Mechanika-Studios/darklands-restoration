@@ -529,7 +529,10 @@ public sealed class CouncilHall : Card
             c.Events.Create(-2, c.Here, 0x32, 0x28, 6, 0x19, 0, 0xA8, 0, 0);
             // C: (unsigned)place-query(0x21) % 11.
             var price = c.HereQuery(2) * 3 + (ushort)c.HereQuery(0x21) % 0x0B + 0x14;
-            c.Variables.Money[0] = Money.From(0, price, 0);
+            // BUG: the text tells $Money1 per person per day (city size x 3 + n % 11 + 20 groschen), but the teacher events record 0x32 = 50 and
+            //   0x19 = 25 pfennigs, which the camp charges (dormant: the line is never offered). Fixed (FixTeacherFeeTold): the text tells what the
+            //   camp charges (the dearest of the five), right if a mod opens the line. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+            c.Variables.Money[0] = TeacherFee.Told(c, Money.From(0, price, 0), 0, 1, 2, 3, 6);
             ShowPicture(c, GuardPicture);
             c.Screen.Text(0x0C);
         }

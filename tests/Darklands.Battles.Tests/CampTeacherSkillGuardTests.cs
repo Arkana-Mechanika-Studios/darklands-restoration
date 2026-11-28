@@ -9,7 +9,9 @@ namespace Darklands.Battles.Tests;
 /// The Bowyers' guild master hires a teacher of skill 0x80 (GuildMastersAudience, B-08941b), which is no skill. The camp's teacher box
 /// looked its name up in the skill names and threw (ArgumentOutOfRangeException, the game ended as soon as the pointer passed over
 /// "Train or Study"), and a lesson would index past the member's skills. The crash guard, every mode: the box shows an empty line for
-/// it and a lesson with it teaches nothing. What the teacher should teach is set 3b's question.
+/// it and a lesson with it teaches nothing. Set 3b (the user's choices of 2026-11-28): the audience no longer hires him (FixBowyersTeacherSkill,
+/// data safety, on in every player mode), so such a teacher is one an older saved game holds, and the guard is what stays; behind the switch
+/// (Faithful, the oracle) the original's own lesson and word are reproduced (FixedRulesSet3bTests).
 /// </summary>
 public sealed class CampTeacherSkillGuardTests
 {
@@ -26,6 +28,7 @@ public sealed class CampTeacherSkillGuardTests
         {
             return;
         }
+        state.Behaviour.FixBowyersTeacherSkill = true;
         HireTheBowyersTeacher(state);
         Assert.True(new CampStay(state, CampPlace.Inn).TeachersHere);
         MusicTests.Camp(ui, panel, world).Stay(state, 0);
@@ -39,6 +42,7 @@ public sealed class CampTeacherSkillGuardTests
         {
             return;
         }
+        state.Behaviour.FixBowyersTeacherSkill = true;
         HireTheBowyersTeacher(state);
         state.Party.Purse = Money.From(100, 0, 0);
         var before = state.Party.Slots.Select(m => m.Skills.ToArray()).ToList();
@@ -62,5 +66,35 @@ public sealed class CampTeacherSkillGuardTests
         {
             Assert.Equal(before[i], state.Party.Slots[i].Skills);
         }
+    }
+
+    /// <summary>
+    /// Behind the switch (Faithful) the box names the word the original reads at index 0x80 of the skill names' pointers (the next table's entry:
+    /// read from the player's EXE, no skill's name); the teacher box does not end the game.
+    /// </summary>
+    [Fact]
+    public void FaithfulTheBoxNamesTheWordTheOriginalReadsPastTheTable()
+    {
+        var host = new MusicTests.StepHost(new MusicTests.MusicRecorder(), "wait:2", "move:216,103", "wait:5", "key:esc", "wait:5");
+        if (MusicTests.Start(host) is not var (ui, state, panel, world))
+        {
+            return;
+        }
+        state.Behaviour.FixBowyersTeacherSkill = false;
+        HireTheBowyersTeacher(state);
+        var stay = new CampStay(state, CampPlace.Inn);
+        Assert.True(stay.NamesTheSkill(0x80));
+        var words = ui.Assets.Words;
+        var word = ui.Word(Darklands.Content.Formats.Text.Strings.OriginalWords.SkillNames, 0x80);
+        Assert.NotEmpty(word);
+        for (var skill = 0; skill < Darklands.Core.Characters.Character.SkillCount; skill++)
+        {
+            Assert.NotEqual(words.Text(Darklands.Content.Formats.Text.Strings.OriginalWords.SkillNames, skill), word);
+        }
+        // the same word through its key (where the pointer points, a word of the EXE)
+        var key = words.Key(Darklands.Content.Formats.Text.Strings.OriginalWords.SkillNames, 0x80);
+        Assert.StartsWith("exe:290E:", key);
+        Assert.Equal(words.Exe(key), word);
+        MusicTests.Camp(ui, panel, world).Stay(state, 0);
     }
 }

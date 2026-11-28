@@ -234,19 +234,24 @@ public sealed class BowyersGuild : Card
     {
         // C: (unsigned) location-now-query(0x21) % 15: the remainder of the unsigned 16-bit value.
         var skill = c.HereQuery(6) + (ushort)c.HereQuery(0x21) % 15 - 5;
-        // C: (unsigned)(party-random-seed + location-now) % 3: the sum wraps at 16 bits; 2 is the switch's default.
-        var kind = ((ushort)(c.State.Party.Seed + c.Here) % 3) switch { 0 => 5, 1 => 4, _ => 6 };
+        var kind = JourneymanKind(c);
         if (!c.EventTypeAtHere(0x28, kind))
         {
             c.Events.Create(-2, c.Here, skill, 0x28, kind, 0x32, 0, 0xA8, 0, 0);
         }
-        c.Variables.Money[0] = Core.Economy.Money.From(0, 0, Math.Clamp(c.Random(skill + 100), 80, 150));
+        // BUG: the text tells $Money1, 80 to 150 pfennigs a day, but the teacher event records 0x32 = 50 pfennigs, which the camp charges.
+        //   Fixed (FixTeacherFeeTold): the text tells what the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+        c.Variables.Money[0] = TeacherFee.Told(c, Core.Economy.Money.From(0, 0, Math.Clamp(c.Random(skill + 100), 80, 150)), kind);
         c.PassHours(1);
         // C: card-option-flag-2 = 2 once more (the audience line was already shown at the start of the action).
         menu[2] = OptionState.Shown;
         c.Screen.Text(0x17);
         c.Next = CityStreets;
     }
+
+    /// <summary>The skill of the Bowyers' own journeyman, and (FixBowyersTeacherSkill) of the guild master's teacher: Bows, Thrown Weapons or Missile Devices.</summary>
+    // C: (unsigned)(party-random-seed + location-now) % 3: the sum wraps at 16 bits; 2 is the switch's default.
+    internal static int JourneymanKind(CardContext c) => ((ushort)(c.State.Party.Seed + c.Here) % 3) switch { 0 => 5, 1 => 4, _ => 6 };
 
     /// <summary>The evidence that fits the leader's secret: having it doubles the chance.</summary>
     private static readonly int[] EvidenceForSecret = [0x78, 0x79, 0x78, 0x7C, 0x7E, 0x7F, 0x80];

@@ -768,6 +768,23 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-c0e7af
     public bool FixTeacherAbilityLimit { get => _on[RuleTable.FixTeacherAbilityLimit]; set => _on[RuleTable.FixTeacherAbilityLimit] = value; }
 
+    /// <summary>The texts that name a teacher's fee tell a random figure while the camp charges the event's 50 or 25 pfennigs; fixed: the text tells what the camp charges.</summary>
+    // Not in the original: the Fixed rule set, F-1 set 3b (the user's choice, 2026-11-28); B-8830f5
+    public bool FixTeacherFeeTold { get => _on[RuleTable.FixTeacherFeeTold]; set => _on[RuleTable.FixTeacherFeeTold] = value; }
+
+    /// <summary>
+    /// The Bowyers' guild master hires a teacher of "skill" 0x80, which is no skill. The original's lesson practises byte 0x80 of the member's
+    /// skills, which is skill 0 (Edged Weapons) of the NEXT party record (the pupil gains nothing; for the fifth member the write falls in
+    /// memory no saved game holds), the camp's teacher box names the word the program reads at entry 0x80 of its skill names' pointer table
+    /// (a title: the next table's entry), and the notice names it too; in the rewrite that is an exception (the game ends). Fixed: the teacher
+    /// teaches the Bowyers' own journeyman's skill, by the same (party seed + city) % 3 rule, so every lesson is an ordinary one; a teacher
+    /// of skill 0x80 that an older saved game holds teaches nothing and has an empty line in the box (the crash guard). Behind the switch
+    /// (Faithful, the oracle) the exact 1992 behaviour above is reproduced.
+    /// </summary>
+    // orig: audience R070+0x1B04 (event-create with type 0x80); lesson R036+0x147A (practise-skill(i, type, 1, ability * 20 / 100, -1));
+    //   member-ability / raise-skill-by R029+0x01A0, R029+0x02EA (the skills at DS:9CC0 = DS:9C69 + 0x57, 0x80-byte records); data safety, a crash and a write into a record that is not the pupil's; B-08941b
+    public bool FixBowyersTeacherSkill { get => _on[RuleTable.FixBowyersTeacherSkill]; set => _on[RuleTable.FixBowyersTeacherSkill] = value; }
+
     /// <summary>A fact query also finds quests, skewing the dragon's blight, the mine statue and a robber knight's raids; fixed: fact reads and updates skip quests.</summary>
     // Not in the original: the Fixed rule set, F-1 set 3 (the user's choice, 2026-11-27); B-d8f504
     public bool FixFactsIgnoreQuests { get => _on[RuleTable.FixFactsIgnoreQuests]; set => _on[RuleTable.FixFactsIgnoreQuests] = value; }

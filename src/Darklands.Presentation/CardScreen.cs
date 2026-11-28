@@ -400,6 +400,67 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         canvas.Restore(saved);
     }
 
+    // Not in the original: F-1 set 3b, Q2d. A page of the rewrite's own words in the card's text window, laid out as a card text is in
+    //   the place of the block drawn before it (its x, y and width), in the card's text colour, then press-to-continue as after a text:
+    //   the heading, one blank line, then each line on its own, indented by OwnPageIndent when every line fits the indented column on
+    //   one line (else none is indented, so a pack's longer words wrap as little as they can; when one wraps even so,
+    //   OwnPageGap apart).
+    //   A translation test's planned steps count the card's own texts only: the page is not one of them, so it is passed over unshown.
+    public void TextPage(OwnPage page)
+    {
+        if (Planned is { Count: > 0 })
+        {
+            return;
+        }
+        var b = _lastBlock ?? (_messages is { Blocks.Count: > 0 } m ? m.Blocks[0] : null);
+        if (b is null)
+        {
+            ((ICardScreen)this).TextPage(page);
+            return;
+        }
+        ui.FlushKeys();
+        PrepareWindow(TextFrame.OnPicture);
+        _mode = Mode.Text;
+        var layout = new CardTextLayout(ui.CardText);
+        var settings = new CardTextLayout.Settings { Color = _textColor };
+        // with a pack, or the pack's font in the card window, by codes (the pack's letters); else the original's bytes
+        var byCodes = ui.Language is not null || ui.CardText.PackFont is not null;
+        int Width(string words) => byCodes ? ui.CardText.MeasureCodes(Darklands.Core.TextCodes.OfText(words)) : ui.CardText.Measure(TextPainter.Encode(words));
+        int Draw(string words, int x, int y, int width)
+        {
+            if (byCodes)
+            {
+                var codes = Darklands.Core.TextCodes.OfText(words);
+                layout.Draw(_canvas, codes, x, y, width, settings);
+                return y + layout.MeasureHeight(codes, width, settings.Leading);
+            }
+            var bytes = TextPainter.Encode(words);
+            layout.Draw(_canvas, bytes, x, y, width, settings);
+            return y + layout.MeasureHeight(bytes, width, settings.Leading);
+        }
+        var left = WindowX + b.X + 5;
+        var column = b.Width - 10;
+        var lines = page.Lines.Select(ui.Words).ToList();
+        var indent = lines.All(l => Width(l) <= column - OwnPageIndent) ? OwnPageIndent : 0;
+        // a line too long even for the whole column wraps: then a small gap between the lines keeps each one apart
+        var gap = lines.All(l => Width(l) <= column) ? 0 : OwnPageGap;
+        var at = Draw(ui.Words(page.Heading), left, b.Y + 5, column);
+        at += ui.CardText.LineHeight + settings.Leading;
+        foreach (var line in lines)
+        {
+            at = Draw(line, left + indent, at, column - indent) + gap;
+        }
+        _pageCount = 1;
+        WaitToContinue();
+        ui.FlushKeys();
+    }
+
+    /// <summary>The indent of an own page's lines under its heading (<see cref="TextPage"/>), in pixels.</summary>
+    private const int OwnPageIndent = 8;
+
+    /// <summary>The gap between an own page's lines when one of them wraps (<see cref="TextPage"/>), in pixels.</summary>
+    private const int OwnPageGap = 4;
+
     // orig: notice-display root 0000:24BC(text, ticks) (MessageBox.Show)
     // C: a framed box for the ticks, not the side window's wait for a key (Tell)
     public void ShowMessage(GameText text, int ticks) => new MessageBox(ui).Show(ui.Words(text), ticks * 1000 / 60);

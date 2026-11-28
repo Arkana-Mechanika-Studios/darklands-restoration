@@ -13,8 +13,9 @@ public sealed class WordTable
     private readonly int _pointers;
     private readonly int[] _offsets;
 
-    private WordTable(string name, int pointers, int first, int count, int[] offsets, bool near = false)
+    private WordTable(string name, int pointers, int first, int count, int[] offsets, bool near = false, int past = int.MinValue)
     {
+        Past = past;
         IsNear = near;
         Name = name;
         _pointers = pointers;
@@ -27,6 +28,13 @@ public sealed class WordTable
     public string Name { get; }
 
     public int First { get; }
+
+    /// <summary>
+    /// An index past the table's end that the original reads all the same (its pointer is the next table's entry), or int.MinValue for none:
+    /// the lesson of the Bowyers' guild master's teacher of "skill" 0x80 (B-08941b). Not an entry of the table: <see cref="Contains"/> says no,
+    /// so nothing that lists the table's words meets it.
+    /// </summary>
+    public int Past { get; }
 
     public int Count { get; }
 
@@ -44,7 +52,7 @@ public sealed class WordTable
 
     internal int Offset(int k) => _offsets[k];
 
-    internal static WordTable Far(string name, int pointers, int count, int first = 0) => new(name, pointers, first, count, []);
+    internal static WordTable Far(string name, int pointers, int count, int first = 0, int past = int.MinValue) => new(name, pointers, first, count, [], past: past);
 
     internal static WordTable Data(string name, params int[] offsets) => new(name, 0, 0, offsets.Length, offsets);
 
@@ -98,7 +106,11 @@ public sealed class OriginalWords(DarklandsExecutable exe)
     // orig: 290E:2137 (entries 12..30 of the far table 290E:2107), read by raise-skill-by R029+0x02EA (0x033C, 0x04AA), the
     //   ability-change notice R021+0x0080 (0x00AB) and the camp's teacher list R036+0x1D24 (0x1DBB): the short names at 290E:0BF2..
     // C: the character sheet's longer names (290E:0522.., pointers at 290E:1E83, read by R031+0x2B14) are a different table.
-    public static readonly WordTable SkillNames = WordTable.Far("skill-names", 0x2137, 19);
+    // orig: the pointer of index 0x80 (290E:2137 + 0x200 = 290E:2337) is read by the lesson of the Bowyers' guild master's teacher (B-08941b): Past
+    public static readonly WordTable SkillNames = WordTable.Far("skill-names", 0x2137, 19, past: PastTheSkillNames);
+
+    /// <summary>The "skill" of the Bowyers' guild master's teacher in the original: no skill, an index 0x80 into the skill names' pointers.</summary>
+    public const int PastTheSkillNames = CampStay.PastTheSkills;
 
     // orig: R033+0x094A cases 0, 1, 2: the risk word copied from DS:32FE / DS:3302 / DS:3309 (Formula.RiskWord)
     public static readonly WordTable RiskWords = WordTable.Data("risk-words", 0x32FE, 0x3302, 0x3309);
@@ -237,7 +249,7 @@ public sealed class OriginalWords(DarklandsExecutable exe)
 
     private (int Segment, int Offset) Where(WordTable table, int k)
     {
-        if (!table.Contains(k))
+        if (!table.Contains(k) && k != table.Past)
         {
             throw new ArgumentOutOfRangeException(nameof(k), k, $"Not an entry of the table {table.Name}.");
         }

@@ -133,6 +133,16 @@ public sealed class CampStay
     /// <summary>Whether a teacher's skill number is one of the skills (0..18); the Bowyers' guild master's teacher has 0x80 (B-08941b).</summary>
     public static bool IsSkill(int skill) => skill is >= 0 and < Character.SkillCount;
 
+    /// <summary>The "skill" the original gives the Bowyers' guild master's teacher: 0x80, a byte offset that is no skill (B-08941b).</summary>
+    public const int PastTheSkills = 0x80;
+
+    /// <summary>
+    /// Whether the teacher box names the teacher's skill: a skill does; the "skill" 0x80 of the Bowyers' guild master's teacher is read from the
+    /// word table's next entry as in the original behind the switch (Faithful), else it is no skill (a teacher of an older saved game: an empty line).
+    /// </summary>
+    // orig: the camp's teacher list R036+0x1D24 names skill-names[skill] with no limit (B-08941b); the crash guard (every mode) is ours
+    public bool NamesTheSkill(int skill) => IsSkill(skill) || (skill == PastTheSkills && !_s.Behaviour.FixBowyersTeacherSkill);
+
     // orig: R036+0x1D24 (1462:1D24) draft (bytes match); the same scan repeated inline in R036+0x0082 and R036+0x147A
     // BUG: j counts every teacher event met, so rows are numbered by log position and the scan stops after "count here" events of any town.
     //   Fixed (FixTeacherRows): j counts the teachers here only, so every one of them is listed and each row is its own. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1).
@@ -482,17 +492,22 @@ public sealed class CampStay
                     //   Fixed (FixTeacherAbilityLimit): at a guild's teacher (the event the guild audience marked), a pupil whose skill is at or
                     //   above the teacher's ability (the event's Extra) gains nothing that day; the fee is paid as now. Universities,
                     //   monasteries and alchemists: no limit (their texts promise none). Decision: fix, in Fixed (the user's choice,
-                    //   2026-11-27, F-1 set 3, Q6).
+                    //   2026-11-27, F-1 set 3, Q6). The guild masters' audience now tells the ability before the party pays (its texts 9 and 10,
+                    //   F-1 set 3b, the user's choice of 2026-11-28, Q0 = 1 / Q2c = 2: the held mark of set 3 is lifted).
                     if (_s.Behaviour.FixTeacherAbilityLimit && teacher.Data1 == GuildTeacherMark
                         && teacher.Type is >= 0 and < Character.SkillCount && m[(Skill)teacher.Type] >= teacher.Extra)
                     {
                         break;
                     }
-                    // DIVERGENCE: a teacher whose skill is no skill (the Bowyers' guild master hires one of skill 0x80, B-08941b) teaches nothing:
-                    //   the original practises byte 0x80 of the skills, the next member's Edged Weapons; here that would index past the
-                    //   member's skills (an exception that ended the game: the crash guard, every mode). What the teacher should teach
-                    //   is set 3b's question (Q1, Q1b).
-                    if (IsSkill(teacher.Type))
+                    // DIVERGENCE: a teacher whose skill is no skill (the Bowyers' guild master hires one of skill 0x80, B-08941b) teaches nothing in a
+                    //   player's game (FixBowyersTeacherSkill on: the audience no longer hires him, an older saved game's teacher is such): the
+                    //   original practises byte 0x80 of the skills, the next member's Edged Weapons; here that would index past the member's skills
+                    //   (an exception that ended the game: the crash guard, every mode). Behind the switch (Faithful, the oracle) the original's
+                    //   own lesson runs: MemberRules reads and writes the next record's skill 0 (the fifth member's next record is combat memory
+                    //   no saved game holds: dropped) and the notice and the camp's teacher box name the word the program reads at that index
+                    //   (OriginalWords.SkillNames past its table). Decision: fix, the 1992 behaviour exact behind the switch (the user's choice,
+                    //   2026-11-28, F-1 set 3b).
+                    if (IsSkill(teacher.Type) || (teacher.Type == PastTheSkills && !_s.Behaviour.FixBowyersTeacherSkill))
                     {
                         Practice.PracticeSkill(_s, i, teacher.Type, 1, teacher.Extra * 20 / 100, -1);
                     }

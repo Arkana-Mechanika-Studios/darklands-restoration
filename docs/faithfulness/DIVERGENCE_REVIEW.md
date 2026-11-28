@@ -19,8 +19,8 @@ id); this file is generated from it. Nothing here changes behaviour.
 
 ## Summary
 
-- Part A (not-modelled, deliberate-fix, other in core logic): 57 entries; recommendations: document: 2, justify: 41, keep: 14.
-- Part B (undefined-memory in core logic): 162 entries; determinism: deterministic: 1, n/a: 83, no: 63, partly: 10, yes: 5.
+- Part A (not-modelled, deliberate-fix, other in core logic): 58 entries; recommendations: document: 2, justify: 42, keep: 14.
+- Part B (undefined-memory in core logic): 163 entries; determinism: deterministic: 1, n/a: 83, no: 63, partly: 11, yes: 5.
 - Entries without a recommendation yet: 0.
 
 ## Work list
@@ -222,14 +222,18 @@ Entries made faithful (the marker was replaced by the original behaviour, or rew
 
 Each is a core-logic divergence where the C# does something the original does not. Action: `implement` (make it as the original), `justify` (keep, with the reason given), `implement-later` (blocked on a missing subsystem), `remove-marker` (the divergence is gone; the marker is to be removed).
 
-### rules (16)
+### rules (17)
 
-#### not-modelled (1)
+#### not-modelled (2)
 
 - **D-3859aa** `not-modelled` - `src/Darklands.Core/Rules/Inventory.cs:48` `Inventory.Count`  
   original: `R029+0x0C76` (0E76:0C76, draft)  
   divergence: who >= 5 counts the 16-entry lists at R136+0xE68E (with the quantities read from inventories[who - 5], an original bug); not modelled, 0. The lists are enemy-loot (the last battle's enemies' items, battle state); no caller passes who >= 5 (the cards pass -2, -1 or a member).  
   recommendation: **justify** (checked against the original) - who >= 5 counts R136+0xE68E[who - 5][0..15] = enemy-loot (the last battle's enemy items, battle state) with the quantities of inventories[who - 5]. Every caller in the original's C (card scripts: -2, -1 or a member; the R068/s073/s107 member loops over 0..4; R043's pop-up list over members) passes a value below 5, so the branch is unreachable. Test PracticeAndItemsTests.CountingForANumberPastTheMembersIsZero pins the 0.
+- **D-61b2e0** `not-modelled` - `src/Darklands.Core/Rules/MemberRules.cs:19` `MemberRules.Skill`  
+  original: `R029+0x01A0` (0E76:01A0, draft)  
+  divergence: a skill number past the 19 skills (the original reads the bytes after the skills: the Bowyers' guild master's teacher has 0x80, B-08941b, which is skill 0 of the NEXT record, 0x80 bytes on) is read from there for the numbers that are a whole record on (PastTheSkills); the other bytes of a record are not modelled and read 0.  
+  recommendation: **justify** (checked against the original) - member-ability (R029+0x01A0) reads DS:9CC0 + who * 0x80 + skill with no limit; the only skill number past 18 any caller gives is the Bowyers' teacher's 0x80 (B-08941b), which is skill 0 of the next record: modelled for numbers that are a whole record on. Other bytes of a record (the fields before and after the skills) are not modelled and no caller reads them through this call.
 
 #### deliberate-fix (9)
 
@@ -503,7 +507,7 @@ Each is a core-logic divergence where the C# does something the original does no
 
 Where the original reads or writes outside its defined data, the outcome can still be a fixed function of the program state (a table that follows in the data image, a known stack leftover, a global the previous card left), in which case it can be reproduced exactly. `deterministic`: `yes` (a fixed value or a pure function of modelled state), `partly` (fixed in the shipped data or reachable states, unreproducible elsewhere), `no` (depends on unmodelled memory such as heap addresses or machine state), `n/a` (not reachable in play).
 
-### rules (41)
+### rules (42)
 
 - **D-92e987** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:47` `ItemStores.Open`  
   original: `R035+0x1350` (1462:1350, matched)  
@@ -525,14 +529,14 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R036+0x0082` (1462:0082, draft)  
   divergence: the detail words (DS:8A4E) are global in the original and keep the last stay's text; here each stay starts empty (only shown once an activity sets them).  
   deterministic: **n/a** (checked against the original); action: **document** - DS:8A4E[5][20] is only used by the camp line formatting (R036+0x1368 with DS:3AC0[act]) for activities 3 ('Make %d %s'), 4 ('Earn %d pf/day as %s') and 6 ('Train or Study (%s)'); every path that sets those activities (1e41 potion, 197e day laborer/best job, 1474 teacher) strcpy's DS:8A4E first, activities are reset to 0 at the start of 0082, and activities 1,2,5 use no string. So the previous stay's text is never displayed and the C# difference is invisible (DS:3AC0 strings checked in the EXE image).
-- **D-ab9bcb** `undefined-memory` - `src/Darklands.Core/Rules/CampStay.cs:170` `CampStay.Teacher`  
+- **D-ab9bcb** `undefined-memory` - `src/Darklands.Core/Rules/CampStay.cs:180` `CampStay.Teacher`  
   original: `R036+0x08EC` (1462:08EC, draft), `R036+0x1858` (1462:1858, draft), `R036+0x147A` (1462:147A, draft)  
   divergence: with no teacher of the skill here (the list's rows stale: TeacherList) R036+0x08EC (key T) and R036+0x1858 (the day's cost) read the fee of events[-1] unguarded (1462:0BAF, 1462:18ED: les bx, es:[bx+1B2C] with bx = -4): the far pointer at 2E38:1B28, the tail of text-slot-named[4], 0 in play, so the fee is the word at 0000:001E (the INT 7 vector's segment, F000 under DOSBox: the "-4096pfs" players see); here no fee is shown or added. The day itself (R036+0x147A) finds no teacher and the member relaxes.  
   deterministic: **no** (checked against the original); action: **keep** - event-search==-1 (stale DS:8A38 teacher skill from another town/stay; the C# keeps that stale list like the original) leads to R136+0xF458[0]->f1e, i.e. events[-1] = the far pointer at 2e38:1B28 = last 4 bytes of text-slot-named[4] (the $NamedFiveName buffer, bytes 26..29; zero unless a name >= 27 chars was copied there). With a null pointer it reads the interrupt table at 0000:001E (INT 7 vector segment word) as the fee: shown as 'Npfs' (line ~579) and added to the day's cost (1858, no guard); that depends on the DOS/BIOS environment, not on game state. Only the practice step (843) has the e!=-1 guard. Keep 'no fee'.
-- **D-a91d14** `undefined-memory` - `src/Darklands.Core/Rules/CampStay.cs:491` `CampStay.DoTheActivity`  
+- **D-a91d14** `undefined-memory` - `src/Darklands.Core/Rules/CampStay.cs:502` `CampStay.DoTheActivity`  
   original: `R036+0x147A` (1462:147A, draft)  
-  divergence: a teacher whose skill is no skill (the Bowyers' guild master hires one of skill 0x80, B-08941b) teaches nothing: the original practises byte 0x80 of the skills, the next member's Edged Weapons; here that would index past the member's skills (an exception that ended the game: the crash guard, every mode). What the teacher should teach is set 3b's question (Q1, Q1b).  
-  deterministic: **yes** (checked against the original); action: **keep** - camp-lesson R036+0x147A practises the teacher's skill byte with no limit; the Bowyers' guild master's teacher (event type 0x80, B-08941b) gives 0x80, which in the original is byte 0x80 of the pupil's skills = skill 0 (Edged Weapons) of the next party record. Here that index was past the member's 19 skills: the camp's teacher box threw (ArgumentOutOfRangeException, the game ended when the pointer passed over Train or Study) and the lesson would have thrown too. The crash guard, every mode: the box shows an empty line for such a teacher and the lesson teaches nothing (the fee is still paid). Tests CampTeacherSkillGuardTests (both fail without the guard). What the teacher should teach, and the exact lesson behind a switch, is set 3b (Q1, Q1b).
+  divergence: a teacher whose skill is no skill (the Bowyers' guild master hires one of skill 0x80, B-08941b) teaches nothing in a player's game (FixBowyersTeacherSkill on: the audience no longer hires him, an older saved game's teacher is such): the original practises byte 0x80 of the skills, the next member's Edged Weapons; here that would index past the member's skills (an exception that ended the game: the crash guard, every mode). Behind the switch (Faithful, the oracle) the original's own lesson runs: MemberRules reads and writes the next record's skill 0 (the fifth member's next record is combat memory no saved game holds: dropped) and the notice and the camp's teacher box name the word the program reads at that index (OriginalWords.SkillNames past its table). Decision: fix, the 1992 behaviour exact behind the switch (the user's choice, 2026-11-28, F-1 set 3b).  
+  deterministic: **yes** (checked against the original); action: **keep** - The Bowyers' guild master's teacher (event type 0x80, B-08941b) is exact behind FixBowyersTeacherSkill (Faithful, the oracle): the lesson practises byte 0x80 of the pupil's skills = skill 0 (Edged Weapons) of the NEXT party record (MemberRules.Skill / ChangeSkill past the skills). Replayed against the original (scratch/set3b/replays, camp sessions on the saved game of a guild-8 audience, one pupil at a time with the teacher's ability 100): pupil slot 1 raised slot 2's Edged Weapons 92 to 95 in 8 days, slot 2 raised slot 3's, slot 3 raised slot 4's (86 to 89), slot 0's lesson raised nothing because slot 1's Edged was already 99, and the fifth member's lesson changed no record of the saved game. With the switch on (every player mode) the audience hires a teacher of the Bowyers' own journeyman's skill instead; a teacher of 0x80 from an older saved game teaches nothing (the crash guard, the exception was ours), which is the divergence kept here.
 - **D-bf0484** `undefined-memory` - `src/Darklands.Core/Rules/InnRoster.cs:58` `InnRoster.List`  
   original: `R038+0x23EC` (1462:23EC, draft), `R038+0x02F8` (1462:02F8, draft)  
   divergence: rows past the 20th write past the row table into the record buffer, which the next read replaces (from the 39th the name drawn is changed); here the rows are listed and the table keeps its 20 entries.  
@@ -577,15 +581,19 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `root 0000:1588` (0000:1588, draft), `R022+0x07AA` (1EF8:07AA, draft)  
   divergence: a length above 5 (only from a saved game's bytes) writes past the order into the next globals (DS:C62A, the mouse release count of this loop); here the entry is dropped and the length still counted.  
   deterministic: **n/a** (checked against the original); action: **justify** - The game's own code never makes the length above 5: R016+0x0E2E writes at most 5 and R022+0x07AA with a length of 5 writes the length byte itself, leaving at most slot + 1 = 5. A larger length needs a saved game edited by hand (header +0xA0); the write would land on DS:C62A, the mouse release count of the same loop.
-- **D-6754c3** `undefined-memory` - `src/Darklands.Core/Rules/MemberRules.cs:25` `MemberRules.SetSkill`  
+- **D-6754c3** `undefined-memory` - `src/Darklands.Core/Rules/MemberRules.cs:42` `MemberRules.SetSkill`  
   original: `root 0410:001A` (0410:001A, asm), `R029+0x02B8` (0E76:02B8, draft)  
   divergence: who -2 or past the slots: the original writes outside the records; here the write is dropped (Party.Slot gives a scratch member).  
   deterministic: **n/a** (checked against the original); action: **document** - ability-assign (02b8) resolves only -1; its only call site is R039 seg 165C (line ~4104: ability-assign(si,9,0x14) in a loop over present records 0..4), so who=-2 or >=5 never occurs. The write would land at party[who]+0x57+k outside the records (unmodelled). Keep it dropped.
-- **D-65497b** `undefined-memory` - `src/Darklands.Core/Rules/MemberRules.cs:269` `MemberRules.EffectiveAgility`  
+- **D-4f4632** `undefined-memory` - `src/Darklands.Core/Rules/MemberRules.cs:97` `MemberRules.ChangeSkill`  
+  original: `R029+0x02EA` (0E76:02EA, draft)  
+  divergence: past the skills (the Bowyers' guild master's teacher, B-08941b) the byte is the next record's skill 0, written whoever it belongs to (the pupil's own status byte is the only one the original asks); the fifth member's next record is combat memory no saved game holds: nothing is written and the notice shows 0 as the old value (the original shows what that memory held).  
+  deterministic: **partly** (checked against the original); action: **keep** - raise-skill-by (R029+0x02EA) writes DS:9CC0 + who * 0x80 + skill after testing the pupil's own status byte: for 0x80 the next record's skill 0, whoever it belongs to, an empty slot's record included (kept like the slot's other bytes). For the fifth member the next record is combat memory (DS:9F40 on) that no saved game holds (replayed: no record changed); the value the notice shows as the old one is whatever that memory held, here 0.
+- **D-65497b** `undefined-memory` - `src/Darklands.Core/Rules/MemberRules.cs:302` `MemberRules.EffectiveAgility`  
   original: `R029+0x06DE` (0E76:06DE, draft)  
   divergence: the original does not resolve -1 for the Agility byte (DS:9CB4[-1] reads the bytes before the records; only the band resolves it); callers pass a slot (CardContext resolves -1 first).  
   deterministic: **n/a** (checked against the original); action: **document** - member-effective-stat-two (06de) reads DS:9CB4[who] unresolved; every caller (R047 seg 1974/1a44, R058, R068, R073, R074 [EE6C], R085, R090 [EE8C], R105, R107) passes a loop member or menu-owner-member/top-scoring-member (0..4); none pushes -1. party[-1]+0x4B would be DS:9C34, unrelated UI/combat memory. Nothing to do.
-- **D-7a8af3** `undefined-memory` - `src/Darklands.Core/Rules/MemberRules.cs:367` `MemberRules.RaiseSkillTemporarily`  
+- **D-7a8af3** `undefined-memory` - `src/Darklands.Core/Rules/MemberRules.cs:400` `MemberRules.RaiseSkillTemporarily`  
   original: `R029+0x4B08` (0E76:4B08, draft)  
   divergence: member -2's skill is a byte before the records in the original (undefined); here 0.  
   deterministic: **n/a** (checked against the original); action: **document** - skill-temporary-drop (4b08) has a -2 branch (member-ability(-2,k) = DS:9BC0+k, BSS bytes before the combatant area, effectively 0), but its only callers are the saint functions in R039 seg 165C with who = DS:89EA (-1 for a normal prayer, or a chosen member 0..4, see R034); nobody passes -2 (stat-temporary-boost(-2) is used by R130, a different function). Unreachable; the C# 0 matches the BSS value anyway.

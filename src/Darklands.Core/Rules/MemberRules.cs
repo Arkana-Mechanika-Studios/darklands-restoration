@@ -16,8 +16,25 @@ public static class MemberRules
 
     /// <summary>The member's skill value (<c>member-ability</c>); a member past the records is read from the overrun.</summary>
     // orig: member-ability R029+0x01A0 (0E76:01A0) matched; tests: MemberRulesTests; RecordOverrunTests (a member past the records)
-    public static int Skill(GameState s, int who, int skill) =>
-        RecordOverrun.Outside(s.Party.Resolve(who)) ? RecordOverrun.Skill(s, s.Party.Resolve(who), skill) : s.Party.Slot(who).Skills[skill];
+    // DIVERGENCE: a skill number past the 19 skills (the original reads the bytes after the skills: the Bowyers' guild master's teacher has
+    //   0x80, B-08941b, which is skill 0 of the NEXT record, 0x80 bytes on) is read from there for the numbers that are a whole record on
+    //   (PastTheSkills); the other bytes of a record are not modelled and read 0.
+    public static int Skill(GameState s, int who, int skill)
+    {
+        if (skill >= Character.SkillCount)
+        {
+            return PastTheSkills(s.Party.Resolve(who), skill) is var (holder, index) && index >= 0 ? Skill(s, holder, index) : 0;
+        }
+        return RecordOverrun.Outside(s.Party.Resolve(who)) ? RecordOverrun.Skill(s, s.Party.Resolve(who), skill) : s.Party.Slot(who).Skills[skill];
+    }
+
+    /// <summary>
+    /// Where the skill byte <paramref name="skill"/> (past the 19 skills) of member <paramref name="who"/> lies in the original: the records are
+    /// 0x80 bytes apart, so 0x80 is skill 0 of the next member (<c>Index</c> -1: a byte that is no skill, not modelled).
+    /// </summary>
+    // orig: member-ability R029+0x01A0 reads DS:9CC0 + who * 0x80 + skill, DS:9CC0 = DS:9C69 + 0x57 (the skills start at record byte 0x57)
+    public static (int Holder, int Index) PastTheSkills(int who, int skill) =>
+        who < 0 ? (who, -1) : (who + skill / 0x80, skill % 0x80 is var k && k < Character.SkillCount ? k : -1);
 
     /// <summary>Sets a skill, kept in 0..99 (<c>ability-assign</c>).</summary>
     // orig: ability-assign R029+0x02B8 (0E76:02B8) matched; clamp root 0410:001A (0410:001A) asm; tests: MemberRulesTests
@@ -69,11 +86,27 @@ public static class MemberRules
     private static void ChangeSkill(GameState s, int member, int skill, int change)
     {
         var m = s.Party.Slots[member];
-        var before = m.Skills[skill];
-        m.Skills[skill] = Math.Clamp(before + change, 0, 99);
+        int before, after;
+        if (skill < Character.SkillCount)
+        {
+            before = m.Skills[skill];
+            after = m.Skills[skill] = Math.Clamp(before + change, 0, 99);
+        }
+        else
+        {
+            // DIVERGENCE: past the skills (the Bowyers' guild master's teacher, B-08941b) the byte is the next record's skill 0, written whoever
+            //   it belongs to (the pupil's own status byte is the only one the original asks); the fifth member's next record is combat memory no
+            //   saved game holds: nothing is written and the notice shows 0 as the old value (the original shows what that memory held).
+            before = Skill(s, member, skill);
+            after = Math.Clamp(before + change, 0, 99);
+            if (PastTheSkills(member, skill) is var (holder, index) && index >= 0 && holder < Party.MaxMembers)
+            {
+                s.Party.Slot(holder).Skills[index] = after;
+            }
+        }
         if (s.ReportSkillChanges)
         {
-            s.Messages.Post(GameMessage.SkillChanged(member, skill, before, m.Skills[skill]));
+            s.Messages.Post(GameMessage.SkillChanged(member, skill, before, after));
         }
     }
 

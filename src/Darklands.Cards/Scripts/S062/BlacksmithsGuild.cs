@@ -233,7 +233,9 @@ public sealed class BlacksmithsGuild : Card
         {
             c.Events.Create(-2, c.Here, skill, 0x28, 1, 0x32, 0, 0xA8, 0, 0);
         }
-        c.Variables.Money[0] = Core.Economy.Money.From(0, 0, Math.Clamp(c.Random(skill + 100), 80, 150));
+        // BUG: the text tells $Money1, 80 to 150 pfennigs a day, but both teacher events record 0x32 = 50 pfennigs, which the camp charges.
+        //   Fixed (FixTeacherFeeTold): the text tells what the camp charges. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
+        c.Variables.Money[0] = TeacherFee.Told(c, Core.Economy.Money.From(0, 0, Math.Clamp(c.Random(skill + 100), 80, 150)), 0, 1);
         c.PassHours(1);
         c.Screen.Text(0x17);
         c.Next = CityStreets;

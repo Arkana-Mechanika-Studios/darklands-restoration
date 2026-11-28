@@ -168,7 +168,7 @@ public sealed class SwitchRegisterTests
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
         Assert.Empty(OriginalBehaviour.Faithful.On);
         Assert.Equal(OriginalBehaviour.Original.On, OriginalBehaviour.DataSafe.On);
-        Assert.Equal(32, OriginalBehaviour.DataSafe.On.Count());
+        Assert.Equal(33, OriginalBehaviour.DataSafe.On.Count());
     }
 
     /// <summary>Every gameplay flag is on in Fixed (and Restored) and none is on in Original; the data-safety and visual flags are on in every player set.</summary>
@@ -177,7 +177,7 @@ public sealed class SwitchRegisterTests
     {
         var (original, fixedSet, restored) = (OriginalBehaviour.Of(RulePreset.Original), OriginalBehaviour.Of(RulePreset.Fixed), OriginalBehaviour.Of(RulePreset.Restored));
         var gameplay = RuleTable.Flags.Where(r => r.Class == "gameplay").ToList();
-        Assert.Equal(71, gameplay.Count);
+        Assert.Equal(72, gameplay.Count);
         Assert.All(gameplay, r => Assert.True(fixedSet.IsOn(r.Id) && restored.IsOn(r.Id) && !original.IsOn(r.Id), r.Id));
         Assert.All(RuleTable.Flags.Where(r => r.Class is "data-safety" or "visual"), r => Assert.True(original.IsOn(r.Id) && fixedSet.IsOn(r.Id) && restored.IsOn(r.Id), r.Id));
         Assert.Equal(RuleTable.Flags.Count(r => r.Class != "restoration"), fixedSet.On.Count());

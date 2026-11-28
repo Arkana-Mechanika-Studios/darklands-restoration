@@ -319,8 +319,50 @@ give, the gifts their texts do not mention included: [SAINTS.md](SAINTS.md).
 - **A guild teacher's limit.** The guild's text says its teacher's ability is the limit ("you cannot progress beyond
   that"), yet a pupil kept gaining up to 99. Now, with a guild's teacher, a pupil whose skill has reached the teacher's ability
   gains nothing that day; the fee is paid as before. Teachers of universities, monasteries and alchemists have no limit, as
-  their texts promise none. *How you notice it:* the skill stops rising at the teacher's ability. *Rules:* Fixed, Restored.
-  *Since:* 1.2.0. *Register:* [B-c0e7af](faithfulness/ORIGINAL_BUGS.md).
+  their texts promise none. *What the save carries:* a Fixed game marks the guild masters' teachers in a word of the teacher's
+  event that the 1992 game never reads, so such a save still loads there (without the limit); a teacher hired before 1.2 or in
+  Original has no mark and no limit. The guild masters now tell the ability before the party pays (next entry). *How you notice it:*
+  the skill stops rising at the teacher's ability. *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:*
+  [B-c0e7af](faithfulness/ORIGINAL_BUGS.md).
+- **The guild masters tell what their teacher teaches.** Asking a guild's masters about special training, the party was told
+  that some members "might be willing to teach certain skills" and nothing more: not which skill, not the ability of the
+  teacher, not the fee. The game's own texts that say so (the masters "can teach" a skill "for" a fee "per day", and "our
+  teacher's ability is" so much "that you cannot progress beyond") were never shown. Now, after the masters' first reply, the
+  leader returns and names each teacher: the skill, the ability and the fee the camp will charge. *How you notice it:* in the
+  masters' audience, after asking about training. *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:*
+  [B-fea303](faithfulness/ORIGINAL_BUGS.md), [B-c0e7af](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (Original): the masters' reply, nothing more | Now (Fixed): the leader returns and names the first teacher | ... and the second |
+  |---|---|---|
+  | ![The masters' reply names no skill, no ability and no fee](screenshots/fixed/guild-audience/before.png) | ![The leader names Edged Weapons, the fee and the ability](screenshots/fixed/guild-audience/after-1.png) | ![The leader names Impact Weapons, the fee and the ability](screenshots/fixed/guild-audience/after-2.png) |
+- **The fee a teacher's text tells.** The guilds' journeymen (the blacksmiths', swordsmiths', armorers', bowyers' and
+  artificers'), the monastery's tutors and the guard's training (which the game never offers) were announced for a fee made up
+  on the spot (80 to 150 pfennigs; the armorers' and swordsmiths' from 0 to 119, which could be 0; the monastery's by the city's size and
+  your purse), while the camp charged 50 pfennigs (25 for the monastery's Latin and Reading and Writing). Now the text tells what
+  the camp charges (the dearest of the lessons offered, for the monastery and the guard): nobody pays more than told, and no
+  lesson costs more than before. *How you notice it:* the price in the guild's, the monastery's or the guard's text, against the
+  price in the camp's line. *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:*
+  [B-8830f5](faithfulness/ORIGINAL_BUGS.md),
+  [B-c4f5af](faithfulness/ORIGINAL_BUGS.md),
+  [B-5781dc](faithfulness/ORIGINAL_BUGS.md),
+  [B-fbb629](faithfulness/ORIGINAL_BUGS.md),
+  [B-58755c](faithfulness/ORIGINAL_BUGS.md),
+  [B-2f5af4](faithfulness/ORIGINAL_BUGS.md),
+  [B-bad57a](faithfulness/ORIGINAL_BUGS.md),
+  [B-68a3c2](faithfulness/ORIGINAL_BUGS.md).
+- **The monastery's three tutors, each with his own fee.** Asking the monks about tutors, one text names one price for all
+  three (Religion, Latin, Reading and Writing), but their fees differ: the camp charges 50 pfennigs for Religion and 25 for
+  each of the others. The text tells the dearest (see the entry above), and now, once it has been read whole, a short page of
+  its own follows it that names each tutor's fee on a line of its own, in the game's own money words: under "Each tutor asks his
+  own fee:", "Religion, 4 groschen and 2 pfennigs a day", "Speak Latin, 2 groschen and 1 pfennig a day" and "Read & Write,
+  2 groschen and 1 pfennig a day". The skills and the fees are read from
+  the tutors just hired, so a mod's fees show right; a language pack translates the heading, the lines, the skill names and the money words.
+  *How you notice it:* in the monastery, asking about tutors and being given them. *Rules:* Fixed, Restored. *Since:* 1.2.0.
+  *Register:* [B-bad57a](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (Original): the text names one price | Now (Fixed): the text, whole, names the dearest | Then (Fixed): a page names each tutor's own fee |
+  |---|---|---|
+  | ![The monks' text names one price for three tutors](screenshots/fixed/monastery-tutors/before-page.png) | ![The same text names the dearest fee](screenshots/fixed/monastery-tutors/after-text8.png) | ![The page that follows names the three fees](screenshots/fixed/monastery-tutors/after-page-lines.png) |
 
 ## Battles
 
@@ -537,6 +579,16 @@ Original included; the testers' exact mode alone keeps them.
 - **Walking on a hidden level.** A fighter on a level not shown was stopped by the shown level's walls. Now by his own.
   *How you notice it:* in a split battle. *Rules:* Original, Fixed, Restored. *Since:* 1.0.0. *Register:*
   [B-85e0a9](faithfulness/ORIGINAL_BUGS.md).
+
+- **The Bowyers' guild master's teacher.** Asking the Bowyers' guild masters about special training hired a teacher of a
+  "skill" that is none (number 128). In the 1992 game his lesson never trained the pupil: it added a point to the next
+  party member's Edged Weapons (and, for the fifth member, to nothing a saved game keeps), the teacher box showed a title
+  where the skill should be, and the notice said that title "changed" from one number to the next. Our game ended there (a
+  crash at the inn or camp). Now he teaches what the Bowyers' own journeyman in that town teaches (Thrown Weapons, Bows or
+  Missile Devices, by the party's seed and the town), so the lesson is an ordinary one. A teacher of the old kind in an
+  older saved game teaches nothing and has an empty line in the box. The testers' exact mode alone keeps the 1992 lesson.
+  *How you notice it:* in the camp's teacher box and in the skills after a lesson. *Rules:* Original, Fixed, Restored.
+  *Since:* 1.2.0. *Register:* [B-08941b](faithfulness/ORIGINAL_BUGS.md).
 
 ## In every rule set: plain display glitches
 

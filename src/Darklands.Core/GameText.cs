@@ -102,4 +102,11 @@ public static class GameTextIds
     public const string CardNotInTable = "id:rw.card.not-in-table";
     public const string CardHasNoScript = "id:rw.card.no-script";
     public const string ModCardGoesRound = "id:rw.mod.card-goes-round";
+
+    /// <summary>
+    /// Fixed (FixTeacherFeeTold): the monastery's tutors each ask their own fee, on a page of its own: <see cref="TutorFees"/> its heading
+    /// (no arguments), then one <see cref="TutorFee"/> line per tutor (<c>skill</c> and <c>fee</c> as words).
+    /// </summary>
+    public const string TutorFees = "id:rw.fixed.tutor-fees";
+    public const string TutorFee = "id:rw.fixed.tutor-fee";
 }

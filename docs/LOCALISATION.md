@@ -134,7 +134,11 @@ with, the guild master's "rebel" and "conservative", and the names cards copy (i
 dwarfs' and titles' names of the EXE); in 1.2 also the rules-kept notice's preset name, the docks' destinations
 (`loc:<n>.name`, GitHub issue 5), the traders' titles and the personal names the cards make up (the EXE's first names,
 surnames and merchant families; a member who joins keeps the original's name, which the saved game stores) and the burnt
-ship's name for its saint (`exe:DS:6967`). A pack's text in a card's hint, its tell
+ship's name for its saint (`exe:DS:6967`), and two new texts of the Fixed rules (1.2: the monastery's tutors each name their own
+fee, on a page of its own after the card's text 8): `id:rw.fixed.tutor-fees` ("Each tutor asks his own fee:", the page's heading) and
+`id:rw.fixed.tutor-fee` ("{ $skill }, { $fee } a day": one line per tutor, the skill in the pack's own skill words and the fee in its
+money words), both in `ui.ftl`; a Workshop's template has them. Each tutor's line is laid out on its own (indented when all fit so,
+else from the left edge; a line too long for the window wraps, with a little space between the tutors). A pack's text in a card's hint, its tell
 line, the battle's place notes and member messages is drawn by its letters, so a letter outside the game's 8-bit set
 (a Chinese character, a Cyrillic letter) is no longer lost there.
 

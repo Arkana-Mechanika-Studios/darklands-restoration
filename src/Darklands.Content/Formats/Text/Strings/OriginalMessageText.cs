@@ -68,6 +68,10 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.save.list.saved-short"] = t => $"{t.Word("day")} {t.Word("monthName")} {t.Word("time")}",
         ["id:rw.save.list.saved-at"] = t => $"{t.Word("date")} {t.Word("time")}",
         ["id:rw.save.list.saved"] = _ => "Saved on",
+        // the monastery's tutors in Fixed (FixTeacherFeeTold; Monastery_CityM00): the page's heading, and one tutor's line ($skill, $fee: the
+        //   skill's name and the fee in the money words of $Money1)
+        [GameTextIds.TutorFees] = _ => "Each tutor asks his own fee:",
+        [GameTextIds.TutorFee] = t => $"{t.Word("skill")}, {t.Word("fee")} a day",
         // the money words a card's $Money fills an amount with, in a translation (Darklands.Presentation.MoneyWords; the game without a
         //   pack writes Money.ToString, these same words): a coin with its count ($count, a number for the plural; $amount, written with
         //   separators), and the joins of two and three parts

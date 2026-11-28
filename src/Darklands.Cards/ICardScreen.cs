@@ -33,6 +33,10 @@ public enum TextFrame
     BlankPage = 1,
 }
 
+/// <summary>A page of the rewrite's own words (<see cref="ICardScreen.TextPage"/>): a heading, then lines, each shown on its own.</summary>
+// Not in the original: F-1 set 3b, Q2d.
+public sealed record OwnPage(GameText Heading, IReadOnlyList<GameText> Lines);
+
 /// <summary>
 /// What an option shows while Shift is held over it: a chance of success (0..100), or a
 /// text (Chance = -1; −2 is the original's error answer), for one member (0..4) or the whole party (-2).
@@ -193,6 +197,21 @@ public interface ICardScreen
 
     /// <summary>Shows a short message beside a member's portrait (or the whole panel) and waits.</summary>
     void Tell(GameText message, int member = OptionHint.WholeParty);
+
+    /// <summary>
+    /// A page of the rewrite's own words in the card's text window, after the text block before it: drawn where that block was (its
+    /// x, y and width), its heading, a blank line, then each line on its own, and waited for as a text is (the original has no such
+    /// page; a screen without one tells each).
+    /// </summary>
+    // Not in the original: F-1 set 3b (the monastery's tutors' fees in Fixed, Q2d: a page of its own after the monk's reply, one line per tutor).
+    void TextPage(OwnPage page)
+    {
+        Tell(page.Heading);
+        foreach (var line in page.Lines)
+        {
+            Tell(line);
+        }
+    }
 
     /// <summary>A framed message for <paramref name="ticks"/> timer ticks, no key waited for (root 0000:24BC); a screen without one tells it.</summary>
     void ShowMessage(GameText text, int ticks) => Tell(text);
