@@ -57,6 +57,8 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
             return;
         }
         _s.Start();
+        // the lists' rows on this page (4; fewer with a language pack's taller rows, plan 16a): the cursor scrolls past the last
+        page.TellListRows(_s.Rows);
         DrawScreen(place);
         // orig: R035+0x0000 `while (mouse-button-state & 1);` before the loop (the click that opened the screen is waited out)
         page.WaitForRelease();
@@ -100,16 +102,16 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
         {
             _s.ChoosePackRow(packRow);
             ShowPacking();
-            page.Recolor(0x3C, 0x55, 0xFA, 0x78, BuySellPage.Lit, BuySellPage.Ink);
-            page.Light(0x72, _s.PackRow * 8 + 0x93, 0xFA);
+            page.UnlightTheLists(BuySellPage.ClickClearWidth, BuySellPage.ClickClearHeight);
+            page.LightLowerRow(_s.PackRow, BuySellPage.WideRowLight);
             page.WaitForRelease();
         }
         if (page.HeldRow(page.UpperRow) is { } storeRow)
         {
             _s.ChooseStoreRow(storeRow);
             ShowGetting();
-            page.Recolor(0x3C, 0x55, 0xFA, 0x78, BuySellPage.Lit, BuySellPage.Ink);
-            page.Light(0x52, _s.StoreRow * 8 + 0x55, 0xFA);
+            page.UnlightTheLists(BuySellPage.ClickClearWidth, BuySellPage.ClickClearHeight);
+            page.LightUpperRow(_s.StoreRow, BuySellPage.WideRowLight);
             page.WaitForRelease();
         }
         if (page.Held(page.LowerUp))
@@ -207,7 +209,7 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
         }
         DrawStoreItems();
         DrawPackItems();
-        page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+        page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
     }
 
     /// <summary>D: one item of the <em>leader's</em> stack at the member's lit row is thrown away (StoreSession.DropFromLeader).</summary>
@@ -219,7 +221,8 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
             return;
         }
         DrawPackItems();
-        page.Light(0x50, _s.PackRow * 8 + 0x1B, 0x5F);
+        // C: the original lights the menu's row of the pack cursor's number (its y is 0x1B + 8 × the pack row): kept as it is
+        page.LightMenuRow(_s.PackRow, BuySellPage.ShortRowLight);
     }
 
     // orig: stash-screen-keys R035+0x0A46 matched, case G (StoreSession.Get)
@@ -231,7 +234,7 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
         }
         DrawStoreItems();
         DrawPackItems();
-        page.Light(0x52, _s.StoreRow * 8 + 0x55, 0x5F);
+        page.LightUpperRow(_s.StoreRow, BuySellPage.ShortRowLight);
     }
 
     /// <summary>C: the next present member (StoreSession.NextMember).</summary>
@@ -242,7 +245,7 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
         _s.NextMember();
         Redraw();
         // C: copied from the barter screen: the highlight lands on the Leave line (0x33), not on "Cache another person's items" (0x2B).
-        page.Recolor(0x50, 0x33, 0xC8, 9, BuySellPage.Ink, BuySellPage.Lit);
+        page.LightMenuRow(3, BuySellPage.NextMemberMenuLight, BuySellPage.NextMemberLightHeight);
     }
 
     // orig: stash-screen-keys R035+0x0A46 matched, case 0x4800 (StoreSession.MoveUp)
@@ -252,21 +255,21 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
         {
             case ListMove.UpperScrolled:
                 DrawStoreItems();
-                page.Light(0x52, _s.StoreRow * 8 + 0x55, 0xB9);
+                page.LightUpperRow(_s.StoreRow, BuySellPage.RowLight);
                 break;
             case ListMove.LowerScrolled:
                 DrawPackItems();
-                page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+                page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
                 break;
             default:
-                page.Recolor(0x3C, 0x55, 0x103, 0x69, BuySellPage.Lit, BuySellPage.Ink);
+                page.UnlightTheLists(BuySellPage.KeyClearWidth, BuySellPage.UpKeyClearHeight);
                 if (_s.UsingStore)
                 {
-                    page.Light(0x52, _s.StoreRow * 8 + 0x55, 0xC3);
+                    page.LightUpperRow(_s.StoreRow, BuySellPage.UpKeyRowLight);
                 }
                 else
                 {
-                    page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+                    page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
                 }
                 break;
         }
@@ -279,21 +282,21 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
         {
             case ListMove.UpperScrolled:
                 DrawStoreItems();
-                page.Light(0x52, _s.StoreRow * 8 + 0x55, 0xB9);
+                page.LightUpperRow(_s.StoreRow, BuySellPage.RowLight);
                 break;
             case ListMove.LowerScrolled:
                 DrawPackItems();
-                page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+                page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
                 break;
             default:
-                page.Recolor(0x3C, 0x55, 0x103, 0x6E, BuySellPage.Lit, BuySellPage.Ink);
+                page.UnlightTheLists(BuySellPage.KeyClearWidth, BuySellPage.DownKeyClearHeight);
                 if (_s.UsingStore)
                 {
-                    page.Light(0x52, _s.StoreRow * 8 + 0x55, 0xC8);
+                    page.LightUpperRow(_s.StoreRow, BuySellPage.DownKeyRowLight);
                 }
                 else
                 {
-                    page.Light(0x72, _s.PackRow * 8 + 0x93, 0xC8);
+                    page.LightLowerRow(_s.PackRow, BuySellPage.DownKeyRowLight);
                 }
                 break;
         }
@@ -306,13 +309,13 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
         {
             case ListSwitch.ToLower:
                 ShowPacking();
-                page.Unlight(0x52, _s.StoreRow * 8 + 0x55, 0xB9);
-                page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+                page.UnlightUpperRow(_s.StoreRow, BuySellPage.RowLight);
+                page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
                 break;
             case ListSwitch.ToUpper:
                 ShowGetting();
-                page.Unlight(0x72, _s.PackRow * 8 + 0x93, 0xB9);
-                page.Light(0x52, _s.StoreRow * 8 + 0x55, 0xB9);
+                page.UnlightLowerRow(_s.PackRow, BuySellPage.RowLight);
+                page.LightUpperRow(_s.StoreRow, BuySellPage.RowLight);
                 break;
         }
     }
@@ -322,15 +325,15 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
     /// <summary>The menu with Put dark (the pack in use).</summary>
     private void ShowPacking()
     {
-        page.Text(0x50, 0x1B, Words(GetLine), BuySellPage.Faded);
-        page.Text(0x50, 0x23, Words(PutLine), BuySellPage.Ink);
+        page.MenuText(0, Words(GetLine), BuySellPage.Faded);
+        page.MenuText(1, Words(PutLine), BuySellPage.Ink);
     }
 
     /// <summary>The menu with Get dark (the store in use).</summary>
     private void ShowGetting()
     {
-        page.Text(0x50, 0x23, Words(PutLine), BuySellPage.Faded);
-        page.Text(0x50, 0x1B, Words(GetLine), BuySellPage.Ink);
+        page.MenuText(1, Words(PutLine), BuySellPage.Faded);
+        page.MenuText(0, Words(GetLine), BuySellPage.Ink);
     }
 
     /// <summary>The first drawing; the store is read here.</summary>
@@ -338,24 +341,24 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
     private void DrawScreen(Core.World.Location place)
     {
         page.DrawBackground(Party);
-        page.Text(0x49, 9, PurseLine(FullDrawing.Purse), BuySellPage.Ink);
-        page.Text(0x50, 0x1B, Words(GetLine), BuySellPage.Faded);
-        page.Text(0x50, 0x23, Words(PutLine), BuySellPage.Ink);
+        page.PurseText(PurseLine(FullDrawing.Purse));
+        page.MenuText(0, Words(GetLine), BuySellPage.Faded);
+        page.MenuText(1, Words(PutLine), BuySellPage.Ink);
         DrawMenuTail(FullDrawing.Another, FullDrawing.Leave);
         page.Text(0x6B, 0x45, Words(FullDrawing.Cache), BuySellPage.Ink);
         page.Text(0x77, 0x83, page.Ui.Format(FullDrawing.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
         var pack = PackOf(Member);
-        for (var i = 0; i < 4 && i < pack.Count; i++)
+        for (var i = 0; i < page.LowerRows && i < pack.Count; i++)
         {
-            page.PackText(0x93 + i * 8, ItemLine(FullDrawing.PackItem, pack[i].Code & 0xFFF, pack[i].Count, pack[i].Quality), Inventory.IsWorn(state, Member, pack[i]));
+            page.PackText(i, ItemLine(FullDrawing.PackItem, pack[i].Code & 0xFFF, pack[i].Count, pack[i].Quality), Inventory.IsWorn(state, Member, pack[i]));
         }
         // C: the pack lines are drawn from row 0 (not from the kept top) and the store's lines at (i − kept top), as the original does with its persistent statics.
         _s.Open(place);
-        for (var i = 0; i < _s.Store.Count && i < 4; i++)
+        for (var i = 0; i < _s.Store.Count && i < page.UpperRows; i++)
         {
-            page.Text(0x55, (i - _s.StoreTop) * 8 + 0x55, StoreLine(FullDrawing.StoreItem, _s.Store[i]), BuySellPage.Ink);
+            page.UpperText(i - _s.StoreTop, StoreLine(FullDrawing.StoreItem, _s.Store[i]));
         }
-        page.Light(0x73, 0x93, 0xB7);
+        page.LightLowerRow(0, BuySellPage.RedrawRowLight, BuySellPage.LowerLightX + BuySellPage.FirstLightInset);
         _s.PackShown(pack.Count);
     }
 
@@ -364,37 +367,37 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
     private void Redraw()
     {
         page.DrawBackground(Party);
-        page.Text(0x49, 9, PurseLine(RedrawTexts.Purse), BuySellPage.Ink);
-        page.Text(0x50, 0x1B, Words(GetLine), _s.UsingStore ? BuySellPage.Ink : BuySellPage.Faded);
-        page.Text(0x50, 0x23, Words(PutLine), _s.UsingStore ? BuySellPage.Faded : BuySellPage.Ink);
+        page.PurseText(PurseLine(RedrawTexts.Purse));
+        page.MenuText(0, Words(GetLine), _s.UsingStore ? BuySellPage.Ink : BuySellPage.Faded);
+        page.MenuText(1, Words(PutLine), _s.UsingStore ? BuySellPage.Faded : BuySellPage.Ink);
         DrawMenuTail(RedrawTexts.Another, RedrawTexts.Leave);
         // C: the redraw prints this heading at x 0x57, the first drawing at 0x6B.
         page.Text(0x57, 0x45, Words(RedrawTexts.Cache), BuySellPage.Ink);
         page.Text(0x77, 0x83, page.Ui.Format(RedrawTexts.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
         var pack = PackOf(Member);
-        for (var i = 0; i < 4 && i < pack.Count; i++)
+        for (var i = 0; i < page.LowerRows && i < pack.Count; i++)
         {
-            page.PackText(0x93 + i * 8, ItemLine(RedrawTexts.PackItem, pack[i].Code & 0xFFF, pack[i].Count, pack[i].Quality), Inventory.IsWorn(state, Member, pack[i]));
+            page.PackText(i, ItemLine(RedrawTexts.PackItem, pack[i].Code & 0xFFF, pack[i].Count, pack[i].Quality), Inventory.IsWorn(state, Member, pack[i]));
         }
-        for (var i = 0; i < _s.Store.Count && i < 4; i++)
+        for (var i = 0; i < _s.Store.Count && i < page.UpperRows; i++)
         {
-            page.Text(0x55, (i - _s.StoreTop) * 8 + 0x55, StoreLine(RedrawTexts.StoreItem, _s.Store[i]), BuySellPage.Ink);
+            page.UpperText(i - _s.StoreTop, StoreLine(RedrawTexts.StoreItem, _s.Store[i]));
         }
         if (_s.UsingStore)
         {
-            page.Light(0x52, _s.StoreRow * 8 + 0x55, 0xB7);
+            page.LightUpperRow(_s.StoreRow, BuySellPage.RedrawRowLight);
         }
         else
         {
-            page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB7);
+            page.LightLowerRow(_s.PackRow, BuySellPage.RedrawRowLight);
         }
         _s.PackShown(pack.Count);
     }
 
     private void DrawMenuTail(string another, string leave)
     {
-        page.Text(0x50, 0x2B, Words(another), BuySellPage.Ink);
-        page.Text(0x50, 0x33, Words(leave), BuySellPage.Ink);
+        page.MenuText(2, Words(another), BuySellPage.Ink);
+        page.MenuText(3, Words(leave), BuySellPage.Ink);
     }
 
     /// <summary>Four of the member's stacks (here the quality reads "q", not "-Qual").</summary>
@@ -403,19 +406,19 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
     {
         page.RestorePackList();
         var pack = PackOf(Member);
-        for (var i = _s.PackTop; i < _s.PackTop + 4 && i < pack.Count; i++)
+        for (var i = _s.PackTop; i < _s.PackTop + page.LowerRows && i < pack.Count; i++)
         {
-            page.PackText((i - _s.PackTop) * 8 + 0x93, ItemLine(PackListItem, pack[i].Code & 0xFFF, pack[i].Count, pack[i].Quality), Inventory.IsWorn(state, Member, pack[i]));
+            page.PackText(i - _s.PackTop, ItemLine(PackListItem, pack[i].Code & 0xFFF, pack[i].Count, pack[i].Quality), Inventory.IsWorn(state, Member, pack[i]));
         }
     }
 
     // orig: stash-items-paint R035+0x1292 (1462:1292) matched
     private void DrawStoreItems()
     {
-        page.Restore(0x52, 0x55, 0xB6, 0x20);
-        for (var i = _s.StoreTop; i < _s.StoreTop + 4 && i < _s.Store.Count; i++)
+        page.RestoreUpperList(BuySellPage.NarrowUpperListRestore);
+        for (var i = _s.StoreTop; i < _s.StoreTop + page.UpperRows && i < _s.Store.Count; i++)
         {
-            page.Text(0x55, (i - _s.StoreTop) * 8 + 0x55, StoreLine(StoreListItem, _s.Store[i]), BuySellPage.Ink);
+            page.UpperText(i - _s.StoreTop, StoreLine(StoreListItem, _s.Store[i]));
         }
     }
 

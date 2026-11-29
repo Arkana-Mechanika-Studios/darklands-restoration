@@ -68,6 +68,11 @@ public static class LanguagePackCheck
         // the fixed columns' boxes for the keys the given boxes lack (ColumnBoxes: the formulae's short names)
         var box = ColumnBoxes.With(boxes, assets).ToDictionary(b => b.Key, StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        // the texts of the age column when the pack moves it (plan 16a): measured where the column puts them (CheckAgeColumn), not at
+        //   the original's place
+        var inMovedColumn = pack.Layouts.GetValueOrDefault(CharacterSheetScreen.ScreenId)?.ContainsKey("age.column") == true
+            ? CharacterSheetScreen.AgeBox.ColumnKeys.ToHashSet(StringComparer.Ordinal)
+            : [];
         foreach (var (file, message) in pack.Messages)
         {
             var where = $"{file.Replace('\\', '/')}:{message.Line}";
@@ -147,7 +152,7 @@ public static class LanguagePackCheck
                         $"{widest} px wide on {lines.Count} line(s) of its layout, {room} px of room (the English {b.English} px)"));
                 }
             }
-            else if (b is { Room: >= 0 })
+            else if (b is { Room: >= 0 } && !inMovedColumn.Contains(english.Key))
             {
                 var width = painter.Measure(words);
                 if (width > b.Room)
@@ -160,12 +165,74 @@ public static class LanguagePackCheck
         // the pack's layouts themselves: moves, lines, fonts, widths past the room, off the screen, over another text
         var idOf = template.GroupBy(m => m.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
         // a language pack's limits (LayoutProfile.LanguagePack: the room the text had, 16 px, 1-3 lines)
-        foreach (var (screen, key, problem) in SlotLayouts.Validate(pack.Layouts, box, LayoutProfile.LanguagePack, Painter(1).LineHeight))
+        // its fonts' layout lines (plan 16a): the screens' rows for the texts of a slot, no row of a pack's list lower than slot 1's
+        var layoutLines = FontPack.LayoutLines(pack.Folder, problem => findings.Add(new Finding(Severity.Error, FontPack.Folder, "", problem)));
+        var line = packFonts.ContainsKey(1) ? layoutLines.GetValueOrDefault(1) : 0;
+        // and the columns and lists the screens open to language packs (ScreenLayouts.OpenSlots: moved, their cells, a list's rows)
+        foreach (var (screen, key, problem) in SlotLayouts.Validate(pack.Layouts, box, LayoutProfile.LanguagePack, Painter(1).LineHeight,
+            ScreenLayouts.OpenSlots, Math.Max(1, line)))
         {
             findings.Add(new Finding(problem.StartsWith(SlotLayouts.MayCover, StringComparison.Ordinal) ? Severity.Overflow : Severity.Error,
                 SlotLayouts.FileName, idOf.GetValueOrDefault(key, key), $"{screen}: {problem}"));
         }
+        foreach (var (screen, what, rows, height) in ScreenLayouts.RowBudgets)
+        {
+            if (line > 8 && rows * line > height)
+            {
+                findings.Add(new Finding(Severity.Overflow, FontPack.Folder, "", string.Create(CultureInfo.InvariantCulture,
+                    $"{screen}: {what}: {rows} rows of {line} px (slot 1's layout line) need {rows * line} px, the room is {height} px: they overlap (a line of at most {height / rows} fits)")));
+            }
+        }
+        CheckAgeColumn(pack, template, Painter(1), findings);
         return findings;
+    }
+
+    /// <summary>
+    /// Plan 16a, GitHub issue 5: the sheet's age box, measured in the pack's font. The label, the age ("99") and "(F)" / "(M)", where
+    /// the age column (the pack's interface/layout.json, else the original's place) puts them, must each end before the next starts,
+    /// and the last inside the box.
+    /// </summary>
+    private static void CheckAgeColumn(LanguagePack pack, IReadOnlyList<TranslatorTemplate.Message> template, TextPainter painter, List<Finding> findings)
+    {
+        var age = AgeColumnAsLaidOut(pack, template, painter);
+        void Add(string what) => findings.Add(new Finding(Severity.Overflow, SlotLayouts.FileName, "", $"{CharacterSheetScreen.ScreenId}: age.column: {what}"));
+        if (age.LabelEnd > age.AgeX)
+        {
+            Add($"the label ends at x {age.LabelEnd}, the age starts at {age.AgeX}: move the column right or shorten the label");
+        }
+        if (age.AgeEnd > age.SexX)
+        {
+            Add($"the age (\"99\") ends at x {age.AgeEnd}, \"(F)\" / \"(M)\" starts at {age.SexX}: give the sex cell more room");
+        }
+        if (age.SexEnd > age.Right)
+        {
+            Add($"\"(F)\" / \"(M)\" ends at x {age.SexEnd}, the box at {age.Right}: move the column left or tighten its cells");
+        }
+    }
+
+    /// <summary>Where the age box's texts start and end in the pack's font (plan 16a): the label, the age, the sex mark and the box's edge.</summary>
+    private readonly record struct AgeColumnPlaces(int LabelEnd, int AgeX, int AgeEnd, int SexX, int SexEnd, int Right);
+
+    // the age box's texts placed by the age column (the pack's move and cells, else the original's) and measured in the pack's font
+    private static AgeColumnPlaces AgeColumnAsLaidOut(LanguagePack pack, IReadOnlyList<TranslatorTemplate.Message> template, TextPainter painter)
+    {
+        var column = CharacterSheetScreen.DeclaredSlots.First(s => s.Name == "age.column").Layout;
+        var packEntry = pack.Layouts.GetValueOrDefault(CharacterSheetScreen.ScreenId)?.GetValueOrDefault("age.column");
+        var box = CharacterSheetScreen.AgeBox;
+        var columnX = packEntry?.X ?? column.X ?? 0;
+        int Width(string key) => MeasuredAtNinetyNine(pack, template, painter, key);
+        var ageX = columnX + CharacterSheetScreen.CellOffset(column, packEntry, "age");
+        var sexX = columnX + CharacterSheetScreen.CellOffset(column, packEntry, "sex");
+        var sexWidth = Math.Max(Width(box.MaleKey), Width(box.FemaleKey));
+        return new AgeColumnPlaces(box.LabelX + Width(box.LabelKey), ageX, ageX + Width(box.AgeKey), sexX, sexX + sexWidth, box.Right);
+    }
+
+    // a text's width in the painter's font as the pack words it, each of its numbers at "99" (the widest an age is)
+    private static int MeasuredAtNinetyNine(LanguagePack pack, IReadOnlyList<TranslatorTemplate.Message> template, TextPainter painter, string key)
+    {
+        var english = template.FirstOrDefault(m => m.Key == key);
+        var arguments = english?.Variables.ToDictionary(v => v, v => (object?)"99", StringComparer.Ordinal) ?? [];
+        return painter.Measure(Darklands.Core.TextCodes.FromTags(pack.Localizer.Get(key, arguments)));
     }
 
     private static string Names(IReadOnlySet<string> variables) =>

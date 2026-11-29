@@ -22,6 +22,9 @@ public sealed class BarterScreen
     private const string PurchaseLine = "exe:DS:2F4A";
     private const string SellLine = "exe:DS:2F3A";
 
+    /// <summary>The x the redraw prints the "barters for" line at (the first drawing: 0x49, the purse's).</summary>
+    private const int RedrawBartersX = 0x4E;
+
     /// <summary>The texts one drawing function of R032 loads: its own copies.</summary>
     private sealed record PageTexts(string Purse, string He, string She, string Himself, string Herself, string BartersFor, string BartersForSelf,
         string Another, string Leave, string Offers, string Has, string PackItem, string ShopItem);
@@ -74,6 +77,8 @@ public sealed class BarterScreen
     // C: on entry the five members' modes are set to buying, their counts, tops and cursors and the shared shop top/cursor to 0 (BarterSession).
     public void Run()
     {
+        // the lists' rows on this page (4; fewer with a language pack's taller rows, plan 16a): the cursor scrolls past the last
+        _page.TellListRows(_s.Rows);
         DrawScreen();
         // orig: R032+0x00F7 `while (mouse-button-state & 1);` before the loop (checked against the asm)
         _page.WaitForRelease();
@@ -120,16 +125,16 @@ public sealed class BarterScreen
         {
             _s.ChoosePackRow(packRow);
             ShowSelling();
-            _page.Recolor(0x3C, 0x55, 0xFA, 0x78, BuySellPage.Lit, BuySellPage.Ink);
-            _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xFA);
+            _page.UnlightTheLists(BuySellPage.ClickClearWidth, BuySellPage.ClickClearHeight);
+            _page.LightLowerRow(_s.PackRow, BuySellPage.WideRowLight);
             _page.WaitForRelease();
         }
         if (_page.HeldRow(_page.UpperRow) is { } shopRow)
         {
             _s.ChooseShopRow(shopRow);
             ShowBuying();
-            _page.Recolor(0x3C, 0x55, 0xFA, 0x78, BuySellPage.Lit, BuySellPage.Ink);
-            _page.Light(0x52, _s.ShopRow * 8 + 0x55, 0xFA);
+            _page.UnlightTheLists(BuySellPage.ClickClearWidth, BuySellPage.ClickClearHeight);
+            _page.LightUpperRow(_s.ShopRow, BuySellPage.WideRowLight);
             _page.WaitForRelease();
         }
         if (_page.Held(_page.LowerUp))
@@ -230,7 +235,7 @@ public sealed class BarterScreen
         }
         RedrawPurse(PurseAfterPurchase);
         DrawPackItems();
-        _page.Light(0x52, _s.ShopRow * 8 + 0x55, 0x5F);
+        _page.LightUpperRow(_s.ShopRow, BuySellPage.ShortRowLight);
     }
 
     // orig: trade-screen-keys R032+0x0F60 draft, case S (BarterSession.Sell)
@@ -242,7 +247,7 @@ public sealed class BarterScreen
         }
         RedrawPurse(PurseAfterSale);
         DrawPackItems();
-        _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+        _page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
     }
 
     /// <summary>D: one item of the <em>leader's</em> stack at the bartering member's lit row is thrown away (BarterSession.DropFromLeader).</summary>
@@ -254,7 +259,8 @@ public sealed class BarterScreen
             return;
         }
         DrawPackItems();
-        _page.Light(0x50, _s.PackRow * 8 + 0x1B, 0x5F);
+        // C: the original lights the menu's row of the pack cursor's number (its y is 0x1B + 8 × the pack row): kept as it is
+        _page.LightMenuRow(_s.PackRow, BuySellPage.ShortRowLight);
     }
 
     // orig: trade-screen-keys R032+0x0F60 draft, case B (0x3042/0x3062) (BarterSession.NextMember)
@@ -263,7 +269,7 @@ public sealed class BarterScreen
         _page.DrawParty(Party);
         _s.NextMember();
         Redraw();
-        _page.Recolor(0x50, 0x33, 0xC8, 9, BuySellPage.Ink, BuySellPage.Lit);
+        _page.LightMenuRow(3, BuySellPage.NextMemberMenuLight, BuySellPage.NextMemberLightHeight);
     }
 
     // orig: trade-screen-keys R032+0x0F60 draft, case 0x4800 (BarterSession.MoveUp)
@@ -273,21 +279,21 @@ public sealed class BarterScreen
         {
             case Simulation.ListMove.UpperScrolled:
                 DrawShopItems();
-                _page.Light(0x52, _s.ShopRow * 8 + 0x55, 0xB9);
+                _page.LightUpperRow(_s.ShopRow, BuySellPage.RowLight);
                 break;
             case Simulation.ListMove.LowerScrolled:
                 DrawPackItems();
-                _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+                _page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
                 break;
             default:
-                _page.Recolor(0x3C, 0x55, 0x103, 0x69, BuySellPage.Lit, BuySellPage.Ink);
+                _page.UnlightTheLists(BuySellPage.KeyClearWidth, BuySellPage.UpKeyClearHeight);
                 if (_s.Buying)
                 {
-                    _page.Light(0x52, _s.ShopRow * 8 + 0x55, 0xC3);
+                    _page.LightUpperRow(_s.ShopRow, BuySellPage.UpKeyRowLight);
                 }
                 else
                 {
-                    _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+                    _page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
                 }
                 break;
         }
@@ -300,21 +306,21 @@ public sealed class BarterScreen
         {
             case Simulation.ListMove.UpperScrolled:
                 DrawShopItems();
-                _page.Light(0x52, _s.ShopRow * 8 + 0x55, 0xB9);
+                _page.LightUpperRow(_s.ShopRow, BuySellPage.RowLight);
                 break;
             case Simulation.ListMove.LowerScrolled:
                 DrawPackItems();
-                _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+                _page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
                 break;
             default:
-                _page.Recolor(0x3C, 0x55, 0x103, 0x6E, BuySellPage.Lit, BuySellPage.Ink);
+                _page.UnlightTheLists(BuySellPage.KeyClearWidth, BuySellPage.DownKeyClearHeight);
                 if (_s.Buying)
                 {
-                    _page.Light(0x52, _s.ShopRow * 8 + 0x55, 0xC8);
+                    _page.LightUpperRow(_s.ShopRow, BuySellPage.DownKeyRowLight);
                 }
                 else
                 {
-                    _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xC8);
+                    _page.LightLowerRow(_s.PackRow, BuySellPage.DownKeyRowLight);
                 }
                 break;
         }
@@ -338,14 +344,14 @@ public sealed class BarterScreen
         if (_s.SwitchLists() == Simulation.ListSwitch.ToLower)
         {
             ShowSelling();
-            _page.Unlight(0x52, _s.ShopRow * 8 + 0x55, 0xB9);
-            _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+            _page.UnlightUpperRow(_s.ShopRow, BuySellPage.RowLight);
+            _page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
         }
         else
         {
             ShowBuying();
-            _page.Unlight(0x72, _s.PackRow * 8 + 0x93, 0xB9);
-            _page.Light(0x52, _s.ShopRow * 8 + 0x55, 0xB9);
+            _page.UnlightLowerRow(_s.PackRow, BuySellPage.RowLight);
+            _page.LightUpperRow(_s.ShopRow, BuySellPage.RowLight);
         }
     }
 
@@ -354,17 +360,17 @@ public sealed class BarterScreen
     /// <summary>The menu with Purchase dark (the shop list in use).</summary>
     private void ShowBuying()
     {
-        _page.Text(0x50, 0x23, Words(SellLine), BuySellPage.Faded);
-        _page.Text(0x50, 0x1B, Words(PurchaseLine), BuySellPage.Ink);
-        _page.Text(0x50, 0x2B, BlankLine, BuySellPage.Faded);
+        _page.MenuText(1, Words(SellLine), BuySellPage.Faded);
+        _page.MenuText(0, Words(PurchaseLine), BuySellPage.Ink);
+        _page.MenuText(2, BlankLine, BuySellPage.Faded);
     }
 
     /// <summary>The menu with Sell dark (the pack list in use).</summary>
     private void ShowSelling()
     {
-        _page.Text(0x50, 0x1B, Words(PurchaseLine), BuySellPage.Faded);
-        _page.Text(0x50, 0x2B, BlankLine, BuySellPage.Faded);
-        _page.Text(0x50, 0x23, Words(SellLine), BuySellPage.Ink);
+        _page.MenuText(0, Words(PurchaseLine), BuySellPage.Faded);
+        _page.MenuText(2, BlankLine, BuySellPage.Faded);
+        _page.MenuText(1, Words(SellLine), BuySellPage.Ink);
     }
 
     /// <summary>The first drawing: the page, both lists, and the day's stock (which seeds the generator).</summary>
@@ -372,17 +378,17 @@ public sealed class BarterScreen
     private void DrawScreen()
     {
         _page.DrawBackground(Party);
-        _page.Text(0x49, 9, PurseLine(FullDrawing.Purse), BuySellPage.Ink);
-        _page.Text(0x49, 0x12, BartersLine(FullDrawing), BuySellPage.Ink);
-        _page.Text(0x50, 0x1B, Words(PurchaseLine), BuySellPage.Ink);
-        _page.Text(0x50, 0x23, Words(SellLine), BuySellPage.Faded);
-        _page.Text(0x50, 0x2B, BlankLine, BuySellPage.Faded);
+        _page.PurseText(PurseLine(FullDrawing.Purse));
+        _page.BartersText(BuySellPage.PurseX, BartersLine(FullDrawing));
+        _page.MenuText(0, Words(PurchaseLine), BuySellPage.Ink);
+        _page.MenuText(1, Words(SellLine), BuySellPage.Faded);
+        _page.MenuText(2, BlankLine, BuySellPage.Faded);
         DrawMenuTail(FullDrawing);
         _page.Text(0x81, 0x83, _page.Ui.Format(FullDrawing.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
         var pack = PackOf(Member);
-        for (var i = 0; i < 4 && i < pack.Count; i++)
+        for (var i = 0; i < _page.LowerRows && i < pack.Count; i++)
         {
-            _page.PackText(0x93 + i * 8, PackLine(FullDrawing.PackItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
+            _page.PackText(i, PackLine(FullDrawing.PackItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
         }
         // C: the pack lines above were priced before the stock listing seeds the generator (price-to-sell draws under the clock seed, in a flag-8 place).
         // orig: R032+0x0ACD: DS:86A2[DS:8850] = k for every item for sale (BarterSession.ListStock)
@@ -390,10 +396,15 @@ public sealed class BarterScreen
         for (var i = 0; i < stock.ListedPrices.Count; i++)
         {
             var code = stock.Codes[i];
+            // Not in the original: with fewer, taller rows (a language pack's font, plan 16a) the lines past the list's last row are not drawn
+            if (_page.UpperRows != BuySellPage.Rows && i - _s.PackTop >= _page.UpperRows)
+            {
+                continue;
+            }
             // C: the first listing places its lines with the pack list's top DS:8852[DS:884E] instead of the shop list's (both 0 on entry).
-            _page.Text(0x55, (i - _s.PackTop) * 8 + 0x55, ShopLine(FullDrawing.ShopItem, code, stock.ListedPrices[i]), BuySellPage.Ink);
+            _page.UpperText(i - _s.PackTop, ShopLine(FullDrawing.ShopItem, code, stock.ListedPrices[i]));
         }
-        _page.Light(0x53, 0x55, 0xB8);
+        _page.LightUpperRow(0, BuySellPage.FirstShopRowLight, BuySellPage.UpperLightX + BuySellPage.FirstLightInset);
         _s.PackShown(pack.Count);
     }
 
@@ -408,39 +419,39 @@ public sealed class BarterScreen
     private void Redraw()
     {
         _page.DrawBackground(Party);
-        _page.Text(0x49, 9, PurseLine(RedrawTexts.Purse), BuySellPage.Ink);
+        _page.PurseText(PurseLine(RedrawTexts.Purse));
         // C: the redraw prints this line at x 0x4E, the first drawing at 0x49.
-        _page.Text(0x4E, 0x12, BartersLine(RedrawTexts), BuySellPage.Ink);
-        _page.Text(0x50, 0x1B, Words(PurchaseLine), _s.Buying ? BuySellPage.Ink : BuySellPage.Faded);
-        _page.Text(0x50, 0x23, Words(SellLine), _s.Buying ? BuySellPage.Faded : BuySellPage.Ink);
-        _page.Text(0x50, 0x2B, BlankLine, BuySellPage.Faded);
+        _page.BartersText(RedrawBartersX, BartersLine(RedrawTexts));
+        _page.MenuText(0, Words(PurchaseLine), _s.Buying ? BuySellPage.Ink : BuySellPage.Faded);
+        _page.MenuText(1, Words(SellLine), _s.Buying ? BuySellPage.Faded : BuySellPage.Ink);
+        _page.MenuText(2, BlankLine, BuySellPage.Faded);
         DrawMenuTail(RedrawTexts);
         _page.Text(0x81, 0x83, _page.Ui.Format(RedrawTexts.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
         var pack = PackOf(Member);
-        for (var i = _s.PackTop; i < _s.PackTop + 4 && i < pack.Count; i++)
+        for (var i = _s.PackTop; i < _s.PackTop + _page.LowerRows && i < pack.Count; i++)
         {
-            _page.PackText((i - _s.PackTop) * 8 + 0x93, PackLine(RedrawTexts.PackItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
+            _page.PackText(i - _s.PackTop, PackLine(RedrawTexts.PackItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
         }
-        for (var i = _s.ShopTop; i < _s.ShopTop + 4 && i < _s.Stock.Codes.Count; i++)
+        for (var i = _s.ShopTop; i < _s.ShopTop + _page.UpperRows && i < _s.Stock.Codes.Count; i++)
         {
             var code = _s.Stock.Codes[i];
-            _page.Text(0x55, (i - _s.ShopTop) * 8 + 0x55, ShopLine(RedrawTexts.ShopItem, code, _s.BuyPrice(code)), BuySellPage.Ink);
+            _page.UpperText(i - _s.ShopTop, ShopLine(RedrawTexts.ShopItem, code, _s.BuyPrice(code)));
         }
         if (_s.Buying)
         {
-            _page.Light(0x52, _s.ShopRow * 8 + 0x55, 0xB9);
+            _page.LightUpperRow(_s.ShopRow, BuySellPage.RowLight);
         }
         else
         {
-            _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+            _page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
         }
         _s.PackShown(pack.Count);
     }
 
     private void DrawMenuTail(PageTexts texts)
     {
-        _page.Text(0x50, 0x33, Words(texts.Another), BuySellPage.Ink);
-        _page.Text(0x50, 0x3B, Words(texts.Leave), BuySellPage.Ink);
+        _page.MenuText(3, Words(texts.Another), BuySellPage.Ink);
+        _page.MenuText(4, Words(texts.Leave), BuySellPage.Ink);
         _page.Text(0x7A, 0x45, _page.Ui.Format(texts.Offers, ShopName), BuySellPage.Ink);
     }
 
@@ -450,9 +461,9 @@ public sealed class BarterScreen
     {
         _page.RestorePackList();
         var pack = PackOf(Member);
-        for (var i = _s.PackTop; i < _s.PackTop + 4 && i < pack.Count; i++)
+        for (var i = _s.PackTop; i < _s.PackTop + _page.LowerRows && i < pack.Count; i++)
         {
-            _page.PackText((i - _s.PackTop) * 8 + 0x93, PackLine(PackListItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
+            _page.PackText(i - _s.PackTop, PackLine(PackListItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
         }
     }
 
@@ -460,20 +471,16 @@ public sealed class BarterScreen
     // orig: shop-items-paint R032+0x1870 (1462:1870) draft (byte-matched function)
     private void DrawShopItems()
     {
-        _page.Restore(0x52, 0x55, 0xB9, 0x20);
-        for (var i = _s.ShopTop; i < _s.ShopTop + 4 && i < _s.Stock.Codes.Count; i++)
+        _page.RestoreUpperList(BuySellPage.WideUpperListRestore);
+        for (var i = _s.ShopTop; i < _s.ShopTop + _page.UpperRows && i < _s.Stock.Codes.Count; i++)
         {
             var code = _s.Stock.Codes[i];
-            _page.Text(0x55, (i - _s.ShopTop) * 8 + 0x55, ShopLine(ShopListItem, code, _s.BuyPrice(code)), BuySellPage.Ink);
+            _page.UpperText(i - _s.ShopTop, ShopLine(ShopListItem, code, _s.BuyPrice(code)));
         }
     }
 
     // orig: trade-screen-keys R032+0x0F60 draft: gfx-rect-copy(backdrop-window, 0x49, 9, 0xEE, 9) and the purse line again, after P and S
-    private void RedrawPurse(string format)
-    {
-        _page.Restore(0x49, 9, 0xEE, 9);
-        _page.Text(0x49, 9, PurseLine(format), BuySellPage.Ink);
-    }
+    private void RedrawPurse(string format) => _page.RedrawPurse(PurseLine(format));
 
     private string Words(string id) => _page.Ui.Words(id);
 

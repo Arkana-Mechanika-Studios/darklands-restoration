@@ -143,4 +143,42 @@ public sealed class SlotLayoutsTests
         // a text with an area's fields
         Assert.Contains(Problems(new SlotLayout(Width: 40, Height: 9), mod), p => p.Contains("a text has lines", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    /// Plan 16a: a language pack lays out the columns and lists a screen opens to it: moved within 24 px and its room, its cells in
+    /// order inside it, a list's rows within its height and no lower than the font's line; nothing else of them.
+    /// </summary>
+    [Fact]
+    public void ALanguagePackLaysOutTheSlotsAScreenOpensToIt()
+    {
+        var column = new OpenSlot(SlotKinds.Area, new SlotLayout(X: 287, Y: 1, Width: 31, Kind: SlotKinds.Area, Height: 11, Cells: new() { ["age"] = 0, ["sex"] = 15 }),
+            (262, 1, 56, 11), new Dictionary<string, int> { ["age"] = 0, ["sex"] = 15 }, ["age", "sex"]);
+        var list = new OpenSlot(SlotKinds.List, new SlotLayout(X: 0x53, Y: 0x55, Width: 184, Kind: SlotKinds.List, Rows: 4, RowHeight: 8),
+            (0x53, 0x55, 184, 32), null, ["1", "2", "3"]);
+        var open = new Dictionary<string, IReadOnlyDictionary<string, OpenSlot>>
+        {
+            ["Sheet"] = new Dictionary<string, OpenSlot> { ["age.column"] = column, ["rows"] = list },
+        };
+        List<string> Problems(string slot, SlotLayout layout, int floor = 1) =>
+            [.. SlotLayouts.Validate(On("Sheet", slot, layout), new Dictionary<string, TextBox>(), LayoutProfile.LanguagePack, 9, open, floor).Select(p => p.Problem)];
+        // the issue-5 case: the column 4 px left, its "(F)/(M)" cell 9 from its edge
+        Assert.Empty(Problems("age.column", new SlotLayout(X: 283, Kind: SlotKinds.Area, Cells: new() { ["sex"] = 9 })));
+        Assert.Empty(Problems("rows", new SlotLayout(Kind: SlotKinds.List, Rows: 3, RowHeight: 10, Cells: new() { ["1"] = 30, ["3"] = 120 }), 10));
+        Assert.Contains(Problems("age.column", new SlotLayout(X: 260, Kind: SlotKinds.Area)), p => p.Contains("at most 24", StringComparison.Ordinal));
+        Assert.Contains(Problems("age.column", new SlotLayout(X: 290, Kind: SlotKinds.Area)), p => p.Contains("leaves its room", StringComparison.Ordinal));
+        Assert.Contains(Problems("age.column", new SlotLayout(Kind: SlotKinds.List, Rows: 1, RowHeight: 9)), p => p.Contains("this slot is an area", StringComparison.Ordinal));
+        Assert.Contains(Problems("age.column", new SlotLayout(Kind: SlotKinds.Area, Width: 40)), p => p.Contains("width and height stay", StringComparison.Ordinal));
+        Assert.Contains(Problems("age.column", new SlotLayout(Kind: SlotKinds.Area, Cells: new() { ["sex"] = 45 })), p => p.Contains("moved by 30", StringComparison.Ordinal));
+        Assert.Contains(Problems("age.column", new SlotLayout(Kind: SlotKinds.Area, Cells: new() { ["age"] = 10, ["sex"] = 8 })), p => p.Contains("keep their order", StringComparison.Ordinal));
+        Assert.Contains(Problems("age.column", new SlotLayout(Kind: SlotKinds.Area, Cells: new() { ["label"] = 3 })), p => p.Contains("cells are age, sex", StringComparison.Ordinal));
+        Assert.Contains(Problems("rows", new SlotLayout(Kind: SlotKinds.List, Rows: 4, RowHeight: 9)), p => p.Contains("give fewer rows", StringComparison.Ordinal));
+        Assert.Contains(Problems("rows", new SlotLayout(Kind: SlotKinds.List, RowHeight: 9, Rows: 3), 10), p => p.Contains("no lower than the font's line", StringComparison.Ordinal));
+        Assert.Contains(Problems("rows", new SlotLayout(Kind: SlotKinds.List, Rows: 5)), p => p.Contains("1 to 4", StringComparison.Ordinal));
+        // a list keeps its x (its cells place its texts); it may move down within its room
+        Assert.Contains(Problems("rows", new SlotLayout(X: 0x55, Kind: SlotKinds.List)), p => p.Contains("a list keeps its x", StringComparison.Ordinal));
+        Assert.Empty(Problems("rows", new SlotLayout(Kind: SlotKinds.List, Rows: 3, Y: 0x58)));
+        // a slot the screen does not open: an interface mod's, as before
+        Assert.Contains(Problems("menu", new SlotLayout(X: 1, Y: 1, Width: 5, Kind: SlotKinds.Area, Height: 5)), p => p.Contains("not a language pack", StringComparison.Ordinal));
+        Assert.Contains(Problems("exe:DS:1", new SlotLayout(Cells: new() { ["a"] = 1 })), p => p.Contains("cells are a column's", StringComparison.Ordinal));
+    }
 }

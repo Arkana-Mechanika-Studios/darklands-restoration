@@ -27,6 +27,9 @@ public enum StorePut
 // orig: stash-screen R035+0x0000, the keys R035+0x0A46, close R035+0x04BC
 public sealed class StoreSession(GameState state)
 {
+    /// <summary>How many rows each list shows: 4, the original's; fewer with a language pack's taller rows (plan 16a).</summary>
+    public ShopListRows Rows { get; } = new();
+
     private readonly int[] _packCount = new int[5];
     private readonly bool[] _usingStore = new bool[5];
     private readonly int[] _packTop = new int[5];
@@ -207,13 +210,13 @@ public sealed class StoreSession(GameState state)
         {
             _packRow[Member]++;
         }
-        if (_usingStore[Member] && _storeRow[Member] >= 4 && _storeTop[Member] + _storeRow[Member] < Store.Count)
+        if (_usingStore[Member] && _storeRow[Member] >= Rows.Upper && _storeTop[Member] + _storeRow[Member] < Store.Count)
         {
             _storeRow[Member]--;
             _storeTop[Member]++;
             return ListMove.UpperScrolled;
         }
-        if (!_usingStore[Member] && _packRow[Member] >= 4 && _packTop[Member] + _packRow[Member] < _packCount[Member])
+        if (!_usingStore[Member] && _packRow[Member] >= Rows.Lower && _packTop[Member] + _packRow[Member] < _packCount[Member])
         {
             _packRow[Member]--;
             _packTop[Member]++;
@@ -227,8 +230,8 @@ public sealed class StoreSession(GameState state)
         {
             _packRow[Member]--;
         }
-        _storeRow[Member] = Math.Min(_storeRow[Member], 3);
-        _packRow[Member] = Math.Min(_packRow[Member], 3);
+        _storeRow[Member] = Math.Min(_storeRow[Member], Rows.LastUpper);
+        _packRow[Member] = Math.Min(_packRow[Member], Rows.LastLower);
         return ListMove.LightOnly;
     }
 

@@ -14,6 +14,9 @@ namespace Darklands.Simulation;
 // C: on entry the five members' modes are set to buying, their counts, tops and cursors and the shared shop top/cursor to 0 (the field initialisers).
 public sealed class BarterSession(GameState state, int shop, string? name, long categories, int[] listing)
 {
+    /// <summary>How many rows each list shows: 4, the original's; fewer with a language pack's taller rows (plan 16a).</summary>
+    public ShopListRows Rows { get; } = new();
+
     // Per member, as in the original: buying or selling, the stack count, the pack list's top and cursor.
     private readonly bool[] _buying = [true, true, true, true, true];
     private readonly int[] _packCount = new int[5];
@@ -206,13 +209,13 @@ public sealed class BarterSession(GameState state, int shop, string? name, long 
         {
             _packRow[Member]++;
         }
-        if (_buying[Member] && ShopRow >= 4 && ShopTop + ShopRow < Stock.Codes.Count)
+        if (_buying[Member] && ShopRow >= Rows.Upper && ShopTop + ShopRow < Stock.Codes.Count)
         {
             ShopRow--;
             ShopTop++;
             return ListMove.UpperScrolled;
         }
-        if (!_buying[Member] && _packRow[Member] >= 4 && _packRow[Member] + _packTop[Member] < _packCount[Member])
+        if (!_buying[Member] && _packRow[Member] >= Rows.Lower && _packRow[Member] + _packTop[Member] < _packCount[Member])
         {
             _packRow[Member]--;
             _packTop[Member]++;
@@ -222,8 +225,8 @@ public sealed class BarterSession(GameState state, int shop, string? name, long 
         {
             ShopRow--;
         }
-        ShopRow = Math.Min(ShopRow, 3);
-        _packRow[Member] = Math.Min(_packRow[Member], 3);
+        ShopRow = Math.Min(ShopRow, Rows.LastUpper);
+        _packRow[Member] = Math.Min(_packRow[Member], Rows.LastLower);
         return ListMove.LightOnly;
     }
 

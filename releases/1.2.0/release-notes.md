@@ -118,4 +118,9 @@ More of the same, also each with its entry in `docs/FIXED.md` and before / after
   the original's name, as the saved game stores it. A test now fails if a card fills a name into its text without the pack.
 - A pseudo-locale pack (`--pseudo-language-pack`, for checking that texts fit) no longer stops the game at the first amount of
   money: a language the plural rules do not know counts with English's plurals.
+- Pixel fonts on a grid (GitHub issue 5): a pack's font can give the screens' rows a layout line (`"layout": {"line": 9}` in
+  its slot's file), and the shops' page and the character sheet then draw their lines that far apart, the lists with as many
+  rows as fit. A pack can also move the columns those screens open to it (the sheet's age and "(F)" / "(M)", its attributes
+  and skills, the shops' lines and lists) and place their texts, with the check saying what does not fit.
+  docs/LOCALISATION.md, "Pixel fonts on a grid".
 - Without a pack every screen is the original's, as before.

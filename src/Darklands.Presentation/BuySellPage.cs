@@ -1,5 +1,6 @@
 using Darklands.Content.Formats.Graphics;
 using Darklands.Core.Characters;
+using Darklands.Localization;
 using Darklands.Platform;
 using Darklands.Presentation.Graphics;
 
@@ -75,18 +76,19 @@ public sealed class BuySellPage(GameUi ui, PartyPanel panel)
     private const int PackListX = 0x72;
 
     /// <summary>
-    /// A line of the member's pack list (x 0x75) in the ink colour; with the Comfort interface (not in the original) an asterisk in the
-    /// margin before it when the member has the stack equipped (<paramref name="worn"/>, Inventory.IsWorn), so that a worn item is not
-    /// sold or put away by a key pressed once too often.
+    /// The member's pack list's row <paramref name="row"/> (x 0x75) in the ink colour; with the Comfort interface (not in the
+    /// original) an asterisk in the margin before it when the member has the stack equipped (<paramref name="worn"/>, Inventory.IsWorn),
+    /// so that a worn item is not sold or put away by a key pressed once too often.
     /// </summary>
-    public void PackText(int y, string line, bool worn)
+    public void PackText(int row, string line, bool worn)
     {
-        Text(0x75, y, line, Ink);
+        var y = LowerRowY(row);
+        ListText(LowerX, y, line, Ink, Slot(BuySellLayout.LowerRows));
         if (!ui.ComfortInterface)
         {
             return;
         }
-        Restore(MarkX, y, PackListX - MarkX, 8);
+        Restore(MarkX, y, PackListX - MarkX, LowerRowHeight);
         if (worn)
         {
             Text(MarkX, y, "*", Ink);
@@ -164,7 +166,7 @@ public sealed class BuySellPage(GameUi ui, PartyPanel panel)
 
     // a pack's laid-out text: from (x + dx, y + dy), in its font slot, wrapped at spaces onto at most its lines within its width (else
     // the screen's edge), each line clipped there
-    private void LaidOut(int x, int y, string text, byte color, Darklands.Localization.SlotLayout layout)
+    private void LaidOut(int x, int y, string text, byte color, SlotLayout layout)
     {
         var original = new LaidOutAreas.Box(x, y, Math.Max(1, ui.Text.Measure(text)), RowHeight);
         var painter = layout.Font is >= 1 and <= 3 ? ui.Painter(layout.Font) : ui.Text;
@@ -194,11 +196,132 @@ public sealed class BuySellPage(GameUi ui, PartyPanel panel)
         }
     }
 
-    /// <summary>A highlight on: <see cref="Ink"/> becomes <see cref="Lit"/>.</summary>
-    public void Light(int x, int y, int width, int height = RowHeight) => Recolor(x, y, width, height, Ink, Lit);
+    // ---- The highlights. Each of the overlays' calls has its own width (and clear size), the original's; the names say where. ----
 
-    /// <summary>A highlight off: <see cref="Lit"/> becomes <see cref="Ink"/>.</summary>
-    public void Unlight(int x, int y, int width, int height = RowHeight) => Recolor(x, y, width, height, Lit, Ink);
+    /// <summary>The width of most row highlights.</summary>
+    public const int RowLight = 0xB9;
+
+    /// <summary>The width of a row highlight after a click on a row (and of every highlight of the loot screen's pile).</summary>
+    public const int WideRowLight = 0xFA;
+
+    /// <summary>The width of a row highlight after a purchase, a sale, a get or a drop: the original's narrower strip.</summary>
+    public const int ShortRowLight = 0x5F;
+
+    /// <summary>The width of the shop's or store's row highlight after Up.</summary>
+    public const int UpKeyRowLight = 0xC3;
+
+    /// <summary>The width of a row highlight after Down.</summary>
+    public const int DownKeyRowLight = 0xC8;
+
+    /// <summary>The width of the barter screen's first highlight (the shop's first row).</summary>
+    public const int FirstShopRowLight = 0xB8;
+
+    /// <summary>The width of the item store's highlights after its redraw, and of the loot screen's pack highlight then.</summary>
+    public const int RedrawRowLight = 0xB7;
+
+    /// <summary>The upper list's highlights start at x 0x52, two pixels left of its texts.</summary>
+    public const int UpperLightX = 0x52;
+
+    /// <summary>The lower list's highlights start at x 0x72, three pixels left of its texts.</summary>
+    public const int LowerLightX = 0x72;
+
+    /// <summary>The first drawing's highlight starts a pixel further right than the others (x 0x53 or 0x73, the original's).</summary>
+    public const int FirstLightInset = 1;
+
+    /// <summary>The width of the strip cleared of highlights after a click on a list's row.</summary>
+    public const int ClickClearWidth = 0xFA;
+
+    /// <summary>The height of the strip cleared of highlights after a click on a list's row.</summary>
+    public const int ClickClearHeight = 0x78;
+
+    /// <summary>The width of the strip cleared of highlights after a cursor key.</summary>
+    public const int KeyClearWidth = 0x103;
+
+    /// <summary>The height of the strip cleared of highlights after Up.</summary>
+    public const int UpKeyClearHeight = 0x69;
+
+    /// <summary>The height of the strip cleared of highlights after Down.</summary>
+    public const int DownKeyClearHeight = 0x6E;
+
+    /// <summary>The left edge of the strip cleared of highlights: the parchment's.</summary>
+    private const int ClearX = 0x3C;
+
+    /// <summary>The upper list's row <paramref name="row"/> lit, from <paramref name="x"/> (<see cref="UpperLightX"/>) <paramref name="width"/> wide, a row of the list high.</summary>
+    public void LightUpperRow(int row, int width, int x = UpperLightX) => Recolor(x, UpperRowY(row), width, UpperRowHeight, Ink, Lit);
+
+    /// <summary>The upper list's row <paramref name="row"/> no longer lit.</summary>
+    public void UnlightUpperRow(int row, int width) => Recolor(UpperLightX, UpperRowY(row), width, UpperRowHeight, Lit, Ink);
+
+    /// <summary>The lower list's row <paramref name="row"/> lit, from <paramref name="x"/> (<see cref="LowerLightX"/>) <paramref name="width"/> wide, a row of the list high.</summary>
+    public void LightLowerRow(int row, int width, int x = LowerLightX) => Recolor(x, LowerRowY(row), width, LowerRowHeight, Ink, Lit);
+
+    /// <summary>The lower list's row <paramref name="row"/> no longer lit.</summary>
+    public void UnlightLowerRow(int row, int width) => Recolor(LowerLightX, LowerRowY(row), width, LowerRowHeight, Lit, Ink);
+
+    /// <summary>
+    /// The menu's row <paramref name="row"/> lit, <paramref name="width"/> wide, <paramref name="originalHeight"/> high in the original
+    /// (a row, 8; the "another member" light 9), as much taller as the pack's lines are.
+    /// </summary>
+    public void LightMenuRow(int row, int width, int originalHeight = RowHeight) =>
+        Recolor(StackX(MenuX), StackY(MenuRowY(row)), width, StackStrip(originalHeight), Ink, Lit);
+
+    /// <summary>Every highlight in the strip from the parchment's left edge and the upper list's top, <paramref name="width"/> by <paramref name="height"/>, turned off.</summary>
+    public void UnlightTheLists(int width, int height) => Recolor(ClearX, UpperY, width, height, Lit, Ink);
+
+    // ---- The texts above the lists (plan 16a: they move with a pack's column and its rows) ----
+
+    /// <summary>The original's y of the menu's row <paramref name="row"/>: 0x1B + 8 row.</summary>
+    public static int MenuRowY(int row) => MenuY + row * RowHeight;
+
+    /// <summary>The purse line (the original's x 0x49, y 9).</summary>
+    public void PurseText(string text) => Text(StackX(PurseX), StackY(PurseY), text, Ink);
+
+    /// <summary>The purse line drawn again over the clean picture (after a purchase or a sale).</summary>
+    // orig: gfx-rect-copy(backdrop-window, 0x49, 9, 0xEE, 9) and the purse line again, after P and S (R032)
+    public void RedrawPurse(string text)
+    {
+        const int purseStripWidth = 0xEE;
+        const int purseStripHeight = 9;
+        Restore(StackX(PurseX), StackY(PurseY), purseStripWidth, StackStrip(purseStripHeight));
+        PurseText(text);
+    }
+
+    /// <summary>The barter screen's "barters for" line, from the original's <paramref name="originalX"/> (the first drawing 0x49, the redraw 0x4E).</summary>
+    public void BartersText(int originalX, string text) => Text(StackX(originalX), StackY(BartersY), text, Ink);
+
+    /// <summary>The menu's row <paramref name="row"/> (0: the first line, at the original's y 0x1B) in <paramref name="color"/>.</summary>
+    public void MenuText(int row, string text, byte color) => Text(StackX(MenuX), StackY(MenuRowY(row)), text, color);
+
+    // ---- The lists' texts ----
+
+    /// <summary>The upper list's row <paramref name="row"/> (x 0x55) in the ink colour, at the pack's cells when its line has tabs.</summary>
+    public void UpperText(int row, string line) => ListText(UpperX, UpperRowY(row), line, Ink, Slot(BuySellLayout.UpperRows));
+
+    /// <summary>The upper list's rows cleared to the picture, from x 0x52, <paramref name="width"/> wide (the barter's 0xB9, the others' 0xB6).</summary>
+    public void RestoreUpperList(int width) => Restore(UpperLightX, UpperY, width, ListHeight);
+
+    /// <summary>The upper list's restore width on the barter screen.</summary>
+    public const int WideUpperListRestore = 0xB9;
+
+    /// <summary>The upper list's restore width on the item store and loot screens.</summary>
+    public const int NarrowUpperListRestore = 0xB6;
+
+    /// <summary>The width of the menu's highlight after the next member is chosen (on the Leave line, or the loot's "Distribute").</summary>
+    public const int NextMemberMenuLight = 0xC8;
+
+    /// <summary>The height of that highlight in the original: 9, a pixel more than a row.</summary>
+    public const int NextMemberLightHeight = 9;
+
+    /// <summary>
+    /// Tells <paramref name="rows"/> how many rows each list shows on this page (4; fewer with a pack's taller rows), so that the
+    /// session's cursor scrolls past the last row the player sees.
+    /// </summary>
+    public void TellListRows(Simulation.ShopListRows rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        rows.Upper = UpperRows;
+        rows.Lower = LowerRows;
+    }
 
     // ---- where the pointer is ------------------------------------------------------------
 
@@ -222,13 +345,217 @@ public sealed class BuySellPage(GameUi ui, PartyPanel panel)
     /// <summary>Over the party column: the member's row.</summary>
     public static int? MemberAt(int x, int y) => BuySellLayout.PartyRows.Layout.RowAt(x, y) is var r and >= 0 ? r : null;
 
-    // a line of a list or the menu: the area's test, then the row by the original's arithmetic (the declared slots, the 1.2 view registry)
-    private static int? LineIn(Darklands.Localization.SlotLayout area, Darklands.Localization.SlotLayout rows, int x, int y) =>
-        area.Contains(x, y) ? rows.RowOf(y) : null;
+    /// <summary>
+    /// The line of a list or of the menu at (<paramref name="x"/>, <paramref name="y"/>): the area's test first, then the row by the
+    /// original's arithmetic (the declared slots, the 1.2 view registry); null when the point is outside the area.
+    /// </summary>
+    // C: inside the original's areas the row is always one of the list's (0..3, the menu's 0..4). A list with fewer, taller rows (a
+    //   language pack's font, plan 16a) still has the original's area, so a point below its last row answers no row.
+    private static int? LineIn(SlotLayout area, SlotLayout rows, int x, int y)
+    {
+        if (!area.Contains(x, y))
+        {
+            return null;
+        }
+        var row = rows.RowOf(y);
+        var rowCount = rows.Rows ?? int.MaxValue;
+        return row < rowCount ? row : null;
+    }
 
     // ---- The same tests on the screen's slots as laid out now (GameUi.Slot: a pack's of the same kind, else these). ----
 
-    private Darklands.Localization.SlotLayout Slot(DeclaredSlot slot) => ui.Slot(Screen, slot);
+    /// <summary>
+    /// A slot of this page as laid out now. The menu's two slots also follow the lines' column (plan 16a): when a pack's font makes
+    /// the lines taller, or a pack moves the column, the menu's rows are where the column draws them, so a click and the highlight
+    /// land on the row the player sees.
+    /// </summary>
+    private SlotLayout Slot(DeclaredSlot slot)
+    {
+        var laid = ui.Slot(Screen, slot);
+        var isMenu = slot == BuySellLayout.MenuRows || slot == BuySellLayout.Menu;
+        if (!isMenu || !LinesChanged)
+        {
+            return laid;
+        }
+        var firstRowY = StackY(MenuY);
+        if (slot == BuySellLayout.MenuRows)
+        {
+            return laid with { X = StackX(laid.X ?? MenuX), Y = firstRowY, RowHeight = LinesRow };
+        }
+        // the menu's area starts a pixel inside its rows, as the original's strict tests (x > 0x50, y > 0x1B ...) make it
+        return laid with
+        {
+            X = StackX(laid.X ?? MenuX + StrictTestInset),
+            Y = firstRowY + StrictTestInset,
+            Height = MenuRowCount * LinesRow - StrictTestInset,
+        };
+    }
+
+    /// <summary>How many rows the menu has (its five lines, the last ones per screen).</summary>
+    private const int MenuRowCount = 5;
+
+    /// <summary>The original's hit tests are strict (x &gt; 0x50, y &gt; 0x1B): an area starts a pixel inside the rows it covers.</summary>
+    private const int StrictTestInset = 1;
+
+    // ---- The page's geometry with a language pack's font and layout (plan 16a, CJK pixel fonts). Without either, the original's. ----
+
+    /// <summary>The y of the purse line in the original (the top of the lines above the lists).</summary>
+    public const int PurseY = 9;
+
+    /// <summary>The y of the barter's "barters for" line in the original.</summary>
+    public const int BartersY = 0x12;
+
+    /// <summary>The x of the purse line in the original (the left edge of the lines' column).</summary>
+    public const int PurseX = 0x49;
+
+    /// <summary>How many lines the column holds: the purse, the "barters for" line and the menu's five rows.</summary>
+    private const int StackLines = 7;
+
+    /// <summary>The height of each list in the original: four rows of 8.</summary>
+    private const int ListHeight = Rows * RowHeight;
+
+    /// <summary>The lines' column as laid out now (a pack's move, else the original's place).</summary>
+    private SlotLayout LinesSlot => ui.Slot(Screen, BuySellLayout.Lines);
+
+    /// <summary>How far apart the lines are: the pack font's layout line for slot 1 when it is taller than 8, else 8.</summary>
+    private int LinesRow => ui.RowFor(BuySellLayout.Lines.FontSlot, RowHeight);
+
+    /// <summary>Whether the lines are drawn anywhere else than the original draws them.</summary>
+    private bool LinesChanged
+    {
+        get
+        {
+            var original = BuySellLayout.Lines.Layout;
+            var laid = LinesSlot;
+            return LinesRow != RowHeight || laid.X != original.X || laid.Y != original.Y;
+        }
+    }
+
+    /// <summary>The x of a text of the lines above the lists (the purse, the barters and menu lines): the original's, moved with the column.</summary>
+    public int StackX(int x)
+    {
+        var columnX = LinesSlot.X ?? PurseX;
+        return x + (columnX - PurseX);
+    }
+
+    /// <summary>
+    /// The y of a line above the lists, given as the original's y: 9 the purse line, 0x12 the barters line, 0x1B + 8 n the menu's
+    /// row n (any n: the original also lights "row −1" and rows past the menu). With the original's row height it is the original's y,
+    /// moved with the column. With a taller layout line the lines are that far apart from the column's top: the pack's, else as high
+    /// as lets the menu end above the title line ("The … offers", y 0x45), but not above the parchment.
+    /// </summary>
+    public int StackY(int y)
+    {
+        var columnY = LinesSlot.Y ?? PurseY;
+        var row = LinesRow;
+        if (row == RowHeight)
+        {
+            return y + (columnY - PurseY);
+        }
+        var top = columnY != PurseY ? columnY : AutomaticTop(row);
+        return top + StackIndex(y) * row;
+    }
+
+    /// <summary>The top of the lines with rows <paramref name="row"/> apart when the pack does not place them: high enough for the menu to end above the title line.</summary>
+    private static int AutomaticTop(int row)
+    {
+        var highestThatEndsAboveTheTitle = BuySellLayout.TitleY - StackLines * row;
+        return Math.Max(BuySellLayout.LinesRoomTop, Math.Min(PurseY, highestThatEndsAboveTheTitle));
+    }
+
+    /// <summary>Which line of the column an original y is: 0 the purse, 1 the barters line, 2 + n the menu's row n.</summary>
+    private static int StackIndex(int originalY)
+    {
+        if (originalY == PurseY)
+        {
+            return 0;
+        }
+        if (originalY == BartersY)
+        {
+            return 1;
+        }
+        // the menu's rows, 8 apart from 0x1B; rounded down so that the original's "row −1" (y 0x13) is index 1
+        var menuRow = FloorDivide(originalY - MenuY, RowHeight);
+        return 2 + menuRow;
+    }
+
+    /// <summary><paramref name="value"/> / <paramref name="divisor"/> rounded down (toward minus infinity, unlike C#'s <c>/</c>) for a positive divisor.</summary>
+    private static int FloorDivide(int value, int divisor)
+    {
+        var quotient = value / divisor;
+        var roundedTowardZero = value % divisor != 0 && value < 0;
+        return roundedTowardZero ? quotient - 1 : quotient;
+    }
+
+    /// <summary>A strip <paramref name="height"/> high in the original's lines (a row and its gap), as much taller as the pack's rows are.</summary>
+    public int StackStrip(int height) => height + LinesRow - RowHeight;
+
+    /// <summary>The y of the upper list's row <paramref name="row"/> (0x55 + 8 row, the original's).</summary>
+    public int UpperRowY(int row) => RowY(Slot(BuySellLayout.UpperRows), UpperY, row);
+
+    /// <summary>The y of the lower list's row <paramref name="row"/> (0x93 + 8 row, the original's).</summary>
+    public int LowerRowY(int row) => RowY(Slot(BuySellLayout.LowerRows), LowerY, row);
+
+    // a list's row: its top plus that many rows
+    private static int RowY(SlotLayout rows, int originalTop, int row)
+    {
+        var top = rows.Y ?? originalTop;
+        var height = rows.RowHeight ?? RowHeight;
+        return top + row * height;
+    }
+
+    /// <summary>How many rows the upper list shows (4, the original's).</summary>
+    public int UpperRows => Slot(BuySellLayout.UpperRows).Rows ?? Rows;
+
+    /// <summary>How many rows the lower list shows (4, the original's).</summary>
+    public int LowerRows => Slot(BuySellLayout.LowerRows).Rows ?? Rows;
+
+    /// <summary>How tall the upper list's rows are (8, the original's; a pack's font may make them taller).</summary>
+    private int UpperRowHeight => Slot(BuySellLayout.UpperRows).RowHeight ?? RowHeight;
+
+    /// <summary>How tall the lower list's rows are (8, the original's; a pack's font may make them taller).</summary>
+    private int LowerRowHeight => Slot(BuySellLayout.LowerRows).RowHeight ?? RowHeight;
+
+    /// <summary>
+    /// A line of a list from <paramref name="lineX"/> (the upper list's 0x55, the lower's 0x75). The original draws it as one text, and
+    /// so does this for a line with no tab. A pack's message may split it at tabs (plan 16a): each piece after a tab is drawn at the
+    /// list's cell of that number, else a space after the piece before it.
+    /// </summary>
+    private void ListText(int lineX, int y, string line, byte color, SlotLayout rows)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (!line.Contains('\t', StringComparison.Ordinal))
+        {
+            Text(lineX, y, line, color);
+            return;
+        }
+        var pieces = line.Split('\t');
+        var pen = lineX;
+        for (var i = 0; i < pieces.Length; i++)
+        {
+            if (i > 0)
+            {
+                pen = CellX(rows, lineX, i) ?? pen + ui.Text.Measure(" ");
+            }
+            Text(pen, y, pieces[i], color);
+            pen += ui.Text.Measure(pieces[i]);
+        }
+    }
+
+    /// <summary>
+    /// The x of a list's cell <paramref name="number"/> (the piece after that many tabs): the pack's offset from where the line starts
+    /// (<paramref name="lineX"/>, where its first piece is drawn), as a column's cells are from where its first text is; null when the
+    /// pack gives that cell none.
+    /// </summary>
+    private static int? CellX(SlotLayout rows, int lineX, int number)
+    {
+        var name = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (rows.Cells is null || !rows.Cells.TryGetValue(name, out var offset))
+        {
+            return null;
+        }
+        return lineX + offset;
+    }
 
     /// <summary>The menu line at (x, y), or null.</summary>
     public int? MenuLine(int x, int y) => LineIn(Slot(BuySellLayout.Menu), Slot(BuySellLayout.MenuRows), x, y);
@@ -288,7 +615,7 @@ public sealed class BuySellPage(GameUi ui, PartyPanel panel)
         }
         else if (!mouse.Left && lit != -1)
         {
-            Recolor(rx, lit * rh + ry, rw, leaveHeight, Lit, Ink);
+            Recolor(rx, lit * rh + ry, rw, StackStrip(leaveHeight), Lit, Ink);
             lit = -1;
         }
         return 0;

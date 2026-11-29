@@ -13,6 +13,40 @@ namespace Darklands.Presentation;
 /// <param name="Hook16a">Where a 16a layout entry would act on it.</param>
 public sealed record DeclaredSlot(string Name, SlotLayout Layout, string? Hook16a = null)
 {
+    /// <summary>
+    /// Whether a language pack may lay it out (plan 16a, CJK pixel fonts): move the column or the list within <see cref="Room"/>, place
+    /// its cells (<see cref="CellNames"/>), give a list's rows. Without it only an interface mod's whole slot replaces it.
+    /// </summary>
+    public bool OpenToPacks { get; init; }
+
+    /// <summary>The rectangle of the screen's picture it may move in when open to packs (null: its own).</summary>
+    public (int X, int Y, int Width, int Height)? Room { get; init; }
+
+    /// <summary>The cells a pack may place, left to right (their original offsets, if they have fixed ones, in the layout's Cells).</summary>
+    public IReadOnlyList<string> CellNames { get; init; } = [];
+
+    /// <summary>
+    /// The font slot of its texts (0: none): a list's rows take the pack font's layout line when it is taller than they are, and hold
+    /// as many rows as the list's height then has room for (GameUi.RowFor).
+    /// </summary>
+    public int FontSlot { get; init; }
+
+    /// <summary>The slot as a language pack's check sees it (null: not open to packs).</summary>
+    public OpenSlot? Open
+    {
+        get
+        {
+            if (!OpenToPacks)
+            {
+                return null;
+            }
+            // its room: the declared one, else its own rectangle (it may then only place its cells and rows), else the screen
+            var wholeScreen = (0, 0, SlotLayouts.ScreenWidth, SlotLayouts.ScreenHeight);
+            var room = Room ?? Layout.Rectangle ?? wholeScreen;
+            return new OpenSlot(Layout.KindOrText, Layout, room, Layout.Cells, CellNames);
+        }
+    }
+
     /// <summary>A list of <paramref name="rows"/> rows of <paramref name="rowHeight"/> pixels at (x, y), <paramref name="width"/> wide.</summary>
     public static DeclaredSlot List(string name, int x, int y, int width, int rows, int rowHeight, string? hook16a = null) =>
         new(name, new SlotLayout(X: x, Y: y, Width: width, Kind: SlotKinds.List, Rows: rows, RowHeight: rowHeight), hook16a);
@@ -43,6 +77,44 @@ public static class ScreenLayouts
         ["LootScreen"] = BuySellLayout.Slots,
         [CharacterSheetScreen.ScreenId] = CharacterSheetScreen.DeclaredSlots,
     };
+
+    /// <summary>The slots each screen opens to language packs (plan 16a), by screen then slot name: what the pack check allows.</summary>
+    public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, OpenSlot>> OpenSlots { get; } = CollectOpenSlots();
+
+    // the open slots of every screen that has any, by screen then slot name
+    private static Dictionary<string, IReadOnlyDictionary<string, OpenSlot>> CollectOpenSlots()
+    {
+        var byScreen = new Dictionary<string, IReadOnlyDictionary<string, OpenSlot>>(StringComparer.Ordinal);
+        foreach (var (screen, slots) in ByScreen)
+        {
+            var open = new Dictionary<string, OpenSlot>(StringComparer.Ordinal);
+            foreach (var slot in slots)
+            {
+                if (slot.Open is { } opened)
+                {
+                    open[slot.Name] = opened;
+                }
+            }
+            if (open.Count > 0)
+            {
+                byScreen[screen] = open;
+            }
+        }
+        return byScreen;
+    }
+
+    /// <summary>
+    /// The places where a screen shows all of a column's rows in a fixed room (plan 16a): with a pack font's layout line for slot 1
+    /// the rows are that far apart and start as high as the room lets them end inside it; they fit while rows x line is no more than
+    /// the room's height (the pack check says when they do not: the rows overlap the next text or the box's edge).
+    /// </summary>
+    public static IReadOnlyList<(string Screen, string What, int Rows, int Height)> RowBudgets { get; } =
+    [
+        ("BarterScreen", "the purse, barters and menu lines", 7, BuySellLayout.TitleY - BuySellLayout.LinesRoomTop),
+        ("ItemStoreScreen", "the purse and menu lines", 7, BuySellLayout.TitleY - BuySellLayout.LinesRoomTop),
+        ("LootScreen", "the cash and menu lines", 7, BuySellLayout.TitleY - BuySellLayout.LinesRoomTop),
+        .. CharacterSheetScreen.RowBudgets.Select(b => (CharacterSheetScreen.ScreenId, b.What, b.Rows, b.Height)),
+    ];
 
     /// <summary>The slots <paramref name="screen"/> declares (none: a screen still on constants, or not a classic screen).</summary>
     public static IReadOnlyList<DeclaredSlot> Of(string screen) => ByScreen.GetValueOrDefault(screen) ?? [];
@@ -169,12 +241,33 @@ public static class BuySellLayout
     public static readonly DeclaredSlot Upper = DeclaredSlot.Area("upper", 0x53, 0x56, 0x10B - 0x53, 0x75 - 0x56);
 
     public static readonly DeclaredSlot UpperRows = DeclaredSlot.List("upper.rows", 0x53, 0x55, 0x10B - 0x53, 4, 8,
-        "16a: the row height and the price / name / quality columns");
+        "16a: the row height and the price / name / quality columns") with
+    { OpenToPacks = true, FontSlot = 1, Room = (0x53, 0x55, 0x10B - 0x53, 0x20), CellNames = ListCells };
 
     public static readonly DeclaredSlot Lower = DeclaredSlot.Area("lower", 0x73, 0x94, 0x11C - 0x73, 0xB3 - 0x94);
 
     public static readonly DeclaredSlot LowerRows = DeclaredSlot.List("lower.rows", 0x73, 0x93, 0x11C - 0x73, 4, 8,
-        "16a: the row height and the price / name / count columns");
+        "16a: the row height and the price / name / count columns") with
+    { OpenToPacks = true, FontSlot = 1, Room = (0x73, 0x93, 0x11C - 0x73, 0x20), CellNames = ListCells };
+
+    /// <summary>
+    /// The lines above the lists as one column (plan 16a, GitHub issue 5): the purse line (y 9), the barter's "barters for" line (y 0x12)
+    /// and the menu's rows (from y 0x1B, 8 apart), from x 0x49. A language pack may move it (the menu's hit test with it); with a font
+    /// whose layout line is taller than 8 its lines are that far apart, from as high as the parchment lets them end above the title
+    /// line at y 0x45 ("The ... offers", the store's and the pile's), which stays where it is. Its room: the parchment from y 6.
+    /// </summary>
+    public static readonly DeclaredSlot Lines = DeclaredSlot.Area("lines", 0x49, 9, 0xEE, 0x43 - 9,
+        "16a: the purse, barters and menu lines as one column") with
+    { OpenToPacks = true, FontSlot = 1, Room = (0x3C, LinesRoomTop, 0x104, TitleY - LinesRoomTop) };
+
+    /// <summary>Where the parchment above the lines begins (the picture's frame above it).</summary>
+    public const int LinesRoomTop = 6;
+
+    /// <summary>The title line over the upper list ("The ... offers ...", "Items in the cache", the pile's).</summary>
+    public const int TitleY = 0x45;
+
+    /// <summary>The cells of a list's line a pack may place: the pieces after the first, second, third and fourth tab of its message.</summary>
+    public static IReadOnlyList<string> ListCells => ["1", "2", "3", "4"];
 
     public static readonly DeclaredSlot UpperUp = DeclaredSlot.Area("upper.up", 0x53, 0x4D, 0x10B - 0x53, 0x55 - 0x4D);
 
@@ -187,7 +280,7 @@ public static class BuySellLayout
     public static readonly DeclaredSlot PartyRows = DeclaredSlot.List("party.rows", 0, 0, 0x3C, 5, 40);
 
     public static IReadOnlyList<DeclaredSlot> Slots { get; } =
-        [Menu, MenuRows, Upper, UpperRows, Lower, LowerRows, UpperUp, UpperDown, LowerUp, LowerDown, PartyRows];
+        [Menu, MenuRows, Upper, UpperRows, Lower, LowerRows, UpperUp, UpperDown, LowerUp, LowerDown, PartyRows, Lines];
 }
 
 /// <summary>The marching order's slots: the party column, a member a row (F1..F5 or a click picks).</summary>

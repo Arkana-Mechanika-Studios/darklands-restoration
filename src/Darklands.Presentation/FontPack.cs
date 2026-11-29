@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Darklands.Platform;
 
 namespace Darklands.Presentation;
@@ -73,16 +74,94 @@ public static class FontPack
         return fonts;
     }
 
+    /// <summary>The least a font slot's layout line may be, in game pixels.</summary>
+    public const int LeastLayoutLine = 6;
+
+    /// <summary>The most a font slot's layout line may be, in game pixels.</summary>
+    public const int MostLayoutLine = 24;
+
+    /// <summary>
+    /// The layout line of each font slot of <paramref name="pack"/> that gives one (<c>fonts/slotN.json</c>:
+    /// <c>"layout": {"line": 9}</c>, plan 16a): the height the screens' rows take for the texts of that slot when it is taller than
+    /// theirs (a pixel CJK face on a grid of 8, 10 or 12). None given: the screens keep the original's rows. What is wrong goes to
+    /// <paramref name="report"/> and the slot gives none.
+    /// </summary>
+    // Not in the original: the 1.2 CJK pixel fonts (plan 16a, GitHub issue 5).
+    public static IReadOnlyDictionary<int, int> LayoutLines(string pack, Action<string> report)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        ArgumentNullException.ThrowIfNull(report);
+        var lines = new Dictionary<int, int>();
+        for (var slot = 1; slot <= 3; slot++)
+        {
+            var json = Path.Combine(pack, Folder, $"slot{slot}.json");
+            if (File.Exists(json) && ReadLayoutLine(json, report) is { } line)
+            {
+                lines[slot] = line;
+            }
+        }
+        return lines;
+    }
+
+    /// <summary>
+    /// The layout line a slot's file gives (its <c>"layout"</c>), or null: none given, or a wrong one (said to
+    /// <paramref name="report"/>). A file that cannot be read or parsed gives none here: the font's own loading says what is wrong
+    /// with it (<see cref="Load"/>), so it is not said twice.
+    /// </summary>
+    private static int? ReadLayoutLine(string json, Action<string> report)
+    {
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(File.ReadAllText(json), ReadingOptions);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("layout", out var layout))
+            {
+                // no "layout": the screens keep the original's rows for this slot
+                return null;
+            }
+            if (LineOf(layout) is { } line)
+            {
+                return line;
+            }
+            report($"font pack: {json}: \"layout\" needs \"line\", a whole number of pixels from {LeastLayoutLine} to {MostLayoutLine}; the screens keep their rows");
+            return null;
+        }
+    }
+
+    /// <summary>How a slot's file is read: comments and trailing commas allowed, as in the fonts' own reading.</summary>
+    private static readonly JsonDocumentOptions ReadingOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+    /// <summary>The "line" of a slot's "layout" object when it is a whole number within the limits; else null.</summary>
+    private static int? LineOf(JsonElement layout)
+    {
+        if (layout.ValueKind != JsonValueKind.Object || !layout.TryGetProperty("line", out var line))
+        {
+            return null;
+        }
+        if (!line.TryGetInt32(out var value) || value < LeastLayoutLine || value > MostLayoutLine)
+        {
+            return null;
+        }
+        return value;
+    }
+
     // a slot's file names a TrueType / OpenType font ("ttf") rather than a picture
     private static bool NamesTrueType(string json)
     {
         try
         {
-            using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(json),
-                new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            return document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object && document.RootElement.TryGetProperty("ttf", out _);
+            using var document = JsonDocument.Parse(File.ReadAllText(json), ReadingOptions);
+            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("ttf", out _);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
             return false;
         }

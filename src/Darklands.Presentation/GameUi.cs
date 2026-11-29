@@ -1,4 +1,5 @@
 using Darklands.Content;
+using Darklands.Localization;
 using Darklands.Platform;
 using Darklands.Presentation.Commands;
 using Darklands.Presentation.Graphics;
@@ -311,6 +312,8 @@ public sealed class GameUi
         }
         // its fonts (fonts/slotN.json, the Unicode text path): every text of their slots is drawn in them
         PackFonts = FontPack.Load(folder, report);
+        // their layout lines (plan 16a): the rows the screens give the texts of a slot
+        PackLayoutLines = FontPack.LayoutLines(folder, report);
         // its own decorated capitals (capitals/*.png): a card text's first letter takes its picture first
         PackCapitals = Graphics.PackCapitals.Load(folder, Assets);
         foreach (var problem in PackCapitals.Problems)
@@ -438,21 +441,94 @@ public sealed class GameUi
     /// null when the pack has none for it there: the text is drawn where and as the original draws it.
     /// </summary>
     // Not in the original: the 1.1 translation packs (screen layouts per language).
-    public Darklands.Localization.SlotLayout? LayoutOf(string words, string screen) =>
+    public SlotLayout? LayoutOf(string words, string screen) =>
         _laid.Count == 0 || !_laid.TryGetValue(words, out var key) ? null
         : Language!.Layouts.GetValueOrDefault(screen)?.GetValueOrDefault(key) is { IsText: true } layout ? layout : null;
 
     /// <summary>
-    /// A slot of <paramref name="screen"/> as it is laid out now: a pack's entry of the same name and kind (a list, an area) when it has
-    /// one, else the screen's own (the original's numbers). The screen's drawing and its hit tests both read it (the 1.2 view registry,
-    /// step 9).
+    /// A slot of <paramref name="screen"/> as it is laid out now: a pack's entry of the same name and kind (a list, an area) when it gives
+    /// the whole slot; for a slot open to packs (plan 16a) the fields it gives (a move, the cells, a list's rows) over the screen's own;
+    /// else the screen's own (the original's numbers). A list in a font slot whose pack font asks for taller rows (its layout line) takes
+    /// them, with as many rows as its height holds. The screen's drawing and its hit tests both read it (the 1.2 view registry, step 9).
     /// </summary>
-    // Not in the original: the 1.2 view registry (the L-9 guard: hit tests within the screen's slots).
-    public Darklands.Localization.SlotLayout Slot(string screen, DeclaredSlot slot)
+    // Not in the original: the 1.2 view registry (the L-9 guard: hit tests within the screen's slots) and the CJK pixel fonts (16a).
+    public SlotLayout Slot(string screen, DeclaredSlot slot)
     {
         ArgumentNullException.ThrowIfNull(slot);
-        return Language?.Layouts.GetValueOrDefault(screen)?.GetValueOrDefault(slot.Name) is { } laid && laid.KindOrText == slot.Layout.KindOrText
-            && laid.Rectangle is not null ? laid : slot.Layout;
+        // in this order: (1) the screen's own slot, with the rows the pack's font asks for; (2) a pack's whole slot replaces it;
+        // (3) on a slot the screen opens to packs, the fields the pack gives go over it; (4) anything else of a pack's is ignored
+        var screens = WithTheFontsRows(slot);
+        if (PackEntryFor(screen, slot.Name, screens.KindOrText) is not { } packs)
+        {
+            return screens;
+        }
+        if (IsWholeSlot(packs))
+        {
+            return packs;
+        }
+        return slot.OpenToPacks ? PackFieldsOver(screens, packs) : screens;
+    }
+
+    /// <summary>The language pack's entry for slot <paramref name="name"/> of <paramref name="screen"/> when it is of the slot's kind; else null.</summary>
+    private SlotLayout? PackEntryFor(string screen, string name, string kind)
+    {
+        var entry = Language?.Layouts.GetValueOrDefault(screen)?.GetValueOrDefault(name);
+        return entry is not null && entry.KindOrText == kind ? entry : null;
+    }
+
+    /// <summary>Whether a pack's entry gives the whole rectangle of its slot (an interface mod's): it then replaces the screen's slot.</summary>
+    private static bool IsWholeSlot(SlotLayout entry) => entry.Rectangle is not null;
+
+    /// <summary>
+    /// A slot open to packs (plan 16a) with the fields a pack's entry gives over the screen's own: a move, a list's rows and row
+    /// height, and its cells (each cell the pack places, the others where the screen has them).
+    /// </summary>
+    private static SlotLayout PackFieldsOver(SlotLayout screens, SlotLayout packs) => screens with
+    {
+        X = packs.X ?? screens.X,
+        Y = packs.Y ?? screens.Y,
+        Rows = packs.Rows ?? screens.Rows,
+        RowHeight = packs.RowHeight ?? screens.RowHeight,
+        Cells = CellsOver(screens.Cells, packs.Cells),
+    };
+
+    /// <summary>
+    /// A column's cells as laid out now (plan 16a): each cell the pack places at its offset, every other cell at the screen's own.
+    /// A pack that moves one cell (the age column's "sex") keeps the others where the original has them.
+    /// </summary>
+    private static Dictionary<string, int>? CellsOver(Dictionary<string, int>? screens, Dictionary<string, int>? packs)
+    {
+        if (packs is null)
+        {
+            return screens;
+        }
+        var cells = screens is null ? new Dictionary<string, int>(StringComparer.Ordinal) : new Dictionary<string, int>(screens, StringComparer.Ordinal);
+        foreach (var (name, offset) in packs)
+        {
+            cells[name] = offset;
+        }
+        return cells;
+    }
+
+    /// <summary>
+    /// A declared slot with its rows as tall as the pack font of its texts asks (plan 16a): a list in a font slot whose layout line is
+    /// taller than its rows takes that line, and as many rows as its original height holds (at least one). Any other slot: as declared.
+    /// </summary>
+    private SlotLayout WithTheFontsRows(DeclaredSlot slot)
+    {
+        var own = slot.Layout;
+        var isList = own.KindOrText == SlotKinds.List;
+        if (slot.FontSlot <= 0 || !isList || own.RowHeight is not { } height || own.Rows is not { } rows)
+        {
+            return own;
+        }
+        var line = RowFor(slot.FontSlot, height);
+        if (line == height)
+        {
+            return own;
+        }
+        var listHeight = rows * height;
+        return own with { RowHeight = line, Rows = Math.Max(1, listHeight / line) };
     }
 
     /// <summary>
@@ -480,6 +556,12 @@ public sealed class GameUi
             merged[slot] = font;
         }
         PackFonts = merged;
+        var lines = new Dictionary<int, int>(FontPack.LayoutLines(folder, report));
+        foreach (var (slot, line) in PackLayoutLines)
+        {
+            lines[slot] = line;
+        }
+        PackLayoutLines = lines;
         report($"font pack: {Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)))}, fonts for slot(s) {string.Join(", ", fonts.Keys.Order())}");
         _text = _cardText = null;
         return true;
@@ -487,6 +569,25 @@ public sealed class GameUi
 
     /// <summary>The translation pack's fonts by slot (empty: the game's fonts).</summary>
     public IReadOnlyDictionary<int, Platform.IFont> PackFonts { get; private set; } = new Dictionary<int, Platform.IFont>();
+
+    /// <summary>The pack fonts' layout lines by slot (<see cref="FontPack.LayoutLines"/>; empty: the screens' rows are the original's).</summary>
+    // Not in the original: the 1.2 CJK pixel fonts (plan 16a).
+    public IReadOnlyDictionary<int, int> PackLayoutLines { get; private set; } = new Dictionary<int, int>();
+
+    /// <summary>
+    /// The row height the screens give the texts of font slot <paramref name="slot"/> when a pack's font there asks for more than
+    /// <paramref name="rows"/> (its <c>layout.line</c>, plan 16a); else <paramref name="rows"/>, the original's.
+    /// </summary>
+    public int RowFor(int slot, int rows)
+    {
+        // only a font the pack really draws with: a slot whose font could not be loaded keeps the game's font and its rows
+        if (!PackFonts.ContainsKey(slot) || !PackLayoutLines.TryGetValue(slot, out var line))
+        {
+            return rows;
+        }
+        // a shorter line never makes the rows closer than the original's
+        return Math.Max(line, rows);
+    }
 
     /// <summary>The translation pack's own decorated capitals (null: no pack, the game's only).</summary>
     // Not in the original: the 1.1 translations' capitals.

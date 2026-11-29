@@ -401,8 +401,9 @@ exists. To make the next beta: raise `WorkshopVersion`, write its notes file, me
   with it. Texts whose places no recorded session has (some buttons' labels) are not checked for this; look at the game. An
   interface mod will have looser limits on the same file. The file also knows two other kinds of slot, for the game's new
   screens (1.2): `"kind": "area"` (a hit rectangle: `x`, `y`, `width`, `height`) and `"kind": "list"` (`x`, `y`, `width`,
-  `rows`, `rowHeight`). They belong to interface views, not to translations: the check refuses them in a language pack, and
-  the Workshop keeps them as they are.
+  `rows`, `rowHeight`). They belong to interface views; a language pack may use them only for the columns and lists a screen
+  opens to packs (since 1.2, for pixel fonts: [Pixel fonts on a grid](#pixel-fonts-on-a-grid)). The check refuses any other,
+  and the Workshop keeps them as they are.
 
   **Embossed headings.** An embossed heading is two texts, a pixel apart: its shadow and its face (for example the party
   information screen's title). Translate both. A layout given to one is given to the other, a pixel apart.
@@ -684,6 +685,89 @@ is shown in pages.
   letters or digits keeps together and breaks at its spaces.
 * **Korean** breaks at its spaces, as the game does.
 * **Every other language** breaks only at the game's own places: spaces, hyphens and line ends.
+
+### Pixel fonts on a grid
+
+Since 1.2 (GitHub issue 5). A pixel CJK face (Fusion Pixel, for example) is drawn on a grid of 8, 10 or 12 game pixels; the
+game's screens were laid out for its own fonts, 6 and 7 pixels high, in rows 8 apart. A pack can say how tall its rows must
+be, and move the columns that need room. Without either, every screen is drawn as before, to the pixel.
+
+**1. Draw the face at its own grid.** Give `size` the face's grid (8 for an 8-pixel face): its pixels then fall on the game's.
+Keep the font's licence file beside it.
+
+**2. Give the rows a layout line.** In each slot's file, `"layout": {"line": n}`: how far apart the screens put the rows of
+that slot's texts, in game pixels (6 to 24). Usually the grid plus the line spacing:
+
+```
+fonts/slot1.json   { "ttf": "MyPixelFont-8px.ttf", "size": 8, "lineSpacing": 1, "layout": { "line": 9 } }
+```
+
+Slot 1 is the screens' own text (the shops, the character sheet, the side window); slot 3 the card window and the message
+boxes, which already follow `size` and `lineSpacing`. With a line taller than 8 for slot 1:
+
+* **The shops' page** (barter, the inn's item store, loot): the purse line, the barter's "barters for" line and the menu are
+  drawn that far apart, from as high as lets them end above the "The … offers" line (y 69), and the menu answers the pointer
+  where its rows are. The two lists show as many rows as their 32 pixels hold (three of 9 or 10), and the cursor scrolls past
+  the last.
+* **The character sheet**: the attributes and the three groups of skills, and their open boxes, are drawn that far apart,
+  from as high as lets them end inside their box. The lists (the pack, the formulae, the saints) show as many rows as their
+  panel holds.
+
+The room is the picture's: the shops' seven lines fit a line of 9 (63 pixels), and so do the sheet's attributes and skills; a line of 10 fits
+neither. The check says which rows overlap and what line would fit. A 10-pixel face whose glyphs leave their top row empty can say
+`"line": 9`.
+
+**3. Move a column.** Some screens open their columns and lists to packs, in the same `interface/layout.json` as the texts,
+under the screen and the column's name. A column moves whole (its texts and its hit test together) at most 24 pixels each
+way, within its box; `cells` places each of its texts, in pixels from the column's left edge, also within 24 of the
+original's and in their order. The columns and lists open in 1.2:
+
+| Screen | Name | What | Cells (the original's) |
+|---|---|---|---|
+| `CharacterSheetScreen` | `age.column` | the age and "(F)" / "(M)" (x 287) | `age` 0, `sex` 15 |
+| `CharacterSheetScreen` | `attributes.column` | the attributes' values and labels (x 202) | `value` 0, `label` 35 |
+| `CharacterSheetScreen` | `skills.4.column`, `skills.5.column`, `skills.7.column` | the skills' values and labels (x 268) | `value` 0, `label` 17 |
+| `CharacterSheetScreen` | `box.N.rows` | the lists' rows (`rows`, `rowHeight`) | |
+| `BarterScreen`, `ItemStoreScreen`, `LootScreen` | `lines` | the purse, barters and menu lines (x 73, y 9) | |
+| `BarterScreen`, `ItemStoreScreen`, `LootScreen` | `upper.rows`, `lower.rows` | the lists (`rows`, `rowHeight`, `cells`) | |
+
+The worked example, the sheet's age box: "(F)" / "(M)" start at x 302, the age before them ends at x 299, and the box ends at
+317. In an 8-pixel face a sex mark in full-width brackets is 24 pixels wide. Move the column 4 pixels left and its sex cell 6 pixels nearer the age:
+
+```
+{ "screens": { "CharacterSheetScreen": { "age.column": { "kind": "area", "x": 283, "cells": { "sex": 9 } } } } }
+```
+
+A list line is one text in the original ("%5upf  %Fs  %3dq  %3dlbs"), so its columns are where the English letters put them.
+To give them places, put a tab in the message where a column starts, and give the list's `cells` by number (the piece after
+the first tab is `"1"`, and so on), in pixels from where the line starts (its first piece: x 85 in the upper list, 117 in the
+lower), as a column's cells are from its first text. A list keeps its x; its cells place its texts:
+
+```
+exe-ds-3055 = { $arg0 }pf<tab>{ $arg1 }<tab>{ $arg2 }q<tab>{ $arg3 }lbs
+{ "screens": { "BarterScreen": { "upper.rows": { "kind": "list", "cells": { "1": 24, "2": 84, "3": 106 } } } } }
+```
+
+A piece with no cell is drawn a space after the one before it. A message with no tab is drawn as one text, as before.
+
+**4. The check.** `--check-language-pack` (or the Workshop's check) refuses a column or list a screen does not open, another
+kind, a move past 24 pixels or out of its room, cells out of order or outside the column, a list's rows past its height or
+lower than the font's layout line. It warns (too wide or too long) when the rows of a slot's layout line overlap their room,
+and when the age box's texts, measured in your font, run into one another or past the box.
+
+**5. Sharpness.** A pixel face is sharp at whole multiples of the game's 320×200: windows of 640×400, 960×600, 1280×800
+(2×, 3×, 4×). At other sizes its edges are blurred.
+
+The repository's test pack (`tests/packs/pixel-grid`) uses all of this with a generated 8-pixel face and invented strings.
+Before 1.2 (left) and since (right), at 4×:
+
+| Before | Since 1.2 |
+|---|---|
+| ![The barter screen: the lists' rows 8 apart, the fourth on the frame; each line one text](translating/pixel-grid/barter-before.png) | ![The barter screen: three rows 9 apart in each list, their columns at the pack's cells](translating/pixel-grid/barter-after.png) |
+| ![The character sheet: rows 8 apart; "(F)" cut at the age box's edge](translating/pixel-grid/sheet-before.png) | ![The character sheet: rows 9 apart, inside their boxes; the age column moved, "(F)" whole](translating/pixel-grid/sheet-after.png) |
+
+Without a pack, or with a pack that gives no layout line and moves no column, the screens are the same as before, pixel for
+pixel.
 
 ### Decorated capitals
 

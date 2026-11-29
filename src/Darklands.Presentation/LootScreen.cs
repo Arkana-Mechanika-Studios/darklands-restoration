@@ -69,6 +69,8 @@ public sealed class LootScreen
     public Money Run(Money found)
     {
         _s.Start(ref found);
+        // the lists' rows on this page (4; fewer with a language pack's taller rows, plan 16a): the cursor scrolls past the last
+        _page.TellListRows(_s.Rows);
         DrawScreen();
         // orig: R040+0x01C8 `while (mouse-button-state & 1);` before the loop
         _page.WaitForRelease();
@@ -111,16 +113,16 @@ public sealed class LootScreen
         {
             _s.ChoosePackRow(packRow);
             ShowPacking();
-            _page.Recolor(0x3C, 0x55, 0xFA, 0x78, BuySellPage.Lit, BuySellPage.Ink);
-            _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xFA);
+            _page.UnlightTheLists(BuySellPage.ClickClearWidth, BuySellPage.ClickClearHeight);
+            _page.LightLowerRow(_s.PackRow, BuySellPage.WideRowLight);
             _page.WaitForRelease();
         }
         if (_page.HeldRow(_page.UpperRow) is { } pileRow)
         {
             _s.ChoosePileRow(pileRow);
             ShowGetting();
-            _page.Recolor(0x3C, 0x55, 0xFA, 0x78, BuySellPage.Lit, BuySellPage.Ink);
-            _page.Light(0x52, _s.PileRow * 8 + 0x55, 0xFA);
+            _page.UnlightTheLists(BuySellPage.ClickClearWidth, BuySellPage.ClickClearHeight);
+            _page.LightUpperRow(_s.PileRow, BuySellPage.WideRowLight);
             _page.WaitForRelease();
         }
         if (_page.Held(_page.LowerUp))
@@ -220,7 +222,7 @@ public sealed class LootScreen
         }
         DrawPileItems();
         DrawPackItems();
-        _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+        _page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
     }
 
     // orig: R040+0x0C22 draft, case G (LootSession.Get)
@@ -232,7 +234,7 @@ public sealed class LootScreen
         }
         DrawPileItems();
         DrawPackItems();
-        _page.Light(0x52, _s.PileRow * 8 + 0x55, 0xFA);
+        _page.LightUpperRow(_s.PileRow, BuySellPage.WideRowLight);
     }
 
     /// <summary>D: the next member in the party who is neither dead nor missing (LootSession.NextMember).</summary>
@@ -242,15 +244,15 @@ public sealed class LootScreen
         _page.DrawParty(Party);
         _s.NextMember(CannotView);
         Redraw();
-        _page.Recolor(0x50, 0x2B, 0xC8, 9, BuySellPage.Ink, BuySellPage.Lit);
+        _page.LightMenuRow(2, BuySellPage.NextMemberMenuLight, BuySellPage.NextMemberLightHeight);
     }
 
     // orig: R040+0x0C22 draft, case 0x4800 (LootSession.MoveUp)
-    private void MoveUp() => DrawMove(_s.MoveUp(), 0x69, 0xB9);
+    private void MoveUp() => DrawMove(_s.MoveUp(), BuySellPage.UpKeyClearHeight, BuySellPage.RowLight);
 
     /// <summary>Down: unlike the other two screens the cursor is only kept within the four rows, not within the list.</summary>
     // orig: R040+0x0C22 draft, case 0x5000 (LootSession.MoveDown)
-    private void MoveDown() => DrawMove(_s.MoveDown(), 0x6E, 0xC8);
+    private void MoveDown() => DrawMove(_s.MoveDown(), BuySellPage.DownKeyClearHeight, BuySellPage.DownKeyRowLight);
 
     // what a cursor key draws: the list that scrolled with its light, or the lights again (the clear's height and the pack light's width
     //   differ between Up and Down, as the original's cases)
@@ -260,21 +262,21 @@ public sealed class LootScreen
         {
             case ListMove.UpperScrolled:
                 DrawPileItems();
-                _page.Light(0x52, _s.PileRow * 8 + 0x55, 0xFA);
+                _page.LightUpperRow(_s.PileRow, BuySellPage.WideRowLight);
                 break;
             case ListMove.LowerScrolled:
                 DrawPackItems();
-                _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB9);
+                _page.LightLowerRow(_s.PackRow, BuySellPage.RowLight);
                 break;
             default:
-                _page.Recolor(0x3C, 0x55, 0x103, clearHeight, BuySellPage.Lit, BuySellPage.Ink);
+                _page.UnlightTheLists(BuySellPage.KeyClearWidth, clearHeight);
                 if (_s.UsingPile)
                 {
-                    _page.Light(0x52, _s.PileRow * 8 + 0x55, 0xFA);
+                    _page.LightUpperRow(_s.PileRow, BuySellPage.WideRowLight);
                 }
                 else
                 {
-                    _page.Light(0x72, _s.PackRow * 8 + 0x93, packLightWidth);
+                    _page.LightLowerRow(_s.PackRow, packLightWidth);
                 }
                 break;
         }
@@ -287,13 +289,13 @@ public sealed class LootScreen
         {
             case ListSwitch.ToLower:
                 ShowPacking();
-                _page.Unlight(0x52, _s.PileRow * 8 + 0x55, 0xFA);
-                _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xFA);
+                _page.UnlightUpperRow(_s.PileRow, BuySellPage.WideRowLight);
+                _page.LightLowerRow(_s.PackRow, BuySellPage.WideRowLight);
                 break;
             case ListSwitch.ToUpper:
                 ShowGetting();
-                _page.Unlight(0x72, _s.PackRow * 8 + 0x93, 0xB9);
-                _page.Light(0x52, _s.PileRow * 8 + 0x55, 0xFA);
+                _page.UnlightLowerRow(_s.PackRow, BuySellPage.RowLight);
+                _page.LightUpperRow(_s.PileRow, BuySellPage.WideRowLight);
                 break;
         }
     }
@@ -302,14 +304,14 @@ public sealed class LootScreen
 
     private void ShowPacking()
     {
-        _page.Text(0x50, 0x1B, Words(GetLine), BuySellPage.Faded);
-        _page.Text(0x50, 0x23, Words(PutLine), BuySellPage.Ink);
+        _page.MenuText(0, Words(GetLine), BuySellPage.Faded);
+        _page.MenuText(1, Words(PutLine), BuySellPage.Ink);
     }
 
     private void ShowGetting()
     {
-        _page.Text(0x50, 0x23, Words(PutLine), BuySellPage.Faded);
-        _page.Text(0x50, 0x1B, Words(GetLine), BuySellPage.Ink);
+        _page.MenuText(1, Words(PutLine), BuySellPage.Faded);
+        _page.MenuText(0, Words(GetLine), BuySellPage.Ink);
     }
 
     // orig: R040+0x06E2 (1462:06E2) draft (byte-matched function)
@@ -319,23 +321,23 @@ public sealed class LootScreen
     private void DrawScreen()
     {
         _page.DrawBackground(Party, drawParty: false);
-        _page.Text(0x49, 9, CashLine(FullDrawing.Cash), BuySellPage.Ink);
-        _page.Text(0x50, 0x1B, Words(GetLine), BuySellPage.Ink);
-        _page.Text(0x50, 0x23, Words(PutLine), BuySellPage.Faded);
+        _page.PurseText(CashLine(FullDrawing.Cash));
+        _page.MenuText(0, Words(GetLine), BuySellPage.Ink);
+        _page.MenuText(1, Words(PutLine), BuySellPage.Faded);
         DrawMenuTail();
         _page.Text(0x6B, 0x45, Words(FullDrawing.Loot), BuySellPage.Ink);
         _page.Text(0x77, 0x83, _page.Ui.Format(FullDrawing.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
         var pack = PackOf(Member);
-        for (var i = 0; i < 4 && i < pack.Count; i++)
+        for (var i = 0; i < _page.LowerRows && i < pack.Count; i++)
         {
-            _page.PackText(0x93 + i * 8, ItemLine(FullDrawing.PackItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
+            _page.PackText(i, ItemLine(FullDrawing.PackItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
         }
-        for (var i = 0; i < _pile.Count && i < 4; i++)
+        for (var i = 0; i < _pile.Count && i < _page.UpperRows; i++)
         {
             // C: the first drawing places the pile's lines with the pack list's top (pack-top-row) instead of the pile's (both 0 on entry).
-            _page.Text(0x55, (i - _s.PackTop) * 8 + 0x55, ItemLine(FullDrawing.PileItem, _pile[i]), BuySellPage.Ink);
+            _page.UpperText(i - _s.PackTop, ItemLine(FullDrawing.PileItem, _pile[i]));
         }
-        _page.Light(0x53, 0x55, 0xFA);
+        _page.LightUpperRow(0, BuySellPage.WideRowLight, BuySellPage.UpperLightX + BuySellPage.FirstLightInset);
         _s.PackShown(pack.Count);
     }
 
@@ -347,37 +349,37 @@ public sealed class LootScreen
     private void Redraw()
     {
         _page.DrawBackground(Party, drawParty: false);
-        _page.Text(0x49, 9, CashLine(RedrawTexts.Cash), BuySellPage.Ink);
-        _page.Text(0x50, 0x1B, Words(GetLine), _s.UsingPile ? BuySellPage.Ink : BuySellPage.Faded);
-        _page.Text(0x50, 0x23, Words(PutLine), _s.UsingPile ? BuySellPage.Faded : BuySellPage.Ink);
+        _page.PurseText(CashLine(RedrawTexts.Cash));
+        _page.MenuText(0, Words(GetLine), _s.UsingPile ? BuySellPage.Ink : BuySellPage.Faded);
+        _page.MenuText(1, Words(PutLine), _s.UsingPile ? BuySellPage.Faded : BuySellPage.Ink);
         DrawMenuTail();
         // C: the redraw prints this heading at x 0x57, the first drawing at 0x6B.
         _page.Text(0x57, 0x45, Words(RedrawTexts.Loot), BuySellPage.Ink);
         _page.Text(0x77, 0x83, _page.Ui.Format(RedrawTexts.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
         var pack = PackOf(Member);
-        for (var i = _s.PackTop; i < _s.PackTop + 4 && i < pack.Count; i++)
+        for (var i = _s.PackTop; i < _s.PackTop + _page.LowerRows && i < pack.Count; i++)
         {
-            _page.PackText((i - _s.PackTop) * 8 + 0x93, ItemLine(RedrawTexts.PackItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
+            _page.PackText(i - _s.PackTop, ItemLine(RedrawTexts.PackItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
         }
-        for (var i = _s.PileTop; i < _s.PileTop + 4 && i < _pile.Count; i++)
+        for (var i = _s.PileTop; i < _s.PileTop + _page.UpperRows && i < _pile.Count; i++)
         {
-            _page.Text(0x55, (i - _s.PileTop) * 8 + 0x55, ItemLine(RedrawTexts.PileItem, _pile[i]), BuySellPage.Ink);
+            _page.UpperText(i - _s.PileTop, ItemLine(RedrawTexts.PileItem, _pile[i]));
         }
         if (_s.UsingPile)
         {
-            _page.Light(0x52, _s.PileRow * 8 + 0x55, 0xFA);
+            _page.LightUpperRow(_s.PileRow, BuySellPage.WideRowLight);
         }
         else
         {
-            _page.Light(0x72, _s.PackRow * 8 + 0x93, 0xB7);
+            _page.LightLowerRow(_s.PackRow, BuySellPage.RedrawRowLight);
         }
         _s.PackShown(pack.Count);
     }
 
     private void DrawMenuTail()
     {
-        _page.Text(0x50, 0x2B, Words(DistributeLine), BuySellPage.Ink);
-        _page.Text(0x50, 0x33, Words(LeaveLine), BuySellPage.Ink);
+        _page.MenuText(2, Words(DistributeLine), BuySellPage.Ink);
+        _page.MenuText(3, Words(LeaveLine), BuySellPage.Ink);
     }
 
     // orig: R040+0x1372 (1462:1372) draft (byte-matched function)
@@ -385,19 +387,19 @@ public sealed class LootScreen
     {
         _page.RestorePackList();
         var pack = PackOf(Member);
-        for (var i = _s.PackTop; i < _s.PackTop + 4 && i < pack.Count; i++)
+        for (var i = _s.PackTop; i < _s.PackTop + _page.LowerRows && i < pack.Count; i++)
         {
-            _page.PackText((i - _s.PackTop) * 8 + 0x93, ItemLine(PackListItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
+            _page.PackText(i - _s.PackTop, ItemLine(PackListItem, pack[i]), Inventory.IsWorn(_state, Member, pack[i]));
         }
     }
 
     // orig: R040+0x145E (1462:145E) draft (byte-matched function)
     private void DrawPileItems()
     {
-        _page.Restore(0x52, 0x55, 0xB6, 0x20);
-        for (var i = _s.PileTop; i < _s.PileTop + 4 && i < _pile.Count; i++)
+        _page.RestoreUpperList(BuySellPage.NarrowUpperListRestore);
+        for (var i = _s.PileTop; i < _s.PileTop + _page.UpperRows && i < _pile.Count; i++)
         {
-            _page.Text(0x55, (i - _s.PileTop) * 8 + 0x55, ItemLine(PileListItem, _pile[i]), BuySellPage.Ink);
+            _page.UpperText(i - _s.PileTop, ItemLine(PileListItem, _pile[i]));
         }
     }
 

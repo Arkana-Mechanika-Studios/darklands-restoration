@@ -4,6 +4,7 @@ using Darklands.Core.Characters;
 using Darklands.Core.Events;
 using Darklands.Core.Items;
 using Darklands.Core.Rules;
+using Darklands.Localization;
 using Darklands.Platform;
 using Darklands.Presentation.Graphics;
 using Attribute = Darklands.Core.Characters.Attribute;
@@ -98,6 +99,52 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
 
     private static readonly Dictionary<string, DeclaredSlot> SlotsByName = DeclaredSlots.ToDictionary(s => s.Name, StringComparer.Ordinal);
 
+    /// <summary>The sheet's columns and open panels that show all their rows (plan 16a): what, how many rows, the box's height.</summary>
+    public static IReadOnlyList<(string What, int Rows, int Height)> RowBudgets { get; } =
+    [
+        ("the attributes", AttributeRows, Boxes[3].H),
+        ("the weapon skills", WeaponSkillRows, Boxes[4].H),
+        ("the learned skills", LearnedSkillRows, Boxes[5].H),
+        ("the other skills", OtherSkillRows, Boxes[7].H),
+        ("the attributes' open box", AttributeRows, Boxes[3].PanelH),
+        ("the weapon skills' open box", WeaponSkillRows, Boxes[4].PanelH),
+        ("the learned skills' open box", LearnedSkillRows, Boxes[5].PanelH),
+        ("the other skills' open box", OtherSkillRows, Boxes[7].PanelH),
+    ];
+
+    /// <summary>The age box's texts as the pack check measures them (plan 16a, issue 5).</summary>
+    public static AgeBoxTexts AgeBox { get; } = new(Boxes[1].X + 5, "exe:DS:2DE3", "exe:DS:2DE7", "exe:DS:2DEC", "exe:DS:2DF0", Boxes[1].X + Boxes[1].W);
+
+    /// <summary>
+    /// The age box's texts (plan 16a, issue 5): the label at its fixed place (<paramref name="LabelX"/>), the age column's two cells
+    /// (the age, "age"; "(M)" or "(F)", "sex") and the box's right edge, which they must end before.
+    /// </summary>
+    /// <param name="LabelX">Where the label ("Age") starts.</param>
+    /// <param name="LabelKey">The label's text.</param>
+    /// <param name="AgeKey">The age's text (a number, measured at "99").</param>
+    /// <param name="MaleKey">"(M)": the sex cell's text for a man.</param>
+    /// <param name="FemaleKey">"(F)": the sex cell's text for a woman.</param>
+    /// <param name="Right">The box's right edge.</param>
+    public sealed record AgeBoxTexts(int LabelX, string LabelKey, string AgeKey, string MaleKey, string FemaleKey, int Right)
+    {
+        /// <summary>The keys of the texts in the age column (the age, "(M)" and "(F)").</summary>
+        public IReadOnlyList<string> ColumnKeys => [AgeKey, MaleKey, FemaleKey];
+    }
+
+    /// <summary>
+    /// A cell's offset from its column's left edge: the pack's (<paramref name="packEntry"/>, its layout.json entry for the column)
+    /// when it places that cell, else the screen's (<paramref name="column"/>, the declared slot).
+    /// </summary>
+    public static int CellOffset(SlotLayout column, SlotLayout? packEntry, string cell)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        if (packEntry?.Cells is { } packCells && packCells.TryGetValue(cell, out var offset))
+        {
+            return offset;
+        }
+        return column.Cells![cell];
+    }
+
     private static List<DeclaredSlot> SlotsOfTheTable()
     {
         var slots = new List<DeclaredSlot> { DeclaredSlot.List("party.rows", 0, 0, PartyPanel.Width + 1, 5, PartyPanel.RowHeight) };
@@ -112,24 +159,163 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 slots.Add(DeclaredSlot.Area($"box.{i}.up", b.PanelX, b.PanelY, b.PanelW + 1, 10));
                 slots.Add(DeclaredSlot.Area($"box.{i}.down", b.PanelX, b.PanelY + b.PanelH - 14, b.PanelW + 1, 15));
                 slots.Add(DeclaredSlot.List($"box.{i}.rows", b.PanelX + 8, b.PanelY + 9, b.PanelW - 15, b.Lines, 8,
-                    "16a: the row height (8, the font's) a pack's line height would set"));
+                    "16a: the row height (8, the font's) a pack's line height would set") with
+                { OpenToPacks = true, FontSlot = 1, Room = (b.PanelX + 8, b.PanelY + 9, b.PanelW - 15, b.Lines * 8) });
             }
         }
-        slots.Add(DeclaredSlot.Area("age.column", Boxes[1].X + 0x19, Boxes[1].Y, Boxes[1].X + Boxes[1].W + 1 - (Boxes[1].X + 0x19), Boxes[1].H + 1,
-            "16a (issue 5): the age (x 287) and \"(F)\" / \"(M)\" (x 302) move together as one column"));
+        slots.Add(AgeColumn());
+        // plan 16a: the attributes' and the three skill groups' values and labels, each a column (the values at its left edge)
+        slots.Add(TextColumn("attributes.column", 3, AttributeValueX, AttributeLabelX, ColumnTop, AttributeRows));
+        slots.Add(TextColumn("skills.4.column", 4, SkillValueX, SkillLabelX, ColumnTop, WeaponSkillRows));
+        slots.Add(TextColumn("skills.5.column", 5, SkillValueX, SkillLabelX, LearnedSkillsTop, LearnedSkillRows));
+        slots.Add(TextColumn("skills.7.column", 7, SkillValueX, SkillLabelX, OtherSkillsTop, OtherSkillRows));
         return slots;
     }
+
+    /// <summary>Where the age starts in its box, in the original: 0x19 from the box's left edge (x 287).</summary>
+    private const int AgeOffset = 0x19;
+
+    /// <summary>Where "(F)" / "(M)" start in the age box, in the original: 0x28 from its left edge (x 302).</summary>
+    private const int SexOffset = 0x28;
+
+    /// <summary>
+    /// The age box's column (plan 16a, issue 5): the age and "(F)" / "(M)" move together, from the age's x to the box's right edge
+    /// (its frame included); its cells the age (at its left edge) and the sex mark.
+    /// </summary>
+    private static DeclaredSlot AgeColumn()
+    {
+        var box = Boxes[1];
+        var x = box.X + AgeOffset;
+        var width = box.X + box.W + 1 - x;
+        var column = DeclaredSlot.Area("age.column", x, box.Y, width, box.H + 1,
+            "16a (issue 5): the age (x 287) and \"(F)\" / \"(M)\" (x 302) move together as one column");
+        return Column(column, box, ("age", 0), ("sex", SexOffset - AgeOffset));
+    }
+
+    // the sheet's columns of values and labels in the original (plan 16a names them; the counts are literal, as the label tables are
+    //   initialised after the slots)
+
+    /// <summary>The x of the attributes' values.</summary>
+    private const int AttributeValueX = 0xCA;
+
+    /// <summary>The x of the attributes' labels.</summary>
+    private const int AttributeLabelX = 0xED;
+
+    /// <summary>The x of the skills' values (the third group's with Fixed; Original's are at 0x109).</summary>
+    private const int SkillValueX = 0x10C;
+
+    /// <summary>The x of the skills' labels.</summary>
+    private const int SkillLabelX = 0x11D;
+
+    /// <summary>The y of the first row of the attributes and of the weapon skills.</summary>
+    private const int ColumnTop = 0x12;
+
+    /// <summary>The y of the first row of the learned skills.</summary>
+    private const int LearnedSkillsTop = 0x55;
+
+    /// <summary>The y of the first row of the other skills.</summary>
+    private const int OtherSkillsTop = 0x91;
+
+    /// <summary>The y of the first value of the dormant box 17 (never drawn).</summary>
+    private const int DormantAttributeValuesTop = 0x20;
+
+    /// <summary>The rows of each column: the seven attributes, the seven weapon skills, six learned and six other skills.</summary>
+    private const int AttributeRows = 7, WeaponSkillRows = 7, LearnedSkillRows = 6, OtherSkillRows = 6;
+
+    /// <summary>
+    /// A column of values and labels in box <paramref name="box"/> (plan 16a): from the values' x to the box's right edge, as tall as
+    /// its rows 8 apart; its cells the values (at its left edge) and the labels.
+    /// </summary>
+    private static DeclaredSlot TextColumn(string name, int box, int valueX, int labelX, int top, int rows)
+    {
+        var b = Boxes[box];
+        var width = b.X + b.W - valueX;
+        var height = rows * OriginalRowStep;
+        return Column(DeclaredSlot.Area(name, valueX, top, width, height), b, ("value", 0), ("label", labelX - valueX));
+    }
+
+    // a column of a box open to language packs (plan 16a): its cells (each text's offset from its left edge), its room the box
+    private static DeclaredSlot Column(DeclaredSlot slot, Box box, params (string Name, int Offset)[] cells) =>
+        slot with
+        {
+            Layout = slot.Layout with { Cells = cells.ToDictionary(c => c.Name, c => c.Offset, StringComparer.Ordinal) },
+            OpenToPacks = true,
+            FontSlot = 1,
+            Room = (box.X, box.Y, box.W + 1, box.H + 1),
+            CellNames = [.. cells.Select(c => c.Name)],
+        };
+
+    // ---- plan 16a: the sheet's rows and columns with a language pack's font and layout (without either, the original's) ----
+
+    /// <summary>The original's distance between two rows of the sheet's texts.</summary>
+    private const int OriginalRowStep = 8;
+
+    /// <summary>How far apart the sheet's rows are: the pack font's layout line for slot 1 (the sheet's font) when it is taller than 8.</summary>
+    private int RowStep => ui.RowFor(1, OriginalRowStep);
+
+    /// <summary>
+    /// A column of a box as laid out now: its x (the pack's, else the original's), the top of its <paramref name="count"/> rows and
+    /// the rows' step. The top is the pack's when it moves the column; else the original's, or with taller rows as high as lets them
+    /// end inside <paramref name="box"/> (<see cref="TopThatFits"/>).
+    /// </summary>
+    private (int X, int Top, int Step) ColumnAt(string name, int count, Box box)
+    {
+        var own = SlotsByName[name].Layout;
+        var laid = Slot(name);
+        var step = RowStep;
+        var originalTop = own.Y ?? 0;
+        int top;
+        if (laid.Y is { } packTop && packTop != originalTop)
+        {
+            top = packTop;
+        }
+        else if (step == OriginalRowStep)
+        {
+            top = originalTop;
+        }
+        else
+        {
+            top = TopThatFits(originalTop, box.Y, box.H, count, step);
+        }
+        var x = laid.X ?? own.X ?? 0;
+        return (x, top, step);
+    }
+
+    /// <summary>
+    /// Where <paramref name="count"/> rows <paramref name="step"/> apart start in a box (<paramref name="boxY"/>, <paramref name="boxHeight"/>
+    /// high): at the original's top if they end inside it from there, else higher, as far as the box's top line allows. The rows fit
+    /// while count x step is no more than the box's height (ScreenLayouts.RowBudgets; the pack check says when they do not).
+    /// </summary>
+    private static int TopThatFits(int originalTop, int boxY, int boxHeight, int count, int step)
+    {
+        var highestThatEndsInside = boxY + boxHeight + 1 - count * step;
+        var belowTheFrame = boxY + 1;
+        return Math.Max(belowTheFrame, Math.Min(originalTop, highestThatEndsInside));
+    }
+
+    /// <summary>A cell of a column as laid out now: its offset from the column's left edge (the pack's, else the original's).</summary>
+    private int CellOf(string name, string cell) => CellOffset(SlotsByName[name].Layout, Slot(name), cell);
+
+    /// <summary>The top of an open panel's <paramref name="count"/> rows: 5 below the panel's top (the original's), with taller rows as high as lets them end inside it.</summary>
+    private int PanelTop(Box b, int count)
+    {
+        var originalTop = b.PanelY + 5;
+        return RowStep == OriginalRowStep ? originalTop : TopThatFits(originalTop, b.PanelY, b.PanelH, count, RowStep);
+    }
+
+    /// <summary>The y of a list's row <paramref name="row"/>: its rows' top plus that many rows (the original's: the panel's top + 9 + 8 row).</summary>
+    private static int ListRowY(SlotLayout rows, int row) => (rows.Y ?? 0) + row * (rows.RowHeight ?? OriginalRowStep);
 
     /// <summary>The box table as the original has it (each box's rectangle and its panel's; whether the panel is a scrolling list): what the declared slots are made from.</summary>
     public static IReadOnlyList<(int X, int Y, int W, int H, int PanelX, int PanelY, int PanelW, int PanelH, bool IsList)> BoxTable { get; } =
         [.. Boxes.Select(b => (b.X, b.Y, b.W, b.H, b.PanelX, b.PanelY, b.PanelW, b.PanelH, b.IsList))];
 
     // a list line's highlight: its row of the panel's rows, the rows' width, a row high
-    private static (int X, int Y, int Width, int Height) LineBox(Darklands.Localization.SlotLayout rows, int line) =>
+    private static (int X, int Y, int Width, int Height) LineBox(SlotLayout rows, int line) =>
         (rows.X ?? 0, (rows.Y ?? 0) + line * (rows.RowHeight ?? 0), rows.Width ?? 0, rows.RowHeight ?? 0);
 
     // a declared slot as laid out now (a pack's of the same kind, else the table's numbers)
-    private Darklands.Localization.SlotLayout Slot(string name) => ui.Slot(ScreenId, SlotsByName[name]);
+    private SlotLayout Slot(string name) => ui.Slot(ScreenId, SlotsByName[name]);
 
     /// <summary>The brush pictures of the boxes that open (index <see cref="Box.Picture"/>).</summary>
     private static readonly string[] Brushes = ["armbrs13", "armbrsh1", "armbrsh2", "armbrsh3", "armbrsh4", "armbrsh5"];
@@ -286,7 +472,7 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 // orig: the down arrow (R031+0x03E8, R031+0x04FD): the same loop; the end of the list breaks out before the wait
                 while (ui.LaidMouse.Left)
                 {
-                    var step = _s.ArrowDown(b.Lines);
+                    var step = _s.ArrowDown(Slot($"box.{_s.Cursor}.rows").Rows ?? b.Lines);
                     if (step == Simulation.SheetStep.None)
                     {
                         break;
@@ -449,15 +635,18 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 }
                 return;
             case Keys.Down when listOpen:
-                switch (_s.KeyDown(b.Lines))
+                var keyRows = Slot($"box.{_s.Cursor}.rows");
+                switch (_s.KeyDown(keyRows.Rows ?? b.Lines))
                 {
                     case Simulation.SheetStep.Scrolled:
                         DrawListPanel(_s.Cursor);
                         break;
                     case Simulation.SheetStep.Moved:
-                        var lineY = _s.Selected(_s.Cursor) * 8 + b.PanelY;
-                        ui.Recolor(b.PanelX + 5, lineY + 1, b.PanelW - 15, 8, ListSelected, ListColor);
-                        ui.Recolor(b.PanelX + 5, lineY + 9, b.PanelW - 15, 8, ListColor, ListSelected);
+                        // C: the original recolours at selected * 8 + the panel's top + 1 and + 9: the row above's strip and the row's own
+                        var (_, aboveY, aboveW, aboveH) = LineBox(keyRows, _s.Selected(_s.Cursor) - 1);
+                        var (_, lineY, lineW, lineH) = LineBox(keyRows, _s.Selected(_s.Cursor));
+                        ui.Recolor(b.PanelX + 5, aboveY, aboveW, aboveH, ListSelected, ListColor);
+                        ui.Recolor(b.PanelX + 5, lineY, lineW, lineH, ListColor, ListSelected);
                         break;
                 }
                 return;
@@ -710,9 +899,12 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
     private void MoveSelection(int step, int xOffset)
     {
         var b = Current;
-        ui.Recolor(b.PanelX + xOffset, _s.Selected(_s.Cursor) * 8 + b.PanelY + 9, b.PanelW - 15, 8, ListSelected, ListColor);
+        var rows = Slot($"box.{_s.Cursor}.rows");
+        var (_, y0, w0, h0) = LineBox(rows, _s.Selected(_s.Cursor));
+        ui.Recolor(b.PanelX + xOffset, y0, w0, h0, ListSelected, ListColor);
         _s.Select(step);
-        ui.Recolor(b.PanelX + xOffset, _s.Selected(_s.Cursor) * 8 + b.PanelY + 9, b.PanelW - 15, 8, ListColor, ListSelected);
+        var (_, y1, w1, h1) = LineBox(rows, _s.Selected(_s.Cursor));
+        ui.Recolor(b.PanelX + xOffset, y1, w1, h1, ListColor, ListSelected);
     }
 
     /// <summary>The n-th known formula (by formula number).</summary>
@@ -966,9 +1158,9 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
             case 1:
                 t.Draw(c, b.X + 5, b.Y + 3, ui.Words("exe:DS:2DE3"), TextColor);
                 // the age and (F) / (M): one column (its declared slot; at x b.X + 0x19, the sex 0x0F to its right)
-                var ageX = Slot("age.column").X ?? b.X + 0x19;
-                t.Draw(c, ageX, b.Y + 3, ui.Format("exe:DS:2DE7", m.Age), TextColor);
-                t.Draw(c, ageX + 0x28 - 0x19, b.Y + 3, ui.Words(m.IsFemale ? "exe:DS:2DF0" : "exe:DS:2DEC"), TextColor);
+                var ageX = Slot("age.column").X ?? b.X + AgeOffset;
+                t.Draw(c, ageX + CellOf("age.column", "age"), b.Y + 3, ui.Format("exe:DS:2DE7", m.Age), TextColor);
+                t.Draw(c, ageX + CellOf("age.column", "sex"), b.Y + 3, ui.Words(m.IsFemale ? "exe:DS:2DF0" : "exe:DS:2DEC"), TextColor);
                 break;
             case 2:
                 c.CopyFrom(BackPage, b.X, b.Y, b.W, b.H);
@@ -978,19 +1170,21 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 t.Draw(c, b.X + 0x48, b.Y + 4, ui.Format("exe:DS:2E21", (sbyte)m.Encumbrance, m[Attribute.Strength] + m[Attribute.Endurance]), TextColor);
                 break;
             case 3:
+                DrawAttributeColumn(b);
+                break;
             case 17:
                 // DORMANT: case 17 (the same labels, values from y 0x20) is never drawn: the sheet draws boxes 0..16.
-                for (var j = 0; j < 7; j++)
+                for (var j = 0; j < AttributeRows; j++)
                 {
-                    t.Draw(c, 0xED, 0x12 + j * 8, ui.Words((i == 3 ? AttributeLabels : AttributeLabels17)[j]), TextColor);
-                    t.Draw(c, 0xCA, (i == 3 ? 0x12 : 0x20) + j * 8, ui.Format(i == 3 ? "exe:DS:2E46" : "exe:DS:2F0D", m.Attributes[j], m.AttributeMaximums[j]), TextColor);
+                    t.Draw(c, AttributeLabelX, ColumnTop + j * OriginalRowStep, ui.Words(AttributeLabels17[j]), TextColor);
+                    t.Draw(c, AttributeValueX, DormantAttributeValuesTop + j * OriginalRowStep, ui.Format("exe:DS:2F0D", m.Attributes[j], m.AttributeMaximums[j]), TextColor);
                 }
                 break;
             case 4:
-                DrawSkillColumn(WeaponLabels, "exe:DS:2E73", 0, 0x12, 0x10C);
+                DrawSkillColumn(4, WeaponLabels, "exe:DS:2E73", 0, SkillValueX);
                 break;
             case 5:
-                DrawSkillColumn(LearnedLabels, "exe:DS:2E95", 7, 0x55, 0x10C);
+                DrawSkillColumn(5, LearnedLabels, "exe:DS:2E95", 7, SkillValueX);
                 break;
             case 6:
                 c.CopyFrom(BackPage, b.X, b.Y, b.W, b.H);
@@ -1007,17 +1201,47 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 //   box's x + 3 (0x109), three pixels left of the two groups above (0x10C, DS:2E73 / DS:2E95's columns), so their column
                 //   stands out of line. Reproduced (the original's frame of vis10 comm-inn is byte-identical to the Faithful C#'s);
                 //   CharacterSheetSkillColumnTests. Fixed (an evident display fix, every player game, GitHub issue 4): at 0x10C.
-                DrawSkillColumn(OtherLabels, "exe:DS:2EED", 13, 0x91, _state.Behaviour.FixSheetSkillValueColumn ? 0x10C : b.X + 3);
+                DrawSkillColumn(7, OtherLabels, "exe:DS:2EED", 13, _state.Behaviour.FixSheetSkillValueColumn ? SkillValueX : b.X + 3);
                 break;
         }
     }
 
-    private void DrawSkillColumn(string[] labels, string valueFormat, int firstSkill, int top, int valueX)
+    /// <summary>
+    /// The attributes' box: each attribute's label and its value / maximum ("exe:DS:2E46"), as one column (plan 16a: moved, its
+    /// cells and its rows a pack's; else the original's: values at 0xCA, labels at 0xED, 8 apart from y 0x12).
+    /// </summary>
+    private void DrawAttributeColumn(Box box)
     {
+        const string name = "attributes.column";
+        var m = Member;
+        var (x, top, step) = ColumnAt(name, AttributeRows, box);
+        var labelX = x + CellOf(name, "label");
+        var valueX = x + CellOf(name, "value");
+        for (var j = 0; j < AttributeRows; j++)
+        {
+            var y = top + j * step;
+            ui.Text.Draw(Screen, labelX, y, ui.Words(AttributeLabels[j]), TextColor);
+            ui.Text.Draw(Screen, valueX, y, ui.Format("exe:DS:2E46", m.Attributes[j], m.AttributeMaximums[j]), TextColor);
+        }
+    }
+
+    /// <summary>
+    /// A skill group's box: each skill's label and value, as one column (plan 16a: moved, its cells and its rows a pack's; else the
+    /// original's: labels at 0x11D, values at <paramref name="originalValueX"/>, 8 apart from the box's top line).
+    /// </summary>
+    /// <param name="originalValueX">Where the original draws the values: 0x10C, or 0x109 for the third group with Original's slip.</param>
+    private void DrawSkillColumn(int box, string[] labels, string valueFormat, int firstSkill, int originalValueX)
+    {
+        var name = $"skills.{box}.column";
+        var (x, top, step) = ColumnAt(name, labels.Length, Boxes[box]);
+        var labelX = x + CellOf(name, "label");
+        // the values keep their place relative to the column's left edge (0x10C): Original's slip moves with the column
+        var valueX = x + CellOf(name, "value") + (originalValueX - SkillValueX);
         for (var j = 0; j < labels.Length; j++)
         {
-            ui.Text.Draw(Screen, 0x11D, top + j * 8, ui.Words(labels[j]), TextColor);
-            ui.Text.Draw(Screen, valueX, top + j * 8, ui.Format(valueFormat, Member.Skills[firstSkill + j]), TextColor);
+            var y = top + j * step;
+            ui.Text.Draw(Screen, labelX, y, ui.Words(labels[j]), TextColor);
+            ui.Text.Draw(Screen, valueX, y, ui.Format(valueFormat, Member.Skills[firstSkill + j]), TextColor);
         }
     }
 
@@ -1036,20 +1260,21 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
         switch (k)
         {
             case 3:
-                for (var j = 0; j < 7; j++)
+                var panelTop = PanelTop(b, AttributeRows);
+                for (var j = 0; j < AttributeRows; j++)
                 {
-                    t.Draw(c, x + 0x2B, y + 5 + j * 8, FullLabel(j), TextColor);
-                    t.Draw(c, x + 8, y + 5 + j * 8, ui.Format("exe:DS:2D5A", m.Attributes[j], m.AttributeMaximums[j]), TextColor);
+                    t.Draw(c, x + 0x2B, panelTop + j * RowStep, FullLabel(j), TextColor);
+                    t.Draw(c, x + 8, panelTop + j * RowStep, ui.Format("exe:DS:2D5A", m.Attributes[j], m.AttributeMaximums[j]), TextColor);
                 }
                 break;
             case 4:
-                DrawFullSkills(b, "exe:DS:2D64", 0x16, 7, 0, 7);
+                DrawFullSkills(b, "exe:DS:2D64", 0x16, 7, 0, WeaponSkillRows);
                 break;
             case 5:
-                DrawFullSkills(b, "exe:DS:2D69", 0x16, 14, 7, 6);
+                DrawFullSkills(b, "exe:DS:2D69", 0x16, 14, 7, LearnedSkillRows);
                 break;
             case 7:
-                DrawFullSkills(b, "exe:DS:2DBD", 0x20, 20, 13, 6);
+                DrawFullSkills(b, "exe:DS:2DBD", 0x20, 20, 13, OtherSkillRows);
                 break;
             case 6:
                 string[] none = ["exe:DS:2D6E", "exe:DS:2D78", "exe:DS:2D88", "exe:DS:2D96", "exe:DS:2DA0"];
@@ -1079,17 +1304,18 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                     break;
                 }
                 _s.KeepInPack(k);
-                for (var j = 0; j < b.Lines; j++)
+                var packRows = Slot($"box.{k}.rows");
+                for (var j = 0; j < (packRows.Rows ?? b.Lines); j++)
                 {
                     if (_s.Top(k) + j < m.Pack.Count)
                     {
                         var st = m.Pack[_s.Top(k) + j];
-                        t.Draw(c, x + 9, j * 8 + y + 9, ui.Format("exe:DS:2DC2", ui.ItemNameArg(st.Code & 0xFFF, _state.Item(st.Code & 0xFFF).Name), st.Quality, st.Count), ListColor);  // "%Fs %02dq (%d)"
+                        t.Draw(c, x + 9, ListRowY(packRows, j), ui.Format("exe:DS:2DC2", ui.ItemNameArg(st.Code & 0xFFF, _state.Item(st.Code & 0xFFF).Name), st.Quality, st.Count), ListColor);  // "%Fs %02dq (%d)"
                         // Not in the original: with the Comfort interface an asterisk in the margin marks a stack the member has equipped
                         //   (Inventory.IsWorn, as the trade pages' pack lists: GitHub issue 4); the panel's brush is laid again under each redraw
                         if (ui.ComfortInterface && Inventory.IsWorn(_state, _s.Who, st))
                         {
-                            t.Draw(c, x + WornMarkX, j * 8 + y + 9, "*", ListColor);
+                            t.Draw(c, x + WornMarkX, ListRowY(packRows, j), "*", ListColor);
                         }
                     }
                 }
@@ -1109,10 +1335,11 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
 
     private void DrawFullSkills(Box b, string valueFormat, int labelOffset, int firstLabel, int firstSkill, int count)
     {
+        var top = PanelTop(b, count);
         for (var j = 0; j < count; j++)
         {
-            ui.Text.Draw(Screen, b.PanelX + labelOffset, b.PanelY + 5 + j * 8, FullLabel(firstLabel + j), TextColor);
-            ui.Text.Draw(Screen, b.PanelX + 8, b.PanelY + 5 + j * 8, ui.Format(valueFormat, Member.Skills[firstSkill + j]), TextColor);
+            ui.Text.Draw(Screen, b.PanelX + labelOffset, top + j * RowStep, FullLabel(firstLabel + j), TextColor);
+            ui.Text.Draw(Screen, b.PanelX + 8, top + j * RowStep, ui.Format(valueFormat, Member.Skills[firstSkill + j]), TextColor);
         }
     }
 
@@ -1120,17 +1347,14 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
     private void DrawNames(List<string> names, int k)
     {
         var b = Boxes[k];
-        for (var n = 0; n < b.Lines && _s.Top(k) + n < names.Count; n++)
+        var rows = Slot($"box.{k}.rows");
+        for (var n = 0; n < (rows.Rows ?? b.Lines) && _s.Top(k) + n < names.Count; n++)
         {
-            ui.Text.Draw(Screen, b.PanelX + 9, n * 8 + b.PanelY + 9, names[_s.Top(k) + n], ListColor);
+            ui.Text.Draw(Screen, b.PanelX + 9, ListRowY(rows, n), names[_s.Top(k) + n], ListColor);
         }
         HighlightLine(k);
         _s.ListShown(names.Count);
     }
 
-    private void HighlightLine(int k)
-    {
-        var b = Boxes[k];
-        ui.Recolor(b.PanelX + 8, _s.Selected(k) * 8 + b.PanelY + 9, b.PanelW - 15, 8, ListColor, ListSelected);
-    }
+    private void HighlightLine(int k) => ui.Recolor(LineBox(Slot($"box.{k}.rows"), _s.Selected(k)), ListColor, ListSelected);
 }

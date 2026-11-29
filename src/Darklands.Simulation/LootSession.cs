@@ -39,6 +39,9 @@ public enum ListSwitch
 // orig: loot-split-entry R040+0x0000 and R040+0x01C8, the keys R040+0x0C22 (the statics of R040 kept per member)
 public sealed class LootSession(GameState state, IList<ItemStack> pile)
 {
+    /// <summary>How many rows each list shows: 4, the original's; fewer with a language pack's taller rows (plan 16a).</summary>
+    public ShopListRows Rows { get; } = new();
+
     private readonly int[] _packCount = new int[5];
     private readonly bool[] _usingPile = [true, true, true, true, true];
     private readonly int[] _packTop = new int[5];
@@ -218,20 +221,20 @@ public sealed class LootSession(GameState state, IList<ItemStack> pile)
         {
             _packRow[Member]++;
         }
-        if (_usingPile[Member] && _pileRow[Member] >= 4 && _pileTop[Member] + _pileRow[Member] < pile.Count)
+        if (_usingPile[Member] && _pileRow[Member] >= Rows.Upper && _pileTop[Member] + _pileRow[Member] < pile.Count)
         {
             _pileRow[Member]--;
             _pileTop[Member]++;
             return ListMove.UpperScrolled;
         }
-        if (!_usingPile[Member] && _packRow[Member] >= 4 && _packTop[Member] + _packRow[Member] < _packCount[Member])
+        if (!_usingPile[Member] && _packRow[Member] >= Rows.Lower && _packTop[Member] + _packRow[Member] < _packCount[Member])
         {
             _packRow[Member]--;
             _packTop[Member]++;
             return ListMove.LowerScrolled;
         }
-        _pileRow[Member] = Math.Min(_pileRow[Member], 3);
-        _packRow[Member] = Math.Min(_packRow[Member], 3);
+        _pileRow[Member] = Math.Min(_pileRow[Member], Rows.LastUpper);
+        _packRow[Member] = Math.Min(_packRow[Member], Rows.LastLower);
         return ListMove.LightOnly;
     }
 
