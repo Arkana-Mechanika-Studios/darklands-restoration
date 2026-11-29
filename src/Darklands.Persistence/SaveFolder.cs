@@ -28,8 +28,8 @@ public sealed class SaveFolder(string path)
     public SaveMods? Mods { get; init; }
 
     /// <summary>
-    /// Whether a saved game records its rules: the player's game (a game not played with Original's flags gets a companion file
-    /// with a rules record, ModdedSaves). Off for the testers' faithful game, which records nothing.
+    /// Whether a saved game records its rules: the player's game (a game not played with Original's flags keeps them in its .SAV's
+    /// header, <see cref="RulesRecord"/>). Off for the testers' faithful game, which records nothing.
     /// </summary>
     public bool RecordRules { get; set; }
 
@@ -163,21 +163,21 @@ public sealed class SaveFolder(string path)
         Directory.CreateDirectory(Path);
         var name = NextName();
         var cards = ModdedSaves.CardsOf(state);
-        var (sav, bsv) = OriginalSaves.Write(state, comment, music, soundEffects, inBattle, Mods?.SavedCardOf);
+        var rules = RecordRules && RulesRecord.Records(state.Behaviour) ? state.Behaviour : null;
+        var (sav, bsv) = OriginalSaves.Write(state, comment, music, soundEffects, inBattle, Mods?.SavedCardOf, rules);
         File.WriteAllBytes(System.IO.Path.Combine(Path, name.ToUpperInvariant()), sav);
         var battle = BattleFileOf(name);
         File.WriteAllBytes(FindIgnoringCase(battle) ?? System.IO.Path.Combine(Path, battle.ToUpperInvariant()), bsv);
         OriginalSaves.Saved(state, name, sav);
-        // DIVERGENCE: no original: a game with mods (loaded now, or played with before), or one whose rules are not Original (with
-        //   RecordRules: the player's game), is marked by a companion file beside the .SAV; a companion file left over from an earlier
-        //   save of this name (deleted outside this program) is removed. An Original game without mods writes none.
+        // DIVERGENCE: no original: a game with mods (loaded now, or played with before) is marked by a companion file beside the .SAV;
+        //   a companion file left over from an earlier save of this name (deleted outside this program) is removed. A game without mods
+        //   writes none (its rules, when not Original, are in the .SAV's header: RulesRecord).
         var active = Mods?.Active ?? [];
         ModdedSaves.MarkUsed(state, active);
         var companion = FindIgnoringCase(ModdedSaves.CompanionOf(name));
-        var rules = RecordRules && ModdedSaves.RecordsRules(state.Behaviour) ? state.Behaviour : null;
-        if (ModdedSaves.ModsUsed(state).Count > 0 || rules is not null)
+        if (ModdedSaves.ModsUsed(state).Count > 0)
         {
-            File.WriteAllText(companion ?? System.IO.Path.Combine(Path, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, rules));
+            File.WriteAllText(companion ?? System.IO.Path.Combine(Path, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active));
         }
         else if (companion is not null)
         {

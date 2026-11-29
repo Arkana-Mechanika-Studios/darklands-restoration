@@ -83,8 +83,8 @@ public sealed class DarklandsGame
 
     /// <summary>
     /// The player's game (rules.preset, docs/SETTINGS.md): a new game plays with <see cref="Behaviour"/> (the chosen preset's flags), a
-    /// saved game records its rules when they are not Original (its companion file), and a loaded game plays with the rules it
-    /// recorded (none recorded: Original), whatever <see cref="Behaviour"/> is now. Off (the testers' faithful game, the headless
+    /// saved game records its rules when they are not Original (in its .SAV's header, RulesRecord), and a loaded game plays with the
+    /// rules it recorded (none recorded, or unreadable: Original), whatever <see cref="Behaviour"/> is now. Off (the testers' faithful game, the headless
     /// host): every game plays with <see cref="Behaviour"/> and nothing is recorded, as before.
     /// </summary>
     // Not in the original: the rules presets.
@@ -613,37 +613,57 @@ public sealed class DarklandsGame
         return loaded;
     }
 
-    // Not in the original: a saved game plays with the rules it recorded (its companion file; none: Original), not with the preset
-    //   chosen now (rules.preset applies to new games only); when it recorded rules that differ from those the player is told once, as
-    //   the game loads. A save without a record (the original's, 1.0's, 1.1's, an Original game's) loads as Original quietly.
+    // Not in the original: a saved game plays with the rules its header recorded (RulesRecord), not with the preset chosen now
+    //   (rules.preset applies to new games only); when they differ from those the player is told once, as the game loads. A save
+    //   without a record (the original's, one written before 1.2, a slot the original game saved over, an Original game's) loads as
+    //   Original quietly. A record there but unreadable (damaged, or of a newer version) loads as Original, and the player is told; so
+    //   is a whole record that turns on switches this version does not have (a newer version's): the game goes on without them.
     private void KeepRecordedRules(string name, LoadedGame loaded)
     {
-        foreach (var problem in loaded.Mods.RulesProblems)
+        var saved = loaded.Rules;
+        foreach (var problem in saved.Problems)
         {
             Log?.Invoke($"{name}: {problem}");
         }
-        var rules = loaded.Mods.Rules ?? Core.OriginalBehaviour.Original;
+        var rules = saved.Rules ?? Core.OriginalBehaviour.Original;
         loaded.State.Behaviour = rules;
         _ownRules.AddOrUpdate(loaded.State, rules);
-        if (loaded.Mods.Rules is not null && (rules.Preset != Behaviour.Preset || !rules.SameFlags(Behaviour)))
+        if (saved.Unreadable is { } why)
         {
-            var title = Core.RulePresets.Title(rules.Preset);
-            // the preset's name in the pack's words (the settings screen's ids; the 1.2 translations), the log's in English
-            var shownTitle = rules.Preset switch
-            {
-                Core.RulePreset.Original => _ui.Words(Views.SettingsTexts.Original),
-                Core.RulePreset.Fixed => _ui.Words(Views.SettingsTexts.Fixed),
-                Core.RulePreset.Restored => _ui.Words(Views.SettingsTexts.Restored),
-                _ => title,
-            };
-            Log?.Invoke($"{name} keeps the rules it was started with ({title}{(rules.Differences().Count > 0 ? ", changed" : "")}), not those chosen now ({Core.RulePresets.Title(Behaviour.Preset)})");
+            Log?.Invoke($"{name}: {why}; the game plays Original");
+            new MessageBox(_ui).Notice([
+                _ui.Words("id:rw.save.rules-unreadable.1"),
+                _ui.Words(Core.GameText.Of("id:rw.save.rules-unreadable.2", ("rules", PresetWords(Core.RulePreset.Original)))),
+                _ui.Words("id:rw.notice.press-a-key"),
+            ]);
+        }
+        if (saved.Problems.Count > 0)
+        {
+            new MessageBox(_ui).Notice([
+                _ui.Words("id:rw.save.rules-unknown.1"),
+                _ui.Words("id:rw.save.rules-unknown.2"),
+                _ui.Words("id:rw.save.rules-unknown.3"),
+            ]);
+        }
+        if (saved.Unreadable is null && saved.Rules is not null && (rules.Preset != Behaviour.Preset || !rules.SameFlags(Behaviour)))
+        {
+            Log?.Invoke($"{name} keeps the rules it was started with ({Core.RulePresets.Title(rules.Preset)}{(rules.Differences().Count > 0 ? ", changed" : "")}), not those chosen now ({Core.RulePresets.Title(Behaviour.Preset)})");
             new MessageBox(_ui).Notice([
                 _ui.Words("id:rw.save.rules-kept.1"),
-                _ui.Words(Core.GameText.Of("id:rw.save.rules-kept.2", ("rules", shownTitle))),
+                _ui.Words(Core.GameText.Of("id:rw.save.rules-kept.2", ("rules", PresetWords(rules.Preset)))),
                 _ui.Words("id:rw.notice.press-a-key"),
             ]);
         }
     }
+
+    // a preset's name in the pack's words (the settings screen's ids; the 1.2 translations); the log's stay English
+    private string PresetWords(Core.RulePreset preset) => preset switch
+    {
+        Core.RulePreset.Original => _ui.Words(Views.SettingsTexts.Original),
+        Core.RulePreset.Fixed => _ui.Words(Views.SettingsTexts.Fixed),
+        Core.RulePreset.Restored => _ui.Words(Views.SettingsTexts.Restored),
+        _ => Core.RulePresets.Title(preset),
+    };
 
     /// <summary>The notice for a saved game that is cut short (the rewrite's own text: its ids, one box a line).</summary>
     public static readonly IReadOnlyList<string> DamagedSavedGame = ["id:rw.save.damaged.1", "id:rw.notice.press-a-key"];

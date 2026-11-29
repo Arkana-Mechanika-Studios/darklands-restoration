@@ -58,14 +58,17 @@ public static class RulePresets
 
 /// <summary>
 /// The fix flags of the switch register (docs/faithfulness/switches.csv): each flag's register id (<c>fix.&lt;area&gt;.&lt;name&gt;</c>),
-/// its <see cref="OriginalBehaviour"/> property, its class and the presets it is on in. The list itself is generated from the CSV
-/// (RuleTable.Generated.cs, by tools/faithfulness/rule_table.py), not written by hand.
+/// its <see cref="OriginalBehaviour"/> property, its class, the presets it is on in and its permanent bit. The list itself is generated
+/// from the CSV (RuleTable.Generated.cs, by tools/faithfulness/rule_table.py), not written by hand.
 /// </summary>
 // Not in the original: the keyed rule table of the presets.
 public static partial class RuleTable
 {
-    /// <summary>One fix flag: its register id, property, class, and whether the Original, Fixed and Restored presets turn it on.</summary>
-    public sealed record Rule(string Id, string Property, string Class, bool Original, bool Fixed, bool Restored)
+    /// <summary>
+    /// One fix flag: its register id, property, class, whether the Original, Fixed and Restored presets turn it on, and its bit: its
+    /// place in a saved game's rules record (switches.csv's <c>bit</c> column), given once and never changed or given again.
+    /// </summary>
+    public sealed record Rule(string Id, string Property, string Class, bool Original, bool Fixed, bool Restored, int Bit)
     {
         /// <summary>Whether <paramref name="preset"/> turns the flag on (the Faithful set turns nothing on).</summary>
         public bool In(RulePreset preset) => preset switch
@@ -80,9 +83,17 @@ public static partial class RuleTable
     /// <summary>The index of the flag with register id <paramref name="id"/>, or -1 when no flag has it.</summary>
     public static int IndexOf(string id) => id is not null && Ids.ById.TryGetValue(id, out var index) ? index : -1;
 
+    /// <summary>The index of the flag whose bit is <paramref name="bit"/>, or -1 when no flag has it now (never given, or retired).</summary>
+    public static int IndexOfBit(int bit) => Ids.ByBit.TryGetValue(bit, out var index) ? index : -1;
+
+    /// <summary>One more than the highest bit of the flags: the bits a saved game's rules record holds.</summary>
+    public static int BitCount => Ids.BitCount;
+
     // built on first use, after Flags (static initializers of two files of a partial class have no set order)
     private static class Ids
     {
         public static readonly Dictionary<string, int> ById = Flags.Select((rule, index) => (rule.Id, index)).ToDictionary(p => p.Id, p => p.index, StringComparer.Ordinal);
+        public static readonly Dictionary<int, int> ByBit = Flags.Select((rule, index) => (rule.Bit, index)).ToDictionary(p => p.Bit, p => p.index);
+        public static readonly int BitCount = Flags.Max(rule => rule.Bit) + 1;
     }
 }

@@ -16,6 +16,9 @@ public sealed record LoadedGame(GameState State, bool Music, bool SoundEffects, 
     /// <summary>What the saved game's companion file (a game saved with mods) did; <see cref="ModdedLoad.None"/> without one.</summary>
     public ModdedLoad Mods { get; init; } = ModdedLoad.None;
 
+    /// <summary>The rules the saved game recorded in its header (<see cref="RulesRecord"/>); <see cref="SavedRules.None"/> without a record.</summary>
+    public SavedRules Rules { get; init; } = SavedRules.None;
+
     /// <summary>The party slots naming a record an earlier slot already named: the reader left them empty, their shield letter 0.</summary>
     // orig: R037+0x96BE..0x96D3 (the record read into the first slot naming it); the load screen then asks for "picsshield.pic" (OriginalBehaviour.FixLoadTwoSlotsOneRecord)
     public IReadOnlyList<int> SlotsWithoutRecord { get; init; } = [];
@@ -36,7 +39,10 @@ public sealed record LoadedGame(GameState State, bool Music, bool SoundEffects, 
 //   +7E party-map-column, +80 party-map-row, +82 DS:A772 (the card), +84 DS:E898 (the card's text state), +86 remembered-card, +88 remembered-card-second,
 //   +8A earlier-screen, +8C DS:9072/9074/9076 (bank notes), +92 DS:9078 (philosopher's stone), +94 DS:A67C (hirelings), +96 difficulty-setting
 //   (bit 7: saved in a battle), +97 battle-location (DS:DB27), +99 cleared-levels (DS:DA34), +9B column-order[6], +A1 leader, +A2 music-setting, +A3 sound-setting, +A4 map-leave-mode (DS:A891),
-//   +A6 a zero byte, +A7 36 zero words.
+//   +A6 a zero byte, +A7 36 zero words (read and discarded).
+// Not in the original: in the 36 spare words this program keeps the bank standings of a Fixed game (+A7..+AE, marker "BK") and the
+//   rules record of a game that is not Original (+AF..+EE, marker "RL", RulesRecord); the original game reads and discards them,
+//   and its own save writes them as zeros.
 public static class OriginalSaves
 {
     private const int PlaceAt = 0x00;
@@ -286,7 +292,12 @@ public static class OriginalSaves
             Images = (byte[])file.Images.Clone(),
             Palettes = (byte[])file.Palettes.Clone(),
         };
-        return new LoadedGame(state, h[MusicAt] == 1, h[SoundAt] == 1, Text(h, CommentAt, CommentLength)) { SlotsWithoutRecord = slotsWithoutRecord };
+        // Not in the original: the rules record in the spare words (RulesRecord); the game applies it (DarklandsGame), the reader only reads it
+        return new LoadedGame(state, h[MusicAt] == 1, h[SoundAt] == 1, Text(h, CommentAt, CommentLength))
+        {
+            SlotsWithoutRecord = slotsWithoutRecord,
+            Rules = RulesRecord.Read(h),
+        };
     }
 
     /// <summary>
@@ -340,8 +351,10 @@ public static class OriginalSaves
     //   card is written as the game's card savedCardOf gives for it, any other as the map (MapCard), so the original game loads every
     //   file written here (ModdedSaves keeps the real number). Without mods (savedCardOf null) every number is written as it is, as the
     //   original writes it (a garbled file read back keeps its words).
+    // Not in the original: with rulesRecord not null the header's spare words after the bank standings hold the game's rules
+    //   (RulesRecord); null leaves them zero, as the original writes them (an Original game, the testers' faithful game).
     public static (byte[] Sav, byte[] Bsv) Write(GameState state, string? comment = null, bool music = true, bool soundEffects = true,
-        Core.Battles.Battle? inBattle = null, Func<int, int?>? savedCardOf = null)
+        Core.Battles.Battle? inBattle = null, Func<int, int?>? savedCardOf = null, OriginalBehaviour? rulesRecord = null)
     {
         int Card(int number) =>
             number <= LastOriginalCard || savedCardOf is null ? number
@@ -419,6 +432,10 @@ public static class OriginalSaves
             BinaryPrimitives.WriteInt16LittleEndian(h.AsSpan(StandingsAt + 2), (short)state.FuggerStanding);
             BinaryPrimitives.WriteInt16LittleEndian(h.AsSpan(StandingsAt + 4), (short)state.MediciStanding);
             BinaryPrimitives.WriteInt16LittleEndian(h.AsSpan(StandingsAt + 6), (short)state.HanseStanding);
+        }
+        if (rulesRecord is not null)
+        {
+            RulesRecord.Write(h, rulesRecord);
         }
 
         state.Roster.Reconcile(state.Party);

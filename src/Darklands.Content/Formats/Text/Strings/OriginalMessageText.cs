@@ -63,6 +63,13 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.save.mods-missing.many-end.2"] = _ => "without them. Press a key.",
         ["id:rw.save.rules-kept.1"] = _ => "This game keeps the rules it was",
         ["id:rw.save.rules-kept.2"] = t => $"started with: {t.Word("rules")}.",
+        // a saved game whose rules record cannot be read (RulesRecord: damaged, or of a newer version): it plays Original
+        ["id:rw.save.rules-unreadable.1"] = _ => "This game's rules cannot be read;",
+        ["id:rw.save.rules-unreadable.2"] = t => $"it is played with: {t.Word("rules")}.",
+        // a saved game whose rules record turns on switches this version does not have (a newer version's): it goes on without them
+        ["id:rw.save.rules-unknown.1"] = _ => "This game was saved with rules",
+        ["id:rw.save.rules-unknown.2"] = _ => "this version does not have. It goes",
+        ["id:rw.save.rules-unknown.3"] = _ => "on without them. Press a key.",
         // the load screen's comfort list (the Interface switch on Comfort): the real date and time a game was saved, short in the list
         //   (day, month: its number and its English short name, time) and whole under the buttons
         ["id:rw.save.list.saved-short"] = t => $"{t.Word("day")} {t.Word("monthName")} {t.Word("time")}",

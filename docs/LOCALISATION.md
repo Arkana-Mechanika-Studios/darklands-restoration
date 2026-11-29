@@ -131,7 +131,8 @@ EXE's word tables) and its formula and saint names, the party information's town
 details, the saved games' place names and month names on the load screen, the battle's potion names, its "(Ldr)" and
 "(All)" and its members' messages, the store's "no room" message (`id:rw.store.no-room`), the shop names cards open barter
 with, the guild master's "rebel" and "conservative", and the names cards copy (items, saints, formulae, and the dragons',
-dwarfs' and titles' names of the EXE); in 1.2 also the rules-kept notice's preset name, the docks' destinations
+dwarfs' and titles' names of the EXE); in 1.2 also the rules-kept notice's preset name and the notice of a saved game whose rules cannot be read
+(`id:rw.save.rules-unreadable.1`, `.2`) or holds rules this version does not have (`id:rw.save.rules-unknown.1` to `.3`), the docks' destinations
 (`loc:<n>.name`, GitHub issue 5), the traders' titles and the personal names the cards make up (the EXE's first names,
 surnames and merchant families; a member who joins keeps the original's name, which the saved game stores) and the burnt
 ship's name for its saint (`exe:DS:6967`), and two new texts of the Fixed rules (1.2: the monastery's tutors each name their own

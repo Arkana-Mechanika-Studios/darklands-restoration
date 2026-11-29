@@ -23,6 +23,7 @@ exact behind its switch for the oracle (data-damaging bugs and plain visual glit
 | `register` | The ids of the entries of [original_bugs.csv](original_bugs.csv) the flag fixes (`;` joined; their `fix_flag` column names the flag). For a `planned` row the bugs it will fix (kept as the original today: no fix flag, decision `later`, the note naming the planned flag). For a `restoration` flag the `R-` ids of [restoration.csv](restoration.csv) it restores (rows of status `built`; `waits` for one held out, `presets` `none`). Empty for settings. |
 | `code` | The files where the code chooses between the two paths (up to three, `;` joined). A flag's name is in at least one of them. |
 | `description` | One line: the original's behaviour and what the switch does. The long account is the flag's comment in the source and the register entries. |
+| `bit` | A flag's permanent number: its place in a saved game's rules record ([../SAVES.md](../SAVES.md#the-rules-record)). Given once, never changed, never given to another flag, even after the flag is retired; a new flag takes the next number after the highest ever given, wherever its row stands. Only flags have one (settings are the player's, not the game's; a `planned` row gets its bit when it becomes a flag). The ledger `tools/faithfulness/switch_bits.csv` keeps every bit ever given; `tools/faithfulness/rule_table.py` (run by `registers.py`) adds a new flag's bit to it, and `registers.py --check` fails when a bit is reused or changed. |
 
 ## Counts (at the time of writing)
 
@@ -46,6 +47,8 @@ exact behind its switch for the oracle (data-damaging bugs and plain visual glit
 - a flag's `default` differs from its state in a new game at the default preset (Fixed), or its `presets` disagree with its class
   (only `data-safety` and `visual` fixes are on in `original`; every fix is in `fixed` and `restored`; a `restoration` is in `restored` only, or in `none`);
 - the generated rule table (`RuleTable.Generated.cs`) differs from the flag rows (run `tools/faithfulness/rule_table.py`);
+- a flag has no bit, shares one, or has another than the ledger `tools/faithfulness/switch_bits.csv` gave it, or a row that is
+  not a flag has one;
 - a flag's `register` ids differ from the entries of `original_bugs.csv` that name it, or (a `restoration`) from the `built` rows of
   `restoration.csv` whose note names it;
 - a code location does not exist, or (for a flag) none of its files mentions the flag;

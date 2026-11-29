@@ -47,6 +47,11 @@ so scripted runs never touch the game folder.
 Result: every save of the player's folder (19 .SAV files and SAVES\DEFAULT) is read and written
 back byte for byte, and each of the 18 .BSV files with its .SAV.
 
+A save this program writes for a game whose rules are not Original holds two things the original's does not, both in the
+header's spare words, which the original game reads and throws away (its own save writes zeros there): a Fixed game's bank
+standings and the game's rules record ([below](#the-rules-record)). The original game loads such a save unchanged; saved again
+by the original, those words are zeros and the game loads here as Original.
+
 ## The .SAV file
 
 | Offset | Size | Original | Model | Status |
@@ -76,7 +81,9 @@ back byte for byte, and each of the 18 .BSV files with its .SAV.
 | 0x0A1 | 1 | `leader` | `Party.LeaderIndex` | named |
 | 0x0A2 | 2 | `music-setting`, `sound-setting` | `LoadedGame.Music/SoundEffects` → `GameOptions` | named |
 | 0x0A4 | 2 | `DS:A891` | `MapLeaveMode` | named |
-| 0x0A6 | 0x49 | zero byte, 36 zero words | — | constant |
+| 0x0A6 | 1 | zero byte | — | constant |
+| 0x0A7 | 8 | spare words (read and discarded) | not in the original: a Fixed game's bank standings, the marker "BK" and the Fugger's, the Medici's and the Hanse's (`SavedStandings`, FixBankStandingsSaved) | zeros in the original's saves and an Original game's |
+| 0x0AF | 0x40 | spare words (read and discarded) | not in the original: the rules record of a game that is not Original ([below](#the-rules-record), `RulesRecord`) | zeros in the original's saves and an Original game's |
 | 0x0EF | 2 | `party-headcount` | — | derived, kept as read while the slots are unchanged |
 | 0x0F1 | 2 | character count | `Roster.Characters.Count` | named |
 | 0x0F3 | 10 | party slots | `Roster.PartySlots` | named |
@@ -91,6 +98,33 @@ Not in the file (as in the original): the random generator's state, the bankers'
 (`DS:4BB6..4BBA`), the saintly-changes option, `city-record` and `city-description` (reread from
 DARKLAND.CTY / DARKLAND.DSC at `location-now`). A load from inside a game carries them over from the
 running game, as the original keeps its memory.
+
+### The rules record
+
+New in 1.2 (no original): the rules a game plays with (rules.preset, [SETTINGS.md](SETTINGS.md#the-rules-preset)) are kept in
+the .SAV itself, at +0xAF, so a game without mods is one file and its rules travel with it (a copied file, a file a save
+editor such as DKED changed: it leaves these bytes alone). `RulesRecord` writes and reads it:
+
+| Offset | Size | Field |
+|---|---|---|
+| +0xAF | 2 | the marker "RL" |
+| +0xB1 | 1 | the format, 1 |
+| +0xB2 | 1 | the preset: 1 Original, 2 Fixed, 3 Restored, 4 Faithful (fixed numbers, not an order) |
+| +0xB3 | 1 | n, the number of switch bits recorded (one more than the highest; 110 in 1.2) |
+| +0xB4 | (n + 7) / 8 | the switches' states, on or off, each at its permanent bit (switches.csv's `bit`, [SWITCHES.md](faithfulness/SWITCHES.md)): bit b in byte b / 8, mask 1 << (b % 8) |
+| then | 1 | the check byte: the low byte of the sum of the record's bytes before it |
+
+The rest of the 64 bytes stays zero. The record holds every switch's state as played, not its difference from the preset,
+so a later version that changes what a preset turns on still plays the game as it was saved; a switch newer than the record
+takes its preset's state, and a switch the record turns on that this version does not have is left out, and a notice says
+the game goes on without it. A record holds at most 255 switch bits (n is one byte); past that a new format is needed, and
+the program refuses to write a record that does not fit.
+
+Loading: no marker (the original's save, one an earlier version wrote, a slot the original game saved over, an Original
+game's): the game plays Original, quietly. A marker and a whole record: the recorded rules, whatever preset is chosen now
+(a notice says so when they differ). A marker and a record that cannot be read (a damaged byte, a format or preset this
+version does not know): the game plays Original, and a notice says the rules could not be read. Only the player's game
+records its rules; the testers' faithful game (the replays, the headless host) writes zeros there as the original does.
 
 ### Character record (0x22A)
 
@@ -197,10 +231,18 @@ written into the header; its `savesAs`, one of the game's cards, takes its place
 other number above 365 becomes the map, 12), so the original game loads the file. Without mods every word is written as it is. `ModdedSaves` writes `DKSAVEn.MODS.JSON` beside it: the mods, the real card numbers of
 +82, +86, +88, +8A and the SHA-256 of the .SAV (a companion file whose .SAV was replaced is ignored). Loaded without its
 mods, the game goes on from the header's cards after a message naming them. A game never played with a mod writes no
-companion file.
+companion file. The companion holds no rules: a modded game's rules are in its .SAV like any other's ([the rules
+record](#the-rules-record)). A development build before 1.2 wrote a `rules` object into it for a while; no release ever
+shipped a companion file with `rules`, so a stale one is ignored: it is not read, and the game's rules come from its .SAV.
 
 ## Tests
 
+* `RulesRecordTests` and `BankStandingsSaveTests` (Persistence.Tests): a Fixed and a Restored game round trip with their
+  rules in the .SAV and no companion file; the record's bytes; an Original game's zeros; the original's format reads the
+  save unchanged and saves it back with zeros; a slot the original saved over, a broken record (a bit, the check byte, a
+  preset, a format), a save editor's change elsewhere, a switch newer than the record and one this version lacks; the
+  standings before the record. `RcPlayTests` (Battles.Tests): the record through the player's game loop, and the notice of
+  an unreadable record.
 * `ModCardTests` (Cards.Tests): the companion file written, read back with and without the mod, ignored when stale or
   broken, deleted with its save; no card above 365 in a modded .SAV; a Classic save unchanged.
 * `OriginalSaveTests` (Persistence.Tests): every .SAV of the player's folder (copied to a

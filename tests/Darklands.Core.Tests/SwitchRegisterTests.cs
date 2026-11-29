@@ -126,7 +126,8 @@ public sealed class SwitchRegisterTests
         {
             var (row, rule) = (rows[i], RuleTable.Flags[i]);
             var presets = row["presets"].Split(';');
-            var expected = new RuleTable.Rule(row["id"], row["key"], row["class"], presets.Contains("original"), presets.Contains("fixed"), presets.Contains("restored"));
+            var expected = new RuleTable.Rule(row["id"], row["key"], row["class"], presets.Contains("original"), presets.Contains("fixed"), presets.Contains("restored"),
+                int.Parse(row["bit"], System.Globalization.CultureInfo.InvariantCulture));
             if (rule != expected)
             {
                 problems.Add($"row {i}: the table has {rule}, the CSV {expected}");
@@ -227,6 +228,40 @@ public sealed class SwitchRegisterTests
         {
             problems.Add($"{item["id"]} is built but no restoration flag names it");
         }
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    /// <summary>
+    /// Each flag has a permanent bit (its place in a saved game's rules record, docs/SAVES.md): a number, given to no other flag, and the
+    /// one the ledger tools/faithfulness/switch_bits.csv gave it; no other row has one. registers.py --check also fails on a bit reused
+    /// or changed; this test keeps the table and the ledger in step from the build's side.
+    /// </summary>
+    [Fact]
+    public void EveryFlagHasItsOwnPermanentBit()
+    {
+        // the ledger itself: each id once and each bit once (a retired flag keeps its line, so its bit is never given again)
+        var lines = ReadCsv(Path.Combine(Root, "tools", "faithfulness", "switch_bits.csv"));
+        Assert.Empty(lines.GroupBy(r => r["id"], StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key));
+        Assert.Empty(lines.GroupBy(r => r["bit"], StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key));
+        var ledger = lines.ToDictionary(r => r["id"], r => int.Parse(r["bit"], System.Globalization.CultureInfo.InvariantCulture), StringComparer.Ordinal);
+        var problems = new List<string>();
+        foreach (var row in Rows())
+        {
+            if (row["kind"] != "flag")
+            {
+                if (row["bit"].Length > 0)
+                {
+                    problems.Add($"{row["id"]}: only a flag has a bit");
+                }
+                continue;
+            }
+            var bit = int.Parse(row["bit"], System.Globalization.CultureInfo.InvariantCulture);
+            if (!ledger.TryGetValue(row["id"], out var given) || given != bit)
+            {
+                problems.Add($"{row["id"]}: bit {bit}, the ledger's {(ledger.TryGetValue(row["id"], out var g) ? g.ToString(System.Globalization.CultureInfo.InvariantCulture) : "none")}");
+            }
+        }
+        Assert.Equal(RuleTable.Flags.Count, RuleTable.Flags.Select(r => r.Bit).Distinct().Count());
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
 

@@ -308,10 +308,11 @@ never ends). All three fix the bugs that damage saved games (or end the program)
 display glitches.
 
 The preset applies to **new games only**. A saved game keeps the rules it was started with: a game whose rules are not
-Original gets a companion file beside its `.SAV` (`DKSAVEn.MODS.JSON`, the file a game with mods has, holding a `rules`
-record: the preset and any switch that differs from it); the `.SAV` itself is unchanged and the original game loads it. A
-saved game without such a record (the original's, 1.0's, 1.1's, an Original game's) loads as Original, quietly, also when
-Fixed is chosen now. A Restored game records Restored and loads back as Restored, whatever is chosen now. When a loaded game
+Original keeps a small record of them inside its `.SAV`, in bytes the original game reads and ignores
+([SAVES.md](SAVES.md#the-rules-record)), so the original game still loads it and a game without mods is one file. A saved
+game without such a record (the original's, one made before 1.2, a slot the original game saved over, an Original game's)
+loads as Original, quietly, also when Fixed is chosen now. A record that cannot be read (a damaged file) loads as Original,
+and a notice says so. A Restored game records Restored and loads back as Restored, whatever is chosen now. When a loaded game
 recorded rules that differ from the preset chosen now (a Fixed game loaded with Original chosen, a Restored game loaded with
 Fixed chosen), a notice says so once ("This game keeps the rules it was started with: Restored."). The
 replays, the comparisons with the original and the headless host play the faithful game, whatever this key says.

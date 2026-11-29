@@ -4,6 +4,9 @@
   docs/faithfulness/DIVERGENCES.md, ORIGINAL_BUGS.md, UNCERTAIN.md, DIVERGENCE_REVIEW.md
   docs/faithfulness/divergences.csv, original_bugs.csv, uncertain.csv, dormant.csv
 
+and, from docs/faithfulness/switches.csv, src/Darklands.Core/RuleTable.Generated.cs with the switches' permanent bits
+(rule_table.py: a bit reused or changed fails, the ledger switch_bits.csv gets a new flag's bit).
+
 Usage (from anywhere inside the repository):
   python tools/faithfulness/registers.py            regenerate the files
   python tools/faithfulness/registers.py --check    exit 1 when the files on disk are out of date
@@ -30,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scan  # noqa: E402
+import rule_table  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -589,8 +593,10 @@ def main(argv):
             cur = p.read_bytes().decode("utf-8").replace("\r\n", "\n") if p.exists() else None
             if cur != text:
                 bad.append(name)
-        if bad or stale:
-            print("faithfulness registers are out of date: " + ", ".join(bad) + (f"; stale ids in overrides/review notes: {stale}" if stale else ""))
+        switches = rule_table.check()
+        if bad or stale or switches:
+            print("faithfulness registers are out of date: " + ", ".join(bad) + (f"; stale ids in overrides/review notes: {stale}" if stale else "")
+                  + (f"; switches: {'; '.join(switches)}" if switches else ""))
             print("run: python tools/faithfulness/registers.py")
             return 1
         print("faithfulness registers are up to date")
@@ -598,6 +604,7 @@ def main(argv):
     for name, text in files.items():
         (OUT / name).write_bytes(text.encode("utf-8"))
     print(f"wrote {len(files)} files to {OUT}")
+    rule_table.write()
     if missing:
         print(f"review entries without a recommendation: {len(missing)}")
     if stale:

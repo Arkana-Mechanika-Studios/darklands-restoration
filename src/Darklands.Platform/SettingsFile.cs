@@ -650,7 +650,7 @@ public static class SettingsFile
           // "original": the original game's rules, its bugs included (only bugs that damage saved games, and plain display
           // glitches, are fixed); "restored": Fixed, and the content the original has but never reaches put back
           // (docs/RESTORED.md lists it). A saved game keeps the rules it was started with; a game whose rules are not Original
-          // gets a companion file beside its .SAV (DKSAVEn.MODS.JSON). Command line: --rules fixed|original|restored.
+          // records them inside its .SAV (docs/SAVES.md). Command line: --rules fixed|original|restored.
           "rules": {
             "preset": "fixed"
           },
