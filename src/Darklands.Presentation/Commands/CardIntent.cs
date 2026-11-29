@@ -27,6 +27,10 @@ public abstract record CardIntent
         {
             return new MoveHighlight(action.Key == Keys.Down ? 1 : -1);
         }
+         if (action.Key is Keys.Left)
+        {
+            return new CloseBox();
+        }
         var digit = (action.Key & 0xFF) - '1';
         if (numberKeys && action.Key >= '1' && digit is >= 0 and < 9)
         {
@@ -50,3 +54,5 @@ public sealed record MoveHighlight(int Step) : CardIntent;
 
 /// <summary>A digit 1..9 (as 0..8): the line of that number, chosen by a ChooseLine command (an interface convenience, not the original's).</summary>
 public sealed record ChooseByNumber(int Index) : CardIntent;
+
+public sealed record CloseBox : CardIntent;

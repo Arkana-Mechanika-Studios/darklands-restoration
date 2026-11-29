@@ -238,6 +238,7 @@ public sealed partial class CardScreen
         ui.CommandTargets = n => (box?.Layout ?? main) is var list && n >= 0 && n < list.Lines.Count
             ? (list.X + 1, list.Lines[n].Y + 1)
             : null;
+        var widestLine = PastTheWidestLine(current);
         try
         {
             while (true)
@@ -264,6 +265,16 @@ public sealed partial class CardScreen
                     }
                     ui.Idle();
                     continue;
+                }
+                // the keyboard convenience (GameUi.KeyboardCardMenus). 
+                // Position the mouse cursor to the right of the card menu items 
+                void MoveToLinePlaceCursor(int direction)
+                {
+                    var n = current.Lines.Count;
+                    var from = current.Highlight;
+                    var to = direction > 0 ? (from + 1) % n : from <= 0 ? n - 1 : from - 1;
+                    var line = current.Lines[to];
+                    ui.Commands.PutFirst(new PointAt(widestLine, line.Y + 2));
                 }
                 switch (CardIntent.Of(a, WindowX, ui.KeyboardCardMenus))
                 {
@@ -316,15 +327,37 @@ public sealed partial class CardScreen
                     // The keyboard convenience (GameUi.KeyboardCardMenus), off the lines: the key is dropped there as in the original, and the
                     //   pointer is put onto the line the key names, past the widest line's end (a PointAt command, carried out in the next pass): the menu then lights it
                     //   from the pointer, as for a player's hand (docs/COMMANDS.md).
-                    case MoveHighlight move when !over && ui.KeyboardCardMenus:
+                    case MoveHighlight move when ui.KeyboardCardMenus:
                     {
-                        var n = current.Lines.Count;
-                        var from = current.Highlight;
-                        var to = move.Step > 0 ? (from + 1) % n : from <= 0 ? n - 1 : from - 1;
-                        var line = current.Lines[to];
-                        ui.Commands.PutFirst(new PointAt(PastTheWidestLine(current), line.Y + 2));
+                        // close PopupBox 
+                        // if key up && nothing in PopupBox highlighted.
+                        if (box is not null && current.Highlight == -1 && move.Step < 0)
+                        {
+                            CloseBox();
+                            current = main;
+                        }
+                         // close PopupBox 
+                         // if key down && nothing in PopupBox highlighted && mouse outside PopupBox.
+                        if (box is not null && !InBox() && move.Step > 0)
+                        {
+                            CloseBox();
+                            current = main;
+                        }
+                   
+                        MoveToLinePlaceCursor(move.Step);
                         break;
                     }
+                    //  The keyboard convenience (GameUi.KeyboardCardMenus) to navigate PopupBox. 
+                    //  Key.Left to close and go to next line
+                    case CloseBox press when ui.KeyboardCardMenus:
+                        if (box is not null)
+                        {
+                            CloseBox();
+                            current = main;
+                            MoveToLinePlaceCursor(1);
+                            break;
+                        }
+                        continue;
                     case MoveHighlight move when over:
                     {
                         var n = current.Lines.Count;
