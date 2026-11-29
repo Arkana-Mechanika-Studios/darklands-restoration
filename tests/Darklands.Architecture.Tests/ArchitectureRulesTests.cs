@@ -24,6 +24,8 @@ public sealed class ArchitectureRulesTests
     private const string Sdl = "DarklandsRP"; // Darklands.Host.Sdl builds the program players start
     private const string Localization = "Darklands.Localization";
     private const string WorkshopText = "Darklands.Workshop.Text";
+    private const string CardMap = "Darklands.CardMap";
+    private const string WorkshopCards = "Darklands.Workshop.Cards";
 
     /// <summary>The game: its model, rules, files and saved games. It knows nothing of screens, devices or hosts.</summary>
     private static readonly string[] Game = [Core, Persistence, Content, Cards, Simulation];
@@ -49,6 +51,11 @@ public sealed class ArchitectureRulesTests
         [Sdl] = [Core, Persistence, Content, Cards, Simulation, Platform, Audio, Mt32, Rendering, DevConsole, DevTools, Launcher, Localization, Presentation],
         // the Workshop's translators' editor without its window: the game's template, check, fonts and layout; nothing references it
         [WorkshopText] = [Core, Persistence, Content, Cards, Simulation, Platform, Audio, Localization, Presentation],
+        // the card map (a developer's and modder's tool): it reads the scripts as source text and the game's data; nothing references it
+        [CardMap] = [Core, Content],
+        // the Workshop's card database (its Cards page): the card map's tables, the cards drawn by the game's own card text layout;
+        //   only the Workshop references it
+        [WorkshopCards] = [Core, Persistence, Content, Cards, Simulation, Platform, Audio, Localization, Presentation, CardMap],
     };
 
     /// <summary>The scan sees every use: no member or type token of the product code is left unresolved.</summary>

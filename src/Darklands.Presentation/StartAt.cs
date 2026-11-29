@@ -187,8 +187,38 @@ public sealed class StartAt
         return at;
     }
 
+    /// <summary>The scenario this start plays (the Cards page's "Play this card"; null: a translation test).</summary>
+    public GameScenario? Scenario { get; private set; }
+
+    /// <summary>
+    /// The start of a scenario (<c>--scenario</c>): the Quick Start party with the scenario's state, at its card, its branch's choices
+    /// planned, and the preview notice (a jump skips the way there).
+    /// </summary>
+    // Not in the original: the Workshop's Cards page.
+    public static StartAt FromScenario(GameScenario scenario)
+    {
+        ArgumentNullException.ThrowIfNull(scenario);
+        return new StartAt($"scenario:{scenario.Title}")
+        {
+            Card = scenario.Card,
+            Steps = scenario.Steps,
+            Reached = true,
+            Notice = scenario.ShortNotice,
+            Scenario = scenario,
+        };
+    }
+
     /// <summary>The start state: a Quick Start party (always the same), with the variant's changes and the card to start at.</summary>
-    public GameState NewState(WorldData world, Func<uint>? clockSeed = null) => NewState(world, Variant, Card, clockSeed);
+    public GameState NewState(WorldData world, Func<uint>? clockSeed = null)
+    {
+        if (Scenario is { } scenario)
+        {
+            var state = NewGame.TranslationTest(world, scenario.Seed ?? Seed, 0, scenario.Card, clockSeed);
+            scenario.Apply(state);
+            return state;
+        }
+        return NewState(world, Variant, Card, clockSeed);
+    }
 
     private static GameState NewState(WorldData world, int variant, int? card, Func<uint>? clockSeed = null) =>
         NewGame.TranslationTest(world, Seed, variant, card, clockSeed);

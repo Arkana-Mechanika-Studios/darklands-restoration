@@ -65,5 +65,16 @@ public sealed partial class CardContext(GameState state, WorldData world, ICardS
     public void PassHours(int hours) => TimePassage.Advance(state, hours, screen.PassTime);
 
     // orig: roll-below root 0000:0C70 (0000:0C70) matched
-    public int Random(int below) => state.Random.Below(below);
+    public int Random(int below)
+    {
+        var drawn = state.Random.Below(below);
+        return Rolls is { } rolls ? rolls(below, drawn) : drawn;
+    }
+
+    /// <summary>
+    /// A preview's card rolls (the Workshop's "Play this branch"): given a roll's bound and the value drawn, the value the card
+    /// sees (the draw is made either way, so the generator stays in step); null in play.
+    /// </summary>
+    // Not in the original: the Workshop's Cards page.
+    public Func<int, int, int>? Rolls { get; set; }
 }

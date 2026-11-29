@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Workshop's card database (its Cards page, stage 1: the explorer): the card map's engine turned into tables, the card
+       pictures and texts drawn as the game draws them, the cards' graph laid out, and the research layer behind its developer
+       switch. Everything of the game's (texts, pictures) comes from the player's folder at run time; nothing of it is stored here. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!-- a release build (DarklandsRelease=true) has no research layer at all: the switch is compiled out -->
+  <PropertyGroup Condition="'$(DarklandsRelease)' == 'true'">
+    <DefineConstants>$(DefineConstants);DARKLANDS_RELEASE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Darklands.CardMap\Darklands.CardMap.csproj" />
+    <ProjectReference Include="..\Darklands.Cards\Darklands.Cards.csproj" />
+    <ProjectReference Include="..\Darklands.Presentation\Darklands.Presentation.csproj" />
+  </ItemGroup>
+
+  <!-- the database file (SQLite: Microsoft.Data.Sqlite with SQLitePCLRaw's bundled e_sqlite3, native for each platform;
+       THIRD_PARTY_NOTICES.md); approved for this library only (2026-11-26) -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Darklands.Workshop.Tests" />
+    <InternalsVisibleTo Include="Darklands.Workshop" />
+  </ItemGroup>
+
+</Project>

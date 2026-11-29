@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Darklands.Audio.Mt32\Darklands.Audio.Mt32.csproj" />
     <ProjectReference Include="..\..\src\Darklands.Audio\Darklands.Audio.csproj" />
+    <ProjectReference Include="..\..\src\Darklands.CardMap\Darklands.CardMap.csproj" />
     <ProjectReference Include="..\..\src\Darklands.Cards\Darklands.Cards.csproj" />
     <ProjectReference Include="..\..\src\Darklands.Content\Darklands.Content.csproj" />
     <ProjectReference Include="..\..\src\Darklands.Core\Darklands.Core.csproj" />
@@ -38,6 +39,7 @@
     <ProjectReference Include="..\..\src\Darklands.Rendering\Darklands.Rendering.csproj" />
     <ProjectReference Include="..\..\src\Darklands.Simulation\Darklands.Simulation.csproj" />
     <ProjectReference Include="..\..\src\Darklands.Workshop.Text\Darklands.Workshop.Text.csproj" />
+    <ProjectReference Include="..\..\src\Darklands.Workshop.Cards\Darklands.Workshop.Cards.csproj" />
   </ItemGroup>
 
 </Project>

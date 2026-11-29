@@ -74,10 +74,16 @@ internal sealed class WorkshopWindow : Window
         _game = gameArg is not null && Darklands.Content.GameFiles.IsGameFolder(gameArg) ? gameArg : settings.FindGame();
         Content = Build();
         UpdateState();
-        var pack = args.Where((a, i) => !a.StartsWith("--", StringComparison.Ordinal) && (i == 0 || args[i - 1] != "--game")).LastOrDefault();
+        var pack = args.Where((a, i) => !a.StartsWith("--", StringComparison.Ordinal) && (i == 0 || !ValueFlags.Contains(args[i - 1]))).LastOrDefault();
         if (pack is not null)
         {
             Opened += (_, _) => Open(pack);
+        }
+        _args = args;
+        // the Cards page at the start (--cards)
+        if (args.Contains(CardsFlag))
+        {
+            Opened += (_, _) => OpenCards();
         }
         Closing += (_, e) =>
         {
@@ -284,11 +290,36 @@ internal sealed class WorkshopWindow : Window
         menu.Items.Add(Item("Paste result", "check", () => _ = PasteResult(), pack));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Game folder…", "gamepad", () => _ = ChooseGame()));
+        menu.Items.Add(Item("Cards…", "list", OpenCards, _game is not null));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Translator's guide", "book", () => _ = Launcher.LaunchUriAsync(new Uri(ProjectLinks.TranslatorGuide))));
         menu.Items.Add(Item("Report a problem…", "alert", ReportProblem));
         return menu;
     }
+
+    /// <summary>The Workshop's flag that opens the Cards page at the start.</summary>
+    internal const string CardsFlag = "--cards";
+
+    // the options whose next argument is a value, not a pack folder
+    private static readonly HashSet<string> ValueFlags = ["--game", CardsPage.CardsOptions.SourcesFlag, CardsPage.CardsOptions.StoreFlag, CardsPage.CardsOptions.CompareFlag, CardsPage.CardsOptions.LocalFlag];
+
+    private readonly string[] _args = [];
+    private CardsPage.CardsWindow? _cards;
+
+    // the Cards page (the card database: its graph, cards and world state), a window of its own beside the editor
+    private void OpenCards()
+    {
+        if (_cards is { IsVisible: true })
+        {
+            _cards.Activate();
+            return;
+        }
+        _cards = new CardsPage.CardsWindow(CardsPage.CardsOptions.From(_args, _game, Environment.GetEnvironmentVariable));
+        _cards.Show();
+    }
+
+    /// <summary>The Cards window (tests).</summary>
+    internal CardsPage.CardsWindow? CardsForTests => _cards;
 
     // a problem report (WorkshopReport): the zip beside the program, its folder and the issue form opened; nothing is sent
     private void ReportProblem()

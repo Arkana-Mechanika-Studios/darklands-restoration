@@ -1,0 +1,213 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Darklands.Core;
+using Darklands.Core.Events;
+using Darklands.Core.World;
+
+namespace Darklands.Simulation;
+
+/// <summary>
+/// A scenario: where a test of one card starts, as a small file to save and share (<c>darklands-scenario/1</c>). A Quick Start party is
+/// put at a place, the world set as the card's conditions need (the place's flags, the hour, events, facts and quests), and the game
+/// opens at the card, optionally playing a branch of menu choices first. A preview, not a play-through: the way there is skipped,
+/// so what the cards before it would have set may be missing or made up.
+/// </summary>
+// Not in the original: the Workshop's Cards page ("Play this card", "Play this branch").
+public sealed record GameScenario
+{
+    public const string FormatName = "darklands-scenario/1";
+
+    [JsonPropertyName("format")]
+    public string Format { get; init; } = FormatName;
+
+    /// <summary>What the scenario is for, in words (shown in the game's preview notice).</summary>
+    [JsonPropertyName("title")]
+    public string Title { get; init; } = "";
+
+    /// <summary>The card the game opens at.</summary>
+    [JsonPropertyName("card")]
+    public int Card { get; init; }
+
+    /// <summary>The card the party came from (PreviousCard: some cards read it); null leaves the Quick Start's.</summary>
+    [JsonPropertyName("previousCard")]
+    public int? PreviousCard { get; init; }
+
+    /// <summary>The place the party is at, by its index in DARKLAND.LOC (a city is 0..91); null leaves the Quick Start's city.</summary>
+    [JsonPropertyName("place")]
+    public int? Place { get; init; }
+
+    /// <summary>The place's flag byte (a city preparing for war 1, besieged 2, risen 0x80 ...); null leaves it.</summary>
+    [JsonPropertyName("placeFlags")]
+    public int? PlaceFlags { get; init; }
+
+    /// <summary>The hour (0..23); null leaves it.</summary>
+    [JsonPropertyName("hour")]
+    public int? Hour { get; init; }
+
+    /// <summary>Events, facts and quests to create at the place (a fact: kind 0x1C, its tag and type; a quest: kind 8, its tag).</summary>
+    [JsonPropertyName("events")]
+    public List<ScenarioEvent> Events { get; init; } = [];
+
+    /// <summary>The menu choices to play in turn once at the card (a branch): 0.. a line, -1 a text passed over.</summary>
+    [JsonPropertyName("steps")]
+    public List<int> Steps { get; init; } = [];
+
+    /// <summary>
+    /// A branch is played where it can be seen (each text and menu drawn, the game going on by itself after <see cref="PauseMilliseconds"/>;
+    /// a key or click then takes over); false: the steps are taken without drawing (a card's own scenario).
+    /// </summary>
+    [JsonPropertyName("watch")]
+    public bool Watch { get; init; }
+
+    /// <summary>How long each step of a watched branch stays on screen.</summary>
+    [JsonPropertyName("pauseMilliseconds")]
+    public int PauseMilliseconds { get; init; } = 1500;
+
+    /// <summary>
+    /// The cards' rolls while the branch plays: <see cref="RollsFixed"/> as the seed draws them (the same every play), <see cref="RollsLow"/>
+    /// every roll at its lowest (a chance succeeds, "Random(n) &lt; k" holds), <see cref="RollsHigh"/> at its highest (a chance fails).
+    /// Each roll is shown beside the card. Once the player takes over, rolls are the game's own again.
+    /// </summary>
+    [JsonPropertyName("rolls")]
+    public string Rolls { get; init; } = RollsFixed;
+
+    public const string RollsFixed = "fixed", RollsLow = "low", RollsHigh = "high";
+
+    /// <summary>
+    /// While a watched branch plays: each choice it took, as the line of the menu drawn (0 the first line shown; hidden lines are not
+    /// drawn, so it differs from the step's line number). The oracle's script chooses by the line drawn (tools/oracle: option:n).
+    /// </summary>
+    [JsonIgnore]
+    public List<int> LinesDrawn { get; } = [];
+
+    /// <summary>The draws the branch was found with (the Quick Start seed), so its rolls come out the same.</summary>
+    [JsonPropertyName("seed")]
+    public uint? Seed { get; init; }
+
+    /// <summary>What the scenario had to assume or could not set (shown with the preview notice).</summary>
+    [JsonPropertyName("notes")]
+    public List<string> Notes { get; init; } = [];
+
+    // indented, the words as written (a shared file is read by people)
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    public string ToJson() => JsonSerializer.Serialize(this, Options);
+
+    /// <summary>A scenario from its file's text; null with <paramref name="error"/> when it is not one.</summary>
+    public static GameScenario? FromJson(string json, out string? error)
+    {
+        try
+        {
+            var s = JsonSerializer.Deserialize<GameScenario>(json, Options);
+            if (s is null || s.Format != FormatName)
+            {
+                error = $"not a {FormatName} file";
+                return null;
+            }
+            error = s.Card is < 0 or > 0x16D ? $"card {s.Card} is not a card of the game" : null;
+            return error is null ? s : null;
+        }
+        catch (JsonException e)
+        {
+            error = e.Message;
+            return null;
+        }
+    }
+
+    /// <summary>The preview notice the game shows when it opens at the card.</summary>
+    [JsonIgnore]
+    public string Notice => $"Preview: {Title} (card 0x{Card:X2}{(Steps.Count > 0 ? $", {Steps.Count} choices played" : "")}). The way here was skipped: "
+        + "what the cards before it would have set may be missing or made up." + (Notes.Count > 0 ? " " + string.Join(" ", Notes) : "");
+
+    /// <summary>The game's own words for it: a short page before the card is drawn (the full notes stay in the Workshop's dialog).</summary>
+    [JsonIgnore]
+    public string ShortNotice => Watch && Steps.Count > 0
+        ? $"Preview from a scenario: the way here was skipped. A branch of {Steps.Count(s => s >= 0)} choices plays by itself; press a key during it to take over. Press a key."
+        : "Preview from a scenario: the way here was skipped. Press a key.";
+
+    /// <summary>The value a card sees for a roll below <paramref name="below"/> drawn as <paramref name="drawn"/>, as <see cref="Rolls"/> says.</summary>
+    public int Roll(int below, int drawn) => Rolls switch
+    {
+        RollsLow => 0,
+        RollsHigh => Math.Max(0, below - 1),
+        _ => drawn,
+    };
+
+    /// <summary>Sets <paramref name="state"/> as the scenario says (the Quick Start party's state, before the game opens at the card).</summary>
+    public void Apply(GameState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (Place is int place && place >= 0 && place < state.Locations.Count)
+        {
+            state.CurrentLocation = place;
+            var at = state.Locations[place];
+            state.MapPosition = new MapPosition(at.X, at.Y);
+        }
+        if (PlaceFlags is int flags && state.Here is { } here)
+        {
+            here.Flags = flags & 0xFF;
+        }
+        if (Hour is int hour)
+        {
+            state.Date = state.Date with { Hour = (short)Math.Clamp(hour, 0, 23) };
+        }
+        // facts and plain events before quests: a fact scan also sees the quests (EventLog.Next, the original's), and a quest of
+        //   type 0 would answer a group's fact 0 before the fact set here
+        foreach (var e in Events.OrderBy(e => e.Kind == EventKinds.Quest ? 1 : 0))
+        {
+            var location = e.Here ? state.CurrentLocation : e.Location;
+            state.Events.Create(-2, location, e.Extra, e.Kind, e.Type, e.Value, 0, e.Hours, 0, e.Tag);
+        }
+        if (PreviousCard is int previous)
+        {
+            state.PreviousCard = previous;
+        }
+        state.CurrentCard = Card;
+    }
+
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"scenario '{Title}' at card 0x{Card:X2}");
+}
+
+/// <summary>An event, fact or quest a scenario creates (the event log's fields; <see cref="Here"/>: at the scenario's place).</summary>
+public sealed record ScenarioEvent
+{
+    [JsonPropertyName("kind")]
+    public int Kind { get; init; }
+
+    [JsonPropertyName("tag")]
+    public int Tag { get; init; }
+
+    [JsonPropertyName("type")]
+    public int Type { get; init; }
+
+    [JsonPropertyName("value")]
+    public int Value { get; init; }
+
+    [JsonPropertyName("extra")]
+    public int Extra { get; init; }
+
+    /// <summary>How long it lasts (9999: until the end of 1499, the game's "forever").</summary>
+    [JsonPropertyName("hours")]
+    public int Hours { get; init; } = EventLog.UntilEndOf1499;
+
+    [JsonPropertyName("here")]
+    public bool Here { get; init; } = true;
+
+    [JsonPropertyName("location")]
+    public int Location { get; init; } = -1;
+
+    /// <summary>A fact of a group (location fact, kind 0x1C).</summary>
+    public static ScenarioEvent Fact(int tag, int type, int value) => new() { Kind = EventKinds.LocationFact, Tag = tag, Type = type, Value = value };
+
+    /// <summary>A quest of a group at the place (kind 8).</summary>
+    public static ScenarioEvent Quest(int tag) => new() { Kind = EventKinds.Quest, Tag = tag };
+
+    /// <summary>A plain event of a kind at the place.</summary>
+    public static ScenarioEvent Event(int kind) => new() { Kind = kind };
+}

@@ -19,6 +19,8 @@ internal static class CommandLineUsage
           --font-pack <folder>       a font pack: the game's text in its fonts, at the window's resolution (the "HD fonts" pack)
           --start-at card:<$FILE#n> | screen:<name>    (with --language-pack) a translation test: start at that card text or screen
                                             on a Quick Start party; saves go to the pack's .workshop\saves
+          --scenario <file>          a scenario of the Workshop's Cards page: a Quick Start party at a card, the world set as the
+                                            file says (darklands-scenario/1), a preview
           --translator-template <folder>    write the translator's template of your game there, then stop
           --check-language-pack <folder>    list what is wrong with a translation pack, then stop
           --pseudo-language-pack <folder>   write the pseudo-locale pack (longer texts) there and list what does not fit, then stop

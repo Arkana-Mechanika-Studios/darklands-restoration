@@ -156,7 +156,8 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     // block (colour 0 when how == 1 else DS:EE59), press-to-continue(), key-buffer-clear()
     public void Text(int block, TextFrame frame = TextFrame.OnPicture)
     {
-        if (PlannedText())
+        SkipPassedTexts();
+        if (!Watching && PlannedText())
         {
             _block = block;
             return;
@@ -182,13 +183,13 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     // C: card-choice-menu without card-option-lines (0x7D, 0x109, 0x10B) works on the box's entries, at the places the box had (KeepTheBoxsLayout).
     public int ChooseOnLastLayout(IReadOnlyList<OptionState> options, Func<int, OptionHint>? hint, Func<int, OptionHint>? popupHint)
     {
-        if (PlannedChoice(options) is { } planned)
+        List<OptionArea> Enabled() => _lastAreas.Where(a => a.Option < options.Count && options[a.Option] == OptionState.Enabled).ToList();
+        if ((Watching ? WatchedChoice(options, _lastAreas) : PlannedChoice(options)) is { } planned)
         {
             return planned;
         }
         ui.FlushKeys();
         _options = options;
-        List<OptionArea> Enabled() => _lastAreas.Where(a => a.Option < options.Count && options[a.Option] == OptionState.Enabled).ToList();
         return Select(Enabled(), hint, popupHint, Enabled);
     }
 
@@ -268,7 +269,8 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     // orig: card-option-lines (draw, press-to-continue, fade), then whatever the card script calls (R061+0x2278: pass-hours(1)), then card-choice-menu
     public int Choose(int block, IReadOnlyList<OptionState> options, Func<int, OptionHint>? hint, Func<int, OptionHint>? popupHint, Action? afterOptions)
     {
-        if (PlannedChoice(options) is { } planned)
+        SkipPassedTexts();
+        if (!Watching && PlannedChoice(options) is { } planned)
         {
             _block = block;
             afterOptions?.Invoke();
@@ -276,6 +278,12 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         }
         var areas = DrawOptionLines(block, options);
         afterOptions?.Invoke();
+        // a watched branch: its choice, shown a moment before it is taken (a key or click then: the player chooses)
+        if (Watching && WatchedChoice(options, areas) is { } watched)
+        {
+            return watched;
+        }
+        EndOfBranch();
         ui.FlushKeys();
         return Select(areas, hint, popupHint);
     }
@@ -285,7 +293,8 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     //   (183, 96, 165, 109, 135 and 44 palette entries changing) before the battle screen
     public void OptionLines(int block)
     {
-        if (PlannedText())
+        SkipPassedTexts();
+        if (!Watching && PlannedText())
         {
             _block = block;
             return;
@@ -314,6 +323,129 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
             PendingNotice = null;
             new MessageBox(ui).Notice(notice);
         }
+    }
+
+    /// <summary>
+    /// A branch played where it can be seen (the Workshop's "Play this branch", GameScenario.Watch): each text and menu is drawn and
+    /// stays <see cref="PlanPause"/> milliseconds, the rolls of the moment beside it (<see cref="RollLog"/>), then the game goes on;
+    /// a key or click during a pause takes over (the plan ends, the player plays on).
+    /// </summary>
+    // Not in the original: the Workshop's Cards page; false in normal play.
+    public bool PlanShown { get; set; }
+
+    public int PlanPause { get; set; } = 1500;
+
+    /// <summary>The rolls since the last pause, in words (filled by the scenario's CardContext.Rolls), shown at the next pause.</summary>
+    public List<string> RollLog { get; } = [];
+
+    /// <summary>The choices the branch has taken so far, and how many it has.</summary>
+    public (int Taken, int Total) PlanProgress { get; set; }
+
+    // after the branch's last choice its rolls are still its own until the next screen waits: there it says so and hands over
+    private bool _branchTail;
+
+    /// <summary>Is a watched branch still playing (its choices to come, or its last one's consequences until the next wait).</summary>
+    public bool BranchActive => PlanShown && (Planned is { Count: > 0 } || _branchTail);
+
+    private bool Watching => BranchActive;
+
+    // the next wait after the branch's last choice: its rolls shown, the player told the game is theirs
+    private bool EndOfBranch()
+    {
+        if (!PlanShown || !_branchTail || Planned is { Count: > 0 })
+        {
+            return false;
+        }
+        _branchTail = false;
+        PauseOrTakeOver("The branch is done: the game is yours.");
+        return true;
+    }
+
+    // a watched branch skips the steps that stand for a text passed over: every text is drawn and goes on by itself
+    private void SkipPassedTexts()
+    {
+        while (PlanShown && Planned is { Count: > 0 } plan && plan.Peek() == -1)
+        {
+            plan.Dequeue();
+        }
+    }
+
+    /// <summary>A watched branch's choice taken: its line number and the line of the menu drawn it was (the scenario keeps them).</summary>
+    public Action<int, int>? ChoiceTaken { get; set; }
+
+    private int? WatchedChoice(IReadOnlyList<OptionState> options, IReadOnlyList<OptionArea> areas)
+    {
+        if (Planned is not { Count: > 0 } plan)
+        {
+            EndOfBranch();
+            return null;
+        }
+        var choice = plan.Peek();
+        if (choice < 0 || choice >= options.Count || options[choice] != OptionState.Enabled)
+        {
+            // the branch's line is not offered here (a roll or the world went another way): the player chooses
+            plan.Clear();
+            ShowAside(ui, $"The branch's line {choice + 1} is not offered here. Yours to choose.");
+            return null;
+        }
+        if (PauseOrTakeOver($"Branch: choice {PlanProgress.Taken + 1} of {PlanProgress.Total}, line {choice + 1}"))
+        {
+            return null;
+        }
+        plan.Dequeue();
+        ChoiceTaken?.Invoke(choice, areas.Select((a, i) => (a, i)).FirstOrDefault(x => x.a.Option == choice, (null!, -1)).Item2);
+        PlanProgress = (PlanProgress.Taken + 1, PlanProgress.Total);
+        _branchTail = plan.Count == 0;
+        return choice;
+    }
+
+    // a watched step's pause: the rolls of the moment (and what comes next) beside the card; true when a key or click took over
+    private bool PauseOrTakeOver(string? next)
+    {
+        var lines = RollLog.TakeLast(5).ToList();
+        RollLog.Clear();
+        if (next is not null)
+        {
+            lines.Add(next);
+        }
+        if (Planned is { Count: > 0 })
+        {
+            lines.Add("A key takes over.");
+        }
+        var aside = AsideBox(ui, string.Join(" ", lines));
+        ui.Present();
+        var taken = ui.Wait(PlanPause);
+        ui.Canvas.Restore(aside);
+        ui.Present();
+        if (taken)
+        {
+            Planned?.Clear();
+            _branchTail = false;
+            ui.WaitForButtonRelease();
+            ui.FlushKeys();
+        }
+        return taken;
+    }
+
+    // the side window's message drawn without a wait (the whole column, as Tell): what a watched branch says beside the card
+    private static SavedRegion AsideBox(GameUi ui, string message)
+    {
+        var canvas = ui.Canvas;
+        var saved = canvas.Save(0, 0, WindowX, Canvas.Height);
+        SideWindowBackground(ui, OptionHint.WholeParty);
+        var settings = new CardTextLayout.Settings { Color = Palette.White, Leading = 0, Alignment = TextAlignment.Center };
+        new CardTextLayout(ui.Text).Draw(canvas, TextPainter.Encode(message), 3, 8, 0x37, settings);
+        return saved;
+    }
+
+    // a message beside the card for a moment (a branch that ends early)
+    private void ShowAside(GameUi ui, string message)
+    {
+        var aside = AsideBox(ui, message);
+        ui.Present();
+        ui.Wait(PlanPause);
+        ui.Canvas.Restore(aside);
+        ui.Present();
     }
 
     private bool PlannedText()
@@ -834,6 +966,13 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     // C: a press on a portrait whose slot is empty (or beyond party-headcount) is not a sheet, so it continues the card like any other press; Alt-Q answered "n" also ends the wait (see HotKeys).
     private void WaitToContinue()
     {
+        // a watched branch goes on by itself after a pause (a key or click there takes over and goes on too); after its last
+        //   choice the next wait shows its last rolls and hands over, then waits for the player as usual
+        if (!EndOfBranch() && Watching)
+        {
+            PauseOrTakeOver(null);
+            return;
+        }
         ShowPendingNotice();
         // host comfort (GameUi.SelectionList, the mouse wheel's ↑ / ↓): none: any key goes on
         using var wheel = ui.UseSelectionList(null);

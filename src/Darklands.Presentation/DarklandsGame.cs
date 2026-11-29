@@ -319,11 +319,39 @@ public sealed class DarklandsGame
     private void OpenFirst(StartAt at, GameState state, CardContext context, CardScreen screen, PartyPanel panel, BattleScreens battles)
     {
         screen.Planned = new Queue<int>(at.Steps);
+        // a watched branch (the Workshop's "Play this branch"): drawn as it plays, its rolls fixed or forced and shown beside the card
+        if (at.Scenario is { Watch: true } branch)
+        {
+            screen.PlanShown = true;
+            screen.PlanPause = Math.Max(200, branch.PauseMilliseconds);
+            screen.PlanProgress = (0, branch.Steps.Count(s => s >= 0));
+            screen.ChoiceTaken = (_, drawn) => branch.LinesDrawn.Add(drawn);
+            context.Rolls = (below, drawn) =>
+            {
+                if (!screen.BranchActive)
+                {
+                    context.Rolls = null; // the player has taken over (or the branch is done): the game's own rolls
+                    return drawn;
+                }
+                var seen = branch.Roll(below, drawn);
+                screen.RollLog.Add(branch.Rolls == GameScenario.RollsFixed ? $"Roll {seen} (0..{below - 1}), seeded." : $"Roll {seen} (0..{below - 1}), forced {branch.Rolls} (drawn {drawn}).");
+                return seen;
+            };
+        }
         // the notice over the card, once its text is drawn and it waits for the player (CardScreen.PendingNotice); a screen opened first
         //   shows it over that screen now
         if (at.Notice is { } notice)
         {
-            if (at.Screen is null)
+            // a scenario's preview notice: a short page of its own before the card is drawn, so it never covers the game's screen
+            if (at.Scenario is not null)
+            {
+                // the game's own colours for the box (a picture's palette holds the interface's colours; the default VGA one does not)
+                _ui.Canvas.UsePalette(_ui.Assets.Picture("mapicons"));
+                _ui.Canvas.Clear(0);
+                new MessageBox(_ui).Notice(notice);
+                _ui.Canvas.Clear(0);
+            }
+            else if (at.Screen is null)
             {
                 screen.PendingNotice = notice;
             }

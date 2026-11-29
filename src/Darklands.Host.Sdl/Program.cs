@@ -110,6 +110,8 @@ var editionVariables = Option("--edition-variables");
 var textBoxes = Option("--text-boxes");
 // a translation test (the Workshop's Play in game): with a language pack only, never in normal play
 var startAt = Option("--start-at");
+// a scenario (the Workshop's Cards page: Play this card / this branch): a Quick Start party at a card, the world set as its file says
+var scenarioFile = Option("--scenario");
 // a developer's step: the boxes of a run without the game's words, the ones the Workshop ships
 if (Option("--strip-text-boxes") is { } strippedBoxes)
 {
@@ -159,8 +161,18 @@ if (startAt is not null && cli.LanguagePack is null)
     Console.Error.WriteLine(CommandLineUsage.Text);
     return 2;
 }
-// a translation test opens no launcher (the Workshop starts it)
-noLauncher |= startAt is not null;
+// a translation test opens no launcher (the Workshop starts it), nor does a scenario
+noLauncher |= startAt is not null || scenarioFile is not null;
+Darklands.Simulation.GameScenario? scenario = null;
+if (scenarioFile is not null)
+{
+    scenario = File.Exists(scenarioFile) ? Darklands.Simulation.GameScenario.FromJson(File.ReadAllText(scenarioFile), out var scenarioError) : null;
+    if (scenario is null)
+    {
+        Console.Error.WriteLine($"--scenario {scenarioFile}: not a scenario file");
+        return 2;
+    }
+}
 // what is left is the game folder; an unknown option (or one missing its value) is said so, not taken as the folder
 if (CommandLineUsage.Unknown(arguments) is { } unknown)
 {
@@ -286,7 +298,7 @@ while (true)
     try
     {
         return Play(host, settings, folder!, version, start, settingsPath, reports, startAt, cli.LanguagePack is not null && cli.FontPack is null,
-            fileSettings, cli.Overrides(Environment.GetEnvironmentVariable));
+            fileSettings, cli.Overrides(Environment.GetEnvironmentVariable), scenario);
     }
     catch (Exception e) when (!start.Running && !noLauncher)
     {
@@ -331,7 +343,7 @@ ResolvedSettings? Resolve(GameSettings file)
 
 // The game in the window, with its sound, console and saves; returns the program's exit code.
 static int Play(SdlHost host, ResolvedSettings settings, string folder, string version, StartProgress start, string? settingsPath, ReportService reports, string? startAt, bool languagePackAlone = false,
-    GameSettings? fileSettings = null, IReadOnlyDictionary<string, string>? fixedKeys = null)
+    GameSettings? fileSettings = null, IReadOnlyDictionary<string, string>? fixedKeys = null, Darklands.Simulation.GameScenario? scenario = null)
 {
     host.Renderer = null;
     host.Filter = settings.Filter;   // the picture filter (docs/SETTINGS.md, display.filter): only how the window shows the frame
@@ -537,6 +549,13 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
         }
         game.SaveDirectory = Path.Combine(testedPack, ".workshop", "saves");
         Directory.CreateDirectory(game.SaveDirectory);
+    }
+    // a scenario (the Workshop's Cards page): the Quick Start party at its card, with its world, the preview notice over the card
+    if (scenario is not null)
+    {
+        game.PlayOpening = false;
+        game.StartAt = Darklands.Presentation.StartAt.FromScenario(scenario);
+        Console.Error.WriteLine($"--scenario: {scenario}");
     }
     var saves = SaveLocation.Choose(startAt is not null ? game.SaveDirectory : settings.SavesFolder, game.SaveDirectory, SaveLocation.UserFolder(), SaveLocation.CanWrite);
     if (saves.FellBack)

@@ -210,6 +210,20 @@ Team. https://github.com/AvaloniaUI/Avalonia, https://github.com/AvaloniaUI/Aval
 > COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 > OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## Microsoft.Data.Sqlite, SQLitePCLRaw and SQLite (the Workshop's card database)
+
+The Workshop's Cards page keeps its card database in an SQLite file. It uses Microsoft.Data.Sqlite (`Microsoft.Data.Sqlite`,
+`Microsoft.Data.Sqlite.Core`), MIT License, Copyright © .NET Foundation and Contributors, https://github.com/dotnet/efcore;
+SQLitePCLRaw (`SQLitePCLRaw.bundle_e_sqlite3`, `SQLitePCLRaw.core`, `SQLitePCLRaw.provider.e_sqlite3`,
+`SQLitePCLRaw.lib.e_sqlite3`), Apache License 2.0, Copyright © Eric Sink, https://github.com/ericsink/SQLitePCL.raw, whose
+native library e_sqlite3 is SQLite itself, which is in the public domain (https://www.sqlite.org/copyright.html). The MIT
+License's text is given under Avalonia above; the Apache License 2.0 is at https://www.apache.org/licenses/LICENSE-2.0.
+
+## Roslyn (the Workshop's card database)
+
+The Cards page reads the card scripts with the .NET Compiler Platform, Roslyn (`Microsoft.CodeAnalysis.CSharp`,
+`Microsoft.CodeAnalysis.Common`), MIT License, Copyright © .NET Foundation and Contributors, https://github.com/dotnet/roslyn.
+
 ## Inter (the Workshop's text)
 
 The Workshop draws its words with Inter 4.1 by Rasmus Andersson (https://rsms.me/inter, https://github.com/rsms/inter),

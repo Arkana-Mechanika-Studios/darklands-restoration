@@ -55,6 +55,7 @@ using Darklands.Rendering;
 // Debug steps:
 //   card:<hex>                   starts a Quickstart game at that card (key:q still chooses Quickstart)
 //   startat:<card:$FILE#n|screen:Name>   (with languagepack:) the translation test's start (DarklandsRP --start-at): no start screen
+//   scenario:<file>                       a scenario of the Workshop's Cards page (DarklandsRP --scenario): a Quick Start party at its card
 //   option:<n>                   the pointer onto line n of the card menu being chosen from (then key:enter chooses it)
 //   state:<name>                 writes the game being played as a saved game, <name>.sav in the output folder (the comment
 //                                "Darklands"; tools/oracle/lockstep.py compares it with the original's at the same point)
@@ -483,6 +484,13 @@ if (cardStep is not null)
     steps.Remove(cardStep);
     host = new ScriptedHost(steps, output);
 }
+// scenario:<file>: a scenario of the Workshop's Cards page (darklands-scenario/1), as DarklandsRP --scenario
+var scenarioStep = steps.FirstOrDefault(s => s.StartsWith("scenario:", StringComparison.Ordinal));
+if (scenarioStep is not null)
+{
+    steps.Remove(scenarioStep);
+    host = new ScriptedHost(steps, output);
+}
 // startat:<card:$FILE#n | screen:Name> (with languagepack:): the translation test's start, as DarklandsRP --start-at
 var startAtStep = steps.FirstOrDefault(s => s.StartsWith("startat:", StringComparison.Ordinal));
 if (startAtStep is not null)
@@ -541,6 +549,20 @@ if (startAtStep is not null)
     var at = game.ResolveStartAt(startAtStep[8..], out var startError);
     Console.WriteLine(at is null ? "startat: " + startError : $"startat: {startAtStep[8..]}: card {at.Card}, screen {at.Screen ?? "-"}, variant {at.Variant}, {at.Steps.Count} steps{(at.Reached ? "" : ", " + at.Notice)}");
     game.StartAt = at;
+    game.PlayOpening = false;
+}
+Darklands.Simulation.GameScenario? playedScenario = null;
+if (scenarioStep is not null)
+{
+    var scenario = Darklands.Simulation.GameScenario.FromJson(File.ReadAllText(scenarioStep[9..]), out var scenarioError);
+    if (scenario is null)
+    {
+        Console.Error.WriteLine("scenario: " + scenarioError);
+        return 2;
+    }
+    Console.WriteLine($"scenario: {scenario}, {scenario.Steps.Count} steps");
+    game.StartAt = Darklands.Presentation.StartAt.FromScenario(scenario);
+    playedScenario = scenario;
     game.PlayOpening = false;
 }
 game.Options.Apply(resolved);
@@ -717,6 +739,11 @@ if (game.ProgramExit is { } ended)
 {
     // the program's own end (the original's exit: lockstep.py's original side logs "program exit <code>")
     Console.WriteLine($"program exit {ended.Code}: {ended.Printed.TrimEnd()}");
+}
+// a watched branch's choices as the lines of the menus drawn (the Workshop's side by side chooses by them: option:n)
+if (playedScenario is { Watch: true } played)
+{
+    Console.WriteLine($"scenario lines drawn: {string.Join(",", played.LinesDrawn)}");
 }
 Console.WriteLine($"{host.ShotsTaken} screenshot(s) in {output}");
 return 0;

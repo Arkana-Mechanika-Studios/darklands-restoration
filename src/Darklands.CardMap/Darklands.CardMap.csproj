@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The card map: a developer's and modder's view of the card scripts (texts, exits, world state) joined with the
+       player's own game data. It reads the C# sources and the game folder; the game never references it. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Darklands.Core\Darklands.Core.csproj" />
+    <ProjectReference Include="..\Darklands.Content\Darklands.Content.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Darklands.CardMap.Tests" />
+    <InternalsVisibleTo Include="Darklands.Workshop.Cards" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
