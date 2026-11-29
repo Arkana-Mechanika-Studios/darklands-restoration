@@ -51,6 +51,17 @@ public sealed partial class CardScreen
     /// <summary>Pixels between the end of the widest line and the tip of the hand.</summary>
     private const int PointerGap = 3;
 
+    /// <summary>
+    /// The line after (<paramref name="step"/> +1) or before (-1) line <paramref name="from"/> of the list, wrapping round; from no line
+    /// (-1) Down gives the first line and Up the last.
+    /// </summary>
+    // Not in the original: the Comfort interface's card menu keys (the original's own keys wrap the same way, R043+0x1CE5 / 0x1D46).
+    private static int NextLine(OptionLayout list, int from, int step)
+    {
+        var n = list.Lines.Count;
+        return step > 0 ? (from + 1) % n : from <= 0 ? n - 1 : from - 1;
+    }
+
     /// <summary>An item or saint box on the screen: its rectangle, what it covers and its own option list.</summary>
     private sealed record PopupBox(int X, int Y, int Width, int Height, SavedRegion Under, OptionLayout Layout, int MainWidth, Cards.PopupBox Kind)
     {
@@ -66,10 +77,21 @@ public sealed partial class CardScreen
     public static (int X, int Y)? OptionPoint(int line) =>
         _choosing is { } l && line >= 0 && line < l.Lines.Count ? (l.X + 1, l.Lines[line].Y + 1) : null;
 
+    /// <summary>The words of the menu being chosen from (null: none): for <see cref="WordsOnTheMenu"/>.</summary>
+    [ThreadStatic]
+    private static Func<IReadOnlyList<(int X, int Y, int Width, int Height)>>? _wordsOnTheMenu;
+
+    /// <summary>
+    /// Where the words of the menu being chosen from are drawn, as rectangles: each line of the menu as far as it shows (a box cuts
+    /// the lines it covers), and the text of an item or saint box while one is up. Empty without a menu. For tests and scripted
+    /// hosts: the Comfort interface's card menu keys keep the hand off all of them (GitHub issue 15).
+    /// </summary>
+    public static IReadOnlyList<(int X, int Y, int Width, int Height)> WordsOnTheMenu() => _wordsOnTheMenu?.Invoke() ?? [];
+
     // orig: card-choice-menu: fight-clock = 0, key-buffer-clear, DS:EE41 = DS:EE42 = 0, popup-menu-box = DS:8DDE = 0, menu-line-highlight = -1; then per pass: menu-bar-loop (GameUi), the party-icons-stale redraw (not needed), a left press on a portrait -> 13a0, card-mouse-handler (hover, box, hint, click), and a waiting key: Enter / Space with a highlighted line choose it (in the box: menu-owner-member = opt / 4, menu-choice-index = opt % 4, the line is the main line the box belongs to, DS:A7BA[DS:A779]), Alt-Q quits (HotKeys), card-hotkeys (HotKeys), Up / Down while the pointer is over a line move the highlight (wrapping) and the pointer onto it
     // C: a choice by Enter in the box sets menu-owner-member and menu-choice-index but not popup-menu-box: the card rates the line with card-option-handler[k], which is then the box's table (DS:E96E holds the box's layout; CardMenu.Run).
     // C: Up from no highlight cannot happen in the original (the cursor keys need the pointer over a line, which card-mouse-handler has just highlighted).
-    // DIVERGENCE: on a host that cannot move the pointer (MovePointer does nothing there), the pointer stays off the line Up / Down select; the menu acts as if it were on it until the mouse moves. GameUi.KeyboardCardMenus (an interface convenience, off unless a host turns it on) adds nothing a hand could not do: off the lines Up / Down put the pointer onto the line they name (from no highlight: the last or first line), just past the end of the list's widest line (PastTheWidestLine, GitHub issue 11), and the digits 1..9 choose the line of that number by a ChooseLine command, the box's while one is up (docs/COMMANDS.md); on a host that cannot move the pointer those Up / Down do nothing.
+    // DIVERGENCE: on a host that cannot move the pointer (MovePointer does nothing there), the pointer stays off the line Up / Down select; the menu acts as if it were on it until the mouse moves. GameUi.KeyboardCardMenus (an interface convenience, off unless a host turns it on) adds nothing a hand could not do: Up / Down put the pointer onto the line they name (from no highlight: the last or first line), just past the end of the list's widest line (PastTheWidestLine, GitHub issue 11), over the lines too, so an item or saint line's box opens and the keys go into it and out of it (PointAtNextLine, LeaveTheBox, GitHub issue 15), and the digits 1..9 choose the line of that number by a ChooseLine command, the box's while one is up (docs/COMMANDS.md); on a host that cannot move the pointer those Up / Down do nothing.
     // DORMANT: the battle option kind (-1, marker 0x06): highlighting it calls R043+0x29CE, which does nothing (its message "Enemy stats will be displayed here" is never shown); leaving it redraws the panel, as here.
     private int Select(List<OptionArea> areas, Func<int, OptionHint>? hint, Func<int, OptionHint>? popupHint, Func<List<OptionArea>>? relaid = null)
     {
@@ -230,6 +252,101 @@ public sealed partial class CardScreen
             warped = null;
         }
 
+        // Not in the original: the Comfort interface's card menu keys (GameUi.KeyboardCardMenus) and the item and saint boxes, GitHub
+        //   issue 15, on senner007's rules there: Up / Down point at the line before or after the lit one in the list the hand is in
+        //   (in a box, the box's lines, wrapping round); the hand put on an item or saint line opens its box, and Down there lights
+        //   the box's first line wherever the hand stands (inside the box, or left of it on a card whose lines end before the box);
+        //   Up with no line of the box lit and Left leave the box for the menu's line above or below, and Down leaves a box without
+        //   lines. Every move is a PointAt command, as for a player's hand.
+
+        // The column the keys put the hand at in the main list: just past its widest line as the menu came up (GitHub issue 11),
+        //   before any box cuts the list's width.
+        var mainColumn = PastTheWidestLine(main);
+
+        // The main line the keys last put the hand on, until the hand is there (-1: none, or the player's mouse moved since).
+        var keyedMainLine = -1;
+        (int X, int Y)? keyedPoint = null;
+
+        // The column the keys put the hand at in a box: at the box's right edge, past every word of the box (its widest row ends 3
+        //   pixels before; the member names are rows too), and still inside the box's lines (OptionLayout.At takes both ends).
+        int BoxColumn(PopupBox up) => up.X + up.Width - 2;
+
+        // A PointAt command onto the line before (-1) or after (+1) the lit one in the list the hand is in, wrapping round (from no
+        //   line lit Down the first, Up the last); in a box past the box's own widest line, so the hand stays inside it. Nothing in a
+        //   box without lines.
+        void PointAtNextLine(int step)
+        {
+            if (current.Lines.Count == 0)
+            {
+                return;
+            }
+            PointAtLine(current, NextLine(current, current.Highlight, step));
+        }
+
+        // A PointAt command onto line `index` of the list: past the main list's widest line (mainColumn), at the box's right edge in
+        //   a box (BoxColumn).
+        //   The menu goes by that point at once (warped, as for a host that cannot move the pointer), so its next pass never acts on
+        //   where the hand stood before (after Left, inside a box just closed, perhaps over another line).
+        void PointAtLine(OptionLayout list, int index)
+        {
+            var column = list == main ? mainColumn : BoxColumn(box!);
+            keyedPoint = (column, list.Lines[index].Y + 2);
+            keyedMainLine = list == main ? index : -1;
+            warped = keyedPoint;
+            ui.Commands.PutFirst(new PointAt(keyedPoint.Value.X, keyedPoint.Value.Y));
+        }
+
+        // The keys put the hand on an item or saint line and its box has just opened, beside the hand or under it: wherever the main
+        //   list's column falls (in the box, on its words, or left of it with the hand over them), the hand goes at once, before the
+        //   frame is shown, into the box's top right corner, above its first row and past its words. It is then in the box on none of
+        //   its lines, which the keys take as being on the box's line. A direct pointer move, as the original's own keys make
+        //   (pointer-move, R043+0x1DD1), so no frame shows the hand on the words.
+        void MoveTheHandOffTheBoxsWords()
+        {
+            if (keyedMainLine < 0 || main.Highlight != keyedMainLine)
+            {
+                return;
+            }
+            keyedMainLine = -1;
+            if (box is null)
+            {
+                return;
+            }
+            // the keys' own PointAt may not be carried out yet (the menu went by its point at once): the hand is already past it
+            if (keyedPoint is { } keyed && ui.Commands.TryTake(out var pending) && pending != new PointAt(keyed.X, keyed.Y))
+            {
+                ui.Commands.PutFirst(pending);
+            }
+            var to = (BoxColumn(box), box.Y + 1);
+            ui.MovePointer(to.Item1, to.Item2);
+            lastMouse = (ui.Mouse.X, ui.Mouse.Y);
+            keyedPoint = lastMouse;
+            warped = lastMouse == to ? null : to;
+        }
+
+        // The words on the screen while this menu is up (WordsOnTheMenu): the main lines up to the list's width (cut at a box), and
+        //   a box's text, inside its 3-pixel margin.
+        IReadOnlyList<(int X, int Y, int Width, int Height)> Words()
+        {
+            var words = main.Lines
+                .Select(l => (main.X, l.Y, Math.Min(l.Right, main.X + main.Width) - main.X, l.Height))
+                .ToList();
+            if (box is not null)
+            {
+                words.Add((box.X + 3, box.Y + 3, box.Width - 6, box.Height - 6));
+            }
+            return words;
+        }
+
+        // The keys leave the box for the main list as the hand leaving it does (Track): the box closes, and the menu is no longer
+        //   choosing in a box (CardMenu.Run gives the box's states and handlers to the next round while MenuBox is set).
+        void LeaveTheBox()
+        {
+            CloseBox();
+            current = main;
+            c.MenuBox = Cards.PopupBox.None;
+        }
+
         // host comfort (GameUi.SelectionList, the mouse wheel's ↑ / ↓): the menu's lines, and its item or saint box
         using var wheel = ui.UseSelectionList(static () => true);
         ui.Redraw = Refresh;
@@ -238,7 +355,7 @@ public sealed partial class CardScreen
         ui.CommandTargets = n => (box?.Layout ?? main) is var list && n >= 0 && n < list.Lines.Count
             ? (list.X + 1, list.Lines[n].Y + 1)
             : null;
-        var widestLine = PastTheWidestLine(current);
+        _wordsOnTheMenu = Words;
         try
         {
             while (true)
@@ -248,9 +365,18 @@ public sealed partial class CardScreen
                 {
                     lastMouse = mouse;
                     warped = null;
+                    if (mouse != keyedPoint)
+                    {
+                        keyedMainLine = -1;
+                    }
                 }
                 var (mx, my) = warped ?? mouse;
                 Track(mx, my);
+                if (ui.KeyboardCardMenus)
+                {
+                    MoveTheHandOffTheBoxsWords();
+                    (mx, my) = warped ?? (ui.Mouse.X, ui.Mouse.Y);
+                }
                 var over = current.At(mx, my) >= 0;
                 Hint(over, mx);
                 // orig: card-choice-menu R043 (150B) passes every key it does not use to card-hotkeys (F1..F6, Ctrl-F1..F5)
@@ -265,20 +391,6 @@ public sealed partial class CardScreen
                     }
                     ui.Idle();
                     continue;
-                }
-                // the keyboard convenience (GameUi.KeyboardCardMenus). 
-                // Position the mouse cursor to the right of the card menu items 
-                void MoveToLinePlaceCursor(int direction)
-                {
-                    var n = current.Lines.Count;
-                    if (n == 0) 
-                    {
-                        return;
-                    }
-                    var from = current.Highlight;
-                    var to = direction > 0 ? (from + 1) % n : from <= 0 ? n - 1 : from - 1;
-                    var line = current.Lines[to];
-                    ui.Commands.PutFirst(new PointAt(widestLine, line.Y + 2));
                 }
                 switch (CardIntent.Of(a, WindowX, ui.KeyboardCardMenus))
                 {
@@ -328,40 +440,35 @@ public sealed partial class CardScreen
                     }
                     // orig: R043+0x1CE5 (Up, 0x4800) and R043+0x1D46 (Down, 0x5000): only with DS:ED6C == 1, which card-mouse-handler R043+0x21D4 sets when the
                     // pointer is inside a line of the list shown (R043+0x2232); else the key is dropped (R043+0x1DEB)
-                    // The keyboard convenience (GameUi.KeyboardCardMenus), off the lines: the key is dropped there as in the original, and the
-                    //   pointer is put onto the line the key names, past the widest line's end (a PointAt command, carried out in the next pass): the menu then lights it
-                    //   from the pointer, as for a player's hand (docs/COMMANDS.md).
+                    // The keyboard convenience (GameUi.KeyboardCardMenus): the key is dropped as in the original, and the hand is put onto
+                    //   the line the key names, past the widest line's end (PointAtNextLine, a PointAt command carried out in the next pass):
+                    //   the menu then lights it from the pointer, as for a player's hand (docs/COMMANDS.md). Over the lines too (GitHub
+                    //   issue 15): the original's keys there light the next line without the pointer crossing it, so a box never opens.
+                    //   With a box up: Down with the hand outside the box (on the box's line) goes to the box's first line, wherever the hand
+                    //   stands: on a card whose lines end left of the box the hand past the widest line is not in the box (a box without
+                    //   lines is left instead); Up with no line of the box lit leaves the box first.
                     case MoveHighlight move when ui.KeyboardCardMenus:
                     {
-                        // close PopupBox 
-                        // if key up && nothing in PopupBox highlighted.
-                        if (box is not null && current.Highlight == -1 && move.Step < 0)
+                        var downOutsideTheBox = move.Step > 0 && !InBox();
+                        var upFromNoLineOfTheBox = move.Step < 0 && current.Highlight == -1;
+                        if (box is not null && downOutsideTheBox && box.Layout.Lines.Count > 0)
                         {
-                            CloseBox();
-                            current = main;
-                        }
-                         // close PopupBox 
-                         // if key down && nothing in PopupBox highlighted && mouse outside PopupBox.
-                        if (box is not null && !InBox() && move.Step > 0)
-                        {
-                            CloseBox();
-                            current = main;
-                        }
-                   
-                        MoveToLinePlaceCursor(move.Step);
-                        break;
-                    }
-                    //  The keyboard convenience (GameUi.KeyboardCardMenus) to navigate PopupBox. 
-                    //  Key.Left to close and go to next line
-                    case CloseBox press when ui.KeyboardCardMenus:
-                        if (box is not null)
-                        {
-                            CloseBox();
-                            current = main;
-                            MoveToLinePlaceCursor(1);
+                            PointAtLine(box.Layout, 0);
                             break;
                         }
-                        continue;
+                        if (box is not null && (downOutsideTheBox || upFromNoLineOfTheBox))
+                        {
+                            LeaveTheBox();
+                        }
+                        PointAtNextLine(move.Step);
+                        break;
+                    }
+                    // Left (only with GameUi.KeyboardCardMenus, CardIntent.Of): out of the box, on to the menu's next line; without a box
+                    //   the key is dropped, as the original drops it
+                    case LeaveBox when box is not null:
+                        LeaveTheBox();
+                        PointAtNextLine(1);
+                        break;
                     case MoveHighlight move when over:
                     {
                         var n = current.Lines.Count;
@@ -402,6 +509,7 @@ public sealed partial class CardScreen
         finally
         {
             ui.CommandTargets = outerTargets;
+            _wordsOnTheMenu = null;
             ui.Redraw = null;
             if (hintShownFor != NoHint)
             {

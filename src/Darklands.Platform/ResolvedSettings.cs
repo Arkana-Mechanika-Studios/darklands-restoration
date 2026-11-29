@@ -192,7 +192,7 @@ public sealed class ResolvedSettings
     public bool MouseWheel => ComfortInterface && MouseWheelAllowed;
 
     /// <summary>
-    /// ↑ / ↓ and the digits at a card menu with the pointer off its lines (GameUi.KeyboardCardMenus): part of the Comfort interface (1.2),
+    /// ↑ / ↓ and the digits at a card menu wherever the pointer is (GameUi.KeyboardCardMenus): part of the Comfort interface (1.2),
     /// so on with Comfort unless the older key input.cardMenuKeys (false) or --no-card-menu-keys turns them off; off with Classic.
     /// </summary>
     public bool CardMenuKeys => ComfortInterface && CardMenuKeysAllowed;

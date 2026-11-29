@@ -943,9 +943,10 @@ public sealed class GameUi
 
     /// <summary>
     /// An interface convenience the original does not have (off unless a host turns it on), made of player commands (docs/COMMANDS.md):
-    /// at a card menu, with the pointer off the lines, Up / Down put the pointer onto the line they name (<see cref="PointAt"/>), and the
-    /// digits 1..9 choose the line of that number as the mouse does (<see cref="ChooseLine"/>; while an item or saint box is up, the
-    /// box's lines). The key itself is dropped, as the original drops it (CardScreen.Select).
+    /// at a card menu, Up / Down put the pointer onto the line they name (<see cref="PointAt"/>), and the digits 1..9 choose the line
+    /// of that number as the mouse does (<see cref="ChooseLine"/>; while an item or saint box is up, the box's lines); an item or saint
+    /// line's box opens as for the mouse, Up / Down go into it and Left leaves it. The key itself is dropped, as the original drops it
+    /// (CardScreen.Select).
     /// </summary>
     public bool KeyboardCardMenus { get; set; }
 

@@ -74,7 +74,7 @@ public sealed class GameSettings
     /// <summary>The mouse wheel gives ↑ / ↓ in the menus and lists (a host comfort, SDL host): on unless false.</summary>
     public bool? MouseWheel { get; set; }
 
-    /// <summary>↑ / ↓ and the digits work at a card menu with the pointer off its lines (an interface convenience): on unless false.</summary>
+    /// <summary>↑ / ↓ and the digits work at a card menu wherever the pointer is (an interface convenience): on unless false.</summary>
     public bool? CardMenuKeys { get; set; }
 
     /// <summary>

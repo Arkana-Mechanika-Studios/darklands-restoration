@@ -990,7 +990,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
                     ui.Idle();
                 }
                 var action = next.Value;
-                switch (Commands.CardIntent.Of(action, WindowX, numberKeys: false))
+                switch (Commands.CardIntent.Of(action, WindowX, menuKeys: false))
                 {
                     case Commands.Confirm:
                         return;

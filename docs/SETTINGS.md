@@ -284,12 +284,15 @@ It has no row of its own on the launcher or the settings screen: the Interface r
 ### Card menu keys
 
 The original's card menus take ↑ / ↓ only while the pointer is over one of the menu's lines; elsewhere it drops them, and so
-drops the wheel's notches too. With the Comfort interface (since 1.2), ↑ / ↓ with the pointer off the lines put the pointer
-on the line they name (from no highlight ↓ the first line, ↑ the last),
+drops the wheel's notches too. With the Comfort interface (since 1.2), ↑ / ↓ put the pointer on the line they name, wherever
+it is (from no highlight ↓ the first line, ↑ the last),
 just past the end of the menu's widest line so the hand covers none of the words (since 1.2.0, GitHub issue 11), which the
 menu then lights as it does for the mouse; and
-the digits 1..9 choose the line of that number as a click on it does (in an item or saint box, the box's lines). With the
-pointer over a line the keys are the original's. Everything is made of a player's own moves and clicks ([COMMANDS.md](COMMANDS.md)),
+the digits 1..9 choose the line of that number as a click on it does (in an item or saint box, the box's lines). An item or
+saint line (a potion, a saint to call upon) opens its box as the mouse does, and the keys reach it (since 1.2.0): ↓ onto the
+line opens the box, ↓ again lights its first entry and ↑ / ↓ go round its entries; ← leaves the box for the next line of the
+menu, and ↑ with no entry lit for the line above. The hand waits in the box's top corner and then at its right edge, so it
+covers none of the box's words nor the menu's. Reported by senner007 ([#15](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/15)), fix by senner007. Everything is made of a player's own moves and clicks ([COMMANDS.md](COMMANDS.md)),
 so the game plays the same. It has no row of its own on the launcher or the settings screen: the Interface row turns it on and
 off. The older key `input.cardMenuKeys` (`false`) and `--no-card-menu-keys` (for one run) are still read and keep it off with
 Comfort too.

@@ -12,8 +12,9 @@ public abstract record CardIntent
 {
     /// <summary>The intent of <paramref name="action"/>, null for an action the card screens drop.</summary>
     /// <param name="windowX">The card window's left edge: a press left of it is on the portraits.</param>
-    /// <param name="numberKeys">The digits 1..9 choose lines (GameUi.KeyboardCardMenus, an interface convenience).</param>
-    public static CardIntent? Of(PlayerAction action, int windowX, bool numberKeys)
+    /// <param name="menuKeys">The card menu keys of the Comfort interface (GameUi.KeyboardCardMenus, an interface convenience): the
+    /// digits 1..9 choose lines, and Left leaves an item or saint box.</param>
+    public static CardIntent? Of(PlayerAction action, int windowX, bool menuKeys)
     {
         if (action.IsLeftClick)
         {
@@ -27,12 +28,12 @@ public abstract record CardIntent
         {
             return new MoveHighlight(action.Key == Keys.Down ? 1 : -1);
         }
-         if (action.Key is Keys.Left)
+        if (menuKeys && action.Key is Keys.Left)
         {
-            return new CloseBox();
+            return new LeaveBox();
         }
         var digit = (action.Key & 0xFF) - '1';
-        if (numberKeys && action.Key >= '1' && digit is >= 0 and < 9)
+        if (menuKeys && action.Key >= '1' && digit is >= 0 and < 9)
         {
             return new ChooseByNumber(digit);
         }
@@ -55,4 +56,8 @@ public sealed record MoveHighlight(int Step) : CardIntent;
 /// <summary>A digit 1..9 (as 0..8): the line of that number, chosen by a ChooseLine command (an interface convenience, not the original's).</summary>
 public sealed record ChooseByNumber(int Index) : CardIntent;
 
-public sealed record CloseBox : CardIntent;
+/// <summary>
+/// Left: out of an item or saint box, on to the menu's next line (GitHub issue 15). An interface convenience, not the original's,
+/// which drops the key.
+/// </summary>
+public sealed record LeaveBox : CardIntent;

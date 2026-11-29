@@ -30,8 +30,14 @@ next `ChooseLine`. While a box is up, `ChooseLine` names the box's lines.
 The keyboard convenience of the card menus (`GameUi.KeyboardCardMenus`, off unless a host turns it on; the SDL host's `input.cardMenuKeys`, on by default, [SETTINGS.md](SETTINGS.md)) is built on these commands,
 so it is player-equivalent: the key itself is dropped, as the original's menu drops it, and stands for commands carried out in the
 next passes. A digit 1..9 is `ChooseLine(digit - 1)` (on an item or saint line it opens the box; the next digit names the box's
-line). Up / Down with the pointer off the lines is `PointAt` the line they name (from no highlight Down the first line, Up the last),
-which the menu then lights from the pointer; with the pointer over a line they are the original's keys. On a host that cannot move
+line). Up / Down is `PointAt` the line they name (from no highlight Down the first line, Up the last), which the menu then lights
+from the pointer, over a line too (since 1.2.0: the original's keys there light the next line without the pointer crossing it, so
+an item or saint line's box never opened). On the box's line Down is `PointAt` the box's first line, wherever the pointer stands
+(inside the box, or left of it on a card whose lines end before the box). In a box they name the box's lines, wrapping round; Up
+with no line of the box lit and Left close the box and are `PointAt` the menu's line above or below. In a box the point is at
+the box's right edge, past its words; when the box of the line the keys reached opens, the pointer is moved at once into the
+box's top corner, above its first row (as the original's own keys move it), so the hand covers no word. Reported by
+senner007 ([#15](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/15)), fix by senner007. On a host that cannot move
 the pointer those Up / Down do nothing (the digits still choose: the click is at the line).
 
 Walking on, a comfort feature of the Interface switch ([SETTINGS.md](SETTINGS.md), "The Interface switch"), is built on them too:

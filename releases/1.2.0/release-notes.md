@@ -106,6 +106,10 @@ More of the same, also each with its entry in `docs/FIXED.md` and before / after
   list marks them too, which also shows what the sign means. The mark only shows; Classic keeps the 1992 lists, which mark nothing.
 - At a card menu, ↑ / ↓ (and the mouse wheel) with the pointer off the lines now put the pointer just past the end of the
   widest line, so the hand no longer covers the start of the line it lights (GitHub issue 11). Classic is unchanged.
+- The card menu keys now reach the item and saint boxes (a potion, a saint to call upon): ↓ onto the line opens its box, ↓ again
+  lights its first entry and ↑ / ↓ go round its entries; ← leaves the box for the next line of the menu, and ↑ with no entry lit
+  for the line above. Before, the keys moved only along the menu and left the box up beside another line. Classic is unchanged.
+  Reported by senner007 ([#15](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/15)), fix by senner007.
 
 ## Translations
 

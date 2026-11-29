@@ -75,6 +75,8 @@ public sealed partial class CommandLayerTests
         Assert.Equal(new ChooseByNumber(2), CardIntent.Of(Key(Keys.ForCharacter('3')), 60, true));
         Assert.Null(CardIntent.Of(Key(Keys.ForCharacter('0')), 60, true));
         Assert.Null(CardIntent.Of(Key(Keys.Escape), 60, true));
+        Assert.Null(CardIntent.Of(Key(Keys.Left), 60, false));
+        Assert.Equal(new LeaveBox(), CardIntent.Of(Key(Keys.Left), 60, true));
         Assert.Null(CardIntent.Of(new PlayerAction(Keys.None, 100, 100, MouseButtons.Right), 60, true));
     }
 
