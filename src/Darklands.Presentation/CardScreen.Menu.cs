@@ -271,6 +271,10 @@ public sealed partial class CardScreen
                 void MoveToLinePlaceCursor(int direction)
                 {
                     var n = current.Lines.Count;
+                    if (n == 0) 
+                    {
+                        return;
+                    }
                     var from = current.Highlight;
                     var to = direction > 0 ? (from + 1) % n : from <= 0 ? n - 1 : from - 1;
                     var line = current.Lines[to];
