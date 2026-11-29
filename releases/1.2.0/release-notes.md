@@ -42,6 +42,9 @@ screen. All 14 agree with the original and are now part of every release's check
 - Shift with an arrow now scrolls the battle view at the same steady speed as Shift with the pointer at an edge, ten steps
   a second at most (GitHub issue 12). It followed the keys' repeat: one step, a pause, then three times faster. In the
   original both go at the speed of its drawing, which is why they matched there.
+- With the Comfort interface, Shift with an arrow now only scrolls the battle view: the pointer and the order cursor stay
+  where they are, as with Shift at an edge (GitHub issue 13). The arrow moved them as well, so the cursor ended up on another
+  square, often one it cannot go to, and letting the key go clicked there. Classic keeps the original's behaviour.
 
 ## Fixed rules: potions, saints and the banks
 

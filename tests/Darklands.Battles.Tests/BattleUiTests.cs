@@ -298,6 +298,44 @@ public sealed class BattleUiTests
     }
 
     /// <summary>
+    /// GitHub issue 13 (senner007): Shift with an arrow scrolls the view, and in the original the held arrow moves the pointer as well,
+    /// so the order cursor lands on another square (often one it cannot go to) and letting the key go clicks there. The Comfort
+    /// interface leaves the pointer and gives no click, as Shift at an edge does; Classic keeps the original's.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShiftWithAnArrowLeavesThePointerWithComfort(bool comfort)
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        using var run = new Session(files, Corridor);
+        run.Ui.ComfortInterface = comfort;
+        run.Play("wait:10", "key:space", "wait:5", "key:1", "move:180,140", "wait:3");
+        var tb = run.Screen.Tactics!;
+        Assert.True(tb.InOrderMode);
+        Assert.True(tb.CursorKeysOn);
+        var (x0, y0) = (run.Ui.Mouse.X, run.Ui.Mouse.Y);
+        var target = tb.CursorTarget;
+        run.Play("shift:on", "kdown:4D", "wait:40", "kup:4D", "wait:3", "shift:off", "wait:3");
+        if (comfort)
+        {
+            Assert.Equal((x0, y0), (run.Ui.Mouse.X, run.Ui.Mouse.Y));
+            Assert.Equal(target, tb.CursorTarget);
+            Assert.False(run.CursorKeys.Hover);
+            Assert.False(run.CursorKeys.ClickOnRelease);
+            Assert.False(run.CursorKeys.Click);
+        }
+        else
+        {
+            Assert.True(run.Ui.Mouse.X > x0, $"the pointer stayed at x {x0}");
+            Assert.True(tb.CursorTarget is -2 or -3);
+        }
+    }
+
+    /// <summary>
     /// DS:07D6 is a program global the timer counts outside the battles too: a direction key already held when a battle begins (in order mode) moves the
     /// pointer at the speed of the count since the last let-go, read as a signed word (R014+0x36C4: 0x8000 and up is slow), and the time
     /// since the last battle screen ended counts in it (root 047C:000A at every timer callback, cleared only by R014+0x38AE).
@@ -1352,7 +1390,7 @@ public sealed class BattleUiTests
         public IClock Clock => this;
         public bool QuitRequested { get; private set; }
         public MouseState Mouse { get; private set; } = new(160, 100, MouseButtons.None);
-        public bool ShiftHeld => false;
+        public bool ShiftHeld { get; private set; }
         public long Milliseconds => _now;
 
         public void MovePointer(int x, int y) => Mouse = Mouse with { X = x, Y = y };
@@ -1505,6 +1543,10 @@ public sealed class BattleUiTests
                 case "kup":
                     _transitions.Enqueue((Convert.ToInt32(value, 16), kind == "kup"));
                     _idleFrames = 1;
+                    break;
+                case "shift":
+                    // Shift held (on) or let go (off), as the headless host's step
+                    ShiftHeld = value == "on";
                     break;
             }
         }

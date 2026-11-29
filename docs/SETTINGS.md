@@ -340,6 +340,10 @@ games are the same, and the original game loads them):
   keyboard handler ignores Shift), so Shift with a direction did nothing of its own there. A recording of it (the keys, their
   presses and releases, the clock) plays back the same walk.
 
+* **Shift with an arrow in a battle** (since 1.2, GitHub issue 13): it scrolls the view and leaves the pointer and the order
+  cursor where they are, as Shift with the pointer at an edge does. In the original the held arrow moves the pointer as well, so
+  the order cursor follows it onto another square (often one it cannot go to, which buzzes), and letting the key go clicks there.
+
 * **The members' sheets from the trade pages** (since 1.2, GitHub issue 9): at a merchant's barter and at the inn's item store,
   F1 to F5 open a member's sheet, as a click on the party column does (the original opens them only with the click); Esc comes
   back to the page.

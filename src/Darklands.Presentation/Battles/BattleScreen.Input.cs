@@ -101,6 +101,18 @@ public sealed partial class BattleScreen
         var tb = _battle!;
         var keys = tb.CursorKeys;
         var (dx, dy) = (_ui.Directions.X, _ui.Directions.Y);
+        // Not in the original (the Comfort interface, GameUi.ComfortInterface; GitHub issue 13): Shift with an arrow scrolls the view
+        //   (Key, Arrow) and leaves the pointer where it is, as Shift at an edge does: no hover, and no click when the key is let go.
+        //   The original moves it as well, so the order cursor lands where the view took it, often on a square it cannot go to (the buzz).
+        //   Classic: the original's.
+        if (_ui.ComfortInterface && _ui.ShiftHeld)
+        {
+            keys.Hover = false;
+            keys.ClickOnRelease = false;
+            keys.HeldCallbacks = 0;
+            keys.ReleasedAt = 0;
+            return;
+        }
         if (dx == 0 && dy == 0)
         {
             keys.Hover = false;
