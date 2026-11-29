@@ -237,10 +237,10 @@ internal sealed class CardsWindow : Window
     /// <summary>Loads the stored database, or builds it (the first time, or with <paramref name="rebuild"/>), then shows the views.</summary>
     internal async Task LoadAsync(bool rebuild)
     {
-        if (_options.SourceRoot is not { } sources)
+        var sources = await FindCardScriptsAsync();
+        if (sources is null)
         {
-            _centre.Content = Waiting("The card scripts are not here",
-                "The Cards page reads the game's card scripts from the project's sources. Start the Workshop from the sources, or give their folder with --sources <folder>.", spinner: false);
+            // the page already says why
             return;
         }
         if (_options.GameFolder is null)
@@ -250,11 +250,12 @@ internal sealed class CardsWindow : Window
         }
         var path = Path.Combine(_options.StoreFolder, CardDatabaseStore.FileName);
         var stamp = CardDatabaseStore.Stamp(sources, _options.GameFolder);
-        // the engine compiles the scripts against the runtime's own assemblies, which a single-file program does not list
-        if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is not string { Length: > 0 } && (rebuild || CardDatabaseStore.Load(path, stamp) is null))
+        // the engine compiles the scripts against the runtime's own assemblies, which a single-file program does not list: the
+        //   bundle's reference assemblies stand in for them (set when it was unpacked)
+        if (!EngineBundle.CanBind && (rebuild || CardDatabaseStore.Load(path, stamp) is null))
         {
             _centre.Content = Waiting("This Workshop cannot read the card scripts",
-                "A single-file Workshop program cannot compile the card scripts yet. Run the Workshop from the sources to build the card database.", spinner: false);
+                "This single-file Workshop carries no reference assemblies to compile the card scripts against. Run the Workshop from the sources to build the card database.", spinner: false);
             return;
         }
         _centre.Content = Waiting(rebuild ? "Building the card database" : "Opening the card database",
@@ -278,6 +279,41 @@ internal sealed class CardsWindow : Window
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
         {
             _centre.Content = Waiting("The card database could not be built", e.Message, spinner: false);
+        }
+    }
+
+    /// <summary>
+    /// Finds the folder that holds the card scripts' <c>src/</c>: the repository's when the Workshop runs from it (or is given
+    /// <c>--sources</c>), else the scripts this Workshop carries in its card engine bundle, unpacked once into its data folder.
+    /// Returns null, with the reason shown on the page, when there are none or they cannot be unpacked.
+    /// </summary>
+    private async Task<string?> FindCardScriptsAsync()
+    {
+        try
+        {
+            if (_options.SourceRoot is { } repository)
+            {
+                // a single-file Workshop given the sources still needs the bundle's reference assemblies to compile them
+                if (!EngineBundle.RuntimeListsAssemblies && EngineBundle.Available)
+                {
+                    await Task.Run(() => EngineBundle.Unpack(_options.StoreFolder));
+                }
+                return repository;
+            }
+            if (!EngineBundle.Available)
+            {
+                _centre.Content = Waiting("The card scripts are not here",
+                    "This Workshop carries no card scripts (it was built without its repository). Start it from the sources, or give their folder with --sources <folder>.", spinner: false);
+                return null;
+            }
+            _centre.Content = Waiting("Preparing the card scripts", "Unpacking the card scripts this Workshop carries (once for this version).");
+            return await Task.Run(() => EngineBundle.Unpack(_options.StoreFolder));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
+        {
+            _centre.Content = Waiting("The card scripts could not be unpacked",
+                $"{e.Message} (into {EngineBundle.FolderIn(_options.StoreFolder)}). The Cards page needs about 15 MB there.", spinner: false);
+            return null;
         }
     }
 

@@ -224,6 +224,12 @@ License's text is given under Avalonia above; the Apache License 2.0 is at https
 The Cards page reads the card scripts with the .NET Compiler Platform, Roslyn (`Microsoft.CodeAnalysis.CSharp`,
 `Microsoft.CodeAnalysis.Common`), MIT License, Copyright © .NET Foundation and Contributors, https://github.com/dotnet/roslyn.
 
+## .NET reference assemblies (the Workshop's card database)
+
+The Workshop carries the .NET reference assemblies (`Microsoft.NETCore.App.Ref`, the targeting pack of the .NET it is built with) so
+that a single-file Workshop can read the card scripts it carries: MIT License, Copyright © .NET Foundation and Contributors,
+https://github.com/dotnet/runtime. They are only read (bound against), never run.
+
 ## Inter (the Workshop's text)
 
 The Workshop draws its words with Inter 4.1 by Rasmus Andersson (https://rsms.me/inter, https://github.com/rsms/inter),

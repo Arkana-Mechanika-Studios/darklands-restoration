@@ -193,13 +193,28 @@ with the lines of the card that set and read them.
 A card that names its file without loading it (0x73) has a panel "In play: the previous card's texts": for each card that leads
 there, the text each named block shows from that card's file (a block the file lacks prints undefined memory in the original).
 
+### Where the card scripts come from (the published Workshop)
+
+The card database holds the original card texts and place names (from the player's `MSGFILES` and `DARKLAND.LOC`), and its
+verdicts depend on the player's data, so it is never shipped: it is built on the player's machine from their own game folder.
+What the engine needs for that is carried inside the Workshop, its **card engine bundle** (`EngineBundle`, embedded at build
+time by the `CardsBundle` target of `Darklands.Workshop.Cards`):
+
+- `cards-sources.zip`: `src/**/*.cs` exactly as committed at the Workshop's commit (`git archive HEAD`: never an untracked or a
+  modified file, nothing outside `src/`; no game text, the repository's rule), about 2.9 MB;
+- `cards-references.zip`: the .NET reference assemblies (`Microsoft.NETCore.App`'s targeting pack, MIT) to compile them against,
+  since a single-file program lists no runtime assemblies, about 2.8 MB.
+
+The page reads the repository's sources when the Workshop runs from it (`--sources <folder>`, else the folder above the program
+with `Darklands.slnx`), and the runtime's assemblies. Otherwise it unpacks the bundle once into its data folder
+(`cards\engine-<commit>`, about 15 MB, moved into place only when whole) and binds against the bundle's reference assemblies. The
+stored database (`cards.db`) carries a stamp of what it was built from: the schema, the folder of the scripts (so the Workshop's
+commit), the game folder and the size and time of its `MSGFILES`, `DARKLAND.LOC` and `DARKLAND.CTY`; another Workshop or other
+game files build it again (about a minute, shown), the same ones open it at once. A Workshop built without git (from a source
+tarball) carries no bundle, and the page says so.
+
 ### Limits of stage 1
 
-- The page reads the card scripts from the sources (`--sources <folder>`, else the folder above the program with
-  `Darklands.slnx`): a Workshop without the sources says so. Shipping it to modders needs the code's part of the map built at
-  release time and shipped with the Workshop (it holds no game text).
-- The engine compiles the scripts against the runtime's own assemblies, which a published single-file Workshop does not list:
-  there the page says so instead of building (a developer build, `dotnet run --project src/Darklands.Workshop -- --cards`, works).
 - What the engine cannot see stays unseen here: battle-map-placed cards, computed block numbers it cannot resolve, values.
 
 ### Play this card (a scenario)

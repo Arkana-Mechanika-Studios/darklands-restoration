@@ -33,6 +33,19 @@ internal sealed class SourceSet
 
     public IEnumerable<SyntaxTree> Trees => _models.Keys;
 
+    /// <summary>
+    /// A folder of reference assemblies to compile the sources against when the runtime does not list its own (a single-file
+    /// program lists none; the Workshop's card engine bundle sets this to the reference assemblies it carries). Null: the
+    /// runtime's own assemblies are used.
+    /// </summary>
+    public static string? ReferencesFolder { get; set; }
+
+    /// <summary>
+    /// For the tests: use <see cref="ReferencesFolder"/> even where the runtime lists its own assemblies, as a single-file program
+    /// must.
+    /// </summary>
+    internal static bool ReferencesFolderFirst { get; set; }
+
     /// <summary>Parses and binds every .cs file under <paramref name="root"/>/src (bin and obj left out).</summary>
     public static SourceSet Load(string root)
     {
@@ -47,11 +60,27 @@ internal sealed class SourceSet
         trees.Add(CSharpSyntaxTree.ParseText(
             "global using System; global using System.Collections.Generic; global using System.IO; global using System.Linq;"
             + " global using System.Threading; global using System.Threading.Tasks;", options, "GlobalUsings.cs"));
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Select(p => MetadataReference.CreateFromFile(p));
+        var references = ReferenceAssemblyPaths().Select(p => MetadataReference.CreateFromFile(p));
         var compilation = CSharpCompilation.Create("card-map", trees, references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
         return new SourceSet(root, compilation);
+    }
+
+    // The assemblies to compile the sources against: the runtime's own, as it lists them (TRUSTED_PLATFORM_ASSEMBLIES), or, where
+    // it lists none (a single-file program), the reference assemblies of ReferencesFolder.
+    private static string[] ReferenceAssemblyPaths()
+    {
+        var listed = AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string;
+        if (listed is { Length: > 0 } && !ReferencesFolderFirst)
+        {
+            return listed.Split(Path.PathSeparator);
+        }
+        if (ReferencesFolder is { } folder && Directory.Exists(folder))
+        {
+            return Directory.GetFiles(folder, "*.dll");
+        }
+        throw new InvalidOperationException(
+            "no assemblies to compile the card scripts against: a single-file program lists none, and no SourceSet.ReferencesFolder is set");
     }
 
     public SemanticModel Model(SyntaxNode node) => _models[node.SyntaxTree];

@@ -31,4 +31,74 @@
     <InternalsVisibleTo Include="Darklands.Workshop" />
   </ItemGroup>
 
+  <!--
+    The card engine's bundle (EngineBundle.cs)
+
+    A published single-file Workshop has neither the sources nor a list of the runtime's assemblies, so it could not build the
+    card database. This part of the build carries what the engine needs inside the Workshop, as three embedded resources, so the
+    database can be built on the player's machine from the player's own game folder (design 2026-11-29, the user's option A):
+
+      cards-sources.zip     src/**/*.cs exactly as committed at HEAD. It is made with `git archive HEAD`, so it can never hold an
+                            untracked or locally modified file, nor anything outside src/ (code\local and the like). Our own code
+                            only: the repository holds no game text.
+      cards-references.zip  the .NET reference assemblies this project compiles against (Microsoft.NETCore.App's targeting pack,
+                            MIT): the engine compiles the card scripts against them.
+      cards-commit.txt      the commit both were made at (the Workshop unpacks one folder per commit).
+
+    The steps run before the build assigns and splits its resources, so the three files become resources like any other. They are
+    made again only when HEAD changes. A build without git (a source tarball) embeds nothing, and the Cards page says so.
+  -->
+  <PropertyGroup>
+    <CardsRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))</CardsRepositoryRoot>
+    <CardsBundleFolder>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'cards-bundle'))</CardsBundleFolder>
+    <CardsSourcesZip>$(CardsBundleFolder)cards-sources.zip</CardsSourcesZip>
+    <CardsReferencesFolder>$(CardsBundleFolder)ref</CardsReferencesFolder>
+    <CardsReferencesZip>$(CardsBundleFolder)cards-references.zip</CardsReferencesZip>
+    <CardsCommitFile>$(CardsBundleFolder)commit.txt</CardsCommitFile>
+  </PropertyGroup>
+
+  <!-- 1. Which commit is HEAD? (empty without git: then nothing is bundled) -->
+  <Target Name="CardsBundleFindCommit">
+    <Exec Command="git -C &quot;$(CardsRepositoryRoot)&quot; rev-parse --short=8 HEAD"
+          ConsoleToMsBuild="true" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="CardsCommit" />
+      <Output TaskParameter="ExitCode" PropertyName="CardsGitExitCode" />
+    </Exec>
+    <PropertyGroup>
+      <CardsCommit Condition="'$(CardsGitExitCode)' != '0'"></CardsCommit>
+      <CardsBundledCommit Condition="Exists('$(CardsCommitFile)')">$([System.IO.File]::ReadAllText('$(CardsCommitFile)').Trim())</CardsBundledCommit>
+      <!-- the bundle is out of date when HEAD moved since it was made, or when a part of it is missing -->
+      <CardsBundleOutOfDate>false</CardsBundleOutOfDate>
+      <CardsBundleOutOfDate Condition="'$(CardsCommit)' != '' And '$(CardsCommit)' != '$(CardsBundledCommit)'">true</CardsBundleOutOfDate>
+      <CardsBundleOutOfDate Condition="'$(CardsCommit)' != '' And (!Exists('$(CardsSourcesZip)') Or !Exists('$(CardsReferencesZip)'))">true</CardsBundleOutOfDate>
+    </PropertyGroup>
+  </Target>
+
+  <!-- 2. The sources as committed at HEAD: src/**/*.cs only, straight from git -->
+  <Target Name="CardsBundleArchiveSources" DependsOnTargets="CardsBundleFindCommit" Condition="'$(CardsBundleOutOfDate)' == 'true'">
+    <MakeDir Directories="$(CardsBundleFolder)" />
+    <Exec Command="git -C &quot;$(CardsRepositoryRoot)&quot; archive --format=zip -o &quot;$(CardsSourcesZip)&quot; HEAD -- &quot;:(glob)src/**/*.cs&quot;" />
+  </Target>
+
+  <!-- 3. The reference assemblies this project compiles against (resolved by the SDK from the targeting pack) -->
+  <Target Name="CardsBundleZipReferences" DependsOnTargets="CardsBundleFindCommit;ResolveTargetingPackAssets" Condition="'$(CardsBundleOutOfDate)' == 'true'">
+    <ItemGroup>
+      <CardsReferenceAssembly Include="@(Reference)" Condition="'%(Reference.FrameworkReferenceName)' == 'Microsoft.NETCore.App' And '%(Extension)' == '.dll'" />
+    </ItemGroup>
+    <RemoveDir Directories="$(CardsReferencesFolder)" />
+    <Copy SourceFiles="@(CardsReferenceAssembly)" DestinationFolder="$(CardsReferencesFolder)" />
+    <ZipDirectory SourceDirectory="$(CardsReferencesFolder)" DestinationFile="$(CardsReferencesZip)" Overwrite="true" />
+  </Target>
+
+  <!-- 4. The three files as embedded resources, the commit written last (so a stopped build is made again next time) -->
+  <Target Name="CardsBundle" BeforeTargets="AssignTargetPaths"
+          DependsOnTargets="CardsBundleFindCommit;CardsBundleArchiveSources;CardsBundleZipReferences">
+    <WriteLinesToFile Condition="'$(CardsCommit)' != ''" File="$(CardsCommitFile)" Lines="$(CardsCommit)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup Condition="'$(CardsCommit)' != ''">
+      <EmbeddedResource Include="$(CardsSourcesZip)" LogicalName="cards-sources.zip" />
+      <EmbeddedResource Include="$(CardsReferencesZip)" LogicalName="cards-references.zip" />
+      <EmbeddedResource Include="$(CardsCommitFile)" LogicalName="cards-commit.txt" />
+    </ItemGroup>
+  </Target>
+
 </Project>
