@@ -152,10 +152,10 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
         var minutes = Terrain.MinutesPerStep(terrain);
         // Not in the original: St. Christopher's week (FixChristopherTravelAndHealing, F-1 set 2): a step takes 2/3 of its minutes, rounded to
         //   the nearest, at least one (the encounters are drawn per step, so their rate per step stays)
-        // F-1 set 3: St. Eustace's week does the same through woods (terrain 12..17, as the bandit ambush on the road tests); the two do not
+        // F-1 set 3: St. Eustace's week does the same through woods (Terrain.IsWoods, as the bandit ambush on the road tests); the two do not
         //   stack: a step takes 2/3 of its time when either counts
         if ((state.Behaviour.FixChristopherTravelAndHealing && DayProtections.RunsOnTheParty(state, DayProtections.ChristopherTravel))
-            || (state.Behaviour.FixEustaceHelp && terrain is >= 12 and <= 17 && DayProtections.RunsOnTheParty(state, DayProtections.EustaceTravel)))
+            || (state.Behaviour.FixEustaceHelp && Terrain.IsWoods(terrain) && DayProtections.RunsOnTheParty(state, DayProtections.EustaceTravel)))
         {
             minutes = Math.Max(1, (minutes * DayProtections.TravelPart + DayProtections.TravelWhole / 2) / DayProtections.TravelWhole);
         }
@@ -370,12 +370,23 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
         };
     }
 
+    /// <summary>Card 0x104 ("$MeetM00"): a merchant caravan on the road.</summary>
+    private const int MerchantCaravan = 0x104;
+
+    /// <summary>Card 0x119 ("$MeetH01"): the Hussite band, met on the road only with RestoreHussiteRoadEncounter.</summary>
+    private const int HussiteBand = 0x119;
+
+    /// <summary>Card 0x163 ("$MeetH02"): a nobleman's road toll.</summary>
+    private const int NoblemansRoadToll = 0x163;
+
     /// <summary>The five Bohemian cities of the Hussite branch: St. Joachimsthal, Buerglitz, Prag, Kuttenberg (0x44 to 0x47) and Bruenn (0x4A).</summary>
     private static readonly int[] HussiteCities = [0x44, 0x45, 0x46, 0x47, 0x4A];
 
     /// <summary>
-    /// The road rolls 19 to 22: card 0x104 (merchants on the road). Under the Restored rules, as 483.04-.06: the city nearest the party goes to
-    /// the text slot of the place, and near one of the five Bohemian cities the Hussite band (card 0x119) is met instead.
+    /// The road rolls 19 to 22: a merchant caravan (card 0x104). With RestoreHussiteRoadEncounter on, as 483.04-.06: the city nearest the
+    /// party goes to the text slot of the place, and near one of the five Bohemian cities the Hussite band (card 0x119) is met instead.
+    /// No player preset turns the switch on (held out of Restored for 1.2 by the user: the war the band starts never ends); the headless
+    /// host can, for study.
     /// </summary>
     // orig: 483.07 R030+0x0B52 `mov ax, 0x104`; 483.06 R029+0x0AB4..0x0AE7: closest-city(DS:DE97, DS:DE99) (the party's map cell, no draw) to DS:E259,
     //   0x46, 0x45, 0x44, 0x47, 0x4A -> 0x119, else 0x104 (R029+0x0912)
@@ -384,11 +395,11 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
     {
         if (!state.Behaviour.RestoreHussiteRoadEncounter)
         {
-            return 0x104;
+            return MerchantCaravan;
         }
         var city = LocationRules.NearestCity(state, state.MapPosition.X, state.MapPosition.Y);
         PlaceNamed?.Invoke(city);
-        return Array.IndexOf(HussiteCities, city) >= 0 ? 0x119 : 0x104;
+        return Array.IndexOf(HussiteCities, city) >= 0 ? HussiteBand : MerchantCaravan;
     }
 
     /// <summary>The encounter tables by terrain; 0 when the roll finds nothing.</summary>
@@ -445,7 +456,7 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
             Terrain.Road => r.Below(29) switch
             {
                 <= 1 => 0xA0, <= 3 => 0xA6, <= 5 => 0xA7, 6 => 0x3D, 7 => 0xC3, <= 9 => 0x102, <= 11 => 0x103,
-                <= 14 => 0x106, <= 16 => 0x107, <= 18 => 0x7F, <= 22 => RoadBand(), <= 24 => 0x105, 25 => 0x163,
+                <= 14 => 0x106, <= 16 => 0x107, <= 18 => 0x7F, <= 22 => RoadBand(), <= 24 => 0x105, 25 => NoblemansRoadToll,
                 26 => 0x108, _ => 0x24,
             },
             _ => 0,

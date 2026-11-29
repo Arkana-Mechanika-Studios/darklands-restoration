@@ -631,6 +631,9 @@ public sealed class RcPlayTests
     [InlineData(RulePreset.Fixed, RulePreset.Original)]
     [InlineData(RulePreset.Original, RulePreset.Fixed)]
     [InlineData(RulePreset.Fixed, RulePreset.Fixed)]
+    [InlineData(RulePreset.Restored, RulePreset.Fixed)]
+    [InlineData(RulePreset.Restored, RulePreset.Restored)]
+    [InlineData(RulePreset.Fixed, RulePreset.Restored)]
     public void ASavedGameKeepsTheRulesItWasStartedWith(RulePreset startedWith, RulePreset chosenNow)
     {
         if (GameFolder.Files is not { } files)
@@ -694,9 +697,11 @@ public sealed class RcPlayTests
         Assert.Equal(recorded && startedWith != chosenNow ? 1 : 0, log.Count(l => l.Contains("keeps the rules", StringComparison.Ordinal)));
     }
 
-    /// <summary>A save made before the rules presets (no record: here the game folder's own) loads as Original with Fixed chosen, quietly.</summary>
-    [Fact]
-    public void AnOldSaveLoadsAsOriginalWithoutANotice()
+    /// <summary>A save made before the rules presets (no record: here the game folder's own) loads as Original, quietly, with Fixed or Restored chosen.</summary>
+    [Theory]
+    [InlineData(RulePreset.Fixed)]
+    [InlineData(RulePreset.Restored)]
+    public void AnOldSaveLoadsAsOriginalWithoutANotice(RulePreset chosenNow)
     {
         if (GameFolder.Files is not { } files || OwnSave(files, "DKSAVE0.SAV") is not { } sav)
         {
@@ -710,7 +715,7 @@ public sealed class RcPlayTests
         }
         var log = new List<string>();
         var host = new RcHost(["k:t", "w:40", "k:l", "w:60", "k:space", "w:40"]);
-        var game = NewGame(files, host, saves, behaviour: OriginalBehaviour.Of(RulePreset.Fixed));
+        var game = NewGame(files, host, saves, behaviour: OriginalBehaviour.Of(chosenNow));
         game.RecordedRules = true;
         game.Log = log.Add;
         RulePreset? loadedWith = null;

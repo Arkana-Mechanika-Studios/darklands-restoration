@@ -414,7 +414,7 @@ public static partial class RuleTable
         new("fix.cards.hussite-friendship", nameof(OriginalBehaviour.FixHussiteFriendship), "gameplay", false, true, true),
         new("fix.cards.peat-bog-rope", nameof(OriginalBehaviour.FixPeatBogRope), "gameplay", false, true, true),
         new("fix.camp.empty-row-clean-up", nameof(OriginalBehaviour.FixCampEmptyRowCleanUp), "gameplay", false, true, true),
-        new("restore.travel.hussite-road-encounter", nameof(OriginalBehaviour.RestoreHussiteRoadEncounter), "restoration", false, false, true),
+        new("restore.travel.hussite-road-encounter", nameof(OriginalBehaviour.RestoreHussiteRoadEncounter), "restoration", false, false, false),
         new("restore.city.prison-rescue", nameof(OriginalBehaviour.RestorePrisonRescue), "restoration", false, false, true),
         new("restore.city.cloth-guild-shop", nameof(OriginalBehaviour.RestoreClothGuildShop), "restoration", false, false, true),
         new("fix.potions.weapon-potions-wear-off", nameof(OriginalBehaviour.FixWeaponPotionsWearOff), "gameplay", false, true, true),

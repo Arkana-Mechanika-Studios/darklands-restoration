@@ -79,6 +79,7 @@ public static class SettingsTexts
     public const string Comfort = "id:rw.settings.interface.comfort";
     public const string Original = "id:rw.settings.rules.original";
     public const string Fixed = "id:rw.settings.rules.fixed";
+    public const string Restored = "id:rw.settings.rules.restored";
     public const string OriginalFonts = "id:rw.settings.fonts.original";
     public const string AsSetUp = "id:rw.settings.sound.as-set-up";
     public const string NoSound = "id:rw.settings.sound.none";

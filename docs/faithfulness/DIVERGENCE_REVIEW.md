@@ -860,7 +860,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R114+0x1260` (18D3:08B0, matched)  
   divergence: that call is not reproduced (an earlier card's code pointer into another overlay's bytes: undefined); the pop-up's choice takes the menu's pop-up hint ("Success is assured.", the member named) and its chance -1: the potion always fizzles.  
   deterministic: **no** (checked against the original); action: **document** - Direct calls j_hussite.py (local/batch/evid1o): card-choice-menu stubbed to the line-4 pop-up choice. From tyrnau-map (the gate card's item handlers 213D:0D7E/0DE8/0E50/0000): slot 0 runs R114 code that returns 0x223C, slot 1 an invalid instruction, slot 2 returns 0, slot 3 jumps to 0000:0000; from banks-markt (no item handlers since the load) every slot jumps to 0000:0000. An earlier card's code pointer into the current overlay: undefined, not reproduced; the C# takes the menu's pop-up hint (chance -1: the potion fizzles).
-- **D-e53d68** `undefined-memory` - `src/Darklands.Cards/Scripts/S115/PrisonCellsRescue.cs:86` `PrisonCellsRescue.FreeTheFriend`  
+- **D-e53d68** `undefined-memory` - `src/Darklands.Cards/Scripts/S115/PrisonCellsRescue.cs:97` `PrisonCellsRescue.FreeTheFriend`  
   original: `R115+0x0F8A` (1901:02FA, matched)  
   divergence: without such an event the original reads events[-1]; here nobody joins (-1).  
   deterministic: **n/a** (checked against the original); action: **document** - PrisonCellsRescue is only routed to when event-at-place(0x4D, location-now) holds (guards in R047:184, R048:140, R050:115, R054:171), so event-search(0x4D,...) is never -1 here; the missing-event case would read events[-1] (null/IVT) and index party[] with that word.

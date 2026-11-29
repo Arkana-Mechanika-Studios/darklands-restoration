@@ -14,7 +14,9 @@ releases (483.04 to 483.06) and uses a text 483.07 wrote but never showed:
   comes the fight, and only a won fight leads to the reunion;
 - a lost fight or a flight frees nobody.
 
-The potion and the saint free the companion at once in every release, and still do.
+The potion and the saint free the companion at once in every release, and still do. When the bribe cannot be
+paid, the potion fails or the saint does not answer, the guards attack: that is the same fight, and a won fight leads
+to the reunion there too (483.04 to 483.06 had one fight for all of them; 483.07 frees nobody after it).
 
 ## How to find it
 
@@ -34,7 +36,9 @@ The potion and the saint free the companion at once in every release, and still 
 - **Attack:** the "guards of every floor" text, then the fight with three to seven guards. Won: the cell scene and the
   companion rejoins. Lost: the party is thrown into the city's dungeon. Fled: the party escapes without the companion.
   Either way the city turns against the party.
-- **Potion, saint:** as in every release. If they work, the companion is freed. If they fail, the guards attack.
+- **Potion, saint:** as in every release. If they work, the companion is freed. If they fail, the guards attack,
+  and the fight goes as after an attack: won, the cell scene and the companion rejoins. A bribe the party cannot pay
+  ends in the same fight.
 
 ## Screenshots
 
@@ -90,4 +94,4 @@ row R-b3f475, in [RESTORATION.md](../faithfulness/RESTORATION.md#in-the-restored
 
 ## Since
 
-The first release that offers the Restored rules (planned for 1.2).
+1.2, the first release that offers the Restored rules.

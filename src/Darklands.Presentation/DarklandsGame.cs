@@ -633,6 +633,7 @@ public sealed class DarklandsGame
             {
                 Core.RulePreset.Original => _ui.Words(Views.SettingsTexts.Original),
                 Core.RulePreset.Fixed => _ui.Words(Views.SettingsTexts.Fixed),
+                Core.RulePreset.Restored => _ui.Words(Views.SettingsTexts.Restored),
                 _ => title,
             };
             Log?.Invoke($"{name} keeps the rules it was started with ({title}{(rules.Differences().Count > 0 ? ", changed" : "")}), not those chosen now ({Core.RulePresets.Title(Behaviour.Preset)})");

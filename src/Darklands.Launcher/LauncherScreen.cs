@@ -482,7 +482,8 @@ internal sealed partial class LauncherScreen
                 _model.ComfortInterface = !_model.ComfortInterface;
                 break;
             case Item.Rules:
-                _model.FixedRules = !_model.FixedRules;
+                // three presets: Enter and the right key go forward, the left key back (Original, Fixed, Restored, round)
+                _model.CycleRulesPreset(step);
                 break;
             case Item.Save:
                 return LauncherChoice.Quit;

@@ -25,6 +25,11 @@ The line leads to the physician's house, the same house the crafts quarter leads
 can talk with him about healing to learn his skill, ask for treatment of wounds (for a fee), ask to study under him,
 or offer to trade alchemical components. Or the party can leave.
 
+Leaving takes the party out into the crafts quarter, even when it came from the business district: the house was
+written for that quarter and the restoration does not change it. The ways that already lead to the business district
+still do: at night, the leave with an apology (two groschen); a physician of no skill; and a party turned away at the
+door.
+
 ## Screenshots
 
 Taken in play: a Quick Start game in Goslar, walking from the inn.
@@ -54,4 +59,4 @@ Register row R-5a84a7, in [RESTORATION.md](../faithfulness/RESTORATION.md#in-the
 
 ## Since
 
-The first release that offers the Restored rules (planned for 1.2).
+1.2, the first release that offers the Restored rules.

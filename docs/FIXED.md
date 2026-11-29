@@ -113,7 +113,7 @@ row in the register; before / after pictures where it shows on the screen. What 
   [B-6eb045](faithfulness/ORIGINAL_BUGS.md).
 - **Friendship with a Hussite band.** Claiming friendship with a Hussite band succeeded only when the roll equalled the
   chance shown. Now at that chance. *How you notice it:* meeting a Hussite band: the claim works as often as its chance
-  says. *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-7bfead](faithfulness/ORIGINAL_BUGS.md).
+  says; in 1.2 no road meets the band (its restoration is held out), so the fix waits with it. *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-7bfead](faithfulness/ORIGINAL_BUGS.md).
 - **A rope in the peat bog.** In the peat bog, throwing a rope asked for a polearm, a bow or metal armour instead of a
   rope. Now a rope. *How you notice it:* in the peat bog with a rope in a pack: the line can be chosen. *Rules:* Fixed,
   Restored. *Since:* 1.2.0. *Register:* [B-03246c](faithfulness/ORIGINAL_BUGS.md).

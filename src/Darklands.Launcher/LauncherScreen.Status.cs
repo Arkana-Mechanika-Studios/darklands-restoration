@@ -159,10 +159,7 @@ internal sealed partial class LauncherScreen
             Item.Interface => _model.ComfortInterface
                 ? "Comfort: a clearer load list; walking on with a double tap on the map; the wheel in menus and lists; card menus by ↑/↓ and 1–9 anywhere."
                 : "Classic: the 1992 interface. Comfort adds a clearer load list, walking on, the wheel in menus and card menus by ↑/↓ and 1–9.",
-            Item.Rules => (_model.FixedRules
-                    ? "Fixed: the 1992 game with its gameplay bugs fixed (the list: docs/FIXED.md). "
-                    : "Original: the 1992 game's rules, its bugs included (only bugs that damage saved games, and display glitches, are fixed). ")
-                + "For new games only: a saved game keeps the rules it was started with.",
+            Item.Rules => RulesHint(_model.RulesPreset) + "For new games only: a saved game keeps the rules it was started with.",
             Item.Save => "Writes the changes to the settings file and closes.",
             Item.Play => "Writes the changes to the settings file and starts the game.",
             Item.Discord => "Opens the project's Discord in your browser.",
@@ -177,6 +174,14 @@ internal sealed partial class LauncherScreen
     }
 
     /// <summary>The text cut to <paramref name="width"/> with an ellipsis (at its start when <paramref name="fromEnd"/>, to keep a path's end).</summary>
+    /// <summary>The rules row's hint: what the chosen preset is, in one sentence (the rest of the hint is the same for all three).</summary>
+    private static string RulesHint(string preset) => preset switch
+    {
+        "original" => "Original: the 1992 game's rules, its bugs included (only bugs that damage saved games, and display glitches, are fixed). ",
+        "restored" => "Restored: Fixed, and content the 1992 game holds but never reaches put back (the list: docs/RESTORED.md). ",
+        _ => "Fixed: the 1992 game with its gameplay bugs fixed (the list: docs/FIXED.md). ",
+    };
+
     private static string Fit(TextFace face, string text, int width, bool fromEnd)
     {
         if (face.Measure(text) <= width)

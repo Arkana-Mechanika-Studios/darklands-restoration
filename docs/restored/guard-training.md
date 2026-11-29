@@ -11,8 +11,8 @@ the line, its chance, both answers and the training offers, but never offers the
 
 - **Where:** any city. From the main square, choose "...go into the Stadthalle, the town hall." The town hall's list
   then includes "...inquire about weapons training."
-- **When:** once a day. After the guard has been asked, the line stays greyed until the next day. It is also greyed
-  while the city is hostile to the party.
+- **When:** after the guard has been asked, the line stays greyed until the second 5 o'clock in the morning after
+  asking: 25 to 48 hours later, by the hour it was asked. It is also greyed while the city is hostile to the party.
 - **What the party needs:** the guard trains novices. The chance is nil when the leader's best weapon skill is above
   the guard's own level, which is higher in a larger city. Below that, the leader's charisma and speech, and the
   party's standing in the city, make the chance; it is never higher than that standing, and a new party has little.
@@ -80,4 +80,4 @@ offers the line. Register row R-d1c1d4, in [RESTORATION.md](../faithfulness/REST
 
 ## Since
 
-The first release that offers the Restored rules (planned for 1.2).
+1.2, the first release that offers the Restored rules.

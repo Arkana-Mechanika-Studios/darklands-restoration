@@ -308,9 +308,9 @@ public class SettingsPrecedenceTests
         Assert.Contains("\"interface\"", SettingsFile.Template, StringComparison.Ordinal);
     }
 
-    /// <summary>rules.preset, the rules of new games: Fixed without a settings file, Original by the file or by --rules original; another word is reported.</summary>
+    /// <summary>rules.preset, the rules of new games: Fixed without a settings file, Original or Restored by the file or by --rules; another word is reported.</summary>
     [Fact]
-    public void TheRulesPresetIsFixedUnlessTheFileOrTheCommandLineSaysOriginal()
+    public void TheRulesPresetIsFixedUnlessTheFileOrTheCommandLineSaysAnother()
     {
         Assert.Equal("fixed", ResolvedSettings.Resolve(new CommandLineOptions(), NoEnvironment, new GameSettings()).RulesPreset);
         var originalFile = SettingsFile.Parse("""{ "rules": { "preset": "Original" } }""");
@@ -327,7 +327,13 @@ public class SettingsPrecedenceTests
         Assert.Contains(odd.Problems, p => p.Contains("classic", StringComparison.Ordinal));
         Assert.Null(odd.Settings.RulesPreset);
         Assert.Equal("fixed", ResolvedSettings.Resolve(new CommandLineOptions(), NoEnvironment, odd.Settings).RulesPreset);
-        Assert.Throws<ArgumentException>(() => ResolvedSettings.Resolve(new CommandLineOptions { RulesPreset = "restored" }, NoEnvironment, new GameSettings()));
+        Assert.Throws<ArgumentException>(() => ResolvedSettings.Resolve(new CommandLineOptions { RulesPreset = "faithful" }, NoEnvironment, new GameSettings()));
+        // Restored (1.2): by the file, in any case, and by --rules restored
+        var restoredFile = SettingsFile.Parse("""{ "rules": { "preset": "Restored" } }""");
+        Assert.Empty(restoredFile.Problems);
+        Assert.Equal("restored", restoredFile.Settings.RulesPreset);
+        Assert.Equal("restored", ResolvedSettings.Resolve(new CommandLineOptions(), NoEnvironment, restoredFile.Settings).RulesPreset);
+        Assert.Equal("restored", ResolvedSettings.Resolve(new CommandLineOptions { RulesPreset = "restored" }, NoEnvironment, new GameSettings()).RulesPreset);
         // the template has the section, at its default
         Assert.Contains("\"rules\"", SettingsFile.Template, StringComparison.Ordinal);
         Assert.Equal("fixed", SettingsFile.Parse(SettingsFile.Template).Settings.RulesPreset);

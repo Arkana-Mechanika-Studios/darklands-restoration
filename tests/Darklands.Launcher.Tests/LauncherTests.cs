@@ -72,6 +72,7 @@ public sealed class LauncherTests
     private static readonly KeyPressed Up = new(LauncherKey.Up);
     private static readonly KeyPressed Down = new(LauncherKey.Down);
     private static readonly KeyPressed Right = new(LauncherKey.Right);
+    private static readonly KeyPressed Left = new(LauncherKey.Left);
     private static readonly KeyPressed Enter = new(LauncherKey.Enter);
     private static readonly KeyPressed Escape = new(LauncherKey.Escape);
 
@@ -205,13 +206,31 @@ public sealed class LauncherTests
     [Fact]
     public void TheRulesPresetIsFixedByDefaultAndWritesOriginal()
     {
-        // up from Play: Save, then the rules (Fixed: the file has no rules.preset)
-        var kept = Run(Context(), Up, Up, Right, Right);
+        // up from Play: Save, then the rules (Fixed: the file has no rules.preset); three steps go round the three presets
+        var kept = Run(Context(), Up, Up, Right, Right, Right);
         Assert.False(kept.Changes.ContainsKey("rules.preset"));
         Assert.Equal("fixed", kept.Settings.RulesPreset);
-        var original = Run(Context(), Up, Up, Enter);
+        var original = Run(Context(), Up, Up, Left);
         Assert.Equal("original", (string?)original.Changes["rules.preset"]);
         Assert.Equal("original", original.Settings.RulesPreset);
+    }
+
+    /// <summary>
+    /// The rules row goes round three presets (1.2): Original, Fixed, Restored. From Fixed, Enter or the right key gives Restored and
+    /// the left key Original; one more step right goes round to Original. The choice is written as the settings file's word.
+    /// </summary>
+    [Fact]
+    public void TheRulesRowGoesRoundOriginalFixedAndRestored()
+    {
+        var restored = Run(Context(), Up, Up, Enter);
+        Assert.Equal("restored", (string?)restored.Changes["rules.preset"]);
+        Assert.Equal("restored", restored.Settings.RulesPreset);
+        Assert.Equal("restored", Run(Context(), Up, Up, Right).Settings.RulesPreset);
+        Assert.Equal("original", Run(Context(), Up, Up, Right, Right).Settings.RulesPreset);
+        // a file that says restored starts the row there, and nothing is changed until the row is
+        var kept = Run(Context(new GameSettings { GameFolder = Game, RulesPreset = "restored" }));
+        Assert.False(kept.Changes.ContainsKey("rules.preset"));
+        Assert.Equal("restored", kept.Settings.RulesPreset);
     }
 
     /// <summary>
@@ -632,6 +651,9 @@ public sealed class LauncherTests
         LauncherInput[] rulesRow = [new KeyPressed(LauncherKey.Tab, Control: true), .. Enumerable.Repeat<LauncherInput>(Tab, 7)];
         Shot("advanced-rules-1280x720", guide, 1280, 720, rulesRow);
         Shot("advanced-rules-960x540", guide, 960, 540, rulesRow);
+        // the rules row on Restored (1.2: one step right from Fixed), its hint, at the largest and the smallest size
+        Shot("advanced-rules-restored-1280x720", guide, 1280, 720, [.. rulesRow, Right]);
+        Shot("advanced-rules-restored-960x540", guide, 960, 540, [.. rulesRow, Right]);
         // the Interface row (Comfort: the mouse wheel and the card menu keys are part of it, 1.2) beside the rules, its hint
         LauncherInput[] interfaceRow = [new KeyPressed(LauncherKey.Tab, Control: true), .. Enumerable.Repeat<LauncherInput>(Tab, 6)];
         Shot("advanced-interface-1280x720", guide, 1280, 720, interfaceRow);

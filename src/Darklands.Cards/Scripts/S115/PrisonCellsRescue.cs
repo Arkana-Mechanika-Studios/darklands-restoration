@@ -1,3 +1,4 @@
+using Darklands.Core.Battles;
 using Darklands.Core.Economy;
 
 namespace Darklands.Cards.Scripts;
@@ -73,6 +74,16 @@ public sealed class PrisonCellsRescue : Card
 
     /// <summary>The freed companion's card (<c>$Dunge04</c>): the friend joins there. Reached only under the Restored rules.</summary>
     private const int CompanionReleased = 288;
+
+    /// <summary>The fight's results the guards' switch tells apart (<see cref="BattleResult"/>).</summary>
+    private const int Won = (int)BattleResult.Won, Fled = (int)BattleResult.Fled, Lost = (int)BattleResult.Lost,
+        Surrendered = (int)BattleResult.Surrendered;
+
+    /// <summary>
+    /// Result 1, a case of the original's switch (taken with a win) that no battle of BattleResult returns; 483.04-.06 also saved the
+    /// side street for it.
+    /// </summary>
+    private const int ResultOne = 1;
 
     /// <summary>The side street the earlier releases saved (DS:E2A1) before sending to card 288: 9 by day, 10 at night.</summary>
     private static int SideStreet(CardContext c) => c.IsDaylight ? 9 : 10;
@@ -189,26 +200,26 @@ public sealed class PrisonCellsRescue : Card
         var result = c.RunBattle(8, c.Here + 0x6F, 3, 1, guards, 0, 2, 1, -1, 0, 0);
         switch (result)
         {
-            case 0:
-            case 1:
-            case 2:
+            case Won:
+            case ResultOne:
+            case Fled:
                 c.ReportAway();
                 c.ExtendEventHere(0x12, 30);
                 c.Next = c.IsDaylight ? 0x12 : 0x19;
                 // Not in the original: under the Restored rules a won fight leads to card 288, which frees the friend, as in 483.04-.06
                 // (R114+0x0F2E: result 0; R114+0x0F42: result 1, which also saves the side street); a flight (2) stays as 483.07 has it
                 // (483.06 sent it to the watch's challenge, card 1, R114+0x0F68).
-                if (c.State.Behaviour.RestorePrisonRescue && result != 2)
+                if (c.State.Behaviour.RestorePrisonRescue && result != Fled)
                 {
-                    if (result == 1)
+                    if (result == ResultOne)
                     {
                         c.State.SavedCard = SideStreet(c);
                     }
                     c.Next = CompanionReleased;
                 }
                 break;
-            case 3:
-            case 4:
+            case Lost:
+            case Surrendered:
                 c.Next = 0x0D;
                 break;
         }

@@ -9,10 +9,13 @@ public enum RulePreset
     /// <summary>The player's reference: the original's rules with the data-safety and visual fixes (<see cref="OriginalBehaviour.DataSafe"/>).</summary>
     Original,
 
-    /// <summary>Original and every gameplay fix (not offered to players yet).</summary>
+    /// <summary>Original and every gameplay fix: the preset of new games by default.</summary>
     Fixed,
 
-    /// <summary>Fixed and the restoration items (the switch register's class <c>restoration</c>, docs/faithfulness/RESTORATION.md; not offered to players yet).</summary>
+    /// <summary>
+    /// Fixed and every restoration item together (the switch register's class <c>restoration</c>, docs/faithfulness/RESTORATION.md,
+    /// docs/RESTORED.md). Offered to players since 1.2; the restorations are not chosen one by one.
+    /// </summary>
     Restored,
 }
 
@@ -29,8 +32,8 @@ public static class RulePresets
     /// <summary>The preset of new games when the player chose none (rules.preset): Fixed.</summary>
     public const RulePreset Default = RulePreset.Fixed;
 
-    /// <summary>The presets a player chooses between, in the launcher's order.</summary>
-    public static IReadOnlyList<RulePreset> Offered { get; } = [RulePreset.Original, RulePreset.Fixed];
+    /// <summary>The presets a player chooses between, in the launcher's and the settings screen's order (Restored since 1.2).</summary>
+    public static IReadOnlyList<RulePreset> Offered { get; } = [RulePreset.Original, RulePreset.Fixed, RulePreset.Restored];
 
     /// <summary>The preset of a name ("original", "fixed", "restored", "faithful"; any case), or null.</summary>
     public static RulePreset? Parse(string? name) => name?.Trim().ToLowerInvariant() switch

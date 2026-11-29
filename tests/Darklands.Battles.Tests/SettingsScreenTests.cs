@@ -181,6 +181,31 @@ public sealed class SettingsScreenTests
         Assert.Equal(["720x400", "1080x600", "1440x800"], rows.Single(r => r.Key == "display.window").Choices.Select(c => c.Value));
     }
 
+    /// <summary>
+    /// The Rules row offers the three presets players choose between (Restored since 1.2), in the order of the rules table; choosing
+    /// Restored makes the next new game Restored (every restoration on) and writes the settings file's word.
+    /// </summary>
+    [Fact]
+    public void TheRulesRowOffersOriginalFixedAndRestored()
+    {
+        // the settings file's names (Platform) and the rules table's presets (Core) are the same list, in the same order
+        Assert.Equal(Darklands.Core.RulePresets.Offered.Select(Darklands.Core.RulePresets.Name), Darklands.Platform.RulesPresetNames.Offered);
+        if (Model() is not var (model, host, _, rules))
+        {
+            return;
+        }
+        var row = model.Rows().Single(r => r.Key == "rules.preset");
+        Assert.Equal(["original", "fixed", "restored"], row.Choices.Select(c => c.Value));
+        Assert.Equal(["Original", "Fixed", "Restored"], row.Choices.Select(c => c.Label));
+        model.Carry(new("rules.preset", "restored"));
+        var next = Assert.Single(rules);
+        Assert.Equal(Darklands.Core.RulePreset.Restored, next.Preset);
+        // every restoration of the Restored rules, and not the ones held out of it (the Hussite band)
+        Assert.All(Darklands.Core.RuleTable.Flags.Where(r => r.Class == "restoration"), r => Assert.Equal(r.Restored, next.IsOn(r.Id)));
+        Assert.Equal("rules.preset=\"restored\"", string.Join(", ", Assert.Single(host.Written).Select(v => $"{v.Key}={v.Value?.ToJsonString()}")));
+        Assert.Equal("Restored", model.Rows().Single(r => r.Key == "rules.preset").ValueLabel);
+    }
+
     [Fact]
     public void ChangesAreCarriedOutAndWrittenWithTheLaunchersKeys()
     {

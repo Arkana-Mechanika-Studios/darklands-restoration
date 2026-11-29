@@ -6,7 +6,8 @@ generated table differ; run this after changing a flag row:
 
     tools/python/Scripts/python.exe -I -B tools/faithfulness/rule_table.py
 
-The presets column's words: `original` (the player's reference set: the data-safety and visual fixes), `fixed`, `restored`.
+The presets column's words: `original` (the player's reference set: the data-safety and visual fixes), `fixed`, `restored`;
+or `none` alone: a restoration built and held out of every player preset (the headless host can still turn it on).
 """
 import csv
 import os
@@ -42,7 +43,10 @@ def main():
     lines.append("    public static IReadOnlyList<Rule> Flags { get; } =")
     lines.append("    [")
     for r in rows:
-        words = [w for w in r["presets"].split(";") if w]
+        # `none` stands alone and turns the flag on in no preset
+        words = [w for w in r["presets"].split(";") if w and w != "none"]
+        if "none" in r["presets"].split(";") and words:
+            sys.exit(f"{r['id']}: `none` cannot be joined with other presets")
         unknown = [w for w in words if w not in PRESETS]
         if unknown:
             sys.exit(f"{r['id']}: unknown preset {unknown}")

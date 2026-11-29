@@ -75,10 +75,12 @@ public sealed class CouncilHall : Card
         menu[3] = prisoners;
         menu[4] = prisoners;
         // Not in the original: the Restored rules offer the guard's training (OriginalBehaviour.RestoreGuardTraining), greyed in a hostile
-        // city (as the audience and the errand are) and once the guard was asked today (the event 0x41 TrainWithTheGuard sets).
+        // city (as the audience and the errand are) and after the guard was asked, until the second 5 o'clock in the morning (the
+        //   event 0x41 TrainWithTheGuard sets: 25 to 48 hours after asking).
         if (c.State.Behaviour.RestoreGuardTraining)
         {
-            menu[5] = c.Hostile() || c.EventAtHere(TrainingAsked) ? OptionState.Shown : OptionState.Enabled;
+            var greyedOut = c.Hostile() || c.EventAtHere(TrainingAsked);
+            menu[5] = greyedOut ? OptionState.Shown : OptionState.Enabled;
         }
         // C: after each choice the loop sets $ChosenOneName to the leader, then calls the handler (the saint box's, R054+0x2F5C..,
         // C: for a choice in the box: by a click, or by Enter as card-option-handler[2]), then the action.

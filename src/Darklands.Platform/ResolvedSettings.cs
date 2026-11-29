@@ -62,7 +62,7 @@ public sealed class CommandLineOptions
     /// <summary>--interface classic|comfort: the Interface switch for this run (anything else is ignored).</summary>
     public string? InterfaceMode { get; set; }
 
-    /// <summary>--rules original|fixed: the rules preset of new games for this run.</summary>
+    /// <summary>--rules original|fixed|restored: the rules preset of new games for this run.</summary>
     public string? RulesPreset { get; set; }
 
     /// <summary>The mods of --mod (each given once per --mod); empty: the settings file's.</summary>
@@ -206,8 +206,8 @@ public sealed class ResolvedSettings
     /// <summary>The Interface switch on Comfort (GameUi.ComfortInterface): the comfort features; false: Classic, the original interface.</summary>
     public bool ComfortInterface { get; private init; }
 
-    /// <summary>The rules preset of new games: "fixed" (the default) or "original" (rules.preset, --rules).</summary>
-    public string RulesPreset { get; private init; } = "fixed";
+    /// <summary>The rules preset of new games: "fixed" (the default), "original" or "restored" (rules.preset, --rules; RulesPresetNames).</summary>
+    public string RulesPreset { get; private init; } = RulesPresetNames.Default;
 
     /// <summary>The developer console is available (a host feature).</summary>
     public bool ConsoleEnabled { get; private init; }
@@ -261,12 +261,11 @@ public sealed class ResolvedSettings
             filter = fileFilter;
         }
         // the command line's rules preset must be a known one; the file's was checked as it was read (another value is left out there)
-        var rules = file.RulesPreset ?? "fixed";
+        var rules = file.RulesPreset ?? RulesPresetNames.Default;
         if (Set(cli.RulesPreset) is { } cliRules)
         {
-            rules = cliRules.Trim().ToLowerInvariant() is var given && given is "original" or "fixed"
-                ? given
-                : throw new ArgumentException($"unknown rules preset \"{cliRules}\" (original, fixed)");
+            rules = RulesPresetNames.Parse(cliRules)
+                ?? throw new ArgumentException($"unknown rules preset \"{cliRules}\" ({RulesPresetNames.List})");
         }
         return new ResolvedSettings
         {

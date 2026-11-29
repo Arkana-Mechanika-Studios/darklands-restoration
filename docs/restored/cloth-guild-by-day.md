@@ -49,4 +49,4 @@ release, and only the day line is switched off. Register row R-e0e0ff, in
 
 ## Since
 
-The first release that offers the Restored rules (planned for 1.2).
+1.2, the first release that offers the Restored rules.

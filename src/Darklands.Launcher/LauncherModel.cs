@@ -40,7 +40,7 @@ internal sealed class LauncherModel
     private static readonly double[] WindowScaleFactors = [1, 1.5, 2, 2.5, 3, 4];
 
     private readonly LauncherContext _context;
-    private readonly (string? GameFolder, (int W, int H) Window, bool Fullscreen, string Filter, string? HdPack, string SoundCard, string? Roms, string? AudioPack, string? SoundFont, bool Banner, bool Intro, string? LanguagePack, string? FontPack, bool ComfortInterface, bool FixedRules) _initial;
+    private readonly (string? GameFolder, (int W, int H) Window, bool Fullscreen, string Filter, string? HdPack, string SoundCard, string? Roms, string? AudioPack, string? SoundFont, bool Banner, bool Intro, string? LanguagePack, string? FontPack, bool ComfortInterface, string RulesPreset) _initial;
     // what each folder holds, and the languages' fonts: read once (WarmPacks reads them all as the launcher opens, on a thread of its
     //   own, so the first click on a pack row has nothing to read)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PackStatus> _packs = new(StringComparer.Ordinal);
@@ -66,7 +66,8 @@ internal sealed class LauncherModel
         Banner = s.Banner ?? true;
         Intro = s.Intro ?? true;
         ComfortInterface = (s.InterfaceMode ?? "comfort") == "comfort";
-        FixedRules = s.RulesPreset != "original";
+        // the settings file keeps only a known preset name (an unknown one is reported and dropped as the file is read); with none, the default
+        RulesPreset = RulesPresetNames.Parse(s.RulesPreset) ?? RulesPresetNames.Default;
         Found = context.FoundGameFolders();
         var fileFolder = string.IsNullOrWhiteSpace(s.GameFolder) ? null : s.GameFolder;
         // the folder the command line (or DARKLANDS_DIR) gives is the one the game would start with: shown first
@@ -76,7 +77,7 @@ internal sealed class LauncherModel
         {
             SetGameFolder(Found[0].Folder, Found[0].Source);
         }
-        _initial = (fileFolder, Windows[WindowIndex], Fullscreen, Filter, HdPack, SoundCard, Mt32Roms, AudioPack, SoundFont, Banner, Intro, LanguagePack, FontPack, ComfortInterface, FixedRules);
+        _initial = (fileFolder, Windows[WindowIndex], Fullscreen, Filter, HdPack, SoundCard, Mt32Roms, AudioPack, SoundFont, Banner, Intro, LanguagePack, FontPack, ComfortInterface, RulesPreset);
         _automatic = GameFolder;
     }
 
@@ -291,8 +292,14 @@ internal sealed class LauncherModel
     /// </summary>
     public bool ComfortInterface { get; set; }
 
-    /// <summary>The rules preset of new games (rules.preset): true Fixed (the default), false Original.</summary>
-    public bool FixedRules { get; set; }
+    /// <summary>
+    /// The rules preset of new games (rules.preset): "original", "fixed" (the default) or "restored", one of
+    /// <see cref="RulesPresetNames.Offered"/>.
+    /// </summary>
+    public string RulesPreset { get; set; }
+
+    /// <summary>Moves <see cref="RulesPreset"/> by <paramref name="step"/> through the offered presets, going round at either end.</summary>
+    public void CycleRulesPreset(int step) => RulesPreset = RulesPresetNames.Next(RulesPreset, step);
 
     public bool CanPlay => GameFolderChecked is not null;
 
@@ -405,9 +412,9 @@ internal sealed class LauncherModel
         {
             changes["interface.mode"] = ComfortInterface ? "comfort" : "classic";
         }
-        if (FixedRules != _initial.FixedRules)
+        if (RulesPreset != _initial.RulesPreset)
         {
-            changes["rules.preset"] = FixedRules ? "fixed" : "original";
+            changes["rules.preset"] = RulesPreset;
         }
         return changes;
     }
@@ -434,7 +441,7 @@ internal sealed class LauncherModel
         s.Banner = Banner;
         s.Intro = Intro;
         s.InterfaceMode = ComfortInterface ? "comfort" : "classic";
-        s.RulesPreset = FixedRules ? "fixed" : "original";
+        s.RulesPreset = RulesPreset;
         return s;
     }
 

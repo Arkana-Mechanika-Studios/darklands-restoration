@@ -504,7 +504,7 @@ internal sealed partial class LauncherScreen
             Select(y, "Interface", _model.ComfortInterface ? "Comfort" : "Classic", Item.Interface,
                 at: layout with { SelectEnd = interfaceEnd, Right = interfaceEnd + v.Len(8) });
             var rulesLabel = interfaceEnd + v.Len(30);
-            y = Select(y, "Rules", _model.FixedRules ? "Fixed" : "Original", Item.Rules,
+            y = Select(y, "Rules", RulesPresetNames.Title(_model.RulesPreset), Item.Rules,
                 at: layout with { Label = rulesLabel, Select = rulesLabel + text.Measure("Rules") + v.Len(14), SelectEnd = layout.Right });
         }
 

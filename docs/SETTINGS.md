@@ -63,7 +63,7 @@ not meant for players.
 | `mods` | `[]` | `--mod <folder or name>` (once per mod; replaces the file's list) | mods to play with, in load order: a mod's folder, or the name of a folder in a `mods` folder next to the program, in the game folder or next to it ([MODS.md](MODS.md)); not part of the original: a game with a mod plays differently and its saves get a companion file |
 | `input.mouseWheel` | true | `--no-mouse-wheel` | older key, still read: the mouse wheel is part of the Comfort interface (below); `false` keeps it off there too. New settings files no longer have it (SDL host) |
 | `interface.mode` | `"comfort"` | `--interface classic\|comfort` | the Interface switch (below): `comfort`, the comfort features; `classic`, keeps the 1992 map and saved-games screens; the game plays the same either way |
-| `rules.preset` | `"fixed"` | `--rules fixed\|original` | the rules of new games (below): `fixed`, the original's gameplay bugs fixed ([FIXED.md](FIXED.md) lists them); `original`, the original's rules; a saved game keeps the rules it was started with |
+| `rules.preset` | `"fixed"` | `--rules fixed\|original\|restored` | the rules of new games (below): `fixed`, the original's gameplay bugs fixed ([FIXED.md](FIXED.md) lists them); `original`, the original's rules; `restored`, Fixed and the content the original never reaches ([RESTORED.md](RESTORED.md)); a saved game keeps the rules it was started with |
 | `input.cardMenuKeys` | true | `--no-card-menu-keys` | older key, still read: the card menu keys are part of the Comfort interface (below); `false` keeps them off there too. New settings files no longer have it |
 | `sdl.library` | the copy next to the program (`SDL3.dll` on Windows, `libSDL3.so.0` on Linux, both shipped), else the system's | `--sdl` | the SDL3 library to load (SDL host only) |
 | `console.enabled` | true | `--no-console` | the developer console (SDL host; below) |
@@ -296,19 +296,24 @@ Comfort too.
 
 ### The rules preset
 
-What the game decides: `rules.preset` is `"fixed"` (the default) or `"original"`; the launcher shows it on its Advanced tab
-("Rules: Fixed / Original"); `--rules fixed` (or `original`) sets it for one run; another value in the file is reported and the
+What the game decides: `rules.preset` is `"fixed"` (the default), `"original"` or `"restored"`; the launcher shows it on its
+Advanced tab ("Rules: Original / Fixed / Restored", the arrow keys go round the three) and the settings screen (Alt-T) on its
+Rules row; `--rules fixed` (or `original`, `restored`) sets it for one run; another value in the file is reported and the
 default kept, on the command line it is an error. **Fixed** is the original game with its gameplay bugs fixed, each behind its
 own switch ([faithfulness/SWITCHES.md](faithfulness/SWITCHES.md)); [FIXED.md](FIXED.md) says in a line each what they
-change. **Original** is the original game's rules, its bugs included. Both fix the bugs that damage saved games (or end the
-program) and plain display glitches.
+change. **Original** is the original game's rules, its bugs included. **Restored** (since 1.2) is Fixed and every restored
+item together: content the original holds but never lets the player reach ([RESTORED.md](RESTORED.md) lists each, with its
+page); the items are not chosen one by one. The Hussite band on the road is built but held out of 1.2's Restored (its war
+never ends). All three fix the bugs that damage saved games (or end the program) and plain
+display glitches.
 
 The preset applies to **new games only**. A saved game keeps the rules it was started with: a game whose rules are not
 Original gets a companion file beside its `.SAV` (`DKSAVEn.MODS.JSON`, the file a game with mods has, holding a `rules`
 record: the preset and any switch that differs from it); the `.SAV` itself is unchanged and the original game loads it. A
 saved game without such a record (the original's, 1.0's, 1.1's, an Original game's) loads as Original, quietly, also when
-Fixed is chosen now. When a loaded game recorded rules that differ from the preset chosen now (a Fixed game loaded with
-Original chosen), a notice says so once ("This game keeps the rules it was started with: Fixed."). The
+Fixed is chosen now. A Restored game records Restored and loads back as Restored, whatever is chosen now. When a loaded game
+recorded rules that differ from the preset chosen now (a Fixed game loaded with Original chosen, a Restored game loaded with
+Fixed chosen), a notice says so once ("This game keeps the rules it was started with: Restored."). The
 replays, the comparisons with the original and the headless host play the faithful game, whatever this key says.
 
 ### The Interface switch

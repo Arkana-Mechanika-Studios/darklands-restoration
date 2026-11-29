@@ -13,7 +13,8 @@ public sealed class RulePresetsTests
         }
         Assert.Null(RulePresets.Parse("classic"));
         Assert.Null(RulePresets.Parse(null));
-        Assert.Equal([RulePreset.Original, RulePreset.Fixed], RulePresets.Offered);
+        // the players choose between three (Restored since 1.2); Faithful is the oracles' set, never offered
+        Assert.Equal([RulePreset.Original, RulePreset.Fixed, RulePreset.Restored], RulePresets.Offered);
     }
 
     [Fact]
@@ -28,10 +29,10 @@ public sealed class RulePresetsTests
         fixedSet.Set(gameplay, false);
         Assert.Equal([(gameplay, false)], fixedSet.Differences());
         Assert.False(fixedSet.SameFlags(OriginalBehaviour.Of(RulePreset.Fixed)));
-        // Restored is Fixed and the restoration flags (class restoration), no more
+        // Restored is Fixed and the restoration flags (class restoration) it turns on, no more (the held-out ones are on nowhere)
         var restored = OriginalBehaviour.Of(RulePreset.Restored);
         Assert.False(OriginalBehaviour.Of(RulePreset.Fixed).SameFlags(restored));
-        Assert.Equal(RuleTable.Flags.Where(r => r.Class == "restoration").Select(r => r.Id), restored.On.Except(OriginalBehaviour.Of(RulePreset.Fixed).On));
+        Assert.Equal(RuleTable.Flags.Where(r => r.Class == "restoration" && r.Restored).Select(r => r.Id), restored.On.Except(OriginalBehaviour.Of(RulePreset.Fixed).On));
         Assert.Empty(OriginalBehaviour.Of(RulePreset.Fixed).On.Except(restored.On));
     }
 
@@ -44,8 +45,32 @@ public sealed class RulePresetsTests
         Assert.Equal(RulePreset.Fixed, RulePresets.ForNewGames(RulePreset.Fixed));
         Assert.Equal(RulePreset.Original, RulePresets.ForNewGames(RulePreset.Original));
         Assert.Equal(RulePreset.Faithful, RulePresets.ForNewGames(RulePreset.Faithful));
+        Assert.Equal(RulePreset.Restored, RulePresets.ForNewGames(RulePreset.Restored));
         // every gameplay fix is on in a new game by default, none in Original
         var newGame = OriginalBehaviour.Of(RulePresets.Default);
         Assert.All(RuleTable.Flags.Where(r => r.Class == "gameplay"), r => Assert.True(newGame.IsOn(r.Id) && !OriginalBehaviour.Original.IsOn(r.Id), r.Id));
+    }
+
+    /// <summary>
+    /// Restored, offered since 1.2, plays as itself: a new game chosen Restored has every restoration flag of the Restored rules on, all
+    /// together, and every flag Fixed has; Fixed, Original and the faithful set have no restoration flag on. The Hussite band on the road
+    /// (R-13ad91) is held out of every preset for 1.2 by the user's decision of 2026-11-29.
+    /// </summary>
+    [Fact]
+    public void RestoredTurnsOnEveryRestorationAndTheOthersNone()
+    {
+        var restorations = RuleTable.Flags.Where(r => r.Class == "restoration").Select(r => r.Id).ToList();
+        var heldOut = RuleTable.Flags.Where(r => r.Class == "restoration" && !r.Restored).Select(r => r.Id).ToList();
+        Assert.Equal(["restore.travel.hussite-road-encounter"], heldOut);
+        Assert.Equal(4, restorations.Count - heldOut.Count);
+        var restored = OriginalBehaviour.Of(RulePresets.ForNewGames(RulePreset.Restored));
+        Assert.Equal(RulePreset.Restored, restored.Preset);
+        Assert.All(restorations, id => Assert.Equal(!heldOut.Contains(id), restored.IsOn(id)));
+        Assert.False(restored.RestoreHussiteRoadEncounter);
+        foreach (var other in new[] { OriginalBehaviour.Of(RulePreset.Fixed), OriginalBehaviour.Original, OriginalBehaviour.Faithful })
+        {
+            Assert.All(restorations, id => Assert.False(other.IsOn(id), $"{id} in {other.Preset}"));
+        }
+        Assert.Empty(OriginalBehaviour.Of(RulePreset.Fixed).On.Except(restored.On));
     }
 }

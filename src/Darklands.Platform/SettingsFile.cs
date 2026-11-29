@@ -315,20 +315,21 @@ public static class SettingsFile
             }
         }
 
-        // the rules preset of new games: "preset" (original | fixed); another value is reported and the default kept
+        // the rules preset of new games: "preset" (original | fixed | restored, RulesPresetNames); another value is reported and the
+        //   default kept
         private void Rules(string section, JsonProperty property, GameSettings settings)
         {
             var key = $"{section}.{property.Name}";
             if (property.Name == "preset")
             {
-                var preset = Text(key, property.Value)?.Trim().ToLowerInvariant();
-                if (preset is "original" or "fixed")
+                var given = Text(key, property.Value);
+                if (RulesPresetNames.Parse(given) is { } preset)
                 {
                     settings.RulesPreset = preset;
                 }
-                else if (preset is not null)
+                else if (given is not null)
                 {
-                    problems.Add($"{key}: \"{preset}\" is not \"original\" or \"fixed\"; the default (fixed) is used");
+                    problems.Add($"{key}: \"{given.Trim()}\" is not one of {RulesPresetNames.List}; the default ({RulesPresetNames.Default}) is used");
                 }
             }
             else
@@ -647,8 +648,9 @@ public static class SettingsFile
 
           // The rules of new games. "fixed": the original game with its gameplay bugs fixed (docs/FIXED.md lists them);
           // "original": the original game's rules, its bugs included (only bugs that damage saved games, and plain display
-          // glitches, are fixed). A saved game keeps the rules it was started with; a game whose rules are not Original gets a
-          // companion file beside its .SAV (DKSAVEn.MODS.JSON). Command line: --rules fixed|original.
+          // glitches, are fixed); "restored": Fixed, and the content the original has but never reaches put back
+          // (docs/RESTORED.md lists it). A saved game keeps the rules it was started with; a game whose rules are not Original
+          // gets a companion file beside its .SAV (DKSAVEn.MODS.JSON). Command line: --rules fixed|original|restored.
           "rules": {
             "preset": "fixed"
           },

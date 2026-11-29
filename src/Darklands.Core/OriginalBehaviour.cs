@@ -850,8 +850,9 @@ public sealed class OriginalBehaviour
     /// The road table's rolls 19 to 22 of 29 meet card 0x104 everywhere; 483.04 to 483.06 first asked for the city nearest the party (into
     /// the text slot of the place) and met the Hussite band (card 0x119) when it was St. Joachimsthal, Buerglitz, Prag, Kuttenberg or Bruenn
     /// (locations 0x44 to 0x47 and 0x4A). 483.07 removed only that branch: the card, its texts and battle are in the program, and the wartime
-    /// state it sets (place flags 0x81, event 0x5E) is read by the gossip, the notices, the docks and the boat landing. Restored: the
-    /// branch is back. Restoration R-13ad91.
+    /// state it sets (place flags 0x81, event 0x5E) is read by the gossip, the notices, the docks and the boat landing. On: the branch is
+    /// back. Restoration R-13ad91, held out of every player preset for 1.2 by the user (2026-11-29: the war never ends and its consequences
+    /// are unweighed); the headless host can turn it on.
     /// </summary>
     // orig: 483.07 R030+0x0B52 returns 0x104; 483.06 R029+0x0AB4..0x0AE7 (closest-city(DS:DE97, DS:DE99) to DS:E259, then 0x119 or 0x104)
     public bool RestoreHussiteRoadEncounter { get => _on[RuleTable.RestoreHussiteRoadEncounter]; set => _on[RuleTable.RestoreHussiteRoadEncounter] = value; }

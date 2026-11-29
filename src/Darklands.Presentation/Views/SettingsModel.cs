@@ -101,7 +101,7 @@ public sealed class SettingsModel
         _values["display.fullscreen"] = OnOff(running.Fullscreen);
         _values["display.crtCurvature"] = OnOff(running.CrtCurvature);
         _values["interface.mode"] = running.ComfortInterface ? "comfort" : "classic";
-        _values["rules.preset"] = running.RulesPreset == "original" ? "original" : "fixed";
+        _values["rules.preset"] = RulesPresetNames.Parse(running.RulesPreset) ?? RulesPresetNames.Default;
         _values["display.cleanDrawing"] = OnOff(running.CleanDrawing);
         // what is read at the start: the file's value (what the next start reads), or the running one where the command line fixes it
         _values["text.languagePack"] = Fixed("text.languagePack") ? running.LanguagePack ?? "" : file.LanguagePack ?? "";
@@ -137,7 +137,9 @@ public sealed class SettingsModel
             Row("display.fullscreen", SettingsTexts.Fullscreen, onOff, SettingApplies.AtOnce),
             Row("display.crtCurvature", SettingsTexts.Curvature, onOff, SettingApplies.AtOnce),
             Row("interface.mode", SettingsTexts.Interface, [("classic", W(SettingsTexts.Classic)), ("comfort", W(SettingsTexts.Comfort))], SettingApplies.AtOnce),
-            Row("rules.preset", SettingsTexts.Rules, [("original", W(SettingsTexts.Original)), ("fixed", W(SettingsTexts.Fixed))], SettingApplies.NewGames),
+            Row("rules.preset", SettingsTexts.Rules,
+                [("original", W(SettingsTexts.Original)), ("fixed", W(SettingsTexts.Fixed)), ("restored", W(SettingsTexts.Restored))],
+                SettingApplies.NewGames),
             Row("text.languagePack", SettingsTexts.Language, Folders(found.Languages, "text.languagePack", W(SettingsTexts.None)), SettingApplies.NextStart),
             Row("text.fontPack", SettingsTexts.Fonts, Folders(found.Fonts, "text.fontPack", W(SettingsTexts.OriginalFonts)), SettingApplies.NextStart),
             Row("sound.card", SettingsTexts.SoundCard, SoundCards.Select(c => (c.Value, c.Id is { } id ? W(id) : c.Label)), SettingApplies.NextStart),

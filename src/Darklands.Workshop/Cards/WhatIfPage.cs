@@ -64,7 +64,7 @@ internal sealed class WhatIfPage
         ("Fair day", new Scenario { FairDay = true, FlagBits = 0x08 }),
         ("Politics season (rebels)", new Scenario { PoliticsSeason = true, PoliticsSide = -1 }),
         ("Politics season (no side yet)", new Scenario { PoliticsSeason = true, PoliticsSide = Scenario.SideNotChosen }),
-        ("Hussite band (Restored)", new Scenario { Switches = new HashSet<string>(StringComparer.Ordinal) { "RestoreHussiteRoadEncounter" } }),
+        ("Hussite band (held out of Restored)", new Scenario { Switches = new HashSet<string>(StringComparer.Ordinal) { "RestoreHussiteRoadEncounter" } }),
         ("Risen city, exactly 0x81", new Scenario { ExactFlags = 0x81 }),
     ];
 

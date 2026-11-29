@@ -47,6 +47,10 @@ public static class Terrain
         _ => 9,
     };
 
+    /// <summary>The woods: terrain 12 to 17, as the bandit ambush on the road and St. Eustace's week test them.</summary>
+    // orig: the ambush card's own test (BanditAmbushOnTheRoad: party terrain 12..17)
+    public static bool IsWoods(int terrain) => terrain is >= 12 and <= 17;
+
     /// <summary>Ocean and major rivers cannot be walked across.</summary>
     // orig: R030+0x1300 (1462:1300) draft
     // C: `t == 1 || t == 2` (refused without a blessing, event 0x4B, unless the party already stands on water).

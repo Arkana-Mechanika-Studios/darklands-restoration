@@ -105,6 +105,7 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.settings.interface.comfort"] = _ => "Comfort",
         ["id:rw.settings.rules.original"] = _ => "Original",
         ["id:rw.settings.rules.fixed"] = _ => "Fixed",
+        ["id:rw.settings.rules.restored"] = _ => "Restored",
         ["id:rw.settings.fonts.original"] = _ => "Original",
         ["id:rw.settings.sound.as-set-up"] = _ => "As in the game's setup",
         ["id:rw.settings.sound.none"] = _ => "No sound",

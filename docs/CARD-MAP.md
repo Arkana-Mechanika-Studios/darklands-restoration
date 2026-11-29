@@ -101,8 +101,8 @@ rest:
 - *mode-only-entry* ("Restored only"): only a Fixed or Restored rule leads there: code that names the card behind such a
   rule's switch (`if (!state.Behaviour.RestoreX) return ...;` before it, or inside `if (rule)`), or an exit only such a
   rule opens. Its writes count only with the rule on: the place flags' values and every test are judged without them
-  first, and a test true only with them is *restored only*. So the Hussite band (0x119, named only by the Restored road
-  branch) no longer makes the city flags 0x81 in the original, and card 0x73 with its wall and gate cards are Restored only;
+  first, and a test true only with them is *restored only*. So the Hussite band (0x119, named only by the road
+  branch of its restoration switch, held out of every preset) no longer makes the city flags 0x81 in the original, and card 0x73 with its wall and gate cards are Restored only;
 - *only-impossible-entries* (closed): every way in is behind a condition that can never be true; its writes are left out.
 
 Card 0, the developers' test card, is not a way in: the saved card's 0 means "none", and the sound and band tables' 0 is not

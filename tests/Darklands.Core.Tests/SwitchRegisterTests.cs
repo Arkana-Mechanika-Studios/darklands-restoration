@@ -16,7 +16,7 @@ public sealed class SwitchRegisterTests
 
     private static readonly HashSet<string> Classes = ["data-safety", "visual", "gameplay", "restoration", "interface-comfort", "new-capability", "presentation", "content-mod"];
     private static readonly HashSet<string> Axes = ["Rules", "Presentation", "Interface"];
-    private static readonly HashSet<string> Presets = ["original", "fixed", "restored", "any"];
+    private static readonly HashSet<string> Presets = ["original", "fixed", "restored", "any", "none"];
 
     /// <summary>Keys of docs/SETTINGS.md that are not switches (paths, the window, the hardware, the start-up, the developer console): each needs a reason to stay out of the register.</summary>
     private static readonly HashSet<string> NotSwitches = new(StringComparer.Ordinal)
@@ -96,10 +96,11 @@ public sealed class SwitchRegisterTests
             }
             if (row["class"] == "restoration")
             {
-                // a restoration is in the Restored rule set only (restoration.csv), never in Original or Fixed
-                if (row["presets"] != "restored")
+                // a restoration is in the Restored rule set only (restoration.csv), never in Original or Fixed; or, held out by the
+                // user, in no preset at all (`none`)
+                if (row["presets"] is not ("restored" or "none"))
                 {
-                    problems.Add($"{row["id"]}: a restoration is on in Restored only: '{row["presets"]}'");
+                    problems.Add($"{row["id"]}: a restoration is on in Restored only, or held out ('none'): '{row["presets"]}'");
                 }
             }
             else if (!row["presets"].Split(';').Contains("fixed") || !row["presets"].Split(';').Contains("restored"))
@@ -181,26 +182,31 @@ public sealed class SwitchRegisterTests
         Assert.All(gameplay, r => Assert.True(fixedSet.IsOn(r.Id) && restored.IsOn(r.Id) && !original.IsOn(r.Id), r.Id));
         Assert.All(RuleTable.Flags.Where(r => r.Class is "data-safety" or "visual"), r => Assert.True(original.IsOn(r.Id) && fixedSet.IsOn(r.Id) && restored.IsOn(r.Id), r.Id));
         Assert.Equal(RuleTable.Flags.Count(r => r.Class != "restoration"), fixedSet.On.Count());
-        Assert.Equal(RuleTable.Flags.Count, restored.On.Count());
+        // Restored has every flag but the restorations held out of it
+        Assert.Equal(RuleTable.Flags.Count(r => r.Class != "restoration" || r.Restored), restored.On.Count());
     }
 
     /// <summary>
     /// A restoration flag is on in Restored only, and its register ids are the rows of restoration.csv it restores (status <c>built</c>, the
-    /// note naming the switch); every built row has a flag. Original and Fixed turn none on.
+    /// note naming the switch); every built row has a flag. Original and Fixed turn none on. A restoration held out by the user (presets
+    /// <c>none</c>) is on in no preset and its row waits (status <c>waits</c>, the note still naming the switch).
     /// </summary>
     [Fact]
     public void RestorationFlagsAreTheBuiltRowsOfTheRestorationRegister()
     {
-        var built = ReadCsv(Path.Combine(Docs, "restoration.csv")).Where(r => r["status"] == "built").ToList();
+        var register = ReadCsv(Path.Combine(Docs, "restoration.csv"));
+        var built = register.Where(r => r["status"] == "built").ToList();
         var flags = Rows().Where(r => r["kind"] == "flag" && r["class"] == "restoration").ToList();
         var problems = new List<string>();
         foreach (var row in flags)
         {
+            var heldOut = row["presets"] == "none";
+            var status = heldOut ? "waits" : "built";
             foreach (var id in row["register"].Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
-                if (built.FirstOrDefault(r => r["id"] == id) is not { } item)
+                if (register.FirstOrDefault(r => r["id"] == id && r["status"] == status) is not { } item)
                 {
-                    problems.Add($"{row["id"]}: {id} is not a built row of restoration.csv");
+                    problems.Add($"{row["id"]}: {id} is not a {status} row of restoration.csv");
                 }
                 else if (!item["note"].Contains(row["id"], StringComparison.Ordinal))
                 {
@@ -211,9 +217,10 @@ public sealed class SwitchRegisterTests
             {
                 problems.Add($"{row["id"]}: a restoration names the row of restoration.csv it restores");
             }
-            if (OriginalBehaviour.Of(RulePreset.Original).IsOn(row["id"]) || OriginalBehaviour.Of(RulePreset.Fixed).IsOn(row["id"]) || !OriginalBehaviour.Of(RulePreset.Restored).IsOn(row["id"]))
+            if (OriginalBehaviour.Of(RulePreset.Original).IsOn(row["id"]) || OriginalBehaviour.Of(RulePreset.Fixed).IsOn(row["id"])
+                || OriginalBehaviour.Of(RulePreset.Restored).IsOn(row["id"]) == heldOut)
             {
-                problems.Add($"{row["id"]}: a restoration is on in Restored and nowhere else");
+                problems.Add($"{row["id"]}: a restoration is on in Restored and nowhere else, or held out in none");
             }
         }
         foreach (var item in built.Where(r => !flags.Any(f => f["register"].Split(';').Contains(r["id"]))))
@@ -326,15 +333,19 @@ public sealed class SwitchRegisterTests
     }
 
     /// <summary>
-    /// The players' page of the Restored rules (docs/RESTORED.md) has a line for each restoration: one list item a flag, each linking
-    /// its own page (docs/restored/&lt;name&gt;.md). Every page names its register row, shows at least one screenshot of
-    /// docs/screenshots/restored/ that exists, and says since when; the pages' rows are the restoration flags' rows.
+    /// The players' page of the Restored rules (docs/RESTORED.md) has a line for each restoration: one list item a flag on in Restored,
+    /// and a paragraph (not a list item) for each held out of it, each linking its own page (docs/restored/&lt;name&gt;.md). Every page
+    /// names its register row, shows at least one screenshot of docs/screenshots/restored/ that exists, and says since when; the pages'
+    /// rows are the restoration flags' rows.
     /// </summary>
     [Fact]
     public void ThePlayersPageListsEveryRestoration()
     {
         var restorations = Rows().Where(r => r["kind"] == "flag" && r["class"] == "restoration").ToList();
-        var items = File.ReadAllLines(Path.Combine(Root, "docs", "RESTORED.md")).Where(l => l.StartsWith("- ", StringComparison.Ordinal)).ToList();
+        var lines = File.ReadAllLines(Path.Combine(Root, "docs", "RESTORED.md"));
+        Assert.Equal(restorations.Count(r => r["presets"] == "restored"), lines.Count(l => l.StartsWith("- ", StringComparison.Ordinal)));
+        // every line that links a restoration's page: the list items and the held-out paragraphs
+        var items = lines.Where(l => Regex.IsMatch(l, @"\]\(restored/[a-z0-9-]+\.md\)")).ToList();
         Assert.Equal(restorations.Count, items.Count);
         var problems = new List<string>();
         var named = new HashSet<string>(StringComparer.Ordinal);

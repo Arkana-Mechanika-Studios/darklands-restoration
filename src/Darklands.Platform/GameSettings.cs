@@ -84,8 +84,9 @@ public sealed class GameSettings
     public string? InterfaceMode { get; set; }
 
     /// <summary>
-    /// The rules preset of new games (rules.preset): "fixed", Original and the gameplay fixes, or "original", the original's rules
-    /// with the data-safety and display fixes; null: fixed. A saved game keeps the rules it was started with.
+    /// The rules preset of new games (rules.preset): "fixed", Original and the gameplay fixes; "original", the original's rules
+    /// with the data-safety and display fixes; or "restored", Fixed and the restored content (RulesPresetNames); null: fixed. A saved
+    /// game keeps the rules it was started with.
     /// </summary>
     public string? RulesPreset { get; set; }
 

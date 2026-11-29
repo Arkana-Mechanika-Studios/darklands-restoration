@@ -1,13 +1,15 @@
 # The Hussite band on the road
 
-**Restored only; Original and Fixed are unchanged.** [Back to the list of what Restored adds](../RESTORED.md)
+**Not in 1.2's Restored rules.** Meeting the band marks its city as risen and preparing for war, and that war never ends; what it
+changes in the game has not been weighed yet, so it waits for the study of the game's wars and feuds. The page shows it as it was
+built and tested. [Back to the Restored rules](../RESTORED.md)
 
 ## What it is
 
 On the roads of Bohemia the party can meet a band of armed peasants wearing the red chalice of the Hussite rebellion,
 who demand to know whether it is friend or foe. The releases 483.04 to 483.06 of 1992 had this encounter on the road.
 The last release, 483.07, took it out of the road's encounters but kept the scene, its texts, its battle and the war it
-starts. Restored puts it back.
+starts. The restoration puts it back (not in 1.2's Restored).
 
 ## How to find it
 
@@ -73,4 +75,4 @@ read. Register row R-13ad91, in [RESTORATION.md](../faithfulness/RESTORATION.md#
 
 ## Since
 
-The first release that offers the Restored rules (planned for 1.2).
+Built for 1.2 and held out of its Restored rules (the user's decision of 2026-11-29).
