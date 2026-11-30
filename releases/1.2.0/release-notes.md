@@ -1,159 +1,144 @@
-<!-- DRAFT for 1.2.0: gathered while 1.2 is made; finished before the release (docs/RC-CHECKLIST.md, A0), and this line removed. -->
-Darklands Restoration 1.2.0
+<!-- DRAFT for 1.2.0: gathered while 1.2 is made; finished before the release (docs/RC-CHECKLIST.md, A0): [CHECK] and [FILL] marks resolved, and this line removed. -->
+Darklands Restoration 1.2 lets you choose the rules you play. **Fixed**, the new default for new games, is the 1992 game with its gameplay bugs mended, so that potions, saints, chances and rewards do what the game's own texts and the manual say. **Original** keeps the 1992 rules. **Restored** adds four things the 1992 game holds but never lets you reach. A new settings screen opens in the game with **Alt-T**. The Comfort interface gains a few conveniences, language packs get more of the game's texts and Chinese, Japanese and Korean pixel fonts, and the Darklands Workshop, still in beta, gets a new version.
 
-## Faithfulness fixes since 1.1
+**Your saved games and settings carry over.** A game saved before 1.2 loads with the Original rules, as it always played; new games start with Fixed. For what a save records and how to switch, see [Original, Fixed and Restored](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/blob/master/docs/ORIGINAL-VS-FIXED.md).
 
-Places where our game differed from the original program. They are fixed in every rule set, Original included: the
-Original rules are the faithful game, checked against the original in every release.
+**Fixed and Restored are work in progress.** Fixed mends 72 places where the 1992 game does not do what its own texts say, and that is not everything: the register of the original's differences has 295 rows, and most of those not yet mended are undecided. Restored holds 4 things of the 94 the restoration register lists, and most of the rest still needs research. More fixes and more restorations will come in later versions, as each is researched, decided and tested. What is planned is in [the roadmap](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/blob/master/docs/ROADMAP.md) and the [restoration register](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/blob/master/docs/faithfulness/RESTORATION.md). [CHECK: all figures recounted from docs/faithfulness/*.csv on master at release.]
 
-- **The citadel's courtyard after one of its trials.** Coming back to the courtyard from one of the citadel's rooms, the
-  party now starts at that room's door with the courtyard empty, and the rooms already finished have their doors marked,
-  as in the original. Our game built the courtyard fresh every time and made the party fight its guards again: the court
-  builder never got the last castle's flags, as the original's does. Wrong in every release since 1.0.0. Proven against
-  the original by two recorded sessions from a player's saved games at the courtyard (`court-return`, `court-gate`).
-- **Groningen after a game loaded in the wilderness** (already in 1.1.5). A game saved on the world map and loaded again,
-  then taken straight to Groningen, showed the city wrong: a stray `Ö` before its name, no Stadtplatz and no Markt on the
-  main street, the inn's name missing, a city lord's title left as `CityLordTitle`, and the city's own numbers (the toll
-  at the gate, for one) read from the wrong place. The game now reads Groningen's own record on arrival, as the original
-  does. Wrong since 0.9.0 (GitHub issue 7). Proven against the original by a recorded session (`wild-load-groningen`).
-- **The message box on the world map** (a place noticed on the way, such as a robber knight's territory). Its lines are
-  now one pixel further apart, as in the original; the pointer is hidden while it waits; and the key that closes it stops
-  a walk to a clicked point, as in the original, where our game walked on. Wrong since 0.9.0. Found by the new sessions
-  below (`lta-robber-cairn`). Before and after pictures: `docs/FIXED.md`, "The message box on the world map".
+**You need your own copy of Darklands** (for example the GOG or Steam release, the English version 483.07). Nothing from the game is included.
 
-- **A crash at the camp after hiring a Bowyers' guild teacher.** The Bowyers' guild master's teacher is listed under a skill
-  number no skill has; our game looked its name up and stopped as soon as the pointer passed over "Train or Study" at an inn
-  or camp in that town (since 0.9.0). The camp now shows an empty line for him and his lessons teach nothing, in every rule set.
-  The Bowyers' guild master now hires a teacher of the Bowyers' own journeyman's skill (in every rule set, Original included;
-  the 1992 lesson, which added a point to the next member's Edged Weapons, stays in the testers' exact mode only).
-- **The church tenth with the Original rules.** When the party gives a tenth, the original takes the party's best Religion
-  value for a member's number, which points past the party; that phantom member always took the first 31 of each member's
-  share, so a small tenth healed nobody's Divine Favor. Our game gave the whole share to the members. It now keeps the
-  phantom's 31, as the original does. Proven against the original by replays after seven different
-  screens. The Fixed rules start the tenth at the best Religion member and are unchanged.
+## What's new
 
-New recorded sessions, after GitHub issue 7: a game saved in the wilderness next to a count's castle, a robber knight's
-tower, a monastery, a village, a cave, a mine and a ruin is loaded and the place entered, saved there and loaded again,
-and then the place's choices taken; and games the original itself saved at those places are loaded from the start
-screen. All 14 agree with the original and are now part of every release's check.
+### Rules presets: Original, Fixed and Restored
 
-## Battles
+- **A choice for new games: Original, Fixed or Restored.** Launcher: Advanced tab, **Rules**. Game: **Alt-T**. File: `rules.preset`. Command line: `--rules original|fixed|restored`. Fixed is the default.
+- **A save keeps the rules of its game,** inside the `.SAV` itself, in bytes the 1992 game ignores: the save is still one file and the 1992 game loads it. A save with no record loads as Original, quietly; a record that cannot be read loads as Original and says so.
+- **Both presets mend what would damage a save or a screen:** the bugs that damage saved games or end the program, and plain drawing glitches. The testers' exact mode alone keeps them.
+- **Fixed** changes 72 things (it does not fix everything yet; more fixes will follow in later versions), each behind its own switch, each with an entry in `docs/FIXED.md`: what was wrong, what happens now, how you would notice it, before-and-after pictures where it shows.
 
-- Shift with an arrow now scrolls the battle view at the same steady speed as Shift with the pointer at an edge, ten steps
-  a second at most (GitHub issue 12). It followed the keys' repeat: one step, a pause, then three times faster. In the
-  original both go at the speed of its drawing, which is why they matched there.
-- With the Comfort interface, Shift with an arrow now only scrolls the battle view: the pointer and the order cursor stay
-  where they are, as with Shift at an edge (GitHub issue 13). The arrow moved them as well, so the cursor ended up on another
-  square, often one it cannot go to, and letting the key go clicked there. Classic keeps the original's behaviour.
+### Fixed: what changed
 
-## Fixed rules: potions, saints and the banks
+Fixed mends **72 places** where the 1992 game does not do what its own texts, the manual or the clue book say. Below are the main ones, by area; **every one is in [the list of fixes](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/blob/master/docs/FIXED.md)**, 75 entries for the gameplay fixes (some entries cover two or three of the 72), each saying what the 1992 game does, why that is wrong, what happens now and where to see it. The complete list of titles is at the end of these notes. Fixed is work in progress: it does not fix everything yet.
 
-In the Fixed rules (the default for new games; Restored too), what the potions and the saints give now lasts about a day,
-as the game's own texts say, and does what they describe (in Original nothing changes). Each with its own entry in
-`docs/FIXED.md` ("Potions and saints"):
+**Potions and saints (20 entries)**
+- Deadly Blade, Strongedge, Great Power, Hardarmor and Firewall last about a day instead of for good; a new dose replaces the old one.
+- Saints give what their descriptions say (St. Polycarp, St. Charity, St. Erasmus and St. Pantaleon protect from fire, and so on).
+- Healing keeps a boost: Essence of Grace no longer pulls down a Strength that Ironarm raised.
+- St. Edward charges a true quarter of a large purse.
 
-- Deadly Blade, Strongedge and Great Power last about a day, replace each other's dose, and work with the weapons the
-  manual names.
-- Hardarmor and Firewall last about a day; Firewall guards against flame (Arabian Fire, a dragon's breath) only.
-- St. Polycarp, St. Charity and St. Erasmus give fire protection for about a day instead of a lasting charm.
-- St. Pantaleon: fire protection 30 and +1 armour against wolves, boars, bears and spiders, about a day.
-- St. Patrick: +2 armour against missiles for about a day; St. Dunstan: the party's metal armour 20 points better for
-  about a day.
-- The party's standing with the Fugger, the Medici and the Hanse survives saving and loading.
+**Cards, places and the party (37 entries)**
+- Chances count what they should: your horses count when you try to outrun wolves; climbing a city's walls by night.
+- Rewards and quests pay: a village Schulz's task, a commission at the fortress, the dwarf king's iron door.
+- The potion thrown at footpads is used up; what a shop stocks and an alchemist sells; the church tenth reaches the whole party.
+- Standing with the Fugger, the Medici and the Hanse survives saving and loading.
 
-Potions and charms already in a saved game stay as they were.
+**Camp (9 entries)**
+- Teachers cannot teach past their ability, and the guild masters tell you the skill, the ability and the fee.
+- Stopping a brew gives back its ingredients; a stay ended by an empty row ends the stay.
 
-More of the same, also each with its entry in `docs/FIXED.md` and before / after pictures where it shows (and
-`docs/SAINTS.md`: what every saint the Fixed rules change gives, the gifts their descriptions leave out included):
+**Battles (8 entries)**
+- An empty enemy group no longer drops the groups after it; a cloud that has gone no longer blocks shots; keys with nobody selected do nothing.
 
-- Healing (Essence of Grace, a saint) no longer pulls down an attribute a boost has lifted above its maximum.
-- Great Power makes the weapon's quality 14, 22 or 30 points better for about a day, as the manual says, instead of
-  scrambling its damage and penetration.
-- St. Dismas helps the whole party; St. Christopher heals a little and speeds overland travel for a week; St. Michael
-  improves the party's weapons and armour in fights for about a day; St. Anthony heals Strength and Endurance instead of
-  lifting them for a day; St. Thomas Aquinas raises Religion, and the party's standing where there is a monastery or a
-  university.
-- The potion thrown at footpads is used up.
-- Outside a city's walls at night, the grapple and everybody climbing have the climbers' own chances, as by day.
-- Wolves and wild boars: the "outrun them" chance counts the horses (the weakest rider's Riding plus his own best mount).
-- The dwarf king's iron door: both riddles that led to his first warning lead to his own scene, and the door list holds each
-  door once.
-- The tenth at the city church restores the Divine Favor of the best-Religion member first and then everybody in turn.
-- A guild's teacher cannot take a pupil past the teacher's ability, and the guild masters now say so: after the first reply
-  the leader names each teacher, the skill, his ability and the fee.
-- The texts that name a teacher's fee (the guilds' journeymen, the monastery's tutors) tell what the camp charges, not a made-up
-  figure; the monastery's three tutors, whose fees differ, then each have their own fee named on a short page after the text,
-  one line per tutor (two new translatable texts, `id:rw.fixed.tutor-fee*`).
-- Quests are no longer taken for facts: the dragon's blight starts gentle and its reward goes to the right city, the mine
-  statue at $MineT10 curses as designed, and a robber knight's raids count from 0.
-- Hardarmor gives what the clue book's table says on the armour worn, thickness and quality, for about a day.
-- A failed brew's mishap follows the formula's risk the right way round: none at low risk, an explosion in 1 mishap in 3
-  at moderate risk and in 3 in 4 at high risk.
-- St. Nicholas, St. Theodore Tiro and St. Eustace give what their texts say (Nicholas: Agility, Charisma, Riding, his
-  standing only in Nancy; Theodore Tiro: all weapon skills, Riding, Charisma; Eustace: five weapon skills and a week of
-  faster steps through woods).
-- St. Edward charges a true quarter of the purse (it wrapped above about 273 florins), only when a Virtue was raised, and
-  heals Endurance instead of lifting it for a day.
+Original keeps the 1992 behaviour for all of these. Beyond the 72, both Original and Fixed mend 41 bugs that damage a save or end the program, our own mistakes, and plain display glitches. [CHECK: recount entries and the 72 at release.]
 
-## The Comfort interface
+### The settings screen
 
-- At a merchant's barter and at the inn's item store, F1 to F5 open the members' sheets, as a click on the party does
-  (GitHub issue 9). Classic keeps the 1992 pages, where only the click opens them.
-- On the loot page, a click on a member or F1 to F5 open the members' sheets, so you can see who can carry what before you take it
-  (GitHub issue 10). The original has no way to open a sheet there, and Classic keeps it so.
-- In the pack lists of the barter, the item store and the loot page, an asterisk before a line marks an item the member has
-  equipped, so a quick key does not sell or put away a worn weapon or armour unseen (GitHub issue 4). The character sheet's Pack
-  list marks them too, which also shows what the sign means. The mark only shows; Classic keeps the 1992 lists, which mark nothing.
-- At a card menu, ↑ / ↓ (and the mouse wheel) with the pointer off the lines now put the pointer just past the end of the
-  widest line, so the hand no longer covers the start of the line it lights (GitHub issue 11). Classic is unchanged.
-- The card menu keys now reach the item and saint boxes (a potion, a saint to call upon): ↓ onto the line opens its box, ↓ again
-  lights its first entry and ↑ / ↓ go round its entries; ← leaves the box for the next line of the menu, and ↑ with no entry lit
-  for the line above. Before, the keys moved only along the menu and left the box up beside another line. Classic is unchanged.
-  Reported by senner007 ([#15](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/15)), fix by senner007.
+- **Alt-T**, or **Settings** at the end of the Game menu, opens the screen over the game, in both interfaces. The game stands still behind it.
+- **Rows:** Picture, Window size, Full screen, CRT curvature, Interface, Rules, Language, Fonts, Sound card, Roland ROMs, Sound pack, SoundFont and Clean drawing. A note says when each change takes effect (at once, for the next new game, at the next start). Changes are written to the settings file the launcher uses.
+- **Drawn in the game's own style** and translated by a language pack.
 
-## Translations
+### Restorations: the Restored rules
 
-- The untranslated-text audit came out in 1.1.4 (texts a pack never reached, letters lost in some texts, the pronouns):
-  see its notes. In 1.2 a pack also names the rules in the notice a saved game with other rules gives.
-- The docks' destinations ("boat to …") are in the pack's words: they were the only place names a card put into its
-  text without the pack (GitHub issue 5). The foreign traders' and the merchants' titles and the names of the people the
-  cards make up (a hermit, a village's Schulz, a rival dragon slayer) and the saint's name on the burnt ship are in the
-  pack's words too; a member who joins keeps
-  the original's name, as the saved game stores it. A test now fails if a card fills a name into its text without the pack.
-- A pseudo-locale pack (`--pseudo-language-pack`, for checking that texts fit) no longer stops the game at the first amount of
-  money: a language the plural rules do not know counts with English's plurals.
-- Pixel fonts on a grid (GitHub issue 5): a pack's font can give the screens' rows a layout line (`"layout": {"line": 9}` in
-  its slot's file), and the shops' page and the character sheet then draw their lines that far apart, the lists with as many
-  rows as fit. A pack can also move the columns those screens open to it (the sheet's age and "(F)" / "(M)", its attributes
-  and skills, the shops' lines and lists) and place their texts, with the check saying what does not fit.
-  docs/LOCALISATION.md, "Pixel fonts on a grid".
-- Without a pack every screen is the original's, as before.
+- **A third preset, Restored: Fixed plus four things the 1992 game holds in its files and never lets you reach,** all on together. Choose it on the launcher's Rules row, in the game's settings screen or with `--rules restored`.
+- **The physician's second door** in a city's business district.
+- **Weapons training with the city guard,** once a day while the city is not hostile to the party.
+- **The clothmakers' guild sells its armour by day** too.
+- **The prison rescue:** a bribe that works and a won fight free the imprisoned companion, as releases 483.04 to 483.06 did.
+- Each has a page with how to find it, what happens and screenshots from play (`docs/RESTORED.md`). Original and Fixed are unchanged. The Hussite band on the road is not in 1.2: its war never ends, and its consequences are not weighed yet.
+- **Restored is a start.** The restoration register has 94 items: 4 are built and in Restored, 14 are candidates, 60 need research, 4 wait for something, 9 are rejected for now and 3 are fixed elsewhere. More will follow in later versions, when each is researched and checked against the original. [CHECK: recount at release.]
+- **A game follows its preset:** a Fixed or Restored game records the preset's name, so it picks up the gameplay fixes a later version adds.
 
-## The Workshop and the launcher, for translators
+### The Comfort interface
 
-Found by going a translator's whole way once, from a new pack to playing it, with a Chinese pack as well:
+- **The mouse wheel in menus and the card menu keys are part of Comfort** and no longer have rows of their own on the launcher; the old keys and options are still read.
+- **Walking on the map can be steered:** a direction key turns the walk, the opposite key turns it around, and a click or any other key stops it ([pull request 6](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/pull/6), by senner007).
+- **F1 to F5 open the members' sheets at the merchant's barter and the inn's item store** ([GitHub issue 9](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/9), reported by senner007), and a click on the party or F1 to F5 do so on the loot page ([GitHub issue 10](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/10), reported by senner007), where the original has no way to.
+- **An asterisk marks the items a member has equipped** in the pack lists of the barter, the item store, the loot page and the character sheet, so a quick key does not sell a worn weapon unseen ([GitHub issue 4](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/4), reported by senner007).
+- **At a card menu, ↑ / ↓ put the pointer just past the widest line,** so the hand no longer covers the start of the line it lights ([GitHub issue 11](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/11), reported by senner007).
+- **Card menus with submenus work with the keys** ([GitHub issue 15](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/15), reported and fixed by senner007): with Comfort, ↓ onto a potion's or saint's line opens its box as the mouse does, ↓ again lights the box's first entry and ↑ / ↓ go round its entries; ← leaves the box for the next line of the menu, and ↑ with no entry lit goes to the line above. The pointer waits at the box's corner and then at its right edge, so it covers none of the words. Before, the keys moved only along the menu and left the box up beside another line. Classic keeps the original's keys.
+- **Shift with an arrow in a battle only scrolls:** the pointer and the order cursor stay where they are, so letting the key go no longer clicks on another square ([GitHub issue 13](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/13), reported by senner007).
+- Classic keeps the 1992 behaviour for each of these.
 
-- The card preview of a pack with its own TrueType font fits its pane again: when four screen pixels a game pixel do not fit,
-  it is shown at two or one, still sharp. It ran off the pane's edge, even in a maximized window.
-- Texts a pack gives word for word as the English are marked (a half-filled blue ring), listed by the new **English** filter
-  and counted apart at the foot of the list: they counted as translated. The mark is a hint only: a name or "OK" is often
-  right as it is.
-- The check measures an age box text not translated yet in the English, as the game shows it. It measured it by its key,
-  which gave false overflows, with advice that contradicted itself, until all four of its texts were translated.
-- For Chinese, Japanese and Korean, **Font pack…**, and making a new pack, now say in a dialog what the font needs, pointing to
-  "Pixel fonts on a grid". The Workshop reads a pack's fonts and `interface/layout.json` again before its check and a test
-  game: a file changed by hand was seen only once the pack was opened again. A file it cannot read is said, never written
-  over; saving writes `layout.json` only when the Workshop's own Layout panel changed it.
-- In a card text's rows, Tab and Shift+Tab go to the next and the previous row, and past the last or the first on to the
-  window's other controls; Tab typed an invisible tab into the card.
-- A plural (the money words) opens with the English's forms in its fields, and a choice is compared by its selector: the
-  editor said its forms were "left out" once they were translated.
-- The search finds a text by its card's or screen's title ("City church by day"); an item's two names are listed as "name"
-  and "short name"; a name's hint gives the original's length in letters instead of its bytes.
-- The launcher lists a translation pack by its name, when its font has the letters, and stores a pack inside the settings
-  file's folder as a path relative to that folder, so the folder can be moved with its packs. The Workshop says when the
-  launcher's settings file (beside the program, or in the application data) names another copy of the game than the one the
-  Workshop checks against. A new pack's `pack.json` keeps its name in its own letters, and the list's items have
-  names a screen reader can say.
-- The guide's section on Chinese, Japanese and Korean follows 1.2 (a pixel face at its grid, a layout line, a column moved),
-  and says why their card texts start without a decorated capital: these languages have no capitals.
+### Battles
+
+- **Shift with an arrow scrolls at the edge scroll's steady pace,** ten steps a second at most, instead of one step, a pause and then three times faster ([GitHub issue 12](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/12), reported by senner007).
+- **Shift with the pointer at an edge** is as before.
+
+### Translations
+
+- **The docks' destinations, the foreign traders' and merchants' titles, the names the cards make up (a hermit, a village's Schulz, a rival dragon slayer) and the burnt ship's saint are in the pack's words** ([GitHub issue 5](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/5), reported by ycsqwan). A test now fails if a card puts a name into its text without the pack.
+- **The notice a saved game gives when its rules differ** and the settings screen are translatable, and a pack that holds them shows them.
+- **A pseudo-locale pack** (`--pseudo-language-pack`, to check that texts fit) no longer stops the game at the first amount of money.
+- **Pixel fonts on a grid, for Chinese, Japanese and Korean packs** ([GitHub issue 5](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/5), reported by ycsqwan). A pack's font file can say how far apart its rows are (`"layout": {"line": 9}`), and the shops' page (barter, item store, loot) and the character sheet then draw their lines that far apart, the lists with as many rows as fit. A pack can also move the columns those screens open to it (the sheet's age and "(F)" / "(M)", its attributes and skills, the shops' lines and lists) and place their texts, and the pack check says what does not fit. The translator's guide has a section, "Pixel fonts on a grid", with a worked example and a test pack of our own font. Without such a pack every screen is the original's. [CHECK: tried with the issue-5 reporter's pack?]
+
+## Faithfulness fixes
+
+Places where our game differed from the original program. They are fixed in every rule set, Original included: the Original rules are the faithful game, checked against the original in every release.
+
+- **The citadel's courtyard after one of its trials.** Back in the courtyard from one of the citadel's rooms, the party now starts at that room's door with the courtyard empty, and the finished rooms have their doors marked, as in the original. Our game built the courtyard fresh every time and made the party fight its guards again. Wrong since 1.0.0.
+- **The message box on the world map** (a place noticed on the way, such as a robber knight's territory). Its lines are a pixel further apart, the pointer is hidden while it waits, and the key that closes it no longer sends the party on to a clicked point. Wrong since 0.9.0.
+- **A crash at the camp after hiring the Bowyers' guild teacher.** The camp no longer stops when the pointer passes over "Train or Study" in that town; the teacher now teaches the Bowyers' own skill. Wrong since 0.9.0.
+- **The church tenth with the Original rules** keeps the original's quirk (an imaginary member takes the first 31 of each share), as the original does.
+- **Finding towns on the party information's map:** the tip of the hand on a town's dot shows that town ([GitHub issue 8](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/8), reported by senner007).
+- **Groningen after a game loaded in the wilderness** (already in 1.1.5; [GitHub issue 7](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/7), reported by senner007).
+- **14 new recorded sessions** load games saved in the wilderness next to a castle, a tower, a monastery, a village, a cave, a mine and a ruin, and games the original itself saved at those places; all agree with the original and are part of every release's check.
+
+## The Darklands Workshop (beta)
+
+[FILL: version `[WORKSHOP-VERSION]` and link.]
+
+- **A new Workshop beta** ships beside 1.2. It stays in beta.
+- **The Cards page** shows the game's cards, their exits and the world's state as a graph, a card view and a world-state view; "what if" panels; play this card or branch from a chosen state; the original side by side. **It works in the published Workshop:** the card engine travels inside the Workshop (about 15 MB, unpacked once into its data folder), and the card database is **built on your machine from your own game folder** the first time, about a minute, and again only when the Workshop or the game files change. The game's texts are never shipped. A Workshop built without git says that the Cards page is not available.
+- **The new texts** (the settings screen's, the saved game's rules notice, the monastery's per-tutor fees line and the burnt ship's saint) are in the editor, with the others.
+
+**Fixes from a translator's whole way** (from a new pack to playing it, with a Chinese pack as well):
+
+- **The card preview** of a pack with its own TrueType font fits its pane again: when four screen pixels to a game pixel do not fit, it is shown at two or one, still sharp. It ran off the pane's edge, even in a maximized window.
+- **Texts given word for word as the English are marked** (a half-filled blue ring), listed by the new **English** filter and counted apart at the foot of the list. They counted as translated before. The mark is a hint only: a name or "OK" is often right as it is.
+- **The check** measures an age-box text not yet translated in the English, as the game shows it. It measured it by its key, which gave false overflows and advice that contradicted itself, until all four of its texts were translated.
+- **For Chinese, Japanese and Korean,** **Font pack…** and making a new pack now say in a dialog what the font needs, and point to "Pixel fonts on a grid". The Workshop reads a pack's fonts and `interface/layout.json` again before its check and a test game: a file changed by hand was seen only when the pack was opened again. A file it cannot read is said, never written over; saving writes `layout.json` only when the Workshop's own Layout panel changed it.
+- **In a card text's rows,** Tab and Shift+Tab go to the next and the previous row, and past the last or the first to the window's other controls. Tab typed an invisible tab into the card.
+- **A plural** (the money words) opens with the English's forms in its fields, and a choice is compared by its selector. The editor said its forms were "left out" once they were translated.
+- **The search** finds a text by its card's or screen's title ("City church by day"); an item's two names are listed as "name" and "short name"; a name's hint gives the original's length in letters instead of its bytes.
+- **The launcher** lists a translation pack by its name, when its font has the letters, and stores a pack inside the settings file's folder as a path relative to that folder, so the folder can be moved with its packs. The Workshop says when the launcher's settings file (beside the program, or in the application data) names another copy of the game than the one the Workshop checks against. A new pack's `pack.json` keeps its name in its own letters, and the list's items have names a screen reader can say.
+- **The guide's section on Chinese, Japanese and Korean** follows 1.2 (a pixel face at its grid, a layout line, a column moved), and says why their card texts start without a decorated capital: these languages have no capitals.
+
+## Faithfulness
+
+The testers' exact mode still plays exactly as the original. All [FILL: N] recorded battles and whole-game sessions were replayed against this build and agree with the original.
+
+## Reporting a problem
+
+If you find a crash, something that looks or sounds wrong, or anything that plays differently from the Darklands you remember, report it. In the game, **Ctrl+F12** (or "make a problem report" in the launcher) packs the logs and your last saved game into a zip and opens the GitHub issue form. Nothing is sent by itself. Ideas and impressions are welcome on the Discord (https://discord.gg/HjzWvmHhqZ).
+
+## Thanks
+
+Thanks to senner007, who reported GitHub issues 4, 7, 8, 9, 10, 11, 12, 13 and 15, also fixed 15 and wrote pull request 6, and to ycsqwan, whose reports in issue 5 shaped the language-pack work, the pixel fonts included.
+
+## Getting started
+
+1. Download `DarklandsRP-1.2.0-win-x64.zip` (Windows) or `DarklandsRP-1.2.0-linux-x64.tar.gz` (Linux and Steam Deck, experimental) and unpack it into a folder of its own, or over your 1.1.x or 1.0 folder. On Linux, unpack with `tar` so `DarklandsRP` stays executable.
+2. Start `DarklandsRP Launcher.exe` (Windows) or `./DarklandsRP-Launcher` (Linux), choose the game folder and the settings, then press Play.
+3. For MT-32 music, put your MT-32 or CM-32L ROM files in the `MT32_ROMS` folder.
+
+To translate: download the Workshop (link above) and unzip it into the same folder.
+
+## Files
+
+| File | |
+|---|---|
+| `DarklandsRP-1.2.0-win-x64.zip` | Windows x64: the game, the launcher, the guides (`docs/`), the HD fonts pack (`packs/fonts`), and empty `mods`, `packs/languages` and `packs/audio` folders |
+| `DarklandsRP-1.2.0-linux-x64.tar.gz` | Linux x64 (experimental): the same |
+| `*.sha256` | the SHA-256 checksum of each package |
+
+The Workshop's own files are on its pre-release page [FILL: names].

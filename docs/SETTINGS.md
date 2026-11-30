@@ -292,7 +292,7 @@ the digits 1..9 choose the line of that number as a click on it does (in an item
 saint line (a potion, a saint to call upon) opens its box as the mouse does, and the keys reach it (since 1.2.0): ↓ onto the
 line opens the box, ↓ again lights its first entry and ↑ / ↓ go round its entries; ← leaves the box for the next line of the
 menu, and ↑ with no entry lit for the line above. The hand waits in the box's top corner and then at its right edge, so it
-covers none of the box's words nor the menu's. Reported by senner007 ([#15](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/15)), fix by senner007. Everything is made of a player's own moves and clicks ([COMMANDS.md](COMMANDS.md)),
+covers none of the box's words nor the menu's. Reported and fixed by senner007 ([#15](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/15)). Everything is made of a player's own moves and clicks ([COMMANDS.md](COMMANDS.md)),
 so the game plays the same. It has no row of its own on the launcher or the settings screen: the Interface row turns it on and
 off. The older key `input.cardMenuKeys` (`false`) and `--no-card-menu-keys` (for one run) are still read and keep it off with
 Comfort too.
@@ -312,13 +312,16 @@ display glitches.
 
 The preset applies to **new games only**. A saved game keeps the rules it was started with: a game whose rules are not
 Original keeps a small record of them inside its `.SAV`, in bytes the original game reads and ignores
-([SAVES.md](SAVES.md#the-rules-record)), so the original game still loads it and a game without mods is one file. A saved
+([SAVES.md](SAVES.md#the-rules-record)), so the original game still loads it and a game without mods is one file. A game saved with Fixed (or Restored) records the preset's name, so it follows that preset in later versions: every gameplay fix a later version adds applies to it too, except any switch the record names as set by hand. A saved
 game without such a record (the original's, one made before 1.2, a slot the original game saved over, an Original game's)
 loads as Original, quietly, also when Fixed is chosen now. A record that cannot be read (a damaged file) loads as Original,
 and a notice says so. A Restored game records Restored and loads back as Restored, whatever is chosen now. When a loaded game
 recorded rules that differ from the preset chosen now (a Fixed game loaded with Original chosen, a Restored game loaded with
 Fixed chosen), a notice says so once ("This game keeps the rules it was started with: Restored."). The
 replays, the comparisons with the original and the headless host play the faithful game, whatever this key says.
+
+A third preset, **Restored**, is Fixed plus the four restorations (the content the 1992 game holds but never offers:
+[RESTORED.md](RESTORED.md)), all on together.
 
 ### The Interface switch
 
@@ -341,8 +344,10 @@ games are the same, and the original game loads them):
   above. Until 1.2 they were settings of their own.
 * **Walking on** (the overland map): tap a direction key twice (two presses within 0.35 s, the key let go in between), or press
   it once with Shift, and the party walks on that way without the key held. It walks by the map's own command, the key a player
-  would press, one a pass ([COMMANDS.md](COMMANDS.md)), so the rules, the time and the encounters are those of a held key. It
-  stops at any other key or a click (which then does what it always does), at a step that does not walk on (blocked ground, a
+  would press, one a pass ([COMMANDS.md](COMMANDS.md)), so the rules, the time and the encounters are those of a held key. A
+  direction key steers it (since 1.2, pull request 6 by senner007): the opposite key turns the walk around, a diagonal turns it
+  that way, and the walk goes on without stopping. It
+  stops at any other key (5, for example) or a click (which then does what it always does), at a step that does not walk on (blocked ground, a
   city or place reached, an encounter, a card or event), at a message on the map, and at the map's edge; it goes on through
   nightfall, and past an encounter roll that brings nothing (the map shows nothing then either). In the
   original the map's keys are only the plain direction keys (with or without Shift the BIOS gives the same codes, and its
@@ -396,6 +401,7 @@ Commands (`help` lists them, `help <command>` shows one):
 | `reputation set <value>` | the party's reputation in the current place |
 | `character <slot\|all> <attribute\|skill> <value>` | sets an attribute (raising its maximum if needed) or a skill |
 | `prisoner <slot>` | the member is held in the current city's prison, as when the party leaves a city fight without them |
+| `quests active\|resolved\|all` | the game's quests and where each is, seen from here |
 | `heal [slot\|all]` | endurance and strength back to their maximums |
 | `saint grant\|remove <slot\|all> <number>` | a saint known or forgotten |
 | `item find <text>` / `item grant <slot\|all> <code> [quality] [count]` | finds item codes; puts items in packs |

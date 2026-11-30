@@ -2,39 +2,27 @@
 
 **Restored only; Original and Fixed are unchanged.** [Back to the list of what Restored adds](../RESTORED.md)
 
-## What it is
+A city's business district has a line to the house of a respected physician and healer. The 1992 game holds the line, its text
+and the way to the house, but never offers it there: you reach the house only through the crafts quarter, so a party that
+walks the business district again and again never finds him. It seems meant to be reachable from both. Restored offers the
+line, and the physician can be found from either district.
 
-A city's business district gets a line to the house of a respected physician and healer. The 1992 game has the line,
-its text and the way to the house, but never offers it there; the house is reached only through the crafts quarter.
-Restored offers the line, so the physician can be found from both districts.
-
-## How to find it
-
-- **Where:** any city. From the main street, choose "...the craft guilds and other, darker, side alleys." (the business
-  district).
-- **When:** on every visit, by day or by night.
-- **What the party needs:** nothing.
-- **Exception:** in a smaller city, the physician cannot be found in one year out of three. The same rule hides him
-  in the crafts quarter that year.
-
-The district's list then includes "...a respected physician and healer."
-
-## What happens
-
-The line leads to the physician's house, the same house the crafts quarter leads to, with the same choices. A member
-can talk with him about healing to learn his skill, ask for treatment of wounds (for a fee), ask to study under him,
-or offer to trade alchemical components. Or the party can leave.
-
-Leaving takes the party out into the crafts quarter, even when it came from the business district: the house was
-written for that quarter and the restoration does not change it. The ways that already lead to the business district
-still do: at night, the leave with an apology (two groschen); a physician of no skill; and a party turned away at the
+**Now (in Restored):** the line is in the business district's list and leads to the same house as the crafts quarter, with the
+same choices: talk with him about healing to learn his skill, ask for treatment of wounds (for a fee), ask to study under him,
+or offer to trade alchemical components. Leaving takes the party out into the crafts quarter, even when it came from the business
+district: the house was written for that quarter and Restored does not change it. The ways that already led to the business
+district still do: at night, leaving with an apology (two groschen); a physician of no skill; and a party turned away at the
 door.
+
+**To find it:** in any city, by day or by night, choose the main street's line about the craft guilds and the darker side
+alleys (the business district). The list then has a line about a respected physician and healer. The party needs nothing. In a
+smaller city the physician cannot be found in one year out of three; the same rule hides him in the crafts quarter that year.
 
 ## Screenshots
 
 Taken in play: a Quick Start game in Goslar, walking from the inn.
 
-The main street of Goslar. The business district is "...the craft guilds and other, darker, side alleys.":
+The main street of Goslar. The business district is the line about the craft guilds and the darker side alleys:
 
 ![The main street of Goslar](../screenshots/restored/physician-door/1-main-street.png)
 
