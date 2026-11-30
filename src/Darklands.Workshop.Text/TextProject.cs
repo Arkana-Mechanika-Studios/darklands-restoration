@@ -35,6 +35,29 @@ public sealed class TextEntry(TranslatorTemplate.Message template)
     public TextState State =>
         Translation is null ? TextState.Untranslated : Problems.Any(p => p.Severity != LanguagePackCheck.Severity.Note) ? TextState.Problem : TextState.Translated;
 
+    /// <summary>
+    /// The pack gives this text word for word as the English (spaces and line breaks aside): most likely left in English, as a pack
+    /// made from the template, or by a tool that copies what it cannot translate, has it. A text with no words of its own (a number,
+    /// a name's placeable, punctuation) is the same in every language and never counts.
+    /// </summary>
+    // Not in the original: the 1.2 Workshop (the translator's path: 2,564 of a pack's texts were the English, counted as translated).
+    public bool SameAsEnglish => IsSameAsEnglish(English, Translation);
+
+    /// <summary>Whether <paramref name="translation"/> (null: none) is <paramref name="english"/> word for word (<see cref="SameAsEnglish"/>).</summary>
+    public static bool IsSameAsEnglish(string english, string? translation)
+    {
+        ArgumentNullException.ThrowIfNull(english);
+        return translation is not null && HasWords(english) && Collapsed(translation) == Collapsed(english);
+    }
+
+    // the text with every run of spaces and line breaks as one space, trimmed
+    private static string Collapsed(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    // whether the text has a letter of its own: outside its placeables ({ $arg0 }) and its tags (<c12>)
+    private static bool HasWords(string text) =>
+        System.Text.RegularExpressions.Regex.Replace(text, @"\{[^{}]*\}|<[^<>]*>", "", System.Text.RegularExpressions.RegexOptions.CultureInvariant)
+            .Any(char.IsLetter);
+
     /// <summary>Where the text is shown: its screens, or its card; "not seen" when no recorded session showed it.</summary>
     public IReadOnlyList<string> Screens => template.Screens.Count > 0 ? template.Screens : [TextProject.NotSeen];
 }
@@ -76,8 +99,39 @@ public sealed class TextProject
 
     private Dictionary<string, Dictionary<string, SlotLayout>>? _layouts;
 
+    // whether the Workshop changed the layouts since they were read or saved: only then does a save write interface/layout.json, so
+    // a file the translator wrote by hand (a column move, docs/LOCALISATION.md "Pixel fonts on a grid") is never written over
+    private bool _layoutsEdited;
+
     /// <summary>The pack's screen layouts by screen, then slot (interface/layout.json), as edited; saved with the pack.</summary>
-    public Dictionary<string, Dictionary<string, SlotLayout>> Layouts => _layouts ??= SlotLayouts.Load(Folder, out _);
+    public Dictionary<string, Dictionary<string, SlotLayout>> Layouts => _layouts ??= LoadLayouts();
+
+    /// <summary>
+    /// What is wrong with the pack's interface/layout.json as it was last read (it cannot be read, or is not a layout file: a
+    /// half-written one, a typing mistake); null: nothing. While it is wrong the Workshop never saves over it (the translator's own
+    /// file, to mend), and the original layout is used.
+    /// </summary>
+    public string? LayoutsProblem { get; private set; }
+
+    private Dictionary<string, Dictionary<string, SlotLayout>> LoadLayouts()
+    {
+        var layouts = SlotLayouts.Load(Folder, out var problem);
+        LayoutsProblem = problem;
+        return layouts;
+    }
+
+    /// <summary>
+    /// Reads the pack's interface/layout.json again, as its file holds it now (the translator may write it by hand): its problem,
+    /// if any, is <see cref="LayoutsProblem"/>. Layouts the Workshop changed and has not saved are kept.
+    /// </summary>
+    // Not in the original: the 1.2 Workshop (the translator's path: a hand-written column move was seen only after opening the pack again).
+    public void ReadLayoutsAgain()
+    {
+        if (!_layoutsEdited)
+        {
+            _layouts = LoadLayouts();
+        }
+    }
 
     /// <summary>The layout of the screen text <paramref name="entry"/> (on the first of its screens that has one; null: the original's).</summary>
     public SlotLayout? LayoutOf(TextEntry entry)
@@ -87,10 +141,20 @@ public sealed class TextProject
         return entry.Screens.Select(s => Layouts.GetValueOrDefault(s)?.GetValueOrDefault(entry.Key)).FirstOrDefault(l => l is { IsText: true });
     }
 
-    /// <summary>Sets (or with null or the original's, takes off) the layout of the screen text <paramref name="entry"/> on each of its screens.</summary>
+    /// <summary>
+    /// Sets (or with null or the original's, takes off) the layout of the screen text <paramref name="entry"/> on each of its screens.
+    /// Not while the pack's layout.json cannot be read (<see cref="LayoutsProblem"/>): the change could only be saved over the
+    /// translator's own file (the editor says so instead of offering the change).
+    /// </summary>
     public void SetLayout(TextEntry entry, SlotLayout? layout)
     {
         ArgumentNullException.ThrowIfNull(entry);
+        // the file read first (if it was not yet), so that its problem is known before anything is changed
+        _ = Layouts;
+        if (LayoutsProblem is { } problem)
+        {
+            throw new InvalidOperationException($"The pack's layout cannot be changed while its file cannot be read: {problem}");
+        }
         // an embossed heading is two texts a pixel apart (its shadow and its face, two keys): the twin takes the same layout, a pixel apart
         if (TwinOf(entry) is { } twin && Boxes.FirstOrDefault(b => b.Key == entry.Key) is { X: { } x, Y: { } y } box
             && Boxes.FirstOrDefault(b => b.Key == twin.Key) is { X: { } tx, Y: { } ty })
@@ -133,6 +197,7 @@ public sealed class TextProject
                 slots[entry.Key] = layout;
             }
         }
+        _layoutsEdited = true;
         Dirty = true;
     }
 
@@ -219,7 +284,9 @@ public sealed class TextProject
         {
             manifest["author"] = author;
         }
-        File.WriteAllText(Path.Combine(folder, LanguagePack.ManifestName), JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        // the pack's name as its translator wrote it (Chinese letters, not \u escapes): the file is UTF-8, read by people too
+        var options = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        File.WriteAllText(Path.Combine(folder, LanguagePack.ManifestName), JsonSerializer.Serialize(manifest, options) + "\n");
         return Open(folder, gameFolder);
     }
 
@@ -322,6 +389,9 @@ public sealed class TextProject
         return (list.Count(e => e.Translation is not null), list.Count);
     }
 
+    /// <summary>How many of the translated texts (of <paramref name="entries"/>, else all) are word for word the English (<see cref="TextEntry.SameAsEnglish"/>).</summary>
+    public int SameAsEnglish(IEnumerable<TextEntry>? entries = null) => (entries ?? Entries).Count(e => e.SameAsEnglish);
+
     /// <summary>The texts by where they are shown (a text shown on several screens is in each), the screens in name order, "not seen" last.</summary>
     public IReadOnlyList<(string Screen, IReadOnlyList<TextEntry> Entries)> ByScreen() =>
         [.. Entries.SelectMany(e => e.Screens.Select(s => (Screen: s, Entry: e)))
@@ -372,9 +442,11 @@ public sealed class TextProject
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             System.IO.File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
         }
-        if (_layouts is not null)
+        // a layout.json that could not be read stays as the translator left it (never written over with the original layout)
+        if (_layouts is not null && _layoutsEdited && LayoutsProblem is null)
         {
             SlotLayouts.Save(Folder, _layouts);
+            _layoutsEdited = false;
         }
         SaveManifest();
         Dirty = false;

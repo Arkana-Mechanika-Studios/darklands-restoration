@@ -73,4 +73,48 @@ public sealed class EditorAidsTests
         var (_, strange) = TextTokens.Compare("Give $ChosenOneName", "Gebt $Nobody", null);
         Assert.Equal(["$Nobody"], strange);
     }
+
+    [Fact]
+    public void AChoiceIsComparedByItsSelectorNotItsForms()
+    {
+        // 1.2: a plural with the translator's own forms (and another number of them) keeps the English's choice
+        var english = FluentChoice.Write("count", [new("one", "florin", false), new("other", "florins", true)]);
+        var translated = FluentChoice.Write("count", [new("other", "弗洛林", true)]);
+        var (missing, unknown) = TextTokens.Compare(english, translated);
+        Assert.Empty(missing);
+        Assert.Empty(unknown);
+        // a choice by another selector is not the English's
+        var (lost, other) = TextTokens.Compare(english, FluentChoice.Write("sex", [new("female", "a", false), new("male", "b", true)]));
+        Assert.Equal(["{ $count -> … }"], lost);
+        Assert.Equal(["{ $sex -> … }"], other);
+    }
+
+    [Fact]
+    public void TheChecksEnglishOfAManyLineTemplateValueIsItsWordsNotItsKey()
+    {
+        // 1.2: an untranslated text is measured in the template's English (LanguagePackCheck.EnglishOf); a value of several lines
+        //   (a plural, a text with line breaks) is formatted as Fluent formats it, never given back as its key
+        var plural = new Darklands.Presentation.TranslatorTemplate.Message("ui.ftl", "id-rw-money-florins", "id:rw.money.florins",
+            "\n    { $count ->\n        [one] { $amount } florin\n       *[other] { $amount } florins\n    }", []);
+        var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["count"] = 1, ["amount"] = "1" };
+        Assert.Equal("1 florin", Darklands.Presentation.LanguagePackCheck.EnglishOf(plural, args));
+        args["count"] = 99;
+        args["amount"] = "99";
+        Assert.Equal("99 florins", Darklands.Presentation.LanguagePackCheck.EnglishOf(plural, args));
+        var lines = new Darklands.Presentation.TranslatorTemplate.Message("exe.ftl", "exe-ds-0001", "exe:DS:0001", "\n    Age\n    in years", []);
+        var text = Darklands.Presentation.LanguagePackCheck.EnglishOf(lines, new Dictionary<string, object?>());
+        Assert.Equal("Age\nin years", text);
+        Assert.NotEqual("exe:DS:0001", text);
+    }
+
+    [Fact]
+    public void ATextWordForWordTheEnglishIsMarkedButOneWithNoWordsOfItsOwnIsNot()
+    {
+        Assert.True(TextEntry.IsSameAsEnglish("The merchant offers", "The  merchant\n offers "));
+        Assert.False(TextEntry.IsSameAsEnglish("The merchant offers", "商人出价"));
+        Assert.False(TextEntry.IsSameAsEnglish("The merchant offers", null));
+        // a number, a placeable, punctuation: the same in every language
+        Assert.False(TextEntry.IsSameAsEnglish("{ $arg0 }", "{ $arg0 }"));
+        Assert.False(TextEntry.IsSameAsEnglish("<c12>(</c>{ $arg0 })", "<c12>(</c>{ $arg0 })"));
+    }
 }

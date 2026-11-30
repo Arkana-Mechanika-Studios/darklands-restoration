@@ -227,12 +227,31 @@ public static class LanguagePackCheck
         return new AgeColumnPlaces(box.LabelX + Width(box.LabelKey), ageX, ageX + Width(box.AgeKey), sexX, sexX + sexWidth, box.Right);
     }
 
-    // a text's width in the painter's font as the pack words it, each of its numbers at "99" (the widest an age is)
+    // a text's width in the painter's font as the pack words it, each of its numbers at "99" (the widest an age is); a text the pack
+    // has not translated yet is measured as the game shows it, in the template's English (not by its key, which the pack's
+    // localizer gives back when the check has no original table: it made false overflows while the translator was half way)
     private static int MeasuredAtNinetyNine(LanguagePack pack, IReadOnlyList<TranslatorTemplate.Message> template, TextPainter painter, string key)
     {
         var english = template.FirstOrDefault(m => m.Key == key);
         var arguments = english?.Variables.ToDictionary(v => v, v => (object?)"99", StringComparer.Ordinal) ?? [];
-        return painter.Measure(Darklands.Core.TextCodes.FromTags(pack.Localizer.Get(key, arguments)));
+        var text = english is not null && !pack.Localizer.IsTranslated(key)
+            ? EnglishOf(english, arguments)
+            : pack.Localizer.Get(key, arguments);
+        return painter.Measure(Darklands.Core.TextCodes.FromTags(text));
+    }
+
+    /// <summary>
+    /// The template's English for <paramref name="english"/> with <paramref name="arguments"/>, formatted as the game formats a pack's
+    /// text (the template is Fluent source, as a pack is).
+    /// </summary>
+    public static string EnglishOf(TranslatorTemplate.Message english, IReadOnlyDictionary<string, object?> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(english);
+        ArgumentNullException.ThrowIfNull(arguments);
+        var localizer = new FluentLocalizer(TranslatorTemplate.Language, OriginalTable.Empty);
+        var separator = english.Value.StartsWith('\n') ? "" : " ";
+        localizer.AddOverlay(english.File, $"{english.Id} ={separator}{english.Value}\n");
+        return localizer.Get(english.Key, arguments);
     }
 
     private static string Names(IReadOnlySet<string> variables) =>

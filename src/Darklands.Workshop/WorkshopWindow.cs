@@ -27,6 +27,9 @@ internal sealed class WorkshopWindow : Window
     // over the editor, for a pack outside the game's packs (opened from elsewhere): the launcher will not list it; Add to the game
     private readonly Border _outside = new() { IsVisible = false };
     private readonly TextBlock _outsideText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    // the line over the editor when the game's launcher plays another copy of the game than the Workshop's (LauncherGameFolder)
+    private readonly Border _otherGame = new() { IsVisible = false };
+    private readonly TextBlock _otherGameText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly ListBox _findings = new() { Height = 100 };
     private readonly Expander _checkPanel = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(8, 0, 8, 4) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12 };
@@ -169,14 +172,35 @@ internal sealed class WorkshopWindow : Window
             },
         };
 
-        // the status line, quiet: the message on the left; the shortcuts, the game folder and the pack on the right, never cut off
+        // the status line, quiet: the message on the left; the shortcuts, the game folder and the pack on the right
         _status.Foreground = WorkshopTheme.Brush(WorkshopTheme.Faint);
         _where.FontSize = 12;
         _where.Foreground = WorkshopTheme.Brush(WorkshopTheme.Faint);
+        // the game's and the pack's folders at most half the window's width, cut with "…" (whole in their tooltip): the message
+        //   keeps its room (1.2: long folders left it a few letters)
+        _where.TextTrimming = TextTrimming.CharacterEllipsis;
+        SizeChanged += (_, e) => _where.MaxWidth = e.NewSize.Width / 2;
+        _where.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty)
+            {
+                ToolTip.SetTip(_where, _where.Text);
+            }
+        };
         var statusRight = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, VerticalAlignment = VerticalAlignment.Center, Children = { _keys, _where } };
         var statusLine = new DockPanel { Height = 26, Margin = new Thickness(12, 0) };
         DockPanel.SetDock(statusRight, Dock.Right);
         statusLine.Children.Add(statusRight);
+        // a gap before the shortcuts: a long message ends in "…" short of them (1.2: it ran into "Save Ctrl S"); the whole message
+        //   in its tooltip
+        _status.Margin = new Thickness(0, 0, 16, 0);
+        _status.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty)
+            {
+                ToolTip.SetTip(_status, _status.Text);
+            }
+        };
         statusLine.Children.Add(_status);
         var bottom = new Border { Child = statusLine, Background = WorkshopTheme.Brush(WorkshopTheme.Side), BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line), BorderThickness = new Thickness(0, 1, 0, 0) };
 
@@ -197,14 +221,24 @@ internal sealed class WorkshopWindow : Window
         _outside.Background = WorkshopTheme.Brush(Color.FromArgb(0x1A, 0xD9, 0xA0, 0x3F));
         _outside.BorderBrush = WorkshopTheme.Brush(Color.FromArgb(0x55, 0xD9, 0xA0, 0x3F));
         _outside.BorderThickness = new Thickness(0, 0, 0, 1);
+        // the icon at the left, the words wrapping in the rest of the window's width (the folders' paths make them long)
+        var otherGameIcon = WorkshopIcons.Make("alert", 15, WorkshopTheme.Brush(WorkshopTheme.Warn));
+        otherGameIcon.Margin = new Thickness(0, 0, 8, 0);
+        DockPanel.SetDock(otherGameIcon, Dock.Left);
+        _otherGame.Child = new DockPanel { Margin = new Thickness(12, 6), Children = { otherGameIcon, _otherGameText } };
+        _otherGame.Background = _outside.Background;
+        _otherGame.BorderBrush = _outside.BorderBrush;
+        _otherGame.BorderThickness = _outside.BorderThickness;
 
         var root = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(_outside, Dock.Top);
+        DockPanel.SetDock(_otherGame, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
         DockPanel.SetDock(_checkPanel, Dock.Bottom);
         root.Children.Add(top);
         root.Children.Add(_outside);
+        root.Children.Add(_otherGame);
         root.Children.Add(bottom);
         root.Children.Add(_checkPanel);
         root.Children.Add(_centre);
@@ -681,6 +715,7 @@ internal sealed class WorkshopWindow : Window
                 _game = _settings.GameFolder = game;
                 _settings.Save();
                 _status.Text = "Game folder: " + game;
+                SayOtherGameFolder();
             }
             else
             {
@@ -721,6 +756,11 @@ internal sealed class WorkshopWindow : Window
                 await Task.Run(() => FontNeeds.Build(game, folder, language));
             }
             Show(project);
+            // Chinese, Japanese, Korean: what their font needs, said as the pack is made (1.2: said nowhere until Font pack…)
+            if (FontNeeds.IsCjk(dialog.LanguageTag))
+            {
+                await BuildFontPack(ask: true);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -834,6 +874,7 @@ internal sealed class WorkshopWindow : Window
         if (copy is not null && OpenProject(copy))
         {
             _status.Text = $"Copied into the game's packs: you are now editing {copy}. {from} stays as it was.";
+            SayOtherGameFolder();
         }
     }
 
@@ -894,6 +935,7 @@ internal sealed class WorkshopWindow : Window
         _settings.Opened(project.Folder);
         _settings.Save();
         _status.Text = "Opened " + Path.GetFileName(project.Folder) + ".";
+        SayOtherGameFolder();
         UpdateState();
     }
 
@@ -907,8 +949,14 @@ internal sealed class WorkshopWindow : Window
         }
         if (FontNeeds.IsCjk(_project.Language))
         {
-            // Chinese, Japanese, Korean: a TrueType font, not pixel fonts (the guide says how); nothing is built or asked
-            _status.Text = FontNeeds.CjkFontHint;
+            // Chinese, Japanese, Korean: a font of the pack's own, not the Workshop's pixel fonts (the guide says how); nothing is
+            //   built. The advice in a dialog, from the menu and as a new pack is made alike (1.2: the status bar cut it off after a
+            //   few words), with the guide a click away; the status bar keeps a short line pointing to it
+            _status.Text = FontNeeds.CjkFontStatus;
+            if (await new QuestionDialog("Fonts for Chinese, Japanese and Korean", FontNeeds.CjkFontHint, "Open the translator's guide", "Close").ShowDialog<bool>(this))
+            {
+                _ = Launcher.LaunchUriAsync(new Uri(ProjectLinks.TranslatorGuide));
+            }
             return;
         }
         var lacking = FontNeeds.LackedByTheGame(_game, _project.Language);
@@ -980,7 +1028,23 @@ internal sealed class WorkshopWindow : Window
             return;
         }
         _editor.Save();
-        var findings = _editor.Check();
+        // the fonts and layouts the translator wrote by hand since the pack was opened (the preview shows the text the check measures);
+        //   what is wrong with them is among the check's findings (the check reads the same files)
+        if (ReadPackFilesAgain() is null)
+        {
+            return;
+        }
+        IReadOnlyList<LanguagePackCheck.Finding> findings;
+        try
+        {
+            findings = _editor.Check();
+        }
+        catch (Exception e) when (IsPackFileProblem(e))
+        {
+            // a pack.json or a text file half written (the translator's editor saving it), or held by another program: said, not a crash
+            _status.Text = "The check could not read the pack: " + e.Message;
+            return;
+        }
         _findings.ItemsSource = findings;
         var errors = findings.Count(f => f.Severity == LanguagePackCheck.Severity.Error);
         var overflows = findings.Count(f => f.Severity == LanguagePackCheck.Severity.Overflow);
@@ -1017,6 +1081,11 @@ internal sealed class WorkshopWindow : Window
             return;
         }
         _editor.Save();
+        // the fonts and layouts the translator wrote by hand since the pack was opened: the preview shows what the game will draw
+        if (ReadPackFilesAgain() is not { } problems)
+        {
+            return;
+        }
         // a test game's saves go to the pack's own .workshop folder, never the player's SAVES (at a text and from the start alike)
         var target = atText && _editor.Current is { } current ? StartTarget(current) : null;
         if (!Launch(_project.Folder, target, Path.Combine(_project.Folder, ".workshop", "saves"), null))
@@ -1027,7 +1096,48 @@ internal sealed class WorkshopWindow : Window
         _status.Text = target is not null ? $"The game starts at {target[(target.IndexOf(':', StringComparison.Ordinal) + 1)..]} (a Quick Start party; saves go to the pack's .workshop folder)."
             : atText ? "This text is not on a card or a screen the game can open at: the game starts from the start."
             : "The game starts from the start (its saves go to the pack's .workshop folder).";
+        // the game uses the game's fonts or the original layout for what it cannot read: said first, so the translator knows why
+        if (problems.Count > 0)
+        {
+            _status.Text = $"The pack's own files have {Count(problems.Count, "problem")} (the check lists them): {problems[0]}";
+        }
+        SayOtherGameFolder();
     }
+
+    /// <summary>
+    /// The pack's fonts and layouts read again (TextEditorView.ReadPackFilesAgain) and what is wrong with them; null, said in the
+    /// status line, when the files cannot be read at all (one held by another program), so the click goes no further.
+    /// </summary>
+    // Not in the original: the 1.2 Workshop (the translator's path: a hand-made file read again must never take the Workshop down).
+    private IReadOnlyList<string>? ReadPackFilesAgain()
+    {
+        try
+        {
+            return _editor!.ReadPackFilesAgain();
+        }
+        catch (Exception e) when (IsPackFileProblem(e))
+        {
+            _status.Text = "The pack's fonts or layout could not be read: " + e.Message;
+            return null;
+        }
+    }
+
+    // a pack's file that cannot be read now: held by another program, half written, not what its kind of file must be
+    private static bool IsPackFileProblem(Exception e) =>
+        e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException or FormatException;
+
+    // the launcher set to another copy of the game than the Workshop's: said in a line over the editor (the test game is the
+    //   Workshop's copy, a game started from the launcher the other); looked at again as a pack opens, the game folder changes and
+    //   a test game starts (the launcher may have been changed meanwhile)
+    private void SayOtherGameFolder()
+    {
+        var warning = _project is null ? null : LauncherGameFolder.Warning(_game, WorkshopApp.GameProgramFolder);
+        _otherGame.IsVisible = warning is not null;
+        _otherGameText.Text = warning ?? "";
+    }
+
+    /// <summary>The line over the editor about the launcher's other game folder, when shown (the tests).</summary>
+    internal string? OtherGameNoticeForTests => _otherGame.IsVisible ? _otherGameText.Text : null;
 
     /// <summary>The program a test game is started with (the tests put a stand-in here); null: the game's own (WorkshopApp.GameProgram).</summary>
     internal static Func<ProcessStartInfo, bool>? StartProcessForTests { get; set; }

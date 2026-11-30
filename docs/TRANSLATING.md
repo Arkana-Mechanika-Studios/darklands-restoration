@@ -61,28 +61,38 @@ The game's fonts only have the English letters.
   the game) also cover these alphabets.
 * **Chinese, Japanese and Korean** need a TrueType font, such as Noto Sans CJK (free, SIL Open Font License), and the
   high-resolution display. The Japanese and Korean samples show how: the font sits in the pack's `fonts` folder and
-  `fonts/slot1.json` to `slot3.json` name it.
+  `fonts/slot1.json` to `slot3.json` name it. A pixel face drawn on the game's grid is the sharpest (below).
 
-### Chinese, Japanese and Korean: today's limits
+### Chinese, Japanese and Korean: fonts on a grid
 
-The screens' boxes and columns are still where the original put them for its 7, 8 and 9 pixel fonts: a pack's font
-does not move them. Until it can:
+The screens were laid out for the original's 6 and 7 pixel fonts, in rows 8 apart. Since 1.2 a pack can give its rows
+the height its font needs and move the columns that need room ([Pixel fonts on a grid](LOCALISATION.md#pixel-fonts-on-a-grid)):
 
-* **Slot 1 at 7 px.** Slot 1 draws the side window, the screen pages and the menus. Set it to `"size": 7` in
-  `fonts/slot1.json`. A taller font meets rows and columns made for 7 pixels: labels wrap or run into their neighbours,
-  most of all in the character sheet's narrow columns.
-* **`lines: 2` where a text needs it.** A text that does not fit can get a second line, or more width, in the pack's
-  `interface/layout.json` ([LOCALISATION.md](LOCALISATION.md)). The check says when a widened text may cover another
-  one. Where several texts share a narrow panel (the barter screen's purse lines, for example) this does not help yet.
-* A line height per slot that the screens' layout follows is planned for 1.2.
+* **Draw the font at its own grid.** A pixel face of 8 pixels gets `"size": 8` in `fonts/slot1.json` to `slot3.json`.
+* **A layout line for slot 1.** `"layout": { "line": 9 }` in `fonts/slot1.json` puts the shops' and the character sheet's
+  rows 9 pixels apart; the check says when rows no longer fit their room.
+* **Move a column.** `interface/layout.json` moves the columns the screens open to packs, such as the character sheet's age
+  box (`age.column`). The guide's worked example fits "(F)" / "(M)" in full-width brackets.
+* **`lines: 2` where a text needs it.** A text that does not fit can get a second line, or more width, in the same file.
+  The check says when a widened text may cover another one.
+
+The Workshop's **Font pack…** builds pixel fonts for Latin, Greek and Cyrillic only: for these languages you write the
+font files by hand, as above. The Workshop reads them again before its check and before a test game.
+
+Chinese, Japanese and Korean have no capital letters, so a card text in them starts without the decorated capital the
+English has. This is by design.
 
 ## The editor
 
 ![A card text in the editor](translating/3-card-text.png)
 
 * **The list** on the left holds every text, grouped by card or screen ("City church by day", "Barter"). Filter it
-  (**To do**, **Done**, **Review**, **Problems**) or search. A green dot is translated, an amber one marked for review,
-  a red one has a problem, an empty ring is still to do.
+  (**To do**, **Done**, **Review**, **Problems**, **English**) or search; the search finds a text by its words, its key or
+  its card's or screen's title. A green dot is translated, an amber one marked for review, a red one has a problem, an
+  empty ring is still to do. A half-filled blue ring is a text the pack gives word for word as the English (left in
+  English?): **English** lists them, and the count at the foot of the list keeps them apart from the translated ones. The
+  mark is only a hint: a name ("Falchion", a saint's, a city's), "OK" or a word your language borrows is often right as it
+  is, and the check never counts it as a problem.
 * **Rows.** A card text opens in rows: the introduction, each passage and each option line in a field of its own, the
   English beside it. Write only the words: a new line is a line break, a blank line a new paragraph. The option markers
   and the "…" lead-ins are added for you. **Raw** shows the file's form, tags and all.

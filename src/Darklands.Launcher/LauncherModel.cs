@@ -219,7 +219,7 @@ internal sealed class LauncherModel
     /// </summary>
     public (string Text, bool Warning)? FontsNote => NeedsFontsFor(LanguagePack) is not { } language
         ? LanguagePack is { } own && FontPack is null && Holds(own, PackKind.Language) && BringsOwnFonts(own)
-            ? ($"{PackLabel(own)} brings its own fonts; they draw its text.", false)
+            ? ($"{LanguagePackLabel(own)} brings its own fonts; they draw its text.", false)
             : null
         : FontPack is null
         ? ($"{language} needs letters the original fonts don't have: with Fonts on None they show as '?'. Choose HD fonts.", true)
@@ -267,6 +267,33 @@ internal sealed class LauncherModel
 
     /// <summary>A pack folder's name as shown ("None" for none).</summary>
     public static string PackLabel(string? folder) => folder is null ? "None" : Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+
+    /// <summary>
+    /// A translation pack as the launcher names it: the name its pack.json gives it ("Français"), when the launcher's font can draw
+    /// it, else its folder's name (a Chinese name would be drawn as boxes: the folder's, its language tag as the Workshop makes it).
+    /// </summary>
+    // Not in the original: the 1.2 launcher (the translator's path: the folder's name was shown, not the pack's).
+    public string LanguagePackLabel(string folder) =>
+        Pack(folder).Name is { } name && OnOneLine(name) is { Length: > 0 } shown && Drawable(shown) ? shown : PackLabel(folder);
+
+    /// <summary>The most letters of a pack's name the row shows: a longer one is cut, with "…", so the row's arrows stay in place.</summary>
+    public const int MostNameLetters = 24;
+
+    /// <summary>
+    /// A pack's name as one line of the row: its line breaks, tabs and runs of spaces one space each, and cut at
+    /// <see cref="MostNameLetters"/> with "…" (a pack.json is written by hand; the row never breaks or runs over).
+    /// </summary>
+    public static string OnOneLine(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var words = string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var letters = new System.Globalization.StringInfo(words);
+        return letters.LengthInTextElements <= MostNameLetters ? words : letters.SubstringByTextElements(0, MostNameLetters - 1).TrimEnd() + "…";
+    }
+
+    // whether the launcher's text font has every letter of the text
+    private static bool Drawable(string text) =>
+        text.EnumerateRunes().All(r => System.Text.Rune.IsWhiteSpace(r) || Drawing.Assets.Text.Has(r.Value));
 
     /// <summary>The Roland (MT-32 / CM-32L) ROM folder chosen; null: the default (MT32_ROMS next to the program).</summary>
     public string? Mt32Roms
@@ -374,7 +401,7 @@ internal sealed class LauncherModel
         }
         if (HdPack != _initial.HdPack)
         {
-            changes["display.hdPack"] = HdPack?.Replace('\\', '/') ?? "";
+            changes[PackSettingKeys.HdPack] = HdPack?.Replace('\\', '/') ?? "";
         }
         if (SoundCard != _initial.SoundCard)
         {
@@ -386,15 +413,15 @@ internal sealed class LauncherModel
         }
         if (AudioPack != _initial.AudioPack)
         {
-            changes["sound.audioPack"] = AudioPack?.Replace('\\', '/') ?? "";
+            changes[PackSettingKeys.AudioPack] = AudioPack?.Replace('\\', '/') ?? "";
         }
         if (LanguagePack != _initial.LanguagePack)
         {
-            changes["text.languagePack"] = LanguagePack?.Replace('\\', '/') ?? "";
+            changes[PackSettingKeys.LanguagePack] = LanguagePack?.Replace('\\', '/') ?? "";
         }
         if (FontPack != _initial.FontPack)
         {
-            changes["text.fontPack"] = FontPack?.Replace('\\', '/') ?? "";
+            changes[PackSettingKeys.FontPack] = FontPack?.Replace('\\', '/') ?? "";
         }
         if (SoundFont != _initial.SoundFont)
         {

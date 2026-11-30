@@ -60,12 +60,18 @@ public sealed class TextPreview(TextProject project)
 
     private PackCapitals? _capitals;
 
-    /// <summary>Reads the pack's fonts and capitals again (after the Workshop built its font pack, or a capital was imported).</summary>
-    public void ReloadFonts()
+    /// <summary>
+    /// Reads the pack's fonts and capitals again (after the Workshop built its font pack, a capital was imported, or the translator
+    /// changed fonts/slotN.json by hand); what is wrong with the fonts (a half-written slot file, a TrueType file missing) comes back,
+    /// each font that cannot be read then drawn in the game's own.
+    /// </summary>
+    public IReadOnlyList<string> ReloadFonts()
     {
-        _fonts = null;
+        var problems = new List<string>();
+        _fonts = FontPack.Load(project.Folder, problems.Add);
         _capitals = null;
         _painters.Clear();
+        return problems;
     }
 
     /// <summary>The pack's own decorated capitals (capitals/*.png), as the game reads them.</summary>

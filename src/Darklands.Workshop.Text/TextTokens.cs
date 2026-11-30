@@ -78,7 +78,7 @@ public static partial class TextTokens
     public static (IReadOnlyList<string> Missing, IReadOnlyList<string> Unknown) Compare(string english, string translation, IReadOnlySet<string>? packNames = null)
     {
         static List<string> Chips(string value) =>
-            [.. Split(value).Where(t => t.Kind != TokenKind.Words && !(t.Kind == TokenKind.Placeable && t.Text.StartsWith("{\"", StringComparison.Ordinal))).Select(t => t.Text)];
+            [.. Split(value).Where(t => t.Kind != TokenKind.Words && !(t.Kind == TokenKind.Placeable && t.Text.StartsWith("{\"", StringComparison.Ordinal))).Select(ChipOf)];
         var left = Chips(translation ?? "");
         var missing = new List<string>();
         foreach (var chip in Chips(english ?? ""))
@@ -97,6 +97,14 @@ public static partial class TextTokens
             .Distinct(StringComparer.Ordinal).ToList();
         return (missing, unknown);
     }
+
+    /// <summary>
+    /// A chip as <see cref="Compare"/> matches it: a choice (<c>{ $count -&gt; [one] … *[other] … }</c>) by its selector alone, as
+    /// <c>{ $count -&gt; … }</c>, since its forms are the translator's words (a language has its own plural forms); any other as written.
+    /// </summary>
+    // Not in the original: the 1.2 Workshop (the translator's path: a plural with its forms translated was "left out" and "not the English's").
+    public static string ChipOf(TextToken token) =>
+        token.Kind == TokenKind.Placeable && FluentChoice.Read(token.Text) is { } choice ? $"{{ ${choice.Selector} -> … }}" : token.Text;
 
     // the brace that closes the placeable opened at start (nested braces and quoted strings counted), or -1
     private static int Close(string value, int start)

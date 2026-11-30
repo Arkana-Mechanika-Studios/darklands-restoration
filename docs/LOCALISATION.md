@@ -543,9 +543,9 @@ exe-ds-2f71 = { $arg0 } ...
   do not fit, or a word is wider than the column);
 * notes: an argument the translation does not use; a card text the game shows in pages ("laid out in 2 pages").
 
+It ends with a count; the exit code is 1 when there are errors. The boxes come from `--text-boxes`, else from a
 `boxes.json` in the pack's folder (the template writes one when it was given boxes), else from the boxes the program ships
 (below).
-width is checked).
 
 **The pseudo-locale** shows where a longer language will not fit, before any translation exists:
 
@@ -754,7 +754,13 @@ A piece with no cell is drawn a space after the one before it. A message with no
 **4. The check.** `--check-language-pack` (or the Workshop's check) refuses a column or list a screen does not open, another
 kind, a move past 24 pixels or out of its room, cells out of order or outside the column, a list's rows past its height or
 lower than the font's layout line. It warns (too wide or too long) when the rows of a slot's layout line overlap their room,
-and when the age box's texts, measured in your font, run into one another or past the box.
+and when the age box's texts, measured in your font, run into one another or past the box. An age box text you have not
+translated yet is measured in the English, as the game shows it.
+
+The Workshop reads `fonts/slotN.json` and `interface/layout.json` again before its check and before a test game, so a file
+you change by hand is seen without opening the pack again; saving the pack writes `interface/layout.json` only when the
+Workshop's own Layout panel changed it, and never while it cannot read the file (a half-written one is said, and left for you
+to mend).
 
 **5. Sharpness.** A pixel face is sharp at whole multiples of the game's 320×200: windows of 640×400, 960×600, 1280×800
 (2×, 3×, 4×). At other sizes its edges are blurred.

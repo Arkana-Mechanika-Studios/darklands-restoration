@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
@@ -43,6 +44,50 @@ internal sealed class TranslationBox : Border
         // the editor's text area marks its focus events handled: heard here all the same
         AddHandler(GotFocusEvent, (_, _) => BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Gold), RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(LostFocusEvent, (_, _) => BorderBrush = WorkshopTheme.Brush(WorkshopTheme.WoodLine), RoutingStrategies.Bubble, handledEventsToo: true);
+        // before the editor types it: Tab may go to the next box instead (TabMovesOn)
+        _editor.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>
+    /// Where Tab and Shift+Tab go instead of typing a tab: given true for Shift+Tab, it moves the cursor to the next or the previous
+    /// box and says whether there was one. A card text's rows, where a tab is never meant (an invisible character in the card); at
+    /// the first or the last row the focus leaves the rows as Tab moves it anywhere else. Null: Tab types a tab (a list line's tab
+    /// starts a cell, docs/LOCALISATION.md "Pixel fonts on a grid").
+    /// </summary>
+    // Not in the original: the 1.2 Workshop (the translator's path: Tab typed a tab into a card's row).
+    public Func<bool, bool>? TabTo { get; set; }
+
+    private void OnKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (TabTo is not { } tabTo || e.Key != Avalonia.Input.Key.Tab || (e.KeyModifiers & ~Avalonia.Input.KeyModifiers.Shift) != 0)
+        {
+            return;
+        }
+        var backwards = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift);
+        if (!tabTo(backwards))
+        {
+            // no row that way: the next (or previous) control of the window, as Tab goes anywhere else
+            OutsideThisBox(backwards ? Avalonia.Input.NavigationDirection.Previous : Avalonia.Input.NavigationDirection.Next)
+                ?.Focus(Avalonia.Input.NavigationMethod.Tab);
+        }
+        e.Handled = true;
+    }
+
+    // the window's next tab stop that way past this box: the editor's own parts (the text area, the editor that hands its focus to
+    //   it) are stepped over, or Tab would stay in the box; null: none
+    private Avalonia.Input.IInputElement? OutsideThisBox(Avalonia.Input.NavigationDirection direction)
+    {
+        Avalonia.Input.IInputElement? next = _editor.TextArea;
+        // a box has a few parts that take the focus: a handful of steps always gets past them
+        for (var step = 0; step < 8 && next is not null; step++)
+        {
+            next = Avalonia.Input.KeyboardNavigationHandler.GetNext(next, direction);
+            if (next is Avalonia.Visual visual && visual != this && !this.IsVisualAncestorOf(visual))
+            {
+                return next;
+            }
+        }
+        return null;
     }
 
     /// <summary>The text as written.</summary>

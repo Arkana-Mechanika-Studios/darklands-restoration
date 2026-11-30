@@ -128,3 +128,32 @@ More of the same, also each with its entry in `docs/FIXED.md` and before / after
   and skills, the shops' lines and lists) and place their texts, with the check saying what does not fit.
   docs/LOCALISATION.md, "Pixel fonts on a grid".
 - Without a pack every screen is the original's, as before.
+
+## The Workshop and the launcher, for translators
+
+Found by going a translator's whole way once, from a new pack to playing it, with a Chinese pack as well:
+
+- The card preview of a pack with its own TrueType font fits its pane again: when four screen pixels a game pixel do not fit,
+  it is shown at two or one, still sharp. It ran off the pane's edge, even in a maximized window.
+- Texts a pack gives word for word as the English are marked (a half-filled blue ring), listed by the new **English** filter
+  and counted apart at the foot of the list: they counted as translated. The mark is a hint only: a name or "OK" is often
+  right as it is.
+- The check measures an age box text not translated yet in the English, as the game shows it. It measured it by its key,
+  which gave false overflows, with advice that contradicted itself, until all four of its texts were translated.
+- For Chinese, Japanese and Korean, **Font pack…**, and making a new pack, now say in a dialog what the font needs, pointing to
+  "Pixel fonts on a grid". The Workshop reads a pack's fonts and `interface/layout.json` again before its check and a test
+  game: a file changed by hand was seen only once the pack was opened again. A file it cannot read is said, never written
+  over; saving writes `layout.json` only when the Workshop's own Layout panel changed it.
+- In a card text's rows, Tab and Shift+Tab go to the next and the previous row, and past the last or the first on to the
+  window's other controls; Tab typed an invisible tab into the card.
+- A plural (the money words) opens with the English's forms in its fields, and a choice is compared by its selector: the
+  editor said its forms were "left out" once they were translated.
+- The search finds a text by its card's or screen's title ("City church by day"); an item's two names are listed as "name"
+  and "short name"; a name's hint gives the original's length in letters instead of its bytes.
+- The launcher lists a translation pack by its name, when its font has the letters, and stores a pack inside the settings
+  file's folder as a path relative to that folder, so the folder can be moved with its packs. The Workshop says when the
+  launcher's settings file (beside the program, or in the application data) names another copy of the game than the one the
+  Workshop checks against. A new pack's `pack.json` keeps its name in its own letters, and the list's items have
+  names a screen reader can say.
+- The guide's section on Chinese, Japanese and Korean follows 1.2 (a pixel face at its grid, a layout line, a column moved),
+  and says why their card texts start without a decorated capital: these languages have no capitals.

@@ -142,7 +142,7 @@ public sealed class EditorFeedbackTests
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 bool Listed() => editor.Listed.Any(i => i.Entry?.Key == Card);
                 Assert.True(Listed());
-                TextEditorView.SideItem Heading() => editor.Listed.First(i => i.Kind == 1 && i.Group == "msg:$BARBE00");
+                TextEditorView.SideItem Heading() => editor.Listed.First(i => i.Kind == TextEditorView.SideKind.Group && i.Group == "msg:$BARBE00");
                 editor.Click(Heading());
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 Assert.False(Listed());

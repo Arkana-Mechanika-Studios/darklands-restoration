@@ -50,16 +50,22 @@ public static class FontNeeds
     public static string Primary(string language) => language.Split('-', '_')[0];
 
     /// <summary>
-    /// Whether <paramref name="language"/> is written in Chinese, Japanese or Korean: its letters need a TrueType font (Noto Sans CJK ...)
-    /// and the high-resolution display, not the pixel fonts the Workshop builds.
+    /// Whether <paramref name="language"/> is written in Chinese, Japanese or Korean: its letters need a TrueType font of the pack's
+    /// own (a pixel face on the game's grid, or a smooth one on the high-resolution display), not the pixel fonts the Workshop builds.
     /// </summary>
     public static bool IsCjk(string language) => Primary(language).ToLowerInvariant() is "zh" or "ja" or "ko" or "yue";
 
-    /// <summary>What a Chinese, Japanese or Korean pack needs for its letters (the Workshop's hint and its Font pack… answer).</summary>
+    /// <summary>The status bar's line for a Chinese, Japanese or Korean pack: short, the advice itself in <see cref="CjkFontHint"/>.</summary>
+    // 1.2: the whole advice did not fit the status bar
+    public const string CjkFontStatus = "Chinese, Japanese and Korean need a pixel font of their own: see Font pack…";
+
+    /// <summary>What a Chinese, Japanese or Korean pack needs for its letters (the Font pack… dialog, and the preview's hint).</summary>
+    // 1.2: a pixel face on a grid, with a layout line and moved columns (GitHub issue 5); before, a smooth font at 7 pixels was the advice
     public const string CjkFontHint =
-        "Chinese, Japanese and Korean need a TrueType font, such as Noto Sans CJK (SIL Open Font License), and the high-resolution display: "
-        + "put the font in the pack's fonts folder and name it in fonts/slot1.json to slot3.json (docs/LOCALISATION.md). "
-        + "The Workshop's pixel fonts cannot hold these letters.";
+        "Chinese, Japanese and Korean need a font of their own, which the Workshop cannot build: put a TrueType font (a pixel face "
+        + "such as an 8-pixel one draws sharpest) in the pack's fonts folder and name it in fonts/slot1.json to slot3.json, with its "
+        + "size and a layout line; move the columns that need room in interface/layout.json. "
+        + "The guide's \"Pixel fonts on a grid\" (docs/LOCALISATION.md) shows how. The check and a test game read these files again.";
 
     /// <summary>The scripts a font pack for <paramref name="language"/> holds: Latin always, Greek or Cyrillic for their languages.</summary>
     public static FontScripts Scripts(string language)

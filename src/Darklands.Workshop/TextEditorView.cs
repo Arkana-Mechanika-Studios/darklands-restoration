@@ -45,7 +45,8 @@ internal sealed class TextEditorView : IWorkshopEditor
 
     // the groups the translator folded (the current text's group among them: folded all the same)
     private readonly HashSet<string> _folded = new(StringComparer.Ordinal);
-    private readonly TextBlock _progress = new() { FontSize = 12 };
+    // the count at the foot of the list: it wraps, as with the texts left in English counted apart it is longer than the sidebar
+    private readonly TextBlock _progress = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly Border _sidebar = new();
 
     // the text
@@ -94,6 +95,8 @@ internal sealed class TextEditorView : IWorkshopEditor
 
     private List<CardRow> _rows = [];
     private TranslationBox? _focusedRow;
+    // the card text's row boxes as shown, in order (empty for a screen text)
+    private IReadOnlyList<TranslationBox> _rowBoxes = [];
     private bool _raw;
     private bool _stacked;
     private TextEntry? _current;
@@ -127,8 +130,8 @@ internal sealed class TextEditorView : IWorkshopEditor
             .GroupBy(e => (Section: TextTitles.Section(e), Group: TextTitles.Group(e)))
             .Select(g => (g.Key.Section, g.Key.Group.Key, g.Key.Group.Title, g.ToList()))
             .OrderBy(g => Array.IndexOf(order, g.Section)).ThenBy(g => g.Section == "Cards" ? g.Title : g.Key, StringComparer.Ordinal)];
-        // All, To do, Done (the pack's translated texts), Review, Problems
-        _filters = new[] { "All", "To do", "Done", "Review", "Problems" }.Select((label, i) =>
+        // All, To do, Done (the pack's translated texts), Review, Problems, English (the pack's texts word for word the English: 1.2)
+        _filters = new[] { "All", "To do", "Done", "Review", "Problems", "English" }.Select((label, i) =>
         {
             var b = new Button { Content = label, FontSize = 11.5, Padding = new Thickness(0, 3), CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
             ToolTip.SetTip(b, label switch
@@ -137,6 +140,7 @@ internal sealed class TextEditorView : IWorkshopEditor
                 "Done" => "Texts this pack translates",
                 "Review" => "Translated texts marked “needs review”",
                 "Problems" => "Texts the last check found a problem in",
+                "English" => "Texts the pack gives word for word as the English: left in English?",
                 _ => "Every text",
             });
             b.Click += (_, _) => SetFilter(i);
@@ -211,7 +215,7 @@ internal sealed class TextEditorView : IWorkshopEditor
     /// <summary>Clicks an item of the list (tests).</summary>
     internal void Click(SideItem item) => _list.SelectedItem = item;
 
-    /// <summary>The list's filter: 0 All, 1 To do, 2 Done, 3 Review, 4 Problems.</summary>
+    /// <summary>The list's filter: 0 All, 1 To do, 2 Done, 3 Review, 4 Problems, 5 the same as the English.</summary>
     internal int Filter => _filter;
 
     /// <summary>The chips under the text (tests).</summary>
@@ -231,6 +235,25 @@ internal sealed class TextEditorView : IWorkshopEditor
     {
         _preview.ReloadFonts();
         Show(_current);
+    }
+
+    /// <summary>
+    /// Reads the pack's fonts (fonts/slotN.json, its TrueType files) and its layouts (interface/layout.json) again, as their files
+    /// hold them now, and draws the text again: a translator writes them by hand (docs/LOCALISATION.md "Pixel fonts on a grid");
+    /// done before the check and a test game, so both see what the files say. What is wrong with them (a half-written slot file, a
+    /// layout.json that is not one) comes back; the text is then drawn with the game's fonts and the original layout.
+    /// </summary>
+    // Not in the original: the 1.2 Workshop (the translator's path: they were seen only once the pack was opened again).
+    public IReadOnlyList<string> ReadPackFilesAgain()
+    {
+        _project.ReadLayoutsAgain();
+        var problems = _preview.ReloadFonts().ToList();
+        if (_project.LayoutsProblem is { } layouts)
+        {
+            problems.Add(layouts);
+        }
+        Show(_current);
+        return problems;
     }
 
     public IReadOnlyList<LanguagePackCheck.Finding> Check()
@@ -305,11 +328,13 @@ internal sealed class TextEditorView : IWorkshopEditor
     private Control Build()
     {
         // the sidebar: search, filters, the list, the progress
-        // five filters, each as wide as its word needs (Problems the widest)
-        var segment = new Grid { ColumnDefinitions = new ColumnDefinitions("0.8*,1*,1*,1.25*,1.5*") };
+        // six filters, each as wide as its word needs (Problems the widest), in two rows of three so each word keeps its room in the
+        // narrow sidebar
+        var segment = new Grid { ColumnDefinitions = new ColumnDefinitions("1*,1*,1*"), RowDefinitions = new RowDefinitions("Auto,Auto") };
         for (var i = 0; i < _filters.Length; i++)
         {
-            Grid.SetColumn(_filters[i], i);
+            Grid.SetColumn(_filters[i], i % 3);
+            Grid.SetRow(_filters[i], i / 3);
             segment.Children.Add(_filters[i]);
         }
         var head = new StackPanel
@@ -449,7 +474,28 @@ internal sealed class TextEditorView : IWorkshopEditor
     }
 
     // ---------------------------------------------------------------- the sidebar
-    internal sealed record SideItem(int Kind, string Title, string Detail, TextEntry? Entry, string Group, int Done, int Total, bool Open);
+    /// <summary>What a line of the list is: a section's heading (CARDS), a group (a card's file, a screen), or a text.</summary>
+    internal enum SideKind
+    {
+        Section,
+        Group,
+        Text,
+    }
+
+    internal sealed record SideItem(SideKind Kind, string Title, string Detail, TextEntry? Entry, string Group, int Done, int Total, bool Open)
+    {
+        /// <summary>
+        /// The item in words, as a screen reader says it (the list's accessible name is its item's text): a section and its count, a
+        /// group and how many of its texts are translated, a text's title and its detail.
+        /// </summary>
+        // Not in the original: the 1.2 Workshop (the translator's path: a screen reader heard "SideItem { Kind = 2, ... }").
+        public override string ToString() => Kind switch
+        {
+            SideKind.Section => $"{Title}, {Detail}",
+            SideKind.Group => $"{Title}, {Done} of {Total} translated, {(Open ? "open" : "folded")}",
+            _ => Detail.Length > 0 ? $"{Plain(Title)}, {Detail}" : Plain(Title),
+        };
+    }
 
     private void SetFilter(int filter)
     {
@@ -469,12 +515,15 @@ internal sealed class TextEditorView : IWorkshopEditor
             2 => e.Translation is not null,
             3 => InReview(e),
             4 => e.State == TextState.Problem,
+            5 => e.SameAsEnglish,
             _ => true,
         };
         if (ok && _search.Text is { Length: > 0 } q)
         {
+            // its words, its key, its title, or its group's title ("City church by day": 1.2, before only its file's name found it)
             ok = e.English.Contains(q, StringComparison.OrdinalIgnoreCase) || (e.Translation?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
-                || e.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || TitleOf(e).Contains(q, StringComparison.OrdinalIgnoreCase);
+                || e.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || TitleOf(e).Contains(q, StringComparison.OrdinalIgnoreCase)
+                || TextTitles.Group(e).Title.Contains(q, StringComparison.OrdinalIgnoreCase);
         }
         return ok;
     }
@@ -534,17 +583,18 @@ internal sealed class TextEditorView : IWorkshopEditor
             {
                 continue;
             }
-            items.Add(new SideItem(0, section.Key.ToUpperInvariant(), $"{Count(all.Count(e => e.Translation is not null))} of {Count(all.Count)}", null, "", 0, 0, false));
+            items.Add(new SideItem(SideKind.Section, section.Key.ToUpperInvariant(), $"{Count(all.Count(e => e.Translation is not null))} of {Count(all.Count)}", null, "", 0, 0, false));
             foreach (var (group, shown) in shownGroups)
             {
                 var open = !_folded.Contains(group.Key) && (_open.Contains(group.Key) || searching || _current is not null && group.Entries.Contains(_current));
-                items.Add(new SideItem(1, group.Title, "", null, group.Key, group.Entries.Count(e => e.Translation is not null), group.Entries.Count, open));
+                items.Add(new SideItem(SideKind.Group, group.Title, "", null, group.Key, group.Entries.Count(e => e.Translation is not null), group.Entries.Count, open));
                 if (open)
                 {
                     foreach (var e in shown)
                     {
                         var hash = e.Key.IndexOf('#', StringComparison.Ordinal);
-                        items.Add(new SideItem(2, MarkedTitleOf(e), e.Key.StartsWith("msg:", StringComparison.Ordinal) ? "#" + e.Key[(hash + 1)..] : "", e, group.Key, 0, 0, false));
+                        var detail = e.Key.StartsWith("msg:", StringComparison.Ordinal) ? "#" + e.Key[(hash + 1)..] : NameKind(e.Key);
+                        items.Add(new SideItem(SideKind.Text, MarkedTitleOf(e), detail, e, group.Key, 0, 0, false));
                     }
                 }
             }
@@ -561,7 +611,10 @@ internal sealed class TextEditorView : IWorkshopEditor
     private void UpdateProgress()
     {
         var (done, every) = _project.Progress();
-        _progress.Text = $"{Count(done)} of {Count(every)} translated · {Count(Visible().Count())} shown";
+        // the texts word for word the English are counted apart: they are in the pack, but most likely not translated
+        var same = _project.SameAsEnglish();
+        var translated = same > 0 ? $"{Count(done - same)} of {Count(every)} translated, {Count(same)} as the English" : $"{Count(done)} of {Count(every)} translated";
+        _progress.Text = $"{translated} · {Count(Visible().Count())} shown";
     }
 
     private void Chosen()
@@ -572,10 +625,10 @@ internal sealed class TextEditorView : IWorkshopEditor
         }
         switch (_list.SelectedItem)
         {
-            case SideItem { Kind: 2, Entry: { } entry }:
+            case SideItem { Kind: SideKind.Text, Entry: { } entry }:
                 Show(entry);
                 break;
-            case SideItem { Kind: 1 } group:
+            case SideItem { Kind: SideKind.Group } group:
                 // folds an open group (the current text's too), opens a folded one
                 if (group.Open)
                 {
@@ -597,7 +650,7 @@ internal sealed class TextEditorView : IWorkshopEditor
         var faint = WorkshopTheme.Brush(WorkshopTheme.Faint);
         switch (item.Kind)
         {
-            case 0:
+            case SideKind.Section:
                 var total = new TextBlock { Text = item.Detail, FontSize = 11.5, Foreground = faint };
                 DockPanel.SetDock(total, Dock.Right);
                 return new DockPanel
@@ -609,7 +662,7 @@ internal sealed class TextEditorView : IWorkshopEditor
                         new TextBlock { Text = item.Title, FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted) },
                     },
                 };
-            case 1:
+            case SideKind.Group:
                 var share = item.Total == 0 ? 0 : (double)item.Done / item.Total;
                 var row = new DockPanel { Margin = new Thickness(8, 5, 12, 5) };
                 var count = new TextBlock { Text = $"{item.Done}/{item.Total}", FontSize = 11.5, Foreground = faint, MinWidth = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
@@ -627,16 +680,13 @@ internal sealed class TextEditorView : IWorkshopEditor
                 DockPanel.SetDock(bar, Dock.Right);
                 row.Children.Add(count);
                 row.Children.Add(bar);
-                row.Children.Add(new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 6,
-                    Children =
-                    {
-                        WorkshopIcons.Make(item.Open ? "chevron-down" : "chevron-right", 14, WorkshopTheme.Brush(WorkshopTheme.Muted)),
-                        new TextBlock { Text = item.Title, FontSize = 12.5, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
-                    },
-                });
+                // the chevron, then the title in the room left before the bar: a long title is cut with "…" (1.2: in a panel of
+                //   unbounded width it ran on under the bar)
+                var chevron = WorkshopIcons.Make(item.Open ? "chevron-down" : "chevron-right", 14, WorkshopTheme.Brush(WorkshopTheme.Muted));
+                chevron.Margin = new Thickness(0, 0, 6, 0);
+                DockPanel.SetDock(chevron, Dock.Left);
+                row.Children.Add(chevron);
+                row.Children.Add(new TextBlock { Text = item.Title, FontSize = 12.5, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
                 return row;
             default:
                 var entry = item.Entry!;
@@ -660,22 +710,49 @@ internal sealed class TextEditorView : IWorkshopEditor
         }
     }
 
-    // a text's mark: a ring to do, a green dot done, an amber one to review, a red one with a problem
+    // a text's mark: a ring to do, a green dot done, an amber one to review, a red one with a problem, a half-filled ring (blue) when
+    // the pack gives it as the English word for word
     private Control Dot(TextEntry e)
     {
-        var colour = e.State == TextState.Problem ? WorkshopTheme.Bad : InReview(e) ? WorkshopTheme.Warn : e.Translation is null ? (Color?)null : WorkshopTheme.Ok;
-        return new Avalonia.Controls.Shapes.Ellipse
+        if (e.State == TextState.Problem)
         {
-            Width = 8,
-            Height = 8,
-            VerticalAlignment = VerticalAlignment.Center,
-            Fill = colour is { } c ? WorkshopTheme.Brush(c) : Brushes.Transparent,
-            Stroke = colour is null ? WorkshopTheme.Brush(WorkshopTheme.Faint) : null,
-            StrokeThickness = 1.5,
-        };
+            return Mark(WorkshopTheme.Brush(WorkshopTheme.Bad), null);
+        }
+        if (InReview(e))
+        {
+            return Mark(WorkshopTheme.Brush(WorkshopTheme.Warn), null);
+        }
+        if (e.Translation is null)
+        {
+            return Mark(Brushes.Transparent, WorkshopTheme.Brush(WorkshopTheme.Faint));
+        }
+        if (e.SameAsEnglish)
+        {
+            // the left half filled: in the pack, but likely not translated
+            var halfFilled = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(WorkshopTheme.ChipOption, 0.5), new GradientStop(Colors.Transparent, 0.5) },
+            };
+            return Mark(halfFilled, WorkshopTheme.Brush(WorkshopTheme.ChipOption));
+        }
+        return Mark(WorkshopTheme.Brush(WorkshopTheme.Ok), null);
     }
 
-    private string StateWords(TextEntry e) => e.State == TextState.Problem ? "Problem" : InReview(e) ? "Needs review" : e.Translation is null ? "To do" : "Translated";
+    // a mark of 8 pixels: its fill, and its ring (null: none)
+    private static Avalonia.Controls.Shapes.Ellipse Mark(IBrush fill, IBrush? ring) => new()
+    {
+        Width = 8,
+        Height = 8,
+        VerticalAlignment = VerticalAlignment.Center,
+        Fill = fill,
+        Stroke = ring,
+        StrokeThickness = 1.5,
+    };
+
+    private string StateWords(TextEntry e) => e.State == TextState.Problem ? "Problem" : InReview(e) ? "Needs review"
+        : e.Translation is null ? "To do" : e.SameAsEnglish ? "Same as English" : "Translated";
 
     private void Next(Func<TextEntry, bool> wanted, int step)
     {
@@ -767,6 +844,7 @@ internal sealed class TextEditorView : IWorkshopEditor
             "Problem" => ("#ef8a83", Color.FromArgb(0x26, 0xE0, 0x56, 0x4E)),
             "Needs review" => ("#e6b766", Color.FromArgb(0x26, 0xD9, 0xA0, 0x3F)),
             "Translated" => ("#7cc493", Color.FromArgb(0x26, 0x4F, 0xA4, 0x6A)),
+            "Same as English" => ("#7aa7e0", Color.FromArgb(0x26, 0x7A, 0xA7, 0xE0)),
             _ => ("#a0a2a8", WorkshopTheme.Raised),
         };
         _state.Background = WorkshopTheme.Brush(bg);
@@ -791,6 +869,7 @@ internal sealed class TextEditorView : IWorkshopEditor
     private void ShowContent()
     {
         _content.Children.Clear();
+        _rowBoxes = [];
         var entry = _current!;
         var card = entry.Key.StartsWith("msg:", StringComparison.Ordinal);
         IReadOnlyList<CardRow>? rows = null;
@@ -843,6 +922,9 @@ internal sealed class TextEditorView : IWorkshopEditor
             }
             var option = 0;
             var lastKind = (CardRowKind?)null;
+            // the rows' boxes in order: Tab and Shift+Tab go from one to the next
+            var rowBoxes = new List<TranslationBox>();
+            _rowBoxes = rowBoxes;
             for (var i = 0; i < _rows.Count; i++)
             {
                 var row = _rows[i];
@@ -890,28 +972,7 @@ internal sealed class TextEditorView : IWorkshopEditor
                     r++;
                     NextRow();
                 }
-                var box = new TranslationBox { MinHeight = row.Kind == CardRowKind.Option ? 34 : 64, MaxHeight = 260, HotKeys = true };
-                _loading = true;
-                box.Text = row.Field ?? CardRow.Unwrapped(row.Content);
-                _loading = false;
-                ToolTip.SetTip(box, row.Field is null ? "This row has tags the fields do not show as lines: it is written as the file holds it." : null);
-                // the row the translator is typing in (a chip goes there); the editor's text area marks GotFocus handled
-                box.AddHandler(InputElement.GotFocusEvent, (_, _) => _focusedRow = box, RoutingStrategies.Bubble, handledEventsToo: true);
-                box.TextChanged += (_, _) =>
-                {
-                    // the box's words unchanged (it was only given the cursor): nothing is written
-                    if (_loading || _current is null || box.Text == (_rows[index].Field ?? CardRow.Unwrapped(_rows[index].Content)))
-                    {
-                        return;
-                    }
-                    _rows[index] = _rows[index].Field is not null || _rows[index].Content.Length == 0 ? _rows[index].WithField(box.Text) : _rows[index] with { Content = box.Text };
-                    var written = CardRows.Write(_rows);
-                    _loading = true;
-                    _translation.Text = written;
-                    _loading = false;
-                    Written(written);
-                };
-                Add(box, yours);
+                Add(RowBox(index, rowBoxes), yours);
             }
             _content.Children.Add(grid);
         }
@@ -940,6 +1001,58 @@ internal sealed class TextEditorView : IWorkshopEditor
         _previewPane.IsVisible = card;
         ShowHints();
     }
+
+    // the field of the card's row `index` (the translator's words for it), added to `rows`: what is typed is written into the text
+    //   at once, and Tab and Shift+Tab go from row to row
+    private TranslationBox RowBox(int index, List<TranslationBox> rows)
+    {
+        var row = _rows[index];
+        var box = new TranslationBox { MinHeight = row.Kind == CardRowKind.Option ? 34 : 64, MaxHeight = 260, HotKeys = true };
+        rows.Add(box);
+        box.TabTo = backwards => GoToRow(rows, box, backwards ? -1 : 1);
+        _loading = true;
+        box.Text = row.Field ?? CardRow.Unwrapped(row.Content);
+        _loading = false;
+        ToolTip.SetTip(box, row.Field is null ? "This row has tags the fields do not show as lines: it is written as the file holds it." : null);
+        // the row the translator is typing in (a chip goes there); the editor's text area marks GotFocus handled
+        box.AddHandler(InputElement.GotFocusEvent, (_, _) => _focusedRow = box, RoutingStrategies.Bubble, handledEventsToo: true);
+        box.TextChanged += (_, _) => RowTyped(index, box.Text);
+        return box;
+    }
+
+    // the translator's words for the card's row `index` changed: the whole text written again from its rows
+    private void RowTyped(int index, string words)
+    {
+        var row = _rows[index];
+        // the box's words unchanged (it was only given the cursor): nothing is written
+        if (_loading || _current is null || words == (row.Field ?? CardRow.Unwrapped(row.Content)))
+        {
+            return;
+        }
+        _rows[index] = row.Field is not null || row.Content.Length == 0 ? row.WithField(words) : row with { Content = words };
+        var written = CardRows.Write(_rows);
+        _loading = true;
+        _translation.Text = written;
+        _loading = false;
+        Written(written);
+    }
+
+    // Tab (step 1) or Shift+Tab (step -1) in a card's row: the cursor to the next or the previous row, brought into view; false past
+    // the first or the last (the focus then leaves the rows)
+    private static bool GoToRow(List<TranslationBox> rows, TranslationBox from, int step)
+    {
+        var to = rows.IndexOf(from) + step;
+        if (to < 0 || to >= rows.Count)
+        {
+            return false;
+        }
+        rows[to].FocusText();
+        rows[to].BringIntoView();
+        return true;
+    }
+
+    /// <summary>The card text's row boxes as shown, in order (tests: Tab goes from one to the next).</summary>
+    internal IReadOnlyList<TranslationBox> RowBoxes => _rowBoxes;
 
     private static Control Detach(Control c)
     {
@@ -1118,15 +1231,22 @@ internal sealed class TextEditorView : IWorkshopEditor
         _fillHint.IsVisible = _fillFirst is not null;
     }
 
-    // a translation that is one choice (a plural, a $sex choice) as one field a variant
+    // a translation that is one choice (a plural, a $sex choice) as one field a variant; a text not translated yet whose English is
+    //   one opens with the English's variants in the fields (1.2: before, the fields came only once the whole English was pasted in
+    //   as a chip), and becomes a translation once a field is changed
     private void ShowChoice()
     {
         _choice.Children.Clear();
-        if (_current?.Translation is not { } value || FluentChoice.Read(value) is not { } choice)
+        var fromEnglish = _current is { Translation: null };
+        if ((_current?.Translation ?? _current?.English) is not { } value || FluentChoice.Read(value) is not { } choice)
         {
             return;
         }
-        _choice.Children.Add(new TextBlock { Text = $"A choice by ${choice.Selector}:", FontWeight = FontWeight.SemiBold });
+        _choice.Children.Add(new TextBlock
+        {
+            Text = fromEnglish ? $"A choice by ${choice.Selector}, its forms as the English has them: write yours" : $"A choice by ${choice.Selector}:",
+            FontWeight = FontWeight.SemiBold,
+        });
         var fields = new List<(FluentChoice.Variant Variant, TextBox Box)>();
         foreach (var variant in choice.Variants)
         {
@@ -1143,6 +1263,11 @@ internal sealed class TextEditorView : IWorkshopEditor
         {
             box.LostFocus += (_, _) =>
             {
+                // the English's forms left as they are: still not translated
+                if (fromEnglish && fields.All(f => (f.Box.Text ?? "") == f.Variant.Words))
+                {
+                    return;
+                }
                 var written = FluentChoice.Write(choice.Selector, fields.Select(f => f.Variant with { Words = f.Box.Text ?? "" }));
                 if (written != _translation.Text)
                 {
@@ -1251,15 +1376,35 @@ internal sealed class TextEditorView : IWorkshopEditor
     /// picture is drawn as the same whole number of the screen's pixels across and down (nearest neighbour), at any display scaling
     /// (<paramref name="renderScaling"/>: 1.25 at 125 %). The largest that fits the room, at most <paramref name="most"/> layout units
     /// a game pixel; at least one screen pixel a picture pixel. A TrueType font's picture (<see cref="PreviewResult.Scale"/> pixels a
-    /// game pixel) is shown at whole multiples of its own pixels, never shrunk.
+    /// game pixel) is shown at whole multiples of its own pixels; when even its own pixels are too wide for the room, at a whole
+    /// divisor of them (2 or 1 screen pixels a game pixel for a picture of 4), never under one screen pixel a game pixel.
     /// </summary>
-    // Not in the original: the 1.1 Workshop (1.1.3: before, the size was whole in layout units only, and a TrueType picture was shrunk).
+    // Not in the original: the 1.1 Workshop (1.1.3: before, the size was whole in layout units only, and a TrueType picture was shrunk
+    //   to any size; 1.2: shrunk again, by whole divisors only, as a card of a CJK pack ran off the pane at 4 screen pixels a game pixel).
     internal static double Scale(PreviewResult shown, double room, int most, double renderScaling)
     {
         var k = Math.Max(1, shown.Scale);
-        var fits = (int)Math.Floor(Math.Min(room / shown.Width, most) * renderScaling / k);
-        var times = Math.Max(1, fits);
-        return (double)times * k / renderScaling;
+        // the screen pixels a game pixel may take: as wide as the room allows, at most `most` layout units
+        var screenPixelsRoom = Math.Min(room / shown.Width, most) * renderScaling;
+        var times = (int)Math.Floor(screenPixelsRoom / k);
+        if (times >= 1)
+        {
+            return (double)times * k / renderScaling;
+        }
+        return WholeDivisorThatFits(k, screenPixelsRoom) / renderScaling;
+    }
+
+    // the largest whole divisor of `k` (screen pixels a game pixel) not over `room` screen pixels a game pixel; 1 when none fits
+    private static double WholeDivisorThatFits(int k, double room)
+    {
+        for (var pixels = k - 1; pixels > 1; pixels--)
+        {
+            if (k % pixels == 0 && pixels <= room)
+            {
+                return pixels;
+            }
+        }
+        return 1;
     }
 
     // the preview's size: whole multiples of the game's pixels, as large as its place allows (the pane beside a card text, the
@@ -1332,6 +1477,19 @@ internal sealed class TextEditorView : IWorkshopEditor
             return;
         }
         var entry2 = _current!;
+        // the pack's layout.json cannot be read: no layout is changed here until it is mended (it would be saved over the translator's
+        //   own file); said instead of the controls
+        if (_project.LayoutsProblem is { } unreadable)
+        {
+            _layoutRow.Children.Add(new TextBlock
+            {
+                Text = $"Layout: {unreadable}. Mend the file; the check reads it again.",
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12,
+                Foreground = WorkshopTheme.Brush(WorkshopTheme.Warn),
+            });
+            return;
+        }
         var layout = _project.LayoutOf(entry2) ?? new SlotLayout();
         // its place as the original draws it (recorded sessions): a move is kept as a place (the format's), shown as a move from there
         var box = _project.Boxes.FirstOrDefault(b => b.Key == entry2.Key);
@@ -1409,6 +1567,31 @@ internal sealed class TextEditorView : IWorkshopEditor
     {
         var first = entry.Template.Comments.FirstOrDefault() ?? "";
         var rest = first.StartsWith(entry.Key + " · ", StringComparison.Ordinal) ? first[(entry.Key.Length + 3)..] : first;
-        return rest.StartsWith("a card text: box: ", StringComparison.Ordinal) ? "up to " + rest["a card text: box: ".Length..] : rest;
+        return rest.StartsWith("a card text: box: ", StringComparison.Ordinal) ? "up to " + rest["a card text: box: ".Length..] : ForAPack(rest);
+    }
+
+    // the original's field ("20 bytes in DARKLAND.LST") as a translator reads it: a pack is Unicode and not held to the original's
+    //   bytes; the screens measure its words by their width (the check says when they do not fit)
+    private static readonly System.Text.RegularExpressions.Regex OriginalField = new(@"\((\d+) bytes in DARKLAND\.[A-Z]+(; [^)]*)?\)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    // Not in the original: the 1.2 Workshop (the translator's path: "20 bytes" meant nothing for a Chinese pack).
+    internal static string ForAPack(string comment) =>
+        OriginalField.Replace(comment, m => $"(the original's has {m.Groups[1].Value} letters at most; yours is measured by its width{m.Groups[2].Value})");
+
+    // a name's kind in the list beside it, where a data file gives a thing more than one ("Falchion" twice: its name and its short name)
+    internal static string NameKind(string key)
+    {
+        if (!key.StartsWith("lst:", StringComparison.Ordinal) && !key.StartsWith("cty:", StringComparison.Ordinal))
+        {
+            return "";
+        }
+        var field = key[(key.LastIndexOf('.') + 1)..];
+        return field switch
+        {
+            "short" => "short name",
+            "name" => "name",
+            "full" => "full name",
+            _ => "",
+        };
     }
 }

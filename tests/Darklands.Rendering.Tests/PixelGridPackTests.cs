@@ -249,6 +249,33 @@ public sealed class PixelGridPackTests
     }
 
     [Fact]
+    public void AnAgeBoxTextNotTranslatedYetIsMeasuredInTheEnglishNotByItsKey()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var template = TranslatorTemplate.Build(files, []);
+        FontPack.LoadScalable = json => (TtfFont.Load(json, out var why), why);
+        var folder = CopyOfTestPack();
+        try
+        {
+            // the age ("{ $arg0 }") not translated yet: the docs' column (x 283, sex 9) still fits, as it does in the game, which
+            // shows the English "99"; measured by its key ("exe-ds-2de7", 44 px) it overflowed both of its neighbours
+            var ftl = Path.Combine(folder, "text", "zh-Hans", "test.ftl");
+            File.WriteAllLines(ftl, File.ReadAllLines(ftl).Where(line => !line.StartsWith("exe-ds-2de7 ", StringComparison.Ordinal)));
+            var pack = LanguagePack.Load(folder, out var problem);
+            Assert.True(pack is not null, problem);
+            var findings = LanguagePackCheck.Run(pack!, new GameAssets(files), template, []);
+            Assert.DoesNotContain(findings, f => f.Severity == LanguagePackCheck.Severity.Overflow && f.Message.Contains("age", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public void EveryOpenSlotIsInsideItsRoomAndItsCellsInsideIt()
     {
         foreach (var (screen, slots) in ScreenLayouts.OpenSlots)

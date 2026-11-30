@@ -148,8 +148,47 @@ internal static class LauncherHost
             Console.Error.WriteLine("Settings: " + written);
             return;
         }
-        var saved = SettingsFileEdits.TrySet(settingsPath, result.Changes, out var message);
+        var saved = SettingsFileEdits.TrySet(settingsPath, RelativePacks(result.Changes, Path.GetDirectoryName(Path.GetFullPath(settingsPath))!), out var message);
         (saved ? Console.Out : Console.Error).WriteLine("Settings: " + message);
+    }
+
+    /// <summary>
+    /// The changes with each pack folder inside <paramref name="settingsFolder"/> written relative to it ("packs/languages/fr"; the
+    /// folder itself: "."), as the settings file reads a relative path: the game's folder can then be moved or copied whole with its
+    /// packs. A folder elsewhere (above it, another drive) stays whole, and so does a value that is not a folder's text.
+    /// </summary>
+    // Not in the original: the 1.2 launcher (the translator's path: an absolute path of a pack beside the program was stored).
+    internal static IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?> RelativePacks(
+        IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?> changes, string settingsFolder)
+    {
+        var result = new Dictionary<string, System.Text.Json.Nodes.JsonNode?>(changes, StringComparer.Ordinal);
+        foreach (var key in PackSettingKeys.All)
+        {
+            if (result.GetValueOrDefault(key) is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var folder)
+                && RelativeInside(settingsFolder, folder) is { } relative)
+            {
+                result[key] = relative;
+            }
+        }
+        return result;
+    }
+
+    // `folder` relative to `settingsFolder` with forward slashes when it is inside it ("." for the folder itself); null when it is
+    //   not a whole path, or lies elsewhere (its first part ".." exactly: a folder named "..old" inside is fine)
+    private static string? RelativeInside(string settingsFolder, string folder)
+    {
+        if (folder.Length == 0 || !Path.IsPathRooted(folder))
+        {
+            return null;
+        }
+        var relative = Path.GetRelativePath(settingsFolder, folder);
+        // another drive: GetRelativePath gives the folder back whole
+        if (Path.IsPathRooted(relative))
+        {
+            return null;
+        }
+        var first = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+        return first == ".." ? null : relative.Replace('\\', '/');
     }
 
     /// <summary>The game folders of the usual places (the program's folder, GOG, Steam, installed programs ...), each once.</summary>
@@ -203,7 +242,8 @@ internal static class LauncherHost
         var fonts = Darklands.Localization.LanguagePack.IsFontPack(folder) && Directory.Exists(Path.Combine(folder, "fonts"))
             ? Directory.EnumerateFiles(Path.Combine(folder, "fonts"), "slot?.json").Count()
             : 0;
-        return new PackStatus(pictures.Count, sounds.Count, problem, language is { FontsOnly: false } ? language.Files : 0, fonts);
+        return new PackStatus(pictures.Count, sounds.Count, problem, language is { FontsOnly: false } ? language.Files : 0, fonts,
+            language is { FontsOnly: false, Name: { Length: > 0 } name } ? name : null);
     }
 
     /// <summary>The project's releases on GitHub (each version's page is /tag/v&lt;version&gt;).</summary>

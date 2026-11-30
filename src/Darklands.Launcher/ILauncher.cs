@@ -101,7 +101,8 @@ public interface IFilterPreviews
 /// <summary>A folder as a pack: how many pictures and sounds it replaces, and what could not be read (a broken manifest ...).</summary>
 /// <param name="Translations">The Fluent (.ftl) files of a translation pack (a pack.json naming a "language"); 0 for other packs.</param>
 /// <param name="Fonts">The font slots of a font pack (a pack.json saying "fonts": true, no language); 0 for other packs.</param>
-public sealed record PackStatus(int Pictures, int Sounds, string? Problem, int Translations = 0, int Fonts = 0)
+/// <param name="Name">The name its pack.json gives it ("Français"), shown for it in the pack rows; null: none (its folder's name is shown).</param>
+public sealed record PackStatus(int Pictures, int Sounds, string? Problem, int Translations = 0, int Fonts = 0, string? Name = null)
 {
     /// <summary>What a folder holds by its files alone: PNG files (pictures), OGG, WAV and MIDI files (sounds), .ftl files of a translation pack.</summary>
     public static PackStatus Count(string folder)
@@ -119,7 +120,8 @@ public sealed record PackStatus(int Pictures, int Sounds, string? Problem, int T
                     : 0,
                 LanguageOf(folder) is null && File.Exists(Path.Combine(folder, "pack.json")) && Directory.Exists(Path.Combine(folder, "fonts"))
                     ? Directory.EnumerateFiles(Path.Combine(folder, "fonts"), "slot?.json").Count()
-                    : 0);
+                    : 0,
+                ManifestText(folder, "name"));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -128,7 +130,11 @@ public sealed record PackStatus(int Pictures, int Sounds, string? Problem, int T
     }
 
     /// <summary>The language the folder's pack.json names (a translation pack's manifest; its files are under text/&lt;language&gt;), or null.</summary>
-    private static string? LanguageOf(string folder)
+    private static string? LanguageOf(string folder) =>
+        ManifestText(folder, "language") is { } tag && tag.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? tag : null;
+
+    // a text field of the folder's pack.json (null: no manifest, no such field, an empty one, or a manifest that cannot be read)
+    private static string? ManifestText(string folder, string field)
     {
         var manifest = Path.Combine(folder, "pack.json");
         if (!File.Exists(manifest))
@@ -139,9 +145,8 @@ public sealed record PackStatus(int Pictures, int Sounds, string? Problem, int T
         {
             using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(manifest),
                 new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            return json.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object && json.RootElement.TryGetProperty("language", out var language)
-                && language.ValueKind == System.Text.Json.JsonValueKind.String && language.GetString() is { Length: > 0 } tag
-                && tag.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? tag : null;
+            return json.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object && json.RootElement.TryGetProperty(field, out var value)
+                && value.ValueKind == System.Text.Json.JsonValueKind.String && value.GetString() is { Length: > 0 } text ? text : null;
         }
         catch (System.Text.Json.JsonException)
         {

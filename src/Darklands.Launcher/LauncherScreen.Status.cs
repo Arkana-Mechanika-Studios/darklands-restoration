@@ -6,11 +6,23 @@ namespace Darklands.Launcher;
 // The launcher screen: the status lines and help texts of the settings, and the fonts. The state and the input are in LauncherScreen.cs.
 internal sealed partial class LauncherScreen
 {
-    /// <summary>A pack row's value: the folder's name, marked when it cannot be read as a pack.</summary>
-    private string PackShown(PackKind kind) =>
-        _model.PackOf(kind) is { } folder && (_model.Pack(folder).Problem is not null || !_model.Holds(folder, kind))
-            ? LauncherModel.PackLabel(folder) + " (!)"
-            : LauncherModel.PackLabel(_model.PackOf(kind));
+    /// <summary>
+    /// A pack row's value: a translation pack's name (its pack.json's, when the launcher's font can draw it), else the folder's name,
+    /// marked when it cannot be read as a pack.
+    /// </summary>
+    private string PackShown(PackKind kind)
+    {
+        if (_model.PackOf(kind) is not { } folder)
+        {
+            return LauncherModel.PackLabel(null);
+        }
+        if (_model.Pack(folder).Problem is not null || !_model.Holds(folder, kind))
+        {
+            return LauncherModel.PackLabel(folder) + " (!)";
+        }
+        // 1.2: a translation pack by the name its translator gave it (LauncherModel.LanguagePackLabel)
+        return kind == PackKind.Language ? _model.LanguagePackLabel(folder) : LauncherModel.PackLabel(folder);
+    }
 
     /// <summary>What is wrong with the chosen pack (its manifest could not be read ...), without its folder's path; null when nothing.</summary>
     private string? PackProblem(PackKind kind)

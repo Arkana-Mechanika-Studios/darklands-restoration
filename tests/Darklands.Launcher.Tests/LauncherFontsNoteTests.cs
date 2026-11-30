@@ -81,6 +81,37 @@ public sealed class LauncherFontsNoteTests : IDisposable
     }
 
     [Fact]
+    public void ALanguagePackIsNamedAsItsTranslatorNamedItWhenTheLaunchersFontHasTheLetters()
+    {
+        // 1.2: "Français" from its pack.json, not "fr"; a Chinese name the launcher's font cannot draw: the folder's name
+        var (ru, fr, hd) = (Folder("packs", "languages", "ru"), Folder("packs", "languages", "fr"), Folder("packs", "fonts", "hd-fonts"));
+        var zh = Folder("packs", "languages", "zh-Hans");
+        Folder("packs", "languages", "fr", "fonts");
+        var model = new LauncherModel(Context(ru, fr, hd) with
+        {
+            FindPacks = _ => [hd, fr, ru, zh],
+            DescribePack = folder => new PackStatus(0, 0, null, 1, 0, folder == fr ? "Français" : folder == zh ? "简体中文" : null),
+        }, null);
+        Assert.Equal("Français", model.LanguagePackLabel(fr));
+        Assert.Equal("zh-Hans", model.LanguagePackLabel(zh));
+        Assert.Equal("ru", model.LanguagePackLabel(ru));
+        // the note under the row names it the same way
+        model.SetPack(PackKind.Language, fr);
+        Assert.Equal(("Français brings its own fonts; they draw its text.", false), model.FontsNote);
+    }
+
+    [Theory]
+    [InlineData("Français", "Français")]
+    [InlineData("Français\n(essai)\t2", "Français (essai) 2")]
+    [InlineData("  Deutsch  ", "Deutsch")]
+    [InlineData("A very long name for a translation pack indeed", "A very long name for a…")]
+    public void APacksNameIsShownOnOneLineAndCutWhenTooLong(string name, string shown)
+    {
+        Assert.Equal(shown, LauncherModel.OnOneLine(name));
+        Assert.True(LauncherModel.OnOneLine(name).Length <= LauncherModel.MostNameLetters);
+    }
+
+    [Fact]
     public void ALanguagePackWithItsOwnFontsSaysSoAndFontsStaysAsChosen()
     {
         var (ru, fr, hd) = (Folder("packs", "languages", "ru"), Folder("packs", "languages", "fr"), Folder("packs", "fonts", "hd-fonts"));
