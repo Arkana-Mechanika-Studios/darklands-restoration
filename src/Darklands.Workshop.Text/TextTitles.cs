@@ -3,11 +3,12 @@ using System.Text.Json;
 namespace Darklands.Workshop.Text;
 
 /// <summary>
-/// The human titles of the texts in the Workshop's list (W-0 polish): a card's from its card script's name (the table
-/// Resources/card-titles.json, made from the scripts' class names: "City church by day"), a block's from its own first words, a
-/// screen text's group from its screen, a name's group from its record kind. Nothing is written by hand.
+/// The human titles of the texts in the Workshop's list (W-0 polish): a card's from the table Resources/card-titles.json (made
+/// from the card scripts' class names, "City church by day"; since 1.2 also written by hand, in our own words, for the card
+/// files no script names: every card file of the game has one, a test sees to it), a block's from its own first words, a screen
+/// text's group from its screen, a name's group from its record kind.
 /// </summary>
-// Not in the original: the 1.1 Workshop.
+// Not in the original: the 1.1 Workshop (1.2: titles for the 110 card files that showed only their file's name, "$BARBE00").
 public static class TextTitles
 {
     private static readonly Lazy<Dictionary<string, string>> Cards = new(() =>
