@@ -76,6 +76,15 @@ public sealed class SettingsModel
     // the values the rows show, by settings-file key (the window as "WxH")
     private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The game being played, for the row "Rules for this game" (null: the host has no game to change, and the row is not shown). The row
+    /// changes the rules of the game itself, after a question, not the next new game's (the row "Rules" does that).
+    /// </summary>
+    public IGameRules? ThisGame { get; set; }
+
+    // the result of the last change of the game's rules, or why it was refused: the note of that row until the screen is opened again
+    private string? _gameRulesNote;
+
     // the packs found (read once, when the screen first opens)
     private (List<string> Languages, List<string> Fonts, List<string> Audio, IReadOnlyList<string> SoundFonts)? _found;
 
@@ -114,7 +123,11 @@ public sealed class SettingsModel
     }
 
     /// <summary>A view of the screen (a host runs it with the game paused); <paramref name="closeKey"/> closes it too (the key that opened it).</summary>
-    public SettingsView View(int? closeKey = null) => new(SettingsLook.Of(_ui), Rows, Carry, closeKey);
+    public SettingsView View(int? closeKey = null)
+    {
+        _gameRulesNote = null;
+        return new SettingsView(SettingsLook.Of(_ui), Rows, Carry, closeKey, Confirm, line => _ui.LanguageReport?.Invoke(line));
+    }
 
     private bool Fixed(string key) => _fixed.ContainsKey(key);
 
@@ -137,6 +150,7 @@ public sealed class SettingsModel
             Row("display.fullscreen", SettingsTexts.Fullscreen, onOff, SettingApplies.AtOnce),
             Row("display.crtCurvature", SettingsTexts.Curvature, onOff, SettingApplies.AtOnce),
             Row("interface.mode", SettingsTexts.Interface, [("classic", W(SettingsTexts.Classic)), ("comfort", W(SettingsTexts.Comfort))], SettingApplies.AtOnce),
+            .. GameRulesRow(),
             Row("rules.preset", SettingsTexts.Rules,
                 [("original", W(SettingsTexts.Original)), ("fixed", W(SettingsTexts.Fixed)), ("restored", W(SettingsTexts.Restored))],
                 SettingApplies.NewGames),
@@ -148,6 +162,28 @@ public sealed class SettingsModel
             Row("sound.soundFont", SettingsTexts.SoundFont, Folders(found.SoundFonts, "sound.soundFont", W(SettingsTexts.Default)), SettingApplies.NextStart),
             Row("display.cleanDrawing", SettingsTexts.CleanDrawing, onOff, SettingApplies.AtOnce),
         ];
+    }
+
+    // "Rules for this game": the preset the game plays with now (the three offered; a game with hand-set switches shows its preset); with no
+    // game to change, or while it cannot be changed, the row says why and cannot change
+    private IEnumerable<SettingRow> GameRulesRow()
+    {
+        if (ThisGame is not { } game)
+        {
+            yield break;
+        }
+        (string, string)[] presets = [("original", W(SettingsTexts.Original)), ("fixed", W(SettingsTexts.Fixed)), ("restored", W(SettingsTexts.Restored))];
+        var label = W(SettingsTexts.RulesThisGame);
+        if (game.Current is not { } rules || !presets.Any(p => p.Item1 == Core.RulePresets.Name(rules.Preset)))
+        {
+            yield return new SettingRow("game.rules", label, [new SettingChoice("", "-")], 0, SettingApplies.ThisGame,
+                Note: W(game.Refusal() ?? SettingsTexts.RulesNoGame));
+            yield break;
+        }
+        var choices = presets.Select(c => new SettingChoice(c.Item1, c.Item2)).ToList();
+        var current = choices.FindIndex(c => c.Value == Core.RulePresets.Name(rules.Preset));
+        // a refusal (a battle, a screen where saving is off) is told at once, as the note of the row; it still asks, so the player sees why
+        yield return new SettingRow("game.rules", label, choices, current, SettingApplies.ThisGame, Note: _gameRulesNote);
     }
 
     private SettingRow Row(string key, string label, IEnumerable<(string Value, string Label)> choices, SettingApplies applies, string? fixedKey = null)
@@ -218,6 +254,11 @@ public sealed class SettingsModel
     public void Carry(SettingChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
+        if (change.Key == "game.rules")
+        {
+            ConvertThisGame(change.Value);
+            return;
+        }
         if (!_values.ContainsKey(change.Key) || Fixed(change.Key) || (change.Key == "display.window" && Fixed("display.scale")))
         {
             return;
@@ -277,5 +318,61 @@ public sealed class SettingsModel
                 break;
         }
         _host.Write(written);
+    }
+
+    /// <summary>
+    /// The question asked before the game's rules change (the row "Rules for this game"): what stays, what is kept, what is lost. Null for
+    /// any other row. A refusal (a battle ...) is the question too, with its reason and nothing to answer.
+    /// </summary>
+    private SettingConfirmation? Confirm(SettingChange change)
+    {
+        if (change.Key != "game.rules" || ThisGame is not { } game || game.Current is not { } now || Core.RulePresets.Parse(change.Value) is not { } preset)
+        {
+            return null;
+        }
+        if (game.Refusal() is { } why)
+        {
+            return new SettingConfirmation([W(why)], Refused: true);
+        }
+        var target = Core.Rules.RulesConversion.Target(now, preset);
+        var lines = new List<string>
+        {
+            _ui.Words(Core.GameText.Of(SettingsTexts.RulesQuestion, ("rules", PresetWords(preset)))),
+            W(SettingsTexts.RulesKeepsEffects),
+            W(SettingsTexts.RulesKeepsState),
+        };
+        if (target.FixBankStandingsSaved && !now.FixBankStandingsSaved)
+        {
+            lines.Add(W(SettingsTexts.RulesStandings));
+        }
+        if (now.On.Any(id => !target.IsOn(id) && !Core.RuleTable.Flags[Core.RuleTable.IndexOf(id)].In(Core.RulePreset.Original)))
+        {
+            lines.Add(W(SettingsTexts.RulesGoingBack));
+        }
+        lines.Add(W(SettingsTexts.RulesCopy));
+        return new SettingConfirmation(lines);
+    }
+
+    private string PresetWords(Core.RulePreset preset) => W(preset switch
+    {
+        Core.RulePreset.Original => SettingsTexts.Original,
+        Core.RulePreset.Fixed => SettingsTexts.Fixed,
+        _ => SettingsTexts.Restored,
+    });
+
+    // carries the change out: the game keeps a copy, converts, saves; the row's note tells what came of it
+    private void ConvertThisGame(string value)
+    {
+        if (ThisGame is not { } game || Core.RulePresets.Parse(value) is not { } preset || game.Refusal() is not null)
+        {
+            return;
+        }
+        var result = game.Convert(preset);
+        _gameRulesNote = result switch
+        {
+            { Problem: { } problem, Converted: false } => _ui.Words(Core.GameText.Of(SettingsTexts.RulesNotChanged, ("reason", problem))),
+            { Problem: { } problem } => _ui.Words(Core.GameText.Of(SettingsTexts.RulesNotSaved, ("rules", PresetWords(preset)), ("reason", problem))),
+            _ => _ui.Words(Core.GameText.Of(SettingsTexts.RulesChanged, ("rules", PresetWords(preset)), ("file", result.SavedAs ?? ""))),
+        };
     }
 }

@@ -526,6 +526,8 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     //   runs with the game paused (its clock, its sound), every change written to the settings file
     var settingsModel = new Darklands.Presentation.Views.SettingsModel(new SettingsScreen(host, settingsPath, folder, Console.WriteLine), game.Ui, rules => game.Behaviour = rules, settings,
         fileSettings ?? new GameSettings(), fixedKeys ?? new Dictionary<string, string>());
+    // the row "Rules for this game": the running game's rules, switched after a question (a copy is kept first)
+    settingsModel.ThisGame = game.RulesOfThisGame;
     void OpenSettings() => host.OpenView(settingsModel.View(Keys.AltT));
     host.SettingsRequested = OpenSettings;
     game.Ui.OpenSettings = OpenSettings;

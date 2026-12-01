@@ -15,6 +15,9 @@ public enum SettingApplies
 
     /// <summary>At the program's next start (what is read once as it starts: packs, fonts, sound).</summary>
     NextStart,
+
+    /// <summary>To the game being played, after the player confirms (the rules of this game: DarklandsGame.ConvertRules); nothing goes to the settings file.</summary>
+    ThisGame,
 }
 
 /// <summary>One value a setting can take: as the settings file writes it, and as the screen shows it.</summary>
@@ -24,7 +27,8 @@ public sealed record SettingChoice(string Value, string Label);
 /// One row of the settings screen: its settings-file key (docs/SETTINGS.md), its label, its choices with the current one, when a change
 /// takes effect, and what fixes it (a command-line option or an environment variable: the row is shown but cannot change; null: free).
 /// </summary>
-public sealed record SettingRow(string Key, string Label, IReadOnlyList<SettingChoice> Choices, int Current, SettingApplies Applies, string? FixedBy = null)
+/// <param name="Note">A note of its own to show instead of the one its <see cref="Applies"/> gives (the result of the last change, or why it cannot change now); null: the usual note.</param>
+public sealed record SettingRow(string Key, string Label, IReadOnlyList<SettingChoice> Choices, int Current, SettingApplies Applies, string? FixedBy = null, string? Note = null)
 {
     /// <summary>The current value's label ("" with no choices).</summary>
     public string ValueLabel => Choices.Count == 0 ? "" : Choices[Math.Clamp(Current, 0, Choices.Count - 1)].Label;
@@ -47,6 +51,12 @@ public sealed record SettingRow(string Key, string Label, IReadOnlyList<SettingC
 /// <summary>The settings screen's command: set <paramref name="Key"/> to <paramref name="Value"/> (the host carries it out and writes the file).</summary>
 public sealed record SettingChange(string Key, string Value);
 
+/// <summary>
+/// What the settings screen asks before it carries out a change to the game being played: the lines to show (already in the player's words;
+/// the first is the question), and whether the change is refused (the lines then say why, and the screen only waits for a key).
+/// </summary>
+public sealed record SettingConfirmation(IReadOnlyList<string> Lines, bool Refused = false);
+
 /// <summary>The keys of the settings screen's own texts (new texts: the original has no such screen), translatable by a language pack.</summary>
 public static class SettingsTexts
 {
@@ -55,6 +65,7 @@ public static class SettingsTexts
     public const string AppliesAtOnce = "id:rw.settings.applies.at-once";
     public const string AppliesNewGames = "id:rw.settings.applies.new-games";
     public const string AppliesNextStart = "id:rw.settings.applies.next-start";
+    public const string AppliesThisGame = "id:rw.settings.applies.this-game";
     public const string FixedBy = "id:rw.settings.fixed-by";
     public const string Keys = "id:rw.settings.keys";
     public const string MenuLine = "id:rw.settings.menu";
@@ -64,6 +75,21 @@ public static class SettingsTexts
     public const string Curvature = "id:rw.settings.row.curvature";
     public const string Interface = "id:rw.settings.row.interface";
     public const string Rules = "id:rw.settings.row.rules";
+    public const string RulesThisGame = "id:rw.settings.row.rules-game";
+    public const string RulesNoGame = "id:rw.settings.rules-game.no-game";
+    public const string RulesQuestion = "id:rw.settings.rules-game.question";
+    public const string RulesKeepsEffects = "id:rw.settings.rules-game.keeps-effects";
+    public const string RulesKeepsState = "id:rw.settings.rules-game.keeps-state";
+    public const string RulesStandings = "id:rw.settings.rules-game.standings";
+    public const string RulesGoingBack = "id:rw.settings.rules-game.going-back";
+    public const string RulesCopy = "id:rw.settings.rules-game.copy";
+    public const string RulesChanged = "id:rw.settings.rules-game.changed";
+    public const string RulesNotChanged = "id:rw.settings.rules-game.not-changed";
+    public const string RulesNotSaved = "id:rw.settings.rules-game.not-saved";
+    public const string RulesRefusedBattle = "id:rw.settings.rules-game.refused.battle";
+    public const string RulesRefusedSaving = "id:rw.settings.rules-game.refused.saving";
+    public const string Yes = "id:rw.settings.yes";
+    public const string No = "id:rw.settings.no";
     public const string Language = "id:rw.settings.row.language";
     public const string Fonts = "id:rw.settings.row.fonts";
     public const string SoundCard = "id:rw.settings.row.sound-card";
@@ -105,7 +131,7 @@ public static class SettingsLayout
     private const int Screen320 = 320;
 
     /// <summary>The rows: a list from under the title, one row a setting.</summary>
-    public static SlotLayout Rows(int count) => new(X: PageX + 12, Y: 22, Width: PageWidth - 24, Kind: SlotKinds.List, Rows: count, RowHeight: 10);
+    public static SlotLayout Rows(int count) => new(X: PageX + 12, Y: 21, Width: PageWidth - 24, Kind: SlotKinds.List, Rows: count, RowHeight: 9);
 
     /// <summary>The Close button, at the page's foot on the right.</summary>
     public static SlotLayout Close { get; } = new(X: PageX + PageWidth - 12 - 44, Y: 181, Width: 44, Height: 11, Kind: SlotKinds.Area);
@@ -162,7 +188,8 @@ public sealed record SettingsLook(TextPainter Text, TextPainter Small, Func<Core
 /// the host carries out and writes to the settings file; the rows it shows are the host's (read again each frame).
 /// </summary>
 // Not in the original: the 1.2 settings screen (design note DESIGN-view-registry-and-settings, 3.2-3.3).
-public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRow>> rows, Action<SettingChange> carryOut, int? closeKey = null) : IRegistryView
+public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRow>> rows, Action<SettingChange> carryOut, int? closeKey = null,
+    Func<SettingChange, SettingConfirmation?>? confirm = null, Action<string>? report = null) : IRegistryView
 {
     // the colours of the startup palette (0..15, the same on every screen) the page's text uses
     private const byte Ink = 0;
@@ -179,6 +206,12 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
 
     private int _chosen;
 
+    // a change waiting for the player's yes (a row of ThisGame): the change and what is asked; while it waits it takes every key and click
+    private (SettingChange Change, SettingConfirmation Ask)? _asking;
+
+    // the box's layout for those texts, made when the question is asked (the fonts are the page's)
+    private QuestionLayout? _box;
+
     // the darkened frame under the page, made once from the frame the view opened over
     private Screen? _darkened;
 
@@ -186,6 +219,12 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
 
     /// <summary>The row chosen (0 the first).</summary>
     public int Chosen => _chosen;
+
+    /// <summary>The question waiting for the player's answer (null: none): what a change to the game being played asks first.</summary>
+    public SettingConfirmation? Asking => _asking?.Ask;
+
+    /// <summary>The layout of the question's box (null: none is waiting): where its lines, its buttons and its edges are.</summary>
+    public QuestionLayout? Question => _box;
 
     public ViewResult Handle(ViewInput input)
     {
@@ -195,6 +234,11 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
             return ViewResult.Close;
         }
         _chosen = Math.Clamp(_chosen, 0, all.Count - 1);
+        if (_asking is { } asking)
+        {
+            Answer(asking, input);
+            return ViewResult.Stay;
+        }
         if (input.Key is { } key)
         {
             switch (key)
@@ -254,9 +298,62 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
 
     private void Change(SettingRow row, int step)
     {
-        if (row.Stepped(step) is { } choice)
+        if (row.Stepped(step) is not { } choice)
         {
-            carryOut(new SettingChange(row.Key, choice.Value));
+            return;
+        }
+        var change = new SettingChange(row.Key, choice.Value);
+        if (row.Applies == SettingApplies.ThisGame && confirm?.Invoke(change) is { } ask)
+        {
+            _asking = (change, ask);
+            _box = QuestionLayout.Of(ask.Lines, look.Text, look.Small, ask.Refused);
+            if (_box.Hidden > 0)
+            {
+                report?.Invoke($"the settings screen's question for {change.Key} is too long for its box: {_box.Hidden} line(s) are left out (the last shown ends with an ellipsis)");
+            }
+            return;
+        }
+        carryOut(change);
+    }
+
+    private static bool In((int X, int Y, int Width, int Height) r, int x, int y) => x >= r.X && x < r.X + r.Width && y >= r.Y && y < r.Y + r.Height;
+
+    // the player's answer to the question of a change to the game being played: Enter, Space or Y (or a click on Yes) carries it out; Esc, N
+    // (or a click on No) drops it; a refusal only waits for a key or a click. The answer never closes the screen.
+    private void Answer((SettingChange Change, SettingConfirmation Ask) asking, ViewInput input)
+    {
+        bool? yes = null;
+        if (input.Key is { } key)
+        {
+            yes = key switch
+            {
+                Keys.Enter or Keys.Space => true,
+                Keys.Escape => false,
+                _ when key == Keys.ForCharacter('y') || key == Keys.ForCharacter('Y') => true,
+                _ when key == Keys.ForCharacter('n') || key == Keys.ForCharacter('N') => false,
+                _ => null,
+            };
+            if (asking.Ask.Refused)
+            {
+                yes = false;
+            }
+        }
+        else if (input.Click)
+        {
+            yes = asking.Ask.Refused ? false
+                : _box is { } box && In(box.Yes, input.Mouse.X, input.Mouse.Y) ? true
+                : _box is { } other && In(other.No, input.Mouse.X, input.Mouse.Y) ? false
+                : null;
+        }
+        if (yes is null)
+        {
+            return;
+        }
+        _asking = null;
+        _box = null;
+        if (yes == true)
+        {
+            carryOut(asking.Change);
         }
     }
 
@@ -320,19 +417,53 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
             var close = W(SettingsTexts.Close);
             look.Small.Draw(canvas, cx + (cw - look.Small.Measure(close)) / 2, cy + (ch - look.Small.LineHeight) / 2 + 1, close, Ink);
         }
+        // the question over the whole page, Close and the notes included: nothing else can be done while it waits
+        if (_asking is not null && _box is { } question)
+        {
+            DrawQuestion(canvas, question);
+        }
     }
 
-    // the note on the row chosen: when its change takes effect, or what fixes it; then the keys
+    // the question of a change to the game being played, from its layout: a box as tall as its lines need, the question in the page's font,
+    // a Yes and a No button at its foot (a refusal has its reason and nothing to answer)
+    private void DrawQuestion(Canvas canvas, QuestionLayout box)
+    {
+        canvas.Fill(box.X, box.Y, box.Width, box.Height, Parchment);
+        canvas.Outline(box.X, box.Y, box.Width - 1, box.Height - 1, 0x86);
+        canvas.Outline(box.X + 1, box.Y + 1, box.Width - 3, box.Height - 3, 0x82);
+        foreach (var line in box.Lines)
+        {
+            var font = line.Title ? look.Text : look.Small;
+            font.Draw(canvas, box.X + 8, line.Y, line.Text, line.Title ? TitleInk : Ink, box.X + box.Width - 8);
+        }
+        if (box.HasButtons)
+        {
+            DrawButton(canvas, box.Yes, W(SettingsTexts.Yes));
+            DrawButton(canvas, box.No, W(SettingsTexts.No));
+        }
+    }
+
+    private void DrawButton(Canvas canvas, (int X, int Y, int Width, int Height) rectangle, string label)
+    {
+        var (x, y, w, h) = rectangle;
+        canvas.Fill(x, y, w, h, Parchment);
+        canvas.Outline(x, y, w - 1, h - 1, 0x86);
+        canvas.Outline(x + 1, y + 1, w - 3, h - 3, 0x82);
+        look.Small.Draw(canvas, x + (w - look.Small.Measure(label)) / 2, y + (h - look.Small.LineHeight) / 2 + 1, label, Ink);
+    }
+
+    // the note on the row chosen: its own (the result of the last change, or why it cannot change), when its change takes effect, or what fixes it; then the keys
     private void DrawNote(Canvas canvas, SettingRow row)
     {
-        var note = row.FixedBy is { } by
+        var note = row.Note ?? (row.FixedBy is { } by
             ? look.Words(Core.GameText.Of(SettingsTexts.FixedBy, ("by", by)))
             : W(row.Applies switch
             {
                 SettingApplies.NewGames => SettingsTexts.AppliesNewGames,
                 SettingApplies.NextStart => SettingsTexts.AppliesNextStart,
+                SettingApplies.ThisGame => SettingsTexts.AppliesThisGame,
                 _ => SettingsTexts.AppliesAtOnce,
-            });
+            }));
         var layout = SettingsLayout.Note;
         var (x, y, width) = (layout.X ?? 0, layout.Y ?? 0, layout.Width ?? 0);
         var lines = Wrap(note, width).Take(layout.Lines).ToList();
@@ -344,28 +475,8 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
         look.Small.Draw(canvas, keys.X ?? 0, keys.Y ?? 0, W(SettingsTexts.Keys), NoteInk, (keys.X ?? 0) + (keys.Width ?? 0));
     }
 
-    // words of the small font to lines no wider than width (a word wider than the line is cut by the drawing)
-    private IEnumerable<string> Wrap(string text, int width)
-    {
-        var line = "";
-        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var longer = line.Length == 0 ? word : line + " " + word;
-            if (line.Length > 0 && look.Small.Measure(longer) > width)
-            {
-                yield return line;
-                line = word;
-            }
-            else
-            {
-                line = longer;
-            }
-        }
-        if (line.Length > 0)
-        {
-            yield return line;
-        }
-    }
+    // the small font's lines no wider than width: at spaces and hyphens, and between Chinese or Japanese characters (SettingsWrap)
+    private IReadOnlyList<string> Wrap(string text, int width) => SettingsWrap.Lines(look.Small, text, width);
 
     /// <summary>
     /// The game's frame darkened: every colour the frame uses at a third of its light, the colours the page itself draws with (the

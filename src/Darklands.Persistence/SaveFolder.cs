@@ -162,29 +162,63 @@ public sealed class SaveFolder(string path)
     {
         Directory.CreateDirectory(Path);
         var name = NextName();
+        var sav = WriteFiles(Path, name, state, comment, music, soundEffects, inBattle);
+        OriginalSaves.Saved(state, name, sav);
+        Used?.Invoke(name, false);
+        return name;
+    }
+
+    /// <summary>The subfolder of the saves folder that holds the copies kept before a game's rules were changed (<see cref="SaveCopy"/>).</summary>
+    public const string CopiesFolder = "rules-copies";
+
+    /// <summary>
+    /// Keeps a copy of the game as it is, before its rules are changed (docs/ORIGINAL-VS-FIXED.md): the same files a save writes (.SAV,
+    /// .BSV and, for a game with mods, the companion file), in <see cref="CopiesFolder"/> under the saves folder, named
+    /// <c>&lt;slot&gt;-&lt;date&gt;-&lt;time&gt;.SAV</c> (the slot the game was loaded from or last saved to, else "new-game"). An existing copy is never overwritten:
+    /// a name already taken gets a number. The game's own save slots are untouched and the game is not marked as saved.
+    /// </summary>
+    /// <returns>The copy's file name inside <see cref="CopiesFolder"/>.</returns>
+    // New code (no original). The subfolder is never listed: the game's list reads only the .sav files of the saves folder itself (Names), as
+    // the original's _dos_findfirst("saves\*.sav") does, which finds no folder.
+    public string SaveCopy(GameState state, string comment, bool music, bool soundEffects, DateTime now)
+    {
+        var folder = System.IO.Path.Combine(Path, CopiesFolder);
+        Directory.CreateDirectory(folder);
+        var slot = OriginalSaves.FileNameOf(state) is { } file ? System.IO.Path.GetFileNameWithoutExtension(file).ToLowerInvariant() : "new-game";
+        var stem = $"{slot}-{now:yyyyMMdd-HHmmss}";
+        var name = stem + ".sav";
+        for (var n = 2; FindIgnoringCase(folder, name) is not null; n++)
+        {
+            name = $"{stem}-{n}.sav";
+        }
+        WriteFiles(folder, name, state, comment, music, soundEffects, inBattle: null);
+        return name.ToUpperInvariant();
+    }
+
+    // the .SAV, its battle file and (a game with mods) its companion file, under <paramref name="folder"/>; the .SAV's bytes
+    private byte[] WriteFiles(string folder, string name, GameState state, string comment, bool music, bool soundEffects, Core.Battles.Battle? inBattle)
+    {
         var cards = ModdedSaves.CardsOf(state);
         var rules = RecordRules && RulesRecord.Records(state.Behaviour) ? state.Behaviour : null;
         var (sav, bsv) = OriginalSaves.Write(state, comment, music, soundEffects, inBattle, Mods?.SavedCardOf, rules);
-        File.WriteAllBytes(System.IO.Path.Combine(Path, name.ToUpperInvariant()), sav);
+        File.WriteAllBytes(System.IO.Path.Combine(folder, name.ToUpperInvariant()), sav);
         var battle = BattleFileOf(name);
-        File.WriteAllBytes(FindIgnoringCase(battle) ?? System.IO.Path.Combine(Path, battle.ToUpperInvariant()), bsv);
-        OriginalSaves.Saved(state, name, sav);
+        File.WriteAllBytes(FindIgnoringCase(folder, battle) ?? System.IO.Path.Combine(folder, battle.ToUpperInvariant()), bsv);
         // DIVERGENCE: no original: a game with mods (loaded now, or played with before) is marked by a companion file beside the .SAV;
         //   a companion file left over from an earlier save of this name (deleted outside this program) is removed. A game without mods
         //   writes none (its rules, when not Original, are in the .SAV's header: RulesRecord).
         var active = Mods?.Active ?? [];
         ModdedSaves.MarkUsed(state, active);
-        var companion = FindIgnoringCase(ModdedSaves.CompanionOf(name));
+        var companion = FindIgnoringCase(folder, ModdedSaves.CompanionOf(name));
         if (ModdedSaves.ModsUsed(state).Count > 0)
         {
-            File.WriteAllText(companion ?? System.IO.Path.Combine(Path, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active));
+            File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active));
         }
         else if (companion is not null)
         {
             File.Delete(companion);
         }
-        Used?.Invoke(name, false);
-        return name;
+        return sav;
     }
 
     /// <summary>
@@ -220,8 +254,10 @@ public sealed class SaveFolder(string path)
     private static string BattleFileOf(string fileName) => fileName.Length >= 3 ? fileName[..^3] + "bsv" : fileName + ".bsv";
 
     /// <summary>The file of that name in the folder, whatever the case of its letters (DOS names are case-blind).</summary>
-    private string? FindIgnoringCase(string fileName) =>
-        Directory.Exists(Path)
-            ? Directory.EnumerateFiles(Path).FirstOrDefault(f => string.Equals(System.IO.Path.GetFileName(f), fileName, StringComparison.OrdinalIgnoreCase))
+    private string? FindIgnoringCase(string fileName) => FindIgnoringCase(Path, fileName);
+
+    private static string? FindIgnoringCase(string folder, string fileName) =>
+        Directory.Exists(folder)
+            ? Directory.EnumerateFiles(folder).FirstOrDefault(f => string.Equals(System.IO.Path.GetFileName(f), fileName, StringComparison.OrdinalIgnoreCase))
             : null;
 }

@@ -542,8 +542,12 @@ exe-ds-2f71 = { $arg0 } ...
   pack);
 * overflows: a text wider than its box (measured in the font the screen draws it in, with the arguments a session drew
   it with), a card text that runs past the foot of the card's window and cannot be shown in pages (its option lines alone
-  do not fit, or a word is wider than the column);
-* notes: an argument the translation does not use; a card text the game shows in pages ("laid out in 2 pages").
+  do not fit, or a word is wider than the column); the notices a loaded game gives about its rules (one framed box a line, 250 px
+  of room); and the settings screen's confirmation for switching a game's rules, whose box grows to hold its wrapped lines
+  (the settings screen wraps at spaces and, for Chinese and Japanese, between characters): it is an overflow only when the
+  lines do not fit the page even in the small font, where the screen would end the last line with "..." and report the lines left out;
+* notes: an argument the translation does not use; a card text the game shows in pages ("laid out in 2 pages"); a confirmation
+  that is too long for its box at the normal size and is shown in the small font.
 
 It ends with a count; the exit code is 1 when there are errors. The boxes come from `--text-boxes`, else from a
 `boxes.json` in the pack's folder (the template writes one when it was given boxes), else from the boxes the program ships

@@ -4,6 +4,7 @@ using Darklands.Content.Formats.Text;
 using Darklands.Localization;
 using Darklands.Platform;
 using Darklands.Presentation.Graphics;
+using Darklands.Presentation.Views;
 
 namespace Darklands.Presentation;
 
@@ -162,6 +163,9 @@ public static class LanguagePackCheck
                 }
             }
         }
+        // the settings screen's confirmation about a game's rules: a box that grows to its lines, up to the page (plan: the translator sees a
+        //   text that does not fit before it ships)
+        CheckConfirmation(pack, byId, Painter(3), Painter(1), findings);
         // the pack's layouts themselves: moves, lines, fonts, widths past the room, off the screen, over another text
         var idOf = template.GroupBy(m => m.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
         // a language pack's limits (LayoutProfile.LanguagePack: the room the text had, 16 px, 1-3 lines)
@@ -185,6 +189,56 @@ public static class LanguagePackCheck
         }
         CheckAgeColumn(pack, template, Painter(1), findings);
         return findings;
+    }
+
+    // the ids of the confirmation's paragraphs (SettingsModel.Confirm): the question, what is kept, then the lines of one direction, the copy
+    private static readonly string[] ConfirmationBase = [SettingsTexts.RulesQuestion, SettingsTexts.RulesKeepsEffects, SettingsTexts.RulesKeepsState];
+
+    /// <summary>
+    /// The settings screen's confirmation for switching a game's rules, as the pack words it (its other texts in English): laid out as the
+    /// screen lays it out (<see cref="QuestionLayout"/>) for the two longest directions, to Fixed or Restored from Original (the standings
+    /// line) and back (the line about effects that may stop). The box grows to hold the lines; a text that makes the screen shrink it
+    /// (the small font and tight lines) is a note, and one that does not fit even so (a line would be left out) an overflow.
+    /// </summary>
+    private static void CheckConfirmation(LanguagePack pack, IReadOnlyDictionary<string, TranslatorTemplate.Message> byId, TextPainter title, TextPainter body, List<Finding> findings)
+    {
+        var translated = pack.Messages.Select(m => m.Message.Id).Where(id => id.StartsWith("id-rw-settings-rules-game-", StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
+        if (translated.Count == 0)
+        {
+            return;
+        }
+        string Words(string id, params (string, object)[] arguments)
+        {
+            var english = Darklands.Content.Formats.Text.Strings.OriginalMessageText.OwnWords(Darklands.Core.GameText.Of(id, arguments))!;
+            // the pack and the template name a text by its Fluent id (id-rw-settings-rules-game-copy)
+            var fluent = KeyMangling.ToFluentId(id);
+            if (!translated.Contains(fluent) || !byId.TryGetValue(fluent, out var message))
+            {
+                return english;
+            }
+            return Darklands.Core.TextCodes.FromTags(pack.Localizer.Get(message.Key, arguments.ToDictionary(a => a.Item1, a => (object?)a.Item2, StringComparer.Ordinal)));
+        }
+        var rules = ("rules", (object)"Restored");
+        string[][] directions =
+        [
+            [Words(SettingsTexts.RulesQuestion, rules), Words(SettingsTexts.RulesKeepsEffects), Words(SettingsTexts.RulesKeepsState), Words(SettingsTexts.RulesStandings), Words(SettingsTexts.RulesCopy)],
+            [Words(SettingsTexts.RulesQuestion, rules), Words(SettingsTexts.RulesKeepsEffects), Words(SettingsTexts.RulesKeepsState), Words(SettingsTexts.RulesGoingBack), Words(SettingsTexts.RulesCopy)],
+        ];
+        foreach (var paragraphs in directions)
+        {
+            var layout = QuestionLayout.Of(paragraphs, title, body, refused: false);
+            var where = $"{SettingsLayout.Screen}: confirmation";
+            if (layout.Hidden > 0)
+            {
+                findings.Add(new Finding(Severity.Overflow, where, SettingsTexts.RulesQuestion, string.Create(CultureInfo.InvariantCulture,
+                    $"the confirmation for switching a game's rules does not fit the page even at the smallest size: {layout.Hidden} line(s) would be left out (it ends with an ellipsis); shorten the texts of rw.settings.rules-game")));
+            }
+            else if (layout.Compact)
+            {
+                findings.Add(new Finding(Severity.Note, where, SettingsTexts.RulesQuestion, string.Create(CultureInfo.InvariantCulture,
+                    $"the confirmation for switching a game's rules is too long for its box at the normal size: it is shown in the small font ({layout.Lines.Count} lines in {layout.Height} px)")));
+            }
+        }
     }
 
     /// <summary>

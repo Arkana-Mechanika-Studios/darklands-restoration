@@ -84,7 +84,7 @@ public sealed class SettingsScreenTests
     [Fact]
     public void TheLayoutKeepsTheRowsNoteKeysAndButtonApartOnThePage()
     {
-        var rows = SettingsLayout.Rows(13).Rectangle!.Value;
+        var rows = SettingsLayout.Rows(14).Rectangle!.Value;
         var close = SettingsLayout.Close.Rectangle!.Value;
         var note = SettingsLayout.Note;
         var keys = SettingsLayout.KeysLine;

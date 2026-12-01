@@ -22,6 +22,8 @@ using Darklands.Rendering;
 //   settings:<name>[:<keys>]     opens the settings screen (1.2) over the frame shown, takes the keys one a frame (up,down,left,right,
 //                                enter,space,esc,f7 or a letter, comma-separated), then Esc; saves each frame as <name>-NN.png
 //   settingsline                 the Game menu ends with the settings line, as in the SDL host (DARKLANDS_SETTINGS_LINE=1: every run)
+//   recordrules                  the game records its rules in its saves, as the SDL host does (RecordedRules), and the settings screen has the row
+//                                "Rules for this game" (the settings: step shows it; saves: names where the copy and the saved game go)
 //   seed:<n>                     the game's random seed
 //   clock:<n>,<n>,...            the clock's seeds in turn instead (srand((unsigned)time(0)) at the start and wherever the game
 //                                reseeds: tools/oracle/lockstep.py gives the original's); the last one stays
@@ -538,7 +540,9 @@ game.Ui.ComfortInterface = comfortInterface;
 // the card menu keys come with Comfort, as on the player's host (ResolvedSettings.CardMenuKeys; GitHub issue 11's pictures)
 game.Ui.KeyboardCardMenus = comfortInterface;
 // the settings screen (settings: steps): its rows over this game, its changes logged (no window, no settings file written)
-HeadlessSettings.Offer(host, game.Ui, rules => game.Behaviour = rules, comfortInterface, SettingsLine(steps));
+var recordRules = steps.Remove("recordrules");
+game.RecordedRules = recordRules;
+HeadlessSettings.Offer(host, game.Ui, rules => game.Behaviour = rules, comfortInterface, SettingsLine(steps), recordRules ? game.RulesOfThisGame : null);
 if (startAtStep is not null)
 {
     if (languagePackStep is null)
@@ -762,11 +766,12 @@ static List<string> TakeArguments(List<string> steps)
 internal sealed class HeadlessSettings : Darklands.Presentation.Views.ISettingsHost
 {
     /// <summary>The settings screen over <paramref name="ui"/> for the host's settings: steps (its rows as the defaults give them).</summary>
-    public static void Offer(ScriptedHost host, GameUi ui, Action<Darklands.Core.OriginalBehaviour>? newGameRules, bool comfort, bool line)
+    public static void Offer(ScriptedHost host, GameUi ui, Action<Darklands.Core.OriginalBehaviour>? newGameRules, bool comfort, bool line,
+        Darklands.Presentation.Views.IGameRules? thisGame = null)
     {
         var model = new Darklands.Presentation.Views.SettingsModel(new HeadlessSettings(), ui, newGameRules,
             ResolvedSettings.Resolve(new CommandLineOptions(), _ => null, new GameSettings { InterfaceMode = comfort ? "comfort" : "classic" }),
-            new GameSettings(), new Dictionary<string, string>());
+            new GameSettings(), new Dictionary<string, string>()) { ThisGame = thisGame };
         host.SettingsView = () => model.View(Keys.AltT);
         // the Game menu's settings line, only when asked for (the step settingsline, or DARKLANDS_SETTINGS_LINE=1 for a whole replay): the
         //   oracle's menus are the original's

@@ -121,7 +121,8 @@ public sealed class PackRoutesTests : IDisposable
         }
         var assets = new GameAssets(files);
         var formulae = WorldData.Load(files).Items.Formulae;
-        var boxes = ColumnBoxes.For(assets);
+        // (the same list holds the notice lines about a game's rules: those have their own test)
+        var boxes = ColumnBoxes.For(assets).Where(b => b.Screens.Contains("AlchemyScreen")).ToList();
         Assert.Equal(formulae.Count, boxes.Count);
         Assert.Equal(61, ColumnBoxes.FormulaShortRoom);
         Assert.All(boxes, b => Assert.Equal(61, b.Room));
@@ -129,7 +130,7 @@ public sealed class PackRoutesTests : IDisposable
         Assert.Equal(formulae.Select(f => DataNames.FormulaShort(f.Index)), boxes.Select(b => b.Key));
         // a box the shipped boxes have wins
         var own = boxes[0] with { Room = 50 };
-        var merged = ColumnBoxes.With([own], assets);
+        var merged = ColumnBoxes.With([own], assets).Where(b => b.Screens.Contains("AlchemyScreen") || b.Key == own.Key).ToList();
         Assert.Equal(boxes.Count, merged.Count);
         Assert.Equal(50, merged.Single(b => b.Key == own.Key).Room);
     }

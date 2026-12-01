@@ -121,10 +121,16 @@ the game goes on without it. A record holds at most 255 switch bits (n is one by
 the program refuses to write a record that does not fit.
 
 Loading: no marker (the original's save, one an earlier version wrote, a slot the original game saved over, an Original
-game's): the game plays Original, quietly. A marker and a whole record: the recorded rules, whatever preset is chosen now
+game's): the game plays Original (and, with another preset chosen now and the settings screen there, a notice says where to switch it). A marker and a whole record: the recorded rules, whatever preset is chosen now
 (a notice says so when they differ). A marker and a record that cannot be read (a damaged byte, a format or preset this
 version does not know): the game plays Original, and a notice says the rules could not be read. Only the player's game
 records its rules; the testers' faithful game (the replays, the headless host) writes zeros there as the original does.
+
+A game's rules can be switched while it is played (the settings screen's row "Rules for this game", [ORIGINAL-VS-FIXED.md](ORIGINAL-VS-FIXED.md#changing-the-rules-of-a-game-you-are-playing)):
+the game is converted (`RulesConversion`) and written again as a new save with the new record, and before that a copy of the game as it was
+(`SaveFolder.SaveCopy`: the .SAV, the .BSV and, for a game with mods, the companion file) goes to the folder `rules-copies` inside the saves
+folder, named `<slot>-<date>-<time>.SAV`. The game's list reads only the `.sav` files of the saves folder itself, as the original's search
+does, so that folder is never listed and holds nothing the game loads by itself.
 
 ### Character record (0x22A)
 

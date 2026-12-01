@@ -784,6 +784,127 @@ public sealed class RcPlayTests
     }
 
     /// <summary>
+    /// Switching a game being played to other rules (DarklandsGame.RulesOfThisGame, what the settings screen's row "Rules for this game"
+    /// calls): any direction; it keeps a copy of the game as it was in SAVES\rules-copies (with the rules it played with, and never shown
+    /// in the game's list), converts, and saves the game at once as a new file, whose header records the new rules; loaded with other
+    /// rules chosen, the game keeps the converted ones. Before any game is played it is refused.
+    /// </summary>
+    [Theory]
+    [InlineData(RulePreset.Original, RulePreset.Fixed)]
+    [InlineData(RulePreset.Original, RulePreset.Restored)]
+    [InlineData(RulePreset.Fixed, RulePreset.Original)]
+    [InlineData(RulePreset.Fixed, RulePreset.Restored)]
+    [InlineData(RulePreset.Restored, RulePreset.Fixed)]
+    public void ARunningGameConvertsKeepsACopyAndIsSavedAtOnce(RulePreset from, RulePreset to)
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var saves = TempFolder("convert");
+        var host = new RcHost(["k:q", "w:150", "k:esc", "w:40"]);
+        var game = NewGame(files, host, saves, behaviour: OriginalBehaviour.Of(from));
+        game.RecordedRules = true;
+        Assert.Equal(Presentation.Views.SettingsTexts.RulesNoGame, game.RulesOfThisGame.Refusal());
+        Assert.Null(game.RulesOfThisGame.Current);
+        string? refusal = "not asked";
+        Presentation.Views.RulesChanged? result = null;
+        host.EveryFrame = frame =>
+        {
+            if (frame == 100 && game.Playing is not null)
+            {
+                refusal = game.RulesOfThisGame.Refusal();
+                result = game.RulesOfThisGame.Convert(to);
+            }
+        };
+        game.Run();
+        Assert.Null(refusal);
+        Assert.Equal(new Presentation.Views.RulesChanged(true, "DKSAVE0.SAV", null), result);
+        Assert.Equal(to, game.Playing?.Behaviour.Preset ?? to);
+        // the game as it is now is a new file whose header records the new rules (an Original game records nothing)
+        var sav = File.ReadAllBytes(Path.Combine(saves, "DKSAVE0.SAV"));
+        Assert.False(SaveFile.RunsPastTheEnd(sav));
+        Assert.Equal(to != RulePreset.Original, sav.AsSpan(RulesRecord.At, 2).SequenceEqual("RL"u8));
+        // the copy is the game before, with the rules it played with, in a folder the game's list never reads
+        var copies = Directory.GetFiles(Path.Combine(saves, SaveFolder.CopiesFolder), "*.SAV");
+        var copy = File.ReadAllBytes(Assert.Single(copies));
+        Assert.StartsWith("NEW-GAME-", Path.GetFileName(copies[0]));
+        Assert.Equal(from != RulePreset.Original, copy.AsSpan(RulesRecord.At, 2).SequenceEqual("RL"u8));
+        Assert.Equal(["DKSAVE0.SAV"], new SaveFolder(saves).Names());
+        // loaded with the other rules chosen, the game plays with the converted ones
+        var loadHost = new RcHost(["k:t", "w:40", "k:l", "w:60", "k:space", "w:40"]);
+        var loader = NewGame(files, loadHost, saves, behaviour: OriginalBehaviour.Of(from));
+        loader.RecordedRules = true;
+        RulePreset? loadedWith = null;
+        loadHost.EveryFrame = _ => loadedWith ??= loader.Playing?.Behaviour.Preset;
+        loader.Run();
+        Assert.Equal(to, loadedWith);
+    }
+
+    /// <summary>
+    /// The notice of a loaded game whose rules differ from those chosen now says where to switch it (the settings screen's row) when this
+    /// program has the screen, and only what the game keeps when it has not.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheLoadNoticePointsToTheSwitchWhereTheScreenExists(bool settingsScreen)
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var saves = TempFolder("notice-points");
+        var host = new RcHost(["k:q", "w:80", "c:1F00", "w:30", "k:enter", "w:60", "k:esc", "w:40"]);
+        var game = NewGame(files, host, saves, behaviour: OriginalBehaviour.Of(RulePreset.Fixed));
+        game.RecordedRules = true;
+        game.Run();
+        var loadHost = new RcHost(["k:t", "w:40", "k:l", "w:60", "k:space", "w:40"]);
+        var loader = NewGame(files, loadHost, saves, behaviour: OriginalBehaviour.Of(RulePreset.Original));
+        loader.RecordedRules = true;
+        loader.Ui.OpenSettings = settingsScreen ? () => { } : null;
+        var log = new List<string>();
+        loader.Log = log.Add;
+        loader.Run();
+        Assert.Equal(settingsScreen ? 0 : 1, log.Count(l => l.Contains("keeps the rules", StringComparison.Ordinal)));
+        Assert.Equal(settingsScreen ? 1 : 0, log.Count(l => l.Contains("Rules for this game", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// A save made before the rules presets (no record: it plays Original) loaded with Fixed or Restored chosen: with the settings screen
+    /// the player is told once where to switch the game; without it the load stays quiet, as it always was.
+    /// </summary>
+    [Theory]
+    [InlineData(true, RulePreset.Fixed)]
+    [InlineData(true, RulePreset.Restored)]
+    [InlineData(false, RulePreset.Fixed)]
+    public void AnOldSaveIsToldWhereToSwitchItWhereTheScreenExists(bool settingsScreen, RulePreset chosenNow)
+    {
+        if (GameFolder.Files is not { } files || OwnSave(files, "DKSAVE0.SAV") is not { } sav)
+        {
+            return;
+        }
+        var saves = TempFolder("old-points");
+        File.Copy(sav, Path.Combine(saves, "DKSAVE0.SAV"));
+        if (OwnSave(files, "DKSAVE0.BSV") is { } bsv)
+        {
+            File.Copy(bsv, Path.Combine(saves, "DKSAVE0.BSV"));
+        }
+        var log = new List<string>();
+        var host = new RcHost(["k:t", "w:40", "k:l", "w:60", "k:space", "w:40"]);
+        var game = NewGame(files, host, saves, behaviour: OriginalBehaviour.Of(chosenNow));
+        game.RecordedRules = true;
+        game.Ui.OpenSettings = settingsScreen ? () => { } : null;
+        game.Log = log.Add;
+        RulePreset? loadedWith = null;
+        host.EveryFrame = _ => loadedWith ??= game.Playing?.Behaviour.Preset;
+        game.Run();
+        Assert.Equal(RulePreset.Original, loadedWith);
+        Assert.Equal(settingsScreen ? 1 : 0, log.Count(l => l.Contains("Rules for this game", StringComparison.Ordinal)));
+        Assert.DoesNotContain(log, l => l.Contains("keeps the rules", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// The true pause (1.2, the view registry): an empty registry view opened and closed in the middle of a game, at three points of the
     /// first cards, changes nothing: every frame the game shows and the game's state at the end are those of the same run without it.
     /// </summary>

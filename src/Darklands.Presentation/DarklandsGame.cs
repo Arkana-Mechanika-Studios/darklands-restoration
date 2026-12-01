@@ -645,7 +645,24 @@ public sealed class DarklandsGame
                 _ui.Words("id:rw.save.rules-unknown.3"),
             ]);
         }
-        if (saved.Unreadable is null && saved.Rules is not null && (rules.Preset != Behaviour.Preset || !rules.SameFlags(Behaviour)))
+        if (saved.Unreadable is not null || (rules.Preset == Behaviour.Preset && rules.SameFlags(Behaviour)))
+        {
+            return;
+        }
+        // where the game can be switched (the settings screen's row "Rules for this game"): when this program has the screen and the rules
+        //   chosen now are another preset. That includes a game with no record (every save from before 1.2), which plays Original: its
+        //   player is told once, as it loads, that it can be switched. Without the screen only a game that recorded its rules says what it keeps.
+        if (_ui.OpenSettings is not null && rules.Preset != Behaviour.Preset && Core.RulePresets.Offered.Contains(Behaviour.Preset))
+        {
+            Log?.Invoke($"{name}: plays {Core.RulePresets.Title(rules.Preset)}; it can be switched to {Core.RulePresets.Title(Behaviour.Preset)} in the settings screen (Alt+T), Rules for this game");
+            new MessageBox(_ui).Notice([
+                _ui.Words(Core.GameText.Of("id:rw.save.rules-switch.1", ("rules", PresetWords(rules.Preset)))),
+                _ui.Words(Core.GameText.Of("id:rw.save.rules-switch.2", ("chosen", PresetWords(Behaviour.Preset)))),
+                _ui.Words("id:rw.save.rules-switch.3"),
+                _ui.Words("id:rw.notice.press-a-key"),
+            ]);
+        }
+        else if (saved.Rules is not null)
         {
             Log?.Invoke($"{name} keeps the rules it was started with ({Core.RulePresets.Title(rules.Preset)}{(rules.Differences().Count > 0 ? ", changed" : "")}), not those chosen now ({Core.RulePresets.Title(Behaviour.Preset)})");
             new MessageBox(_ui).Notice([
@@ -653,6 +670,61 @@ public sealed class DarklandsGame
                 _ui.Words(Core.GameText.Of("id:rw.save.rules-kept.2", ("rules", PresetWords(rules.Preset)))),
                 _ui.Words("id:rw.notice.press-a-key"),
             ]);
+        }
+    }
+
+    /// <summary>
+    /// The rules of the game being played, for the settings screen's row "Rules for this game" (<see cref="Views.SettingsModel.ThisGame"/>):
+    /// the game can be switched to Original, Fixed or Restored between battles, with a copy kept first.
+    /// </summary>
+    // Not in the original: the rules presets (docs/ORIGINAL-VS-FIXED.md, "Changing the rules of a game you are playing").
+    public Views.IGameRules RulesOfThisGame => new ThisGameRules(this);
+
+    private sealed class ThisGameRules(DarklandsGame game) : Views.IGameRules
+    {
+        public Core.OriginalBehaviour? Current => game.RecordedRules && game.Playing is { } state ? state.Behaviour : null;
+
+        public string? Refusal() =>
+            game.Playing is null || !game.RecordedRules || game.OnStartScreen ? Views.SettingsTexts.RulesNoGame
+            : game.Fighting ? Views.SettingsTexts.RulesRefusedBattle
+            // where the game cannot be saved (the inn's roster, a camp stay ...) it is not in a state the converted game could be saved from
+            : game._hotKeys is { SaveGameItem: not 1 } ? Views.SettingsTexts.RulesRefusedSaving
+            : null;
+
+        public Views.RulesChanged Convert(Core.RulePreset preset) => game.ConvertRules(preset);
+    }
+
+    private HotKeys? _hotKeys;
+
+    // Switches the game being played to another preset: keeps a copy of the game as it is (SAVES\rules-copies), converts it (RulesConversion:
+    // the rules object is replaced, here and in _ownRules together, so PlayEach and the next load keep it), then saves it as a new file so the
+    // record and the clean-ups are on disk. Outside a battle only (the caller checked); nothing changes if the copy cannot be written.
+    private Views.RulesChanged ConvertRules(Core.RulePreset preset)
+    {
+        var state = Playing ?? throw new InvalidOperationException("no game is being played");
+        var saves = Saves;
+        string copy;
+        try
+        {
+            copy = saves.SaveCopy(state, _ui.Words("id:rw.save.rules-copy-comment"), Options.Music, Options.SoundEffects, DateTime.Now);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log?.Invoke($"the copy before the change of rules could not be kept: {e.Message}");
+            return new Views.RulesChanged(false, null, e.Message);
+        }
+        var result = Core.Rules.RulesConversion.Convert(state, preset);
+        _ownRules.AddOrUpdate(state, result.Rules);
+        Log?.Invoke($"the game's rules are now {Core.RulePresets.Title(preset)}{(result.Rules.Differences().Count > 0 ? ", changed" : "")} (copy {SaveFolder.CopiesFolder}\\{copy}; {result.SkillBoostsMadePermanent} skill boosts made permanent, {result.PackCountsRepaired} pack counts repaired{(result.StandingsReset ? ", standings reset" : "")})");
+        try
+        {
+            var name = saves.Save(state, _ui.Words("id:rw.save.rules-comment"), Options.Music, Options.SoundEffects).ToUpperInvariant();
+            return new Views.RulesChanged(true, name, null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log?.Invoke($"the game with its new rules could not be saved: {e.Message}");
+            return new Views.RulesChanged(true, null, e.Message);
         }
     }
 
@@ -974,7 +1046,7 @@ public sealed class DarklandsGame
         screens.CannotView = battles.CannotViewMember;
         shops.CannotView = battles.LootSkipsMember;
         context.Screens = screens;
-        var hotKeys = new HotKeys(_ui, state, Options)
+        var hotKeys = _hotKeys = new HotKeys(_ui, state, Options)
         {
             Save = () => SaveGame(state, battles),
             Load = () =>

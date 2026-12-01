@@ -242,7 +242,8 @@ and a language pack translates its words (the Workshop lists them under the scre
 | Full screen | `display.fullscreen` | at once |
 | CRT curvature | `display.crtCurvature` | at once |
 | Interface | `interface.mode` | at once (a screen picks it up when it next opens) |
-| Rules | `rules.preset` | for the next new game: a game being played keeps its rules |
+| Rules for this game | none (not a file setting) | the game being played, after one question: a copy of the game is kept in `SAVES\rules-copies`, the game is switched and saved again as a new file; not in a battle ([ORIGINAL-VS-FIXED.md](ORIGINAL-VS-FIXED.md#changing-the-rules-of-a-game-you-are-playing)) |
+| Rules for new games | `rules.preset` | for the next new game: a game being played keeps its rules until you switch it with the row above |
 | Language, Fonts | `text.languagePack`, `text.fontPack` | at the next start |
 | Sound card, Roland ROMs, Sound pack, SoundFont | `sound.card`, `sound.mt32Roms`, `sound.audioPack`, `sound.soundFont` | at the next start |
 | Clean drawing | `display.cleanDrawing` | at once |
@@ -319,10 +320,11 @@ The preset applies to **new games only**. A saved game keeps the rules it was st
 Original keeps a small record of them inside its `.SAV`, in bytes the original game reads and ignores
 ([SAVES.md](SAVES.md#the-rules-record)), so the original game still loads it and a game without mods is one file. A game saved with Fixed (or Restored) records the preset's name, so it follows that preset in later versions: every gameplay fix a later version adds applies to it too, except any switch the record names as set by hand. A saved
 game without such a record (the original's, one made before 1.2, a slot the original game saved over, an Original game's)
-loads as Original, quietly, also when Fixed is chosen now. A record that cannot be read (a damaged file) loads as Original,
+loads as Original, also when Fixed is chosen now (with Fixed or Restored chosen, a notice says once where to switch it). A record that cannot be read (a damaged file) loads as Original,
 and a notice says so. A Restored game records Restored and loads back as Restored, whatever is chosen now. When a loaded game
 recorded rules that differ from the preset chosen now (a Fixed game loaded with Original chosen, a Restored game loaded with
-Fixed chosen), a notice says so once ("This game keeps the rules it was started with: Restored."). The
+Fixed chosen), a notice says so once and where to switch it ("This game plays with the Restored rules. To switch it to Fixed, press Alt+T, then Rules for this game."; a program without the settings screen says only "This game keeps the rules it was started with: Restored."). The settings
+screen's row **Rules for this game** switches the game being played to any of the three presets, between battles ([ORIGINAL-VS-FIXED.md](ORIGINAL-VS-FIXED.md#changing-the-rules-of-a-game-you-are-playing)): it asks once, keeps a copy of the game in `SAVES\rules-copies`, and saves the game again as a new file; nothing of it goes to the settings file. The
 replays, the comparisons with the original and the headless host play the faithful game, whatever this key says.
 
 A third preset, **Restored**, is Fixed plus the four restorations (the content the 1992 game holds but never offers:
