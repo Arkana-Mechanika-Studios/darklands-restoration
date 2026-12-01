@@ -29,6 +29,9 @@ internal sealed class WorkshopApp : Application
 
     private static (string Path, DateTime Written, string? Version)? _gameVersion;
 
+    /// <summary>The game program's version as the tests give it (null: read from the program itself, GameProgramVersion).</summary>
+    internal static Func<string?>? GameProgramVersionForTests { get; set; }
+
     /// <summary>
     /// The version of the game's program (<see cref="GameProgram"/>), as it says it ("1.0.0"), null when it is not there or cannot
     /// say. On Windows the program's file version; elsewhere (no such resource) what <c>DarklandsRP --version</c> prints, which every
@@ -36,6 +39,10 @@ internal sealed class WorkshopApp : Application
     /// </summary>
     public static string? GameProgramVersion()
     {
+        if (GameProgramVersionForTests is { } stand)
+        {
+            return stand();
+        }
         var program = GameProgram;
         if (!File.Exists(program))
         {

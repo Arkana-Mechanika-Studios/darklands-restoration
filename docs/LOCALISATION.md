@@ -278,10 +278,12 @@ when it last changed, the last one you opened first (**Enter** continues with it
 versions ("Workshop 1.1.0-beta.1 · Restoration 1.1.0", and the game program's version when it differs) and the
 project's website, GitHub and Discord. **Packs** at the top left leads back to the list from a pack.
 
-**An older game.** The Workshop plays your pack with the game beside it, which must be 1.1.0 or later (`WorkshopNeedsGame`
-in `Directory.Build.props`): language packs and starting at a text came with 1.1.0, and an older game refuses those options
-and quits. With an older one (the version its program says), the start page says so in a box over the pack list, with
-the releases page a click away, and **Play in game** says so in a dialog instead of starting it; the editor works as usual.
+**An older game.** The Workshop plays your pack with the game beside it, which must be 1.2.0 or later (`WorkshopNeedsGame`
+in `Directory.Build.props`; a 1.2.0 release candidate will do): playing a card from the Cards page came with 1.2.0 (language
+packs and starting at a text with 1.1.0), and an older game refuses an option it does not know and quits. With an older one
+(the version its program says), the start page says so in a box over the pack list, with the releases page a click away;
+**Play in game** says so in a dialog, and the Cards page's **Play this card** in its status line, instead of starting it. The
+editor and the Cards page work as usual.
 
 **The examples.** The Workshop's download also holds the makers' examples, on a read-only shelf in `Workshop/examples`
 (named so that none looks like a game folder): a sound pack of generated test tones (`example-audio-pack`,

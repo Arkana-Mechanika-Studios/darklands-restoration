@@ -8,8 +8,9 @@
     <Version>1.1.5</Version>
     <!-- the Workshop's own version (docs/LOCALISATION.md): its one source; the Workshop shows it, packs and exports record it -->
     <WorkshopVersion>1.1.0-beta.3</WorkshopVersion>
-    <!-- the oldest game program the Workshop plays with (its Play in game options came in 1.1.0): an older one beside it is said so in words -->
-    <WorkshopNeedsGame>1.1.0</WorkshopNeedsGame>
+    <!-- the oldest game program the Workshop plays with (the Cards page's play, its scenario option, came in 1.2.0; Play in game's options in
+         1.1.0): an older one beside it is said so in words; only the numbers count, so a 1.2.0 release candidate plays -->
+    <WorkshopNeedsGame>1.2.0</WorkshopNeedsGame>
     <!-- this version's release notes, at one fixed place from the repository's top (the same on the main checkout, a worktree and
          CI): copied next to the program for the launcher's What's new. A release build (DarklandsRelease=true: CI on a v* tag)
          fails without them; an ordinary build goes on without (docs/RC-CHECKLIST.md, A0) -->

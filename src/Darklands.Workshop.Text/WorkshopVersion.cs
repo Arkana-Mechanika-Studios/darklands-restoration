@@ -26,17 +26,20 @@ public static class WorkshopVersion
     public static string Label => "Darklands Workshop " + Current;
 
     /// <summary>
-    /// The oldest game program the Workshop plays with (the build's <c>WorkshopNeedsGame</c>, 1.1.0): Play in game passes
-    /// <c>--language-pack</c>, <c>--saves</c> and <c>--start-at</c>, which an older game refuses as unknown options and quits.
+    /// The oldest game program the Workshop plays with (the build's <c>WorkshopNeedsGame</c>, 1.2.0): the Cards page's "Play this
+    /// card" passes <c>--scenario</c>, which came with 1.2.0 (Play in game's <c>--language-pack</c>, <c>--saves</c> and
+    /// <c>--start-at</c> came with 1.1.0); an older game refuses an option it does not know and quits without a word. One version
+    /// for all the Workshop's play, so that a translator is told once which game to have. The fallback is only for a build that
+    /// did not say it (a test sees that the build does).
     /// </summary>
     public static string NeedsGame { get; } =
         typeof(WorkshopVersion).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "WorkshopNeedsGame")?.Value is { Length: > 0 } v
             ? v
-            : "1.1.0";
+            : "1.2.0";
 
     /// <summary>
     /// The game's version as its program says it ("1.0.0", "1.1.0-rc1", "1.1.0+abc"): older than <see cref="NeedsGame"/>?
-    /// Only the numbers count (a 1.1.0 release candidate plays with a 1.1.0 Workshop); a version that cannot be read is not
+    /// Only the numbers count (a 1.2.0 release candidate, "1.2.0-rc1", plays with a Workshop that needs 1.2.0); a version that cannot be read is not
     /// called older (the game is tried as it is).
     /// </summary>
     public static bool IsOlderGame(string? game) =>
@@ -44,13 +47,23 @@ public static class WorkshopVersion
 
     /// <summary>
     /// What the Workshop says when the game beside it is older than it needs (<paramref name="game"/> as its program says it), in
-    /// plain words: what is wrong, why, and what to do.
+    /// plain words: what is wrong, why (what came with <see cref="NeedsGame"/>), and what to do (which release to download).
     /// </summary>
     public static string OlderGameWords(string game) =>
-        $"The game beside the Workshop is version {Clean(game)}, and the Workshop needs version {NeedsGame} or later to play your "
-        + $"pack: language packs and starting at a text came with {NeedsGame}, and an older game does not start with them. "
-        + $"Download the game's {NeedsGame} release (or a later one) from the project's releases page and unzip it over the old "
-        + "one: your saved games and settings stay. Until then the editor works as usual; only Play in game waits.";
+        $"The game beside the Workshop is version {Clean(game)}, and this Workshop plays only with version {NeedsGame} or later: "
+        + $"playing a card from the Cards page came with {NeedsGame}, and an older game does not know the Workshop's ways of "
+        + $"starting it, so it quits at once. Download Darklands Restoration {NeedsGame} (or a later release) from the project's "
+        + "releases page and unzip it over the old one: your saved games and settings stay. Until then the editor and the Cards "
+        + "page work as usual; only playing waits.";
+
+    /// <summary>
+    /// The status line when a play is not started for an older game (<paramref name="game"/>): short, with the same reason as
+    /// <see cref="OlderGameWords"/>, which the dialog or the Start page says in full. Not "Play in game needs …": a pack's play
+    /// alone would work with an older game; the Workshop asks for one version for all its play.
+    /// </summary>
+    public static string OlderGameLine(string game) =>
+        $"Not started: this Workshop plays only with the game {NeedsGame} or later (playing a card from the Cards page came with "
+        + $"{NeedsGame}); the one beside the Workshop is {Clean(game)}.";
 
     /// <summary>"1.0.0" from "1.0.0-rc6+abc1234".</summary>
     public static string Clean(string? version) => (version ?? "").Split('+')[0].Trim();

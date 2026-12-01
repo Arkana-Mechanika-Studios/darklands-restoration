@@ -55,8 +55,9 @@ jobs:
           global-json-file: global.json
       - name: Test the Workshop
         run: dotnet test tests/Darklands.Workshop.Tests -c Release
+      # a release build: without DarklandsRelease=true the research layer (Darklands.Workshop.Cards) would ship in it
       - name: Publish the Workshop ${{ matrix.rid }}
-        run: dotnet publish src/Darklands.Workshop -p:PublishProfile=${{ matrix.rid }}
+        run: dotnet publish src/Darklands.Workshop -p:PublishProfile=${{ matrix.rid }} -p:DarklandsRelease=true
       - name: Pack (Linux)
         if: runner.os == 'Linux'
         # the archive's root is the Workshop folder: unzipped into the game's folder, it lands in DarklandsRP/Workshop

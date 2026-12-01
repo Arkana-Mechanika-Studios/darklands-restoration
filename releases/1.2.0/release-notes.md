@@ -97,7 +97,7 @@ Places where our game differed from the original program. They are fixed in ever
 
 [FILL: version `[WORKSHOP-VERSION]` and link.]
 
-- **A new Workshop beta** ships beside 1.2. It stays in beta.
+- **A new Workshop beta** ships beside 1.2. It stays in beta. It plays with the 1.2 game or later: with an older game beside it, it says so and why (playing a card from the Cards page came with 1.2), and which release to download, instead of starting a game that would quit at once.
 - **The Cards page** shows the game's cards, their exits and the world's state as a graph, a card view and a world-state view; "what if" panels; play this card or branch from a chosen state; the original side by side. **It works in the published Workshop:** the card engine travels inside the Workshop (about 15 MB, unpacked once into its data folder), and the card database is **built on your machine from your own game folder** the first time, about a minute, and again only when the Workshop or the game files change. The game's texts are never shipped. A Workshop built without git says that the Cards page is not available.
 - **The new texts** (the settings screen's, the saved game's rules notice, the monastery's per-tutor fees line and the burnt ship's saint) are in the editor, with the others.
 

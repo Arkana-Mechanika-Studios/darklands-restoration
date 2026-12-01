@@ -58,9 +58,10 @@ jobs:
 
       # the Workshop (the translators' editor): a download of its own beside the game's package, published into
       # artifacts/workshop-<rid>/Workshop: its archive's root is the Workshop folder, so unzipped into the game's folder it lands
-      # in DarklandsRP/Workshop (docs/PACKS.md, "The release's folders")
+      # in DarklandsRP/Workshop (docs/PACKS.md, "The release's folders"). Always a release build: without DarklandsRelease=true
+      # the research layer (the developers' side-by-side tools, Darklands.Workshop.Cards) would ship in it
       - name: Publish the Workshop ${{ matrix.rid }}
-        run: dotnet publish src/Darklands.Workshop -p:PublishProfile=${{ matrix.rid }}
+        run: dotnet publish src/Darklands.Workshop -p:PublishProfile=${{ matrix.rid }} -p:DarklandsRelease=true
 
       # the developer's inspector never ships (DevTools is false in the publish profiles): the package must not hold it
       - name: No developer tools in the package

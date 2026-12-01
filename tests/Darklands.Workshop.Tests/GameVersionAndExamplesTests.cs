@@ -22,12 +22,26 @@ public sealed class GameVersionAndExamplesTests
     }
 
     [Fact]
-    public void TheReleaseIs115AndTheWorkshopNeedsThe110Game()
+    public void TheReleaseIs115AndTheWorkshopNeedsThe120Game()
     {
         var props = XDocument.Load(Path.Combine(Root(), "Directory.Build.props"));
         Assert.Equal("1.1.5", props.Descendants("Version").Single().Value);
         Assert.Equal(props.Descendants("WorkshopNeedsGame").Single().Value, WorkshopVersion.NeedsGame);
-        Assert.Equal("1.1.0", WorkshopVersion.NeedsGame);
+        Assert.Equal("1.2.0", WorkshopVersion.NeedsGame);
+        // the version comes from the build (the assembly's metadata), not from WorkshopVersion's fallback
+        var fromBuild = typeof(WorkshopVersion).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+            .OfType<System.Reflection.AssemblyMetadataAttribute>().SingleOrDefault(a => a.Key == "WorkshopNeedsGame");
+        Assert.NotNull(fromBuild);
+        Assert.Equal(WorkshopVersion.NeedsGame, fromBuild!.Value);
+    }
+
+    [Fact]
+    public void ThePlayNotStartedLineGivesTheRealReason()
+    {
+        var line = WorkshopVersion.OlderGameLine("1.1.0+abc1234");
+        Assert.Equal("Not started: this Workshop plays only with the game 1.2.0 or later (playing a card from the Cards page came with "
+            + "1.2.0); the one beside the Workshop is 1.1.0.", line);
+        Assert.DoesNotContain("Play in game needs", line, StringComparison.Ordinal);
     }
 
     /// <summary>The README's status line says the build's version (a hotfix 1.1.4 left it at 1.1.3: docs/RC-CHECKLIST.md, A0).</summary>
@@ -45,12 +59,16 @@ public sealed class GameVersionAndExamplesTests
     [InlineData("1.0.0-rc6", true)]
     [InlineData("0.9.6", true)]
     [InlineData("1.0.0+abc1234", true)]
-    [InlineData("1.1.0", false)]
-    [InlineData("1.1.0-rc1", false)]
-    [InlineData("1.1.2", false)]
-    [InlineData("1.1.3", false)]
-    [InlineData("1.1.4", false)]
-    [InlineData("1.1.5", false)]
+    [InlineData("1.1.0", true)]
+    [InlineData("1.1.0-rc1", true)]
+    [InlineData("1.1.2", true)]
+    [InlineData("1.1.3", true)]
+    [InlineData("1.1.4", true)]
+    [InlineData("1.1.5", true)]
+    [InlineData("1.2.0", false)]
+    [InlineData("1.2.0-rc1", false)]
+    [InlineData("1.2.0-rc2+abc1234", false)]
+    [InlineData("1.2.1", false)]
     [InlineData("1.2", false)]
     [InlineData("2.0.0", false)]
     [InlineData("", false)]
@@ -64,7 +82,11 @@ public sealed class GameVersionAndExamplesTests
     {
         var words = WorkshopVersion.OlderGameWords("1.0.0+abc1234");
         Assert.Contains("version 1.0.0,", words, StringComparison.Ordinal);
-        Assert.Contains("needs version 1.1.0 or later", words, StringComparison.Ordinal);
+        Assert.Contains("plays only with version 1.2.0 or later", words, StringComparison.Ordinal);
+        // the real reason (the Cards page's play came with 1.2.0) and the release to download
+        Assert.Contains("playing a card from the Cards page came with 1.2.0", words, StringComparison.Ordinal);
+        Assert.Contains("Download Darklands Restoration 1.2.0", words, StringComparison.Ordinal);
+        Assert.DoesNotContain("language packs", words, StringComparison.Ordinal);
         Assert.Contains("releases page", words, StringComparison.Ordinal);
         Assert.Contains("saved games and settings stay", words, StringComparison.Ordinal);
         Assert.DoesNotContain("abc1234", words, StringComparison.Ordinal);

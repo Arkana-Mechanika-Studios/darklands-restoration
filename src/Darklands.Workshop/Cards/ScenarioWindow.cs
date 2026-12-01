@@ -242,7 +242,11 @@ internal sealed class ScenarioWindow : Window
         return stack;
     }
 
-    /// <summary>Writes the scenario to the Workshop's folder and starts the game with it; false (said in the window) when it cannot.</summary>
+    /// <summary>
+    /// Writes the scenario to the Workshop's folder and starts the game with it; false when it cannot, said in the window's status
+    /// line: the game's program missing or older than the Workshop needs, the scenario not written, the game not started. None of
+    /// these ends the Workshop.
+    /// </summary>
     internal bool Play()
     {
         var program = WorkshopApp.GameProgram;
@@ -251,11 +255,52 @@ internal sealed class ScenarioWindow : Window
             _status.Text = $"The game's program is not beside the Workshop ({program}).";
             return false;
         }
+        // a game older than the Workshop needs refuses --scenario and quits without a word: said here instead, as the Start page
+        //   and Play in game say it
+        if (WorkshopApp.OlderGame() is { } older)
+        {
+            _status.Text = older;
+            return false;
+        }
+        string file;
+        try
+        {
+            file = WriteScenario();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // a full disk, a folder without the right to write, a file where the folder should be
+            _status.Text = "The scenario could not be written: " + e.Message;
+            return false;
+        }
+        try
+        {
+            return StartGame(program, file);
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            // Process.Start's own failure: the program is blocked (by the system or a security program) or is not a program
+            _status.Text = "The game could not be started: " + e.Message;
+            return false;
+        }
+    }
+
+    // the scenario written into its file in the scenarios' folder, and the folder of its saves made; the file's path. Its IO
+    //   errors are Play's to catch and say
+    private string WriteScenario()
+    {
         Directory.CreateDirectory(Folder);
         var file = Path.Combine(Folder, $"{(_scenario.Watch ? "branch" : "card")}-{_scenario.Card:X2}.json");
         File.WriteAllText(file, _scenario.ToJson());
+        Directory.CreateDirectory(Path.Combine(Folder, "saves"));
+        return file;
+    }
+
+    // the game started with the scenario in `file` (its saves in the scenarios' own folder); false when the process did not
+    //   start. Process.Start's error is Play's to catch and say
+    private bool StartGame(string program, string file)
+    {
         var saves = Path.Combine(Folder, "saves");
-        Directory.CreateDirectory(saves);
         var start = new ProcessStartInfo(program) { UseShellExecute = false };
         start.ArgumentList.Add("--scenario");
         start.ArgumentList.Add(file);
@@ -269,6 +314,9 @@ internal sealed class ScenarioWindow : Window
         _status.Text = started ? $"The game starts at card 0x{_scenario.Card:X2} ({file})." : "The game could not be started.";
         return started;
     }
+
+    /// <summary>The status line under the buttons (tests: what Play said).</summary>
+    internal string? StatusForTests => _status.Text;
 
     private async Task Save()
     {

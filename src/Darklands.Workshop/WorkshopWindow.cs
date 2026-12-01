@@ -1152,10 +1152,11 @@ internal sealed class WorkshopWindow : Window
             _status.Text = $"The game's program is not in the folder above the Workshop's, nor beside it ({program}).";
             return false;
         }
-        // an older game refuses the options below and quits without a word: said here instead (WorkshopVersion.NeedsGame)
-        if (WorkshopApp.OlderGame() is { } older)
+        // a game older than the Workshop plays with (WorkshopVersion.NeedsGame, one version for all its play): said here, in a
+        //   short line and in full in a dialog, instead of starting it
+        if (WorkshopApp.OlderGame() is { } older && WorkshopApp.GameProgramVersion() is { } version)
         {
-            _status.Text = $"Play in game needs the game {WorkshopVersion.NeedsGame} or later; the one beside the Workshop is {WorkshopApp.GameProgramVersion()}.";
+            _status.Text = WorkshopVersion.OlderGameLine(version);
             _ = SayOlderGame(older);
             return false;
         }

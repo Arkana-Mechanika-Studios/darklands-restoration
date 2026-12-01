@@ -52,7 +52,7 @@ public sealed class OlderGameTests
                 start.Show();
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 Assert.Contains("Update the game to play your pack", Words(start), StringComparison.Ordinal);
-                Assert.Contains($"version {version}, and the Workshop needs version {WorkshopVersion.NeedsGame} or later", Words(start), StringComparison.Ordinal);
+                Assert.Contains($"version {version}, and this Workshop plays only with version {WorkshopVersion.NeedsGame} or later", Words(start), StringComparison.Ordinal);
                 Assert.Contains("· game " + version, Words(start), StringComparison.Ordinal);
                 Shot(start, "older-game-1-start");
                 start.Close();
@@ -62,10 +62,10 @@ public sealed class OlderGameTests
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var status = window.PlayInGameForTests(atText: false);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Assert.Equal($"Play in game needs the game {WorkshopVersion.NeedsGame} or later; the one beside the Workshop is {version}.", status);
+                Assert.Equal(WorkshopVersion.OlderGameLine(version!), status);
                 var dialog = Assert.Single(window.OwnedWindows);
                 Assert.Equal("The game is older than the Workshop", dialog.Title);
-                Assert.Contains("Download the game's", Words(dialog), StringComparison.Ordinal);
+                Assert.Contains("Download Darklands Restoration", Words(dialog), StringComparison.Ordinal);
                 Shot(window, "older-game-2-play-in-game");
                 Shot(dialog, "older-game-3-dialog");
                 dialog.Close();

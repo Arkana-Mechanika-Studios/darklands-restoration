@@ -30,6 +30,23 @@ public sealed class ReleaseNotesTests
         Assert.Contains("-p:DarklandsRelease=${{ startsWith(github.ref, 'refs/tags/v') }}", workflow, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// CI publishes the Workshop as a release build in both of its workflows, so that its research layer is compiled out of every
+    /// download (DarklandsRelease=true, Darklands.Workshop.Cards.csproj). It lives here, beside the game's release check above,
+    /// because both read the same workflow files and the Workshop's own tests run in a workflow that publishes it (a test there
+    /// would check the file it runs in).
+    /// </summary>
+    [Theory]
+    [InlineData("build.yml")]
+    [InlineData("workshop-prerelease.yml")]
+    public void CiPublishesTheWorkshopAsAReleaseBuild(string file)
+    {
+        var workflow = File.ReadAllLines(Path.Combine(Root(), ".github", "workflows", file));
+        var publishes = workflow.Where(l => l.Contains("dotnet publish src/Darklands.Workshop", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(publishes);
+        Assert.All(publishes, line => Assert.Contains("-p:DarklandsRelease=true", line, StringComparison.Ordinal));
+    }
+
     private static (int Exit, string Output) Check(bool release)
     {
         var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = Root() };
