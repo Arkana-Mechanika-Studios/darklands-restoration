@@ -24,59 +24,6 @@ namespace Darklands.Battles.Tests;
 public sealed class ComfortCardKeysBoxTests
 {
     /// <summary>
-    /// A host whose player decides each move from what the screen shows, once the last one has settled (the menu's commands take a
-    /// pass or two to carry out). The pointer goes where the game puts it.
-    /// </summary>
-    private sealed class PlayerHost : IHost, IVideo, IInput, IClock
-    {
-        /// <summary>Passes between two moves of the player.</summary>
-        private const int SettlePasses = 8;
-
-        private int _key;
-        private int _sinceMove;
-        private int _idle;
-        private long _now;
-
-        /// <summary>The player's next move: a key (0 for none) and where the hand goes (null: it stays), or null to wait.</summary>
-        public Func<(int Key, MouseState? Mouse)?> Next { get; set; } = () => null;
-
-        public IVideo Video => this;
-        public IInput Input => this;
-        public IAudio Audio { get; } = new SilentAudio();
-        public IClock Clock => this;
-        public bool QuitRequested { get; private set; }
-        public MouseState Mouse { get; set; } = new(5, 5, MouseButtons.None);
-        public bool ShiftHeld => false;
-        public long Milliseconds => _now;
-
-        public void Present(Screen screen) { }
-
-        public void Sleep(int milliseconds) => _now += Math.Max(1, milliseconds);
-
-        public void MovePointer(int x, int y) => Mouse = new MouseState(x, y, MouseButtons.None);
-
-        public bool TryReadKey(out int key)
-        {
-            key = _key;
-            _key = 0;
-            return key != 0;
-        }
-
-        public void Pump()
-        {
-            _key = 0;
-            if (++_sinceMove >= SettlePasses && Next() is { } move)
-            {
-                _sinceMove = 0;
-                _key = move.Key;
-                Mouse = move.Mouse ?? Mouse;
-                return;
-            }
-            QuitRequested = ++_idle > 20000;
-        }
-    }
-
-    /// <summary>
     /// A card's menu with a potion line: its name and picture, the potions its box offers (its script's SetCardItems), the potion
     /// line's option and the options left out of the menu.
     /// </summary>
@@ -97,7 +44,7 @@ public sealed class ComfortCardKeysBoxTests
     /// <summary>One play of the menu: the host, the interface and the card's context, and what the player reads off the screen.</summary>
     private sealed class Run
     {
-        public required PlayerHost Host { get; init; }
+        public required CardMenuPlayerHost Host { get; init; }
         public required GameUi Ui { get; init; }
         public CardContext Context { get; set; } = null!;
 
@@ -117,8 +64,11 @@ public sealed class ComfortCardKeysBoxTests
     /// <summary>
     /// The menu of <paramref name="card"/> ($Polit01 by default), every line offered but those left out, played by
     /// <paramref name="player"/>: the option chosen and the box's member, slot and kind it left; null without the game's files.
+    /// <paramref name="hotSpot"/> is the pointer's hot spot the card starts with: (0, 0) as after a load, or (5, 0) as the overland
+    /// map leaves it.
     /// </summary>
-    private static (int Option, int Member, int Slot, PopupBox Box)? Play(bool keys, Func<Run, (int Key, MouseState? Mouse)?> player, PotionCard? card = null)
+    private static (int Option, int Member, int Slot, PopupBox Box)? Play(bool keys, Func<Run, (int Key, MouseState? Mouse)?> player, PotionCard? card = null,
+        (int X, int Y) hotSpot = default)
     {
         card ??= HandbillThugs;
         if (GameFolder.Files is not { } files)
@@ -126,8 +76,8 @@ public sealed class ComfortCardKeysBoxTests
             return null;
         }
         var world = WorldData.Load(files);
-        var host = new PlayerHost();
-        var run = new Run { Host = host, Ui = new GameUi(host, new GameAssets(files)) { KeyboardCardMenus = keys } };
+        var host = new CardMenuPlayerHost();
+        var run = new Run { Host = host, Ui = new GameUi(host, new GameAssets(files)) { KeyboardCardMenus = keys, PointerHotSpot = hotSpot } };
         // the card's text comes first: Enter passes it, then the player plays the menu
         host.Next = () => run.InMenu ? player(run) : (Keys.Enter, null);
         var state = NewGame.Quickstart(world, 1, () => 1);
@@ -387,6 +337,71 @@ public sealed class ComfortCardKeysBoxTests
         }
         Assert.Empty(covered);
         Assert.Equal((card.PotionOption, PopupBox.Items), (result.Value.Option, result.Value.Box));
+    }
+
+    /// <summary>
+    /// GitHub issue 11, senner007's second report, in a box: after the overland map the pointer's hot spot is (5, 0), so the hand is
+    /// drawn 5 pixels left of the pointer. The keys add the hot spot to the box's column, but the pointer cannot go past the box's
+    /// right edge without leaving the box (and closing it), so it stops there: the drawn hand stands 3 pixels left of its place
+    /// with the hot spot at (0, 0), at the box's top corner and on its entries alike. Without the hot spot added it would stand 5
+    /// pixels left.
+    /// </summary>
+    [Fact]
+    public void AfterTheMapTheKeysPutThePointerAtTheBoxsRightEdge()
+    {
+        var before = HandInTheBox(hotSpot: (0, 0));
+        var after = HandInTheBox(hotSpot: (5, 0));
+        if (before is null || after is null)
+        {
+            return;
+        }
+        var (boxRight, boxTop) = after.Value.Box;
+        // with no hot spot the pointer and the hand are 2 pixels before the box's right edge, past the box's words
+        Assert.Equal((boxRight - 2, boxTop + 1), before.Value.Corner);
+        Assert.Equal(boxRight - 2, before.Value.Entry);
+        // after the map the pointer is at the box's right edge, as far as the box lets it go: the hand is drawn 3 pixels further left
+        Assert.Equal((boxRight, boxTop + 1), after.Value.Corner);
+        Assert.Equal(boxRight, after.Value.Entry);
+        Assert.Equal(before.Value.Entry - 3, after.Value.Entry - 5);
+    }
+
+    /// <summary>
+    /// $Polit01's potion box played by the keys with the hot spot <paramref name="hotSpot"/>: ↓ until the box is up, then ↓ onto its
+    /// first entry. Returns the pointer at the box's top corner, the pointer's column on the first entry, and the box's right edge
+    /// and top; null without the game's files.
+    /// </summary>
+    private static ((int X, int Y) Corner, int Entry, (int Right, int Top) Box)? HandInTheBox((int X, int Y) hotSpot)
+    {
+        (int X, int Y)? corner = null;
+        int? entry = null;
+        (int Right, int Top)? edges = null;
+        var result = Play(keys: true, run =>
+        {
+            if (corner is null && DownToTheBox(run) is { } down)
+            {
+                return down;
+            }
+            if (corner is null)
+            {
+                corner = (run.Ui.Mouse.X, run.Ui.Mouse.Y);
+                // the box's words, the last rectangle of the menu's words, lie inside its 3-pixel margin
+                var words = CardScreen.WordsOnTheMenu()[^1];
+                edges = (words.X + words.Width + 3, words.Y - 3);
+                return (Keys.Down, null);
+            }
+            if (entry is null)
+            {
+                entry = run.Ui.Mouse.X;
+                return (Keys.Enter, null);
+            }
+            return null;
+        }, hotSpot: hotSpot);
+        if (result is null)
+        {
+            return null;
+        }
+        Assert.True(corner is not null && entry is not null && edges is not null, "the keys never reached the box's first entry");
+        return (corner!.Value, entry!.Value, edges!.Value);
     }
 
     /// <summary>The rectangles of the menu's words the hand's rectangle meets now.</summary>

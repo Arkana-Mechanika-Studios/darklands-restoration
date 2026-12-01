@@ -91,7 +91,7 @@ public sealed partial class CardScreen
     // orig: card-choice-menu: fight-clock = 0, key-buffer-clear, DS:EE41 = DS:EE42 = 0, popup-menu-box = DS:8DDE = 0, menu-line-highlight = -1; then per pass: menu-bar-loop (GameUi), the party-icons-stale redraw (not needed), a left press on a portrait -> 13a0, card-mouse-handler (hover, box, hint, click), and a waiting key: Enter / Space with a highlighted line choose it (in the box: menu-owner-member = opt / 4, menu-choice-index = opt % 4, the line is the main line the box belongs to, DS:A7BA[DS:A779]), Alt-Q quits (HotKeys), card-hotkeys (HotKeys), Up / Down while the pointer is over a line move the highlight (wrapping) and the pointer onto it
     // C: a choice by Enter in the box sets menu-owner-member and menu-choice-index but not popup-menu-box: the card rates the line with card-option-handler[k], which is then the box's table (DS:E96E holds the box's layout; CardMenu.Run).
     // C: Up from no highlight cannot happen in the original (the cursor keys need the pointer over a line, which card-mouse-handler has just highlighted).
-    // DIVERGENCE: on a host that cannot move the pointer (MovePointer does nothing there), the pointer stays off the line Up / Down select; the menu acts as if it were on it until the mouse moves. GameUi.KeyboardCardMenus (an interface convenience, off unless a host turns it on) adds nothing a hand could not do: Up / Down put the pointer onto the line they name (from no highlight: the last or first line), just past the end of the list's widest line (PastTheWidestLine, GitHub issue 11), over the lines too, so an item or saint line's box opens and the keys go into it and out of it (PointAtNextLine, LeaveTheBox, GitHub issue 15), and the digits 1..9 choose the line of that number by a ChooseLine command, the box's while one is up (docs/COMMANDS.md); on a host that cannot move the pointer those Up / Down do nothing.
+    // DIVERGENCE: on a host that cannot move the pointer (MovePointer does nothing there), the pointer stays off the line Up / Down select; the menu acts as if it were on it until the mouse moves. GameUi.KeyboardCardMenus (an interface convenience, off unless a host turns it on) adds nothing a hand could not do: Up / Down put the pointer onto the line they name (from no highlight: the last or first line), just past the end of the list's widest line (PastTheWidestLine, GitHub issue 11; the keys add the pointer's hot spot, set to (5, 0) by the map, to the column, as far as the line reaches), over the lines too, so an item or saint line's box opens and the keys go into it and out of it (PointAtNextLine, LeaveTheBox, GitHub issue 15), and the digits 1..9 choose the line of that number by a ChooseLine command, the box's while one is up (docs/COMMANDS.md); on a host that cannot move the pointer those Up / Down do nothing.
     // DORMANT: the battle option kind (-1, marker 0x06): highlighting it calls R043+0x29CE, which does nothing (its message "Enemy stats will be displayed here" is never shown); leaving it redraws the panel, as here.
     private int Select(List<OptionArea> areas, Func<int, OptionHint>? hint, Func<int, OptionHint>? popupHint, Func<List<OptionArea>>? relaid = null)
     {
@@ -260,15 +260,34 @@ public sealed partial class CardScreen
         //   lines. Every move is a PointAt command, as for a player's hand.
 
         // The column the keys put the hand at in the main list: just past its widest line as the menu came up (GitHub issue 11),
-        //   before any box cuts the list's width.
+        //   before any box cuts the list's width; and the list's last column then, the farthest right the pointer may go on its lines.
         var mainColumn = PastTheWidestLine(main);
+        var mainLastColumn = main.X + main.Width;
+
+        // Where the pointer goes for the hand to be drawn from column `drawnX`, at most `lastColumn`. The hand is drawn at the pointer
+        //   less the pointer's hot spot (GameUi.PointerHotSpot), which the map sets to (5, 0) and the card engine never puts back: a
+        //   column chosen for the hand alone put it 5 pixels nearer the line, on its last letters, once the party had left a city and
+        //   come back (GitHub issue 11, senner007's second report). The pointer goes that much further right instead, so the hand
+        //   stands where the keys mean it whatever screen came before.
+        // The limit: `lastColumn` is the last column at which the menu still finds the pointer on the line (OptionLayout.At, and for
+        //   a box PopupBox.Contains, both as in the original), so the pointer never goes past it. In the main list that rarely matters
+        //   (only when the widest line ends within 8 pixels of the list's right edge). In an item or saint box it always does: the
+        //   box's column is 2 pixels before its right edge, so after the map the pointer stops at the edge and the hand is drawn 3
+        //   pixels left of where it stands before the map, 2 pixels onto the end of the box's widest row. A pointer past the edge
+        //   would leave the box and close it.
+        int PointerX(int drawnX, int lastColumn) => Math.Min(drawnX + ui.PointerHotSpot.X, lastColumn);
+
+        // The same for a row: the hand's top at `drawnY`. No limit is needed here: the hot spot's Y is 0 in every value a card menu
+        //   can meet ((0, 0) from start-up, a load, a sheet or a battle; (5, 0) from the map), so the row is the hand's own.
+        int PointerY(int drawnY) => drawnY + ui.PointerHotSpot.Y;
 
         // The main line the keys last put the hand on, until the hand is there (-1: none, or the player's mouse moved since).
         var keyedMainLine = -1;
         (int X, int Y)? keyedPoint = null;
 
-        // The column the keys put the hand at in a box: at the box's right edge, past every word of the box (its widest row ends 3
-        //   pixels before; the member names are rows too), and still inside the box's lines (OptionLayout.At takes both ends).
+        // The column the keys put the drawn hand at in a box (PointerX turns it into the pointer's column): at the box's right edge,
+        //   past every word of the box (its widest row ends 3 pixels before; the member names are rows too), and still inside the
+        //   box's lines (OptionLayout.At takes both ends).
         int BoxColumn(PopupBox up) => up.X + up.Width - 2;
 
         // A PointAt command onto the line before (-1) or after (+1) the lit one in the list the hand is in, wrapping round (from no
@@ -289,8 +308,8 @@ public sealed partial class CardScreen
         //   where the hand stood before (after Left, inside a box just closed, perhaps over another line).
         void PointAtLine(OptionLayout list, int index)
         {
-            var column = list == main ? mainColumn : BoxColumn(box!);
-            keyedPoint = (column, list.Lines[index].Y + 2);
+            var column = list == main ? PointerX(mainColumn, mainLastColumn) : PointerX(BoxColumn(box!), box!.X + box.Width);
+            keyedPoint = (column, PointerY(list.Lines[index].Y + 2));
             keyedMainLine = list == main ? index : -1;
             warped = keyedPoint;
             ui.Commands.PutFirst(new PointAt(keyedPoint.Value.X, keyedPoint.Value.Y));
@@ -317,7 +336,9 @@ public sealed partial class CardScreen
             {
                 ui.Commands.PutFirst(pending);
             }
-            var to = (BoxColumn(box), box.Y + 1);
+            // after the map the box's edge stops the pointer here too (PointerX): the hand stands 3 pixels left of the corner it
+            //   has before the map
+            var to = (PointerX(BoxColumn(box), box.X + box.Width), PointerY(box.Y + 1));
             ui.MovePointer(to.Item1, to.Item2);
             lastMouse = (ui.Mouse.X, ui.Mouse.Y);
             keyedPoint = lastMouse;
