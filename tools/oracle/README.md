@@ -64,10 +64,14 @@ to a compare-side file expires none.
   expired).
 * A change to the tester's original side (`orig_side.py`, `battle_orig.py`, `dosmachine.py`, `run_unit.py`) or to a session's
   inputs (steps, saved game, a fight's request): the same default mode; the tool runs live exactly the runs whose keys expired.
-* A full `--live` pass: only before a release, and as a periodic safety check (weekly, or after many original-side changes).
+* Before a release: the default mode (the same as above: live exactly the runs whose keys expired). The original is deterministic and
+  the key holds every input of its run, so a replayed verdict is a verdict against the original as it runs now.
+* A full `--live` pass: a periodic check only (monthly during active work, and before a major version), never a step a release waits
+  for (a full pass takes about 11 hours on 4 workers).
 * Iterating on one lead: only the affected session or fight (`--sessions` / `--fights`).
 
-**A full live pass is required before every release** (and periodically): `rerun_all.py <out> --live --workers 12`, then
+**The periodic full live pass** (monthly during active work, and before a major version; not on a release's path): `rerun_all.py <out> --live`
+(workers: the core count, bounded by free memory: close other heavy tools first), then
 `rerun_all.py <out2> --replay-only` and `diff_runs.py <out> <out2>` (no differences). The recording only says what the original did; the
 live pass is the proof that it still does. `--live --no-snapshot` is the strictest form (every run from the beginning).
 

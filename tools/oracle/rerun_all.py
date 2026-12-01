@@ -10,8 +10,9 @@ that agrees), <out>/sessions/<session>/report.json and cov/cov-0.jsonl (a sessio
 The original side is replayed from recordings (recording.py) when they are valid, else run live and recorded; --live forces live (from the
 snapshot of the run's start point when there is one, else it makes it; --no-snapshot starts every live run from the beginning). The jobs are
 started slowest first (the last live durations, <recordings>/durations.json).
-RULE: a full --live rerun before every release, and periodically (the recordings only say what the original did; the live run is
-the proof that they still do).
+RULE: before every release, a run in the default mode, which runs live exactly the runs whose recording key expired (the original is
+deterministic and the key holds every input of its run: recording.py), so every verdict is against what the original does now. A full
+--live rerun is a periodic check (monthly during active work, and before a major version), never a step a release waits for.
 
 Workers: default the core count, bounded by the free memory (a live original takes up to ~400 MB; a job is started only while
 that much plus a reserve is free).

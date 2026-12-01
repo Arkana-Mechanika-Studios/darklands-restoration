@@ -22,7 +22,7 @@ The original side is recorded (recording.py): the first run stores what the comp
 local/oracle-recordings/, later runs run only the C# against it, if the SHA-256 of the EXE, the game files, the arguments and the
 source of the tester modules are the same (else a live run, which replaces the recording). --live forces the live run,
 --replay-only refuses one, --recordings DIR moves the folder. rerun_all.py runs everything with N workers. A full --live rerun
-is made before every release and periodically.
+is a periodic check (rerun_all.py's RULE); a release needs the default mode only.
 Out folder: report.json, per fight original.log, original-battle.trace, rewrite-battle.trace, rewrite.log.
 """
 from __future__ import annotations
