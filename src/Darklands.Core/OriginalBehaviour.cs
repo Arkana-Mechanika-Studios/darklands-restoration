@@ -138,7 +138,7 @@ public sealed class OriginalBehaviour
     /// other quirk stays. The fixed files are still read by the original. The player's game
     /// uses this; future data-safety fixes go here, and besides them only the evident display fixes the user chose for every player
     /// game (<see cref="FixRosterFigurePreview"/>, <see cref="FixPartyInfoBattleCycles"/>, <see cref="FixSheetSkillValueColumn"/>,
-    /// <see cref="FixPartyInfoTownHover"/>).
+    /// <see cref="FixPartyInfoTownHover"/>, <see cref="FixPointerHotSpotAfterTheMap"/>).
     /// It is the <see cref="RulePreset.Original"/> preset: the flags whose presets in switches.csv include it.
     /// </summary>
     public static OriginalBehaviour DataSafe => Of(RulePreset.Original);
@@ -274,6 +274,16 @@ public sealed class OriginalBehaviour
     // orig: R034+0x0EE6 seeks R034+0x1A86 (the town within 10 of the map's distance) at (x - 3, y + 3) of the map, x × 327 / 118,
     //   y × 931 / 106, where R034+0x19D0 places the marker at 116x / 327, 106y / 931; the dots are pics\ptystats.pic's own
     public bool FixPartyInfoTownHover { get => _on[RuleTable.FixPartyInfoTownHover]; set => _on[RuleTable.FixPartyInfoTownHover] = value; }
+
+    /// <summary>
+    /// The travel map sets the pointer's hot spot to (5, 0) and no screen after it puts it back, so on the cards, in the camp and in
+    /// the shops after the map the hand is drawn 5 pixels left of where the mouse acts: a line lights while the hand stands beside its
+    /// end. Fixed (an evident display fix, every player game, GitHub issue 11): off the map the hand is drawn where the mouse acts.
+    /// What the game computes from the hot spot (a Shift hint's leftover chance) is unchanged.
+    /// </summary>
+    // orig: pointer-shape-set(5, 0, DS:9C42) at world-map-start R030+0x0242, never undone by the card engine (R043), the camp (R036),
+    //   the inn or the shops (GameUi.PointerHotSpot)
+    public bool FixPointerHotSpotAfterTheMap { get => _on[RuleTable.FixPointerHotSpotAfterTheMap]; set => _on[RuleTable.FixPointerHotSpotAfterTheMap] = value; }
 
     /// <summary>
     /// A saved game whose two party slots name one character record: the load reads the record into the first slot only, the second

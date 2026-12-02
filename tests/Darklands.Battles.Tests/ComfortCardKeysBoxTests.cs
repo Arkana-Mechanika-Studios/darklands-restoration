@@ -64,11 +64,11 @@ public sealed class ComfortCardKeysBoxTests
     /// <summary>
     /// The menu of <paramref name="card"/> ($Polit01 by default), every line offered but those left out, played by
     /// <paramref name="player"/>: the option chosen and the box's member, slot and kind it left; null without the game's files.
-    /// <paramref name="hotSpot"/> is the pointer's hot spot the card starts with: (0, 0) as after a load, or (5, 0) as the overland
-    /// map leaves it.
+    /// With <paramref name="afterTheMap"/> the card starts as the overland map leaves a player's game: the game's hot spot (5, 0), the
+    /// hand drawn at the pointer (GameUi.DrawnHotSpot (0, 0), OriginalBehaviour.FixPointerHotSpotAfterTheMap); else as after a load.
     /// </summary>
     private static (int Option, int Member, int Slot, PopupBox Box)? Play(bool keys, Func<Run, (int Key, MouseState? Mouse)?> player, PotionCard? card = null,
-        (int X, int Y) hotSpot = default)
+        bool afterTheMap = false)
     {
         card ??= HandbillThugs;
         if (GameFolder.Files is not { } files)
@@ -77,7 +77,9 @@ public sealed class ComfortCardKeysBoxTests
         }
         var world = WorldData.Load(files);
         var host = new CardMenuPlayerHost();
-        var run = new Run { Host = host, Ui = new GameUi(host, new GameAssets(files)) { KeyboardCardMenus = keys, PointerHotSpot = hotSpot } };
+        var ui = new GameUi(host, new GameAssets(files)) { KeyboardCardMenus = keys, PointerHotSpot = afterTheMap ? (5, 0) : (0, 0) };
+        ui.DrawnHotSpot = (0, 0);
+        var run = new Run { Host = host, Ui = ui };
         // the card's text comes first: Enter passes it, then the player plays the menu
         host.Next = () => run.InMenu ? player(run) : (Keys.Enter, null);
         var state = NewGame.Quickstart(world, 1, () => 1);
@@ -340,37 +342,33 @@ public sealed class ComfortCardKeysBoxTests
     }
 
     /// <summary>
-    /// GitHub issue 11, senner007's second report, in a box: after the overland map the pointer's hot spot is (5, 0), so the hand is
-    /// drawn 5 pixels left of the pointer. The keys add the hot spot to the box's column, but the pointer cannot go past the box's
-    /// right edge without leaving the box (and closing it), so it stops there: the drawn hand stands 3 pixels left of its place
-    /// with the hot spot at (0, 0), at the box's top corner and on its entries alike. Without the hot spot added it would stand 5
-    /// pixels left.
+    /// GitHub issue 11, senner007's second report, in a box: after the overland map the game's hot spot is (5, 0), and the original
+    /// drew the hand 5 pixels left of the pointer; the keys stop at the box's right edge, so the hand stood on the box's words. A
+    /// player's game draws the hand at the pointer after the map (OriginalBehaviour.FixPointerHotSpotAfterTheMap): the keys put the
+    /// pointer, and the hand, where they put them before the map, 2 pixels before the box's right edge, past its words.
     /// </summary>
     [Fact]
-    public void AfterTheMapTheKeysPutThePointerAtTheBoxsRightEdge()
+    public void AfterTheMapTheKeysPutTheHandInTheBoxWhereTheyDidBefore()
     {
-        var before = HandInTheBox(hotSpot: (0, 0));
-        var after = HandInTheBox(hotSpot: (5, 0));
+        var before = HandInTheBox(afterTheMap: false);
+        var after = HandInTheBox(afterTheMap: true);
         if (before is null || after is null)
         {
             return;
         }
         var (boxRight, boxTop) = after.Value.Box;
-        // with no hot spot the pointer and the hand are 2 pixels before the box's right edge, past the box's words
         Assert.Equal((boxRight - 2, boxTop + 1), before.Value.Corner);
         Assert.Equal(boxRight - 2, before.Value.Entry);
-        // after the map the pointer is at the box's right edge, as far as the box lets it go: the hand is drawn 3 pixels further left
-        Assert.Equal((boxRight, boxTop + 1), after.Value.Corner);
-        Assert.Equal(boxRight, after.Value.Entry);
-        Assert.Equal(before.Value.Entry - 3, after.Value.Entry - 5);
+        Assert.Equal(before.Value.Corner, after.Value.Corner);
+        Assert.Equal(before.Value.Entry, after.Value.Entry);
     }
 
     /// <summary>
-    /// $Polit01's potion box played by the keys with the hot spot <paramref name="hotSpot"/>: ↓ until the box is up, then ↓ onto its
+    /// $Polit01's potion box played by the keys, after the map or not (<see cref="Play"/>): ↓ until the box is up, then ↓ onto its
     /// first entry. Returns the pointer at the box's top corner, the pointer's column on the first entry, and the box's right edge
     /// and top; null without the game's files.
     /// </summary>
-    private static ((int X, int Y) Corner, int Entry, (int Right, int Top) Box)? HandInTheBox((int X, int Y) hotSpot)
+    private static ((int X, int Y) Corner, int Entry, (int Right, int Top) Box)? HandInTheBox(bool afterTheMap)
     {
         (int X, int Y)? corner = null;
         int? entry = null;
@@ -395,7 +393,7 @@ public sealed class ComfortCardKeysBoxTests
                 return (Keys.Enter, null);
             }
             return null;
-        }, hotSpot: hotSpot);
+        }, afterTheMap: afterTheMap);
         if (result is null)
         {
             return null;
@@ -408,7 +406,7 @@ public sealed class ComfortCardKeysBoxTests
     private static IEnumerable<(int X, int Y, int Width, int Height)> WordsUnderTheHand(Run run)
     {
         var shape = run.Ui.PointerShape ?? run.Ui.Assets.CommonSprites.Pointer;
-        var hand = (X: run.Ui.Mouse.X - run.Ui.PointerHotSpot.X, Y: run.Ui.Mouse.Y - run.Ui.PointerHotSpot.Y, shape.Width, shape.Height);
+        var hand = (X: run.Ui.Mouse.X - run.Ui.DrawnHotSpot.X, Y: run.Ui.Mouse.Y - run.Ui.DrawnHotSpot.Y, shape.Width, shape.Height);
         return CardScreen.WordsOnTheMenu().Where(words =>
             hand.X < words.X + words.Width && words.X < hand.X + hand.Width
             && hand.Y < words.Y + words.Height && words.Y < hand.Y + hand.Height);

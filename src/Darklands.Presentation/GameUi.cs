@@ -919,8 +919,9 @@ public sealed class GameUi
     public bool PointerInWindow => _host.Input.PointerInWindow;
 
     /// <summary>
-    /// The hot spot of the pointer's shape (DS:6EF6 / DS:6EF8, pointer-shape-set's first two arguments): the gauntlet is drawn at the mouse
-    /// less it. (0, 0) from start-up; the map sets (5, 0) and the screens below put (0, 0) back.
+    /// The hot spot of the pointer's shape (DS:6EF6 / DS:6EF8, pointer-shape-set's first two arguments), as the original keeps it: (0, 0)
+    /// from start-up; the map sets (5, 0) and the screens below put (0, 0) back. Setting it also sets <see cref="DrawnHotSpot"/>, which
+    /// the gauntlet is drawn with; the game's own arithmetic (a Shift hint's leftover chance) reads this one.
     /// </summary>
     // orig: pointer-shape-set root 047C:124F(hx, hy, shape) with the default shape DS:9C42: (0, 0) at start-up R000+0x0666; (5, 0) at
     //   world-map-start R030+0x0242 (each time the map is entered, never put back when it is left, so the cards, the camp and the screens
@@ -929,7 +930,20 @@ public sealed class GameUi
     //   R002+0x0514) and a load inside a battle (R037+0x8BBC, only with DS:907A == 1). The card engine (R043), the camp (R036), the inn,
     //   the shops and the load screen outside a battle set no shape. checked against asm (every call of root 047C:124F in the EXE) and the
     //   original's screen (vis10 session creation-map: the pointer 5 pixels left of the mouse on the map and in the camp); tests: PointerHotSpotTests
-    public (int X, int Y) PointerHotSpot { get; set; }
+    public (int X, int Y) PointerHotSpot
+    {
+        get => _pointerHotSpot;
+        set => _pointerHotSpot = DrawnHotSpot = value;
+    }
+
+    private (int X, int Y) _pointerHotSpot;
+
+    /// <summary>
+    /// The hot spot the pointer is drawn with: the gauntlet is drawn at the mouse less it. It is <see cref="PointerHotSpot"/>, but for
+    /// the map's (5, 0) once the map is left, which OverlandScreen sets back to (0, 0) for the player
+    /// (OriginalBehaviour.FixPointerHotSpotAfterTheMap, GitHub issue 11): the hand is then drawn where the mouse acts, as before the map.
+    /// </summary>
+    public (int X, int Y) DrawnHotSpot { get; set; }
 
     /// <summary>
     /// The pointer's shape when a screen set one of its own (pointer-shape-set's third argument), null: the start-up gauntlet. The battle
@@ -1253,9 +1267,10 @@ public sealed class GameUi
         if (PointerVisible && PointerInWindow)
         {
             // orig: pointer-shape-set(0, 0, mouse-cursor-default) at start-up (R000+0x052A): the gauntlet of COMMONSP.IMG, hot spot at its top-left
-            //   corner; the driver draws the shape at the mouse less the hot spot (PointerHotSpot)
+            //   corner; the driver draws the shape at the mouse less the hot spot (PointerHotSpot; drawn with DrawnHotSpot, which differs only
+            //   after the map: OriginalBehaviour.FixPointerHotSpotAfterTheMap)
             //   (on top: a font pack's letters under it stay whole and under it, 1.1.4)
-            SpriteDrawing.DrawPointer(new Canvas(_shown), PointerShape ?? Assets.CommonSprites.Pointer, Mouse.X - PointerHotSpot.X, Mouse.Y - PointerHotSpot.Y);
+            SpriteDrawing.DrawPointer(new Canvas(_shown), PointerShape ?? Assets.CommonSprites.Pointer, Mouse.X - DrawnHotSpot.X, Mouse.Y - DrawnHotSpot.Y);
         }
         _host.Video.Present(_shown);
     }

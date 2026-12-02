@@ -1358,3 +1358,19 @@ them.
   | Before (the 1992 game; 3x) | Now (3x) |
   |---|---|
   | ![The tip of the hand on a town's dot, and the town box stays empty](screenshots/fixed/party-info-town-hover/before.png) | ![The tip of the hand on a town's dot, and the town box names the town](screenshots/fixed/party-info-town-hover/after.png) |
+- **After the travel map the hand is drawn beside the mouse.** *Reported by senner007 ([#11](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/11)).*
+  The 1992 game draws the hand 5 pixels further left on the travel map, and never puts it back when the map is left. From
+  then on, on the cards, in the camp, at the inn and in the shops, the hand is drawn 5 pixels left of where the mouse
+  acts: a card's line lights up while the hand stands beside its end, and with the card menu keys the hand stands on the
+  words it should clear.
+
+  **Now:** once the map is left, the hand is drawn where the mouse acts, as before the map. The map itself is unchanged.
+
+  **To see it:** travel on the map, enter a town, and point at a card's lines. The pictures: a city gate after the map, the
+  mouse just past the end of the lit last line; the green cross (added to the picture) marks where the mouse acts.
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.2.0. *Register:* [B-eafe33](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (the 1992 game's drawing; 3x) | Now (3x) |
+  |---|---|
+  | ![The line lit, and the hand drawn 5 pixels left of the mouse, on the line's last letters](screenshots/fixed/pointer-after-map/before.png) | ![The line lit, and the tip of the hand at the mouse, clear of the words](screenshots/fixed/pointer-after-map/after.png) |

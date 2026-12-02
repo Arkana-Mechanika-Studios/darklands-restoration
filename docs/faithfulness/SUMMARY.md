@@ -285,6 +285,14 @@ after 1.0.
     `PartyInfoTownHoverTests.TheOriginalMissesErfurtAndWienOnTheirDots`); fixed: the screen finds the dots in its picture (lone red
     pixels and 3 × 3 red rings, matched one to one to the towns with a least-squares scale, `SmallMapDots`) and shows the town whose
     dot is nearest the tip of the hand, within 4 pixels (test `TheTipOfTheHandOnATownsDotShowsThatTown`, every town). Tab is unchanged.
+* Another evident display fix for every player game (2026-12-02, GitHub issue 11), in `DataSafe`:
+  * `FixPointerHotSpotAfterTheMap`: world-map-start (R030+0x0242) sets the pointer's hot spot to (5, 0) and nothing after the map
+    puts it back (the card engine, the camp, the inn and the shops set no shape), so off the map the gauntlet is drawn 5 pixels left
+    of the mouse the screens hit-test. Faithful keeps it (B-eafe33, test
+    `PointerHotSpotTests.TheMapDrawsTheGauntletFivePixelsLeftOfTheMouseAndKeepsItSo`); fixed: the map draws as the original, and off
+    it (`GameUi.DrawnHotSpot`, set by OverlandScreen when the map or its camp is left) the gauntlet is drawn at the mouse (test
+    `AfterTheMapAPlayersGameDrawsTheGauntletAtTheMouse`). The game keeps the original's hot spot (`GameUi.PointerHotSpot`) for what
+    it computes with it: a Shift hint's leftover chance (`CardScreen.LeftoverChance`) is unchanged.
   The two exits were kept as documented differences until round restart (the roster's as an undefined-memory divergence D-8e26e9, the
   load's as a deliberate fix D-3fba1b); a reachable end of the program is now treated as the load crashes are; the map's was found in the round.
 * The switches are not exposed in the settings; the player's host sets the profile.

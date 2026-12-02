@@ -11,8 +11,9 @@ namespace Darklands.Battles.Tests;
 /// <summary>
 /// GitHub issue 11, senner007's second report: with the Comfort interface's card menu keys the hand stood just past a city card's
 /// widest line, but once the party had left the city and come back it stood 5 pixels nearer the line, on its last letters. The map
-/// sets the pointer's hot spot to (5, 0) and the card engine never puts it back (as in the original), so the hand is drawn 5 pixels
-/// left of the pointer; the keys now put the pointer that much further right, and the hand stands where it stood before. Classic
+/// sets the pointer's hot spot to (5, 0) and the card engine never puts it back (as in the original), so the hand was drawn 5 pixels
+/// left of the pointer. A player's game now draws the hand at the pointer once the map is left
+/// (OriginalBehaviour.FixPointerHotSpotAfterTheMap), so the keys put the pointer, and the hand, where they did before the map. Classic
 /// keeps the original's keys, which do not look at the hot spot. (The same in an item or saint box: ComfortCardKeysBoxTests.)
 /// </summary>
 /// <remarks>
@@ -29,14 +30,17 @@ public sealed class ComfortCardKeysAfterTheMapTests
     /// <summary>What one pass over the city gate card saw.</summary>
     /// <param name="Start">Where the player put the pointer before the key (null: it stayed off the menu).</param>
     /// <param name="Pointer">The pointer after the key, where the game put it.</param>
-    /// <param name="Hand">Where the hand was drawn: the pointer less the hot spot.</param>
+    /// <param name="Hand">Where the hand was drawn: the pointer less the drawn hot spot.</param>
     /// <param name="WidestLineEnd">The column just past the menu's widest line (its words' right end).</param>
     private sealed record Pass((int X, int Y)? Start, (int X, int Y) Pointer, (int X, int Y) Hand, int WidestLineEnd);
 
     /// <summary>The game's pieces a test plays with: one interface, so the hot spot the map leaves is there for the next card.</summary>
     private sealed record Game(CardMenuPlayerHost Host, GameUi Ui, GameState State, WorldData World, GameFiles Files);
 
-    /// <summary>A new game in its first city, with the card menu keys on (Comfort) or off (Classic); null without the game's files.</summary>
+    /// <summary>
+    /// A new game in its first city, with the card menu keys on (Comfort) or off (Classic), on the Original rules a player plays;
+    /// null without the game's files.
+    /// </summary>
     private static Game? NewGameInTheCity(bool keys)
     {
         if (GameFolder.Files is not { } files)
@@ -48,6 +52,7 @@ public sealed class ComfortCardKeysAfterTheMapTests
         var ui = new GameUi(host, new GameAssets(files)) { KeyboardCardMenus = keys };
         var state = NewGame.Quickstart(world, 1, () => 1);
         state.Data = world;
+        state.Behaviour = OriginalBehaviour.Of(RulePreset.Original);
         return new Game(host, ui, state, world, files);
     }
 
@@ -84,7 +89,7 @@ public sealed class ComfortCardKeysAfterTheMapTests
             }
             var pointer = (ui.Mouse.X, ui.Mouse.Y);
             var widest = CardScreen.WordsOnTheMenu().Max(words => words.X + words.Width);
-            seen = new Pass(start, pointer, (pointer.X - ui.PointerHotSpot.X, pointer.Y - ui.PointerHotSpot.Y), widest);
+            seen = new Pass(start, pointer, (pointer.X - ui.DrawnHotSpot.X, pointer.Y - ui.DrawnHotSpot.Y), widest);
             return (Keys.Enter, null);
         };
         CardContext? context = null;
@@ -126,9 +131,12 @@ public sealed class ComfortCardKeysAfterTheMapTests
         var before = PlayTheGateCard(game);
 
         LeaveForTheMap(game);
+        // the game keeps the map's hot spot; the hand is drawn at the pointer
         Assert.Equal((5, 0), game.Ui.PointerHotSpot);
+        Assert.Equal((0, 0), game.Ui.DrawnHotSpot);
         var after = PlayTheGateCard(game);
 
+        Assert.Equal(before.Pointer, after.Pointer);
         Assert.Equal(before.Hand, after.Hand);
         // and where the keys mean it: past the widest line by the gap, so the hand covers none of its letters
         Assert.True(after.Hand.X >= after.WidestLineEnd + PointerGap,

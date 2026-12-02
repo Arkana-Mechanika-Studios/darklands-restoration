@@ -130,9 +130,29 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         finally
         {
             ui.Redraw = null;
+            DrawTheHandWhereTheMouseActs(state);
             PassHook?.Invoke(false);
         }
     }
+
+    /// <summary>
+    /// Leaving the map's own screen (for a card, a load, or the camp): the hand is drawn where the mouse acts again, as before the map,
+    /// while the game keeps the map's hot spot (GameUi.PointerHotSpot) for its own arithmetic.
+    /// </summary>
+    // BUG: OriginalBehaviour.FixPointerHotSpotAfterTheMap - world-map-start R030+0x0242 sets the hot spot to (5, 0) and nothing after
+    //   the map puts it back (the card engine R043, the camp R036, the inn and the shops set no shape): off the map the hand is drawn
+    //   5 pixels left of where the mouse acts, so a card line lights while the hand stands beside its end (GitHub issue 11,
+    //   senner007). Fixed (an evident display fix, every player game): the drawn hot spot is (0, 0) off the map. Faithful keeps it.
+    private void DrawTheHandWhereTheMouseActs(GameState state)
+    {
+        if (state.Behaviour.FixPointerHotSpotAfterTheMap && ui.PointerShape is null)
+        {
+            ui.DrawnHotSpot = (0, 0);
+        }
+    }
+
+    /// <summary>Back on the map's own screen (from the camp): the hand is drawn with the map's hot spot again.</summary>
+    private void DrawTheHandAsTheMapDoes() => ui.DrawnHotSpot = ui.PointerHotSpot;
 
     /// <summary>Sets up the map visit (travel tune, party place, rows, pictures, palette), then loops: draw, read key and mouse, choose a direction, take a step or rest or camp; returns the card of the place or encounter reached.</summary>
     private int TravelLoop(GameState state, Func<int, bool>? eventStarted)
@@ -504,7 +524,9 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         // C: 25be reads the cell buffer 20d2 filled for the view (Draw), under the marker as the view's registers place it: at the west / north
         //   border the block starts one cell east / south (WorldMap.BufferOffset), and it is read flat (CellBuffer.CampWatch)
         var (row, column) = CellBuffer.MarkerCell(_markerX - _originX, _markerY - _originY, _viewTop, _viewRows);
+        DrawTheHandWhereTheMouseActs(state);
         Camp?.Invoke(map.Buffer.CampWatch(state.Party.Slots.Count, row, column));
+        DrawTheHandAsTheMapDoes();
         UseMapPalette(state);
         return travel.AmbushInCamp() is { } card and > 0 ? card : null;
     }

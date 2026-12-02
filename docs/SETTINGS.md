@@ -294,11 +294,9 @@ saint line (a potion, a saint to call upon) opens its box as the mouse does, and
 line opens the box, ↓ again lights its first entry and ↑ / ↓ go round its entries; ← leaves the box for the next line of the
 menu, and ↑ with no entry lit for the line above. The hand waits in the box's top corner and then at its right edge, so it
 covers none of the box's words nor the menu's. Reported and fixed by senner007 ([#15](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/15)).
-The hand keeps these places also once the party has been on the map, which draws the hand 5 pixels left of the pointer from
-then on, as the original does (reported by senner007,
-[#11](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/11)). The one exception is a box: the pointer
-cannot go past the box's edge without leaving the box, so after the map the hand there stands 3 pixels further left and may
-touch the last 2 pixels of the box's widest entry. Everything is made of a player's own moves and clicks ([COMMANDS.md](COMMANDS.md)),
+The hand keeps these places also once the party has been on the map: the original draws the hand 5 pixels left of the
+pointer from then on, and the game now draws it at the pointer again once the map is left, in every interface and rule set
+([FIXED.md](FIXED.md), reported by senner007, [#11](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/11)). Everything is made of a player's own moves and clicks ([COMMANDS.md](COMMANDS.md)),
 so the game plays the same. It has no row of its own on the launcher or the settings screen: the Interface row turns it on and
 off. The older key `input.cardMenuKeys` (`false`) and `--no-card-menu-keys` (for one run) are still read and keep it off with
 Comfort too.

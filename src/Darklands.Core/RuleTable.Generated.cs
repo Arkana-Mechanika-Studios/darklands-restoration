@@ -337,6 +337,9 @@ public static partial class RuleTable
     /// <summary>The index of <c>fix.cards.teacher-fee-told</c> (<see cref="OriginalBehaviour.FixTeacherFeeTold"/>).</summary>
     public const int FixTeacherFeeTold = 109;
 
+    /// <summary>The index of <c>fix.pointer.hot-spot-after-map</c> (<see cref="OriginalBehaviour.FixPointerHotSpotAfterTheMap"/>).</summary>
+    public const int FixPointerHotSpotAfterTheMap = 110;
+
     /// <summary>Every fix flag of the switch register, in its order (the index of each is its place here).</summary>
     public static IReadOnlyList<Rule> Flags { get; } =
     [
@@ -450,5 +453,6 @@ public static partial class RuleTable
         new("fix.saints.edward-purse", nameof(OriginalBehaviour.FixEdwardPurse), "gameplay", false, true, true, 107),
         new("fix.saints.edward-healing-only", nameof(OriginalBehaviour.FixEdwardHealingOnly), "gameplay", false, true, true, 108),
         new("fix.cards.teacher-fee-told", nameof(OriginalBehaviour.FixTeacherFeeTold), "gameplay", false, true, true, 109),
+        new("fix.pointer.hot-spot-after-map", nameof(OriginalBehaviour.FixPointerHotSpotAfterTheMap), "visual", true, true, true, 110),
     ];
 }

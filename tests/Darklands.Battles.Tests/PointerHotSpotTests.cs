@@ -1,4 +1,5 @@
 using Darklands.Content;
+using Darklands.Core;
 using Darklands.Platform;
 using Darklands.Presentation;
 using Darklands.Presentation.Graphics;
@@ -11,7 +12,9 @@ namespace Darklands.Battles.Tests;
 /// The pointer shape's hot spot (pointer-shape-set root 047C:124F): world-map-start R030+0x0242 sets (5, 0) for the gauntlet, so on the
 /// map the driver draws it 5 pixels left of the mouse (vis10 session creation-map: the original's pointer 5 pixels left of the C#'s before
 /// this); the character sheet, the party information, the alchemy screen's exit and a battle set (0, 0) again; the card engine and the
-/// camp set nothing, so they keep the map's.
+/// camp set nothing, so they keep the map's. In a player's game (OriginalBehaviour.FixPointerHotSpotAfterTheMap, GitHub issue 11) the
+/// hand is drawn at the mouse again once the map is left, while the game keeps the map's hot spot for its arithmetic; Faithful draws as
+/// the original.
 /// </summary>
 public sealed class PointerHotSpotTests
 {
@@ -33,6 +36,13 @@ public sealed class PointerHotSpotTests
         public byte[]? Last { get; private set; }
 
         public void Present(Screen screen) => Last = (byte[])screen.Pixels.Clone();
+
+        /// <summary>Lets <paramref name="count"/> more frames pass before the host quits again (to look at a screen after one quit).</summary>
+        public void MoreFrames(int count)
+        {
+            _left = count;
+            QuitRequested = false;
+        }
 
         public void Sleep(int milliseconds) => _now += Math.Max(1, milliseconds);
 
@@ -83,8 +93,46 @@ public sealed class PointerHotSpotTests
         Assert.NotNull(host.Last);
         Assert.True(PointerAt(ui, host.Last, 195, 60), "the gauntlet is not drawn at (195, 60) for the mouse at (200, 60)");
         Assert.False(PointerAt(ui, host.Last, 200, 60), "the gauntlet is drawn at the mouse");
-        // the map does not put it back when it is left: the next screens (a card, the camp) keep (5, 0)
+        // the map does not put it back when it is left: the next screens (a card, the camp) keep (5, 0), and Faithful draws with it
         Assert.Equal((5, 0), ui.PointerHotSpot);
+        Assert.Equal((5, 0), ui.DrawnHotSpot);
+    }
+
+    /// <summary>
+    /// GitHub issue 11 (senner007): in a player's game the map draws the gauntlet as the original does, and once it is left the gauntlet
+    /// is drawn at the mouse, where the mouse acts; the hot spot the game computes with stays the map's (5, 0).
+    /// </summary>
+    [Theory]
+    [InlineData(RulePreset.Original)]
+    [InlineData(RulePreset.Fixed)]
+    [InlineData(RulePreset.Restored)]
+    public void AfterTheMapAPlayersGameDrawsTheGauntletAtTheMouse(RulePreset preset)
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var world = WorldData.Load(files);
+        var host = new FrameHost(200, 60, 30);
+        var ui = new GameUi(host, new GameAssets(files));
+        var state = NewGame.Quickstart(world, 1, () => 1);
+        state.Data = world;
+        state.Behaviour = OriginalBehaviour.Of(preset);
+        var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
+        try
+        {
+            new OverlandScreen(ui, new PartyPanel(ui.Assets), map).Travel(state);
+        }
+        catch (QuitGameException)
+        {
+        }
+        Assert.True(PointerAt(ui, host.Last!, 195, 60), "on the map the gauntlet is not drawn at (195, 60) for the mouse at (200, 60)");
+
+        Assert.Equal((5, 0), ui.PointerHotSpot);
+        Assert.Equal((0, 0), ui.DrawnHotSpot);
+        host.MoreFrames(5);
+        ui.Present();
+        Assert.True(PointerAt(ui, host.Last!, 200, 60), "after the map the gauntlet is not drawn at the mouse");
     }
 
     [Fact]

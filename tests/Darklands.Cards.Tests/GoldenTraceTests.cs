@@ -282,6 +282,8 @@ public sealed class GoldenTraceTests
             nameof(OriginalBehaviour.FixBowyersTeacherSkill), nameof(OriginalBehaviour.FixTeacherFeeTold),
             // GitHub issue 8 (2026-11-27): a display fix of the party information, no card reads it
             nameof(OriginalBehaviour.FixPartyInfoTownHover),
+            // GitHub issue 11 (2026-12-02): where the hand is drawn after the map, no card reads it
+            nameof(OriginalBehaviour.FixPointerHotSpotAfterTheMap),
         };
 
         private static PropertyInfo[] PropertiesOf(Type type)
