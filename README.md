@@ -50,7 +50,9 @@ and their own decorated capitals. Put a pack in `packs/languages` and choose it 
 
 **The Darklands Workshop** is the translators' editor, a separate download:
 **[Workshop 1.1.0-beta.3](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/releases/tag/workshop-v1.1.0-beta.3)**
-(Windows; Linux experimental). Unzip it into the game's folder; it makes a `Workshop` folder there. It:
+for the stable game 1.1.5, or, to test 1.2, **[Workshop 1.2.0-beta.2](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/releases/tag/v1.2.0-rc2)**
+in the 1.2.0-rc2 test release, which needs the game 1.2.0-rc2 (Windows; Linux experimental). Unzip it into the game's
+folder; it makes a `Workshop` folder there. It:
 
 - shows every text of the game, grouped by screen and by card, and draws your translation as the game will, in your
   pack's fonts, with a bar that says whether it fits its box;
@@ -58,10 +60,14 @@ and their own decorated capitals. Put a pack in `packs/languages` and choose it 
 - builds a pixel font for your alphabet in the game's style, from your copy of the game;
 - keeps a glossary and pack variables (pronouns), exports and imports texts (JSON, CSV, XLIFF 2.0), and works with an
   AI translator (**Copy for AI**, **Paste result**);
+- (1.2.0-beta.2) has a **Cards** page that shows how the game's cards fit together (their texts, exits and the world's state, as a
+  graph and card by card) and starts the game at a chosen card (**Play this card**); its database is built from your own
+  game folder and stays on your computer;
 - comes with short samples of the game's opening in French, Spanish, Polish, Russian, Greek, Japanese and Korean, to
   play or to start your own pack from, the translator's guide, and the example sound pack and mod.
 
-Watch the **[video tutorial](https://youtu.be/tPzPl-0qWg4)** (4½ minutes). The formats are in
+Watch the **[video tutorial](https://youtu.be/tPzPl-0qWg4)** (4½ minutes). The website's
+**[Workshop page](https://arkana-mechanika-labs.github.io/workshop/)** has it all in one place. The formats are in
 [`docs/LOCALISATION.md`](docs/LOCALISATION.md). If you would like to translate Darklands, say hello on the
 [Discord](https://discord.gg/HjzWvmHhqZ).
 

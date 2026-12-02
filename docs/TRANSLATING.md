@@ -7,7 +7,7 @@ full reference, with every detail, is [LOCALISATION.md](LOCALISATION.md).
 
 * **Darklands itself**, the English version (GOG or Steam). Your translation is built on your own copy of the game: the
   Workshop reads the English from it, and nothing of the game comes with the Workshop.
-* **The Darklands Restoration Project, 1.1 or later** (the `DarklandsRP` download): it plays your translation.
+* **The Darklands Restoration Project, 1.2 or later** (the `DarklandsRP` download): it plays your translation.
 * **The Darklands Workshop** (its own download): the editor.
 
 ## Installing the Workshop
@@ -16,8 +16,9 @@ Unzip the Workshop's download into the `DarklandsRP` folder. It makes a `Worksho
 `DarklandsWorkshop`. Start it. The first time, it looks for your game as the launcher does; if it cannot find it, click
 **Choose the game folder…** and pick the folder that holds `DARKLAND.EXE`.
 
-If the game beside the Workshop is older than 1.1, the start page says so: download the newer game from the releases
-page and unzip it over the old one (your saved games and settings stay).
+If the game beside the Workshop is older than 1.2, the start page says so: download the newer game from the releases
+page and unzip it over the old one (your saved games and settings stay). Until then you can edit and check your pack;
+only playing it waits.
 
 ![The start page](translating/1-start.png)
 
@@ -137,6 +138,27 @@ inside the pack's own `.workshop` folder, never with your real saved games.
 
 Some texts cannot be reached this way (after a battle, deep in a story); the game then says so plainly and opens at the
 nearest point. The preview always shows every text.
+
+## The Cards page
+
+The **Cards** page shows how the game's cards fit together: which texts a card can show and when, where its options
+lead, and the world's state it reads and changes (a city at war, the hour, a quest). It helps when you want to know where
+a text appears before you translate it. Open it from the **…** menu (**Cards…**), or start the Workshop with `--cards`.
+It only reads: nothing you do there changes your pack or your game.
+
+![The Cards page's graph of all the cards](translating/7-cards.png)
+
+* **Graph** draws every card and its exits; filters light up the war, fair and politics cards. Double-click a card to
+  open it.
+* **Card** shows a card as the game draws it, its text blocks with the conditions that show them, and its ways in and
+  out. **World state** lists what the cards read and write.
+* **Play this card** starts the game at that card, on a Quick Start party, with the world set as the card needs. It is a
+  preview: the way there is skipped, so what the cards before it would have set may be missing. Its saves stay in the
+  Workshop's own folder.
+
+The first time, the Workshop builds the card database from your own game folder. It takes about a minute, and is done
+again only when the Workshop or the game's files change. It holds your game's texts, so it stays on your computer and is
+never sent anywhere. The technical details are in [CARD-MAP.md](CARD-MAP.md).
 
 ## Export, import and Copy for AI
 
