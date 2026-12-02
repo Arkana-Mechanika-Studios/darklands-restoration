@@ -10,9 +10,12 @@ in later versions, one at a time, each only after its sources are read and the o
 date. What is planned: [the roadmap](ROADMAP.md) and [the register](faithfulness/RESTORATION.md), which also keeps the rejected
 items and why.
 
-Restored is offered since **1.2**: choose it in the launcher (Advanced tab, "Rules"), on the settings screen's Rules row, with
-`rules.preset` = `"restored"` or with `--rules restored` ([SETTINGS.md](SETTINGS.md#the-rules-preset)). It applies to new games,
-and a Restored game stays Restored when it is loaded again. The items come together; they are not chosen one by one.
+Restored is offered since **1.2**. For a new game, choose it in the launcher (Advanced tab, "Rules"), on the settings screen's
+**Rules for new games** row (Alt+T), with `rules.preset` = `"restored"` or with `--rules restored`
+([SETTINGS.md](SETTINGS.md#the-rules-preset)); a Restored game stays Restored when it is loaded again. A game you are already
+playing, also one saved before 1.2, can be switched to Restored on the settings screen's **Rules for this game** row, outside a
+battle; a copy of the save is kept first ([ORIGINAL-VS-FIXED.md](ORIGINAL-VS-FIXED.md#changing-the-rules-of-a-game-you-are-playing)).
+The items come together; they are not chosen one by one.
 
 Each item is built and checked on its own: a switch of its own, tested on and off (the register:
 [faithfulness/SWITCHES.md](faithfulness/SWITCHES.md)), with its sources and the decision to restore it in

@@ -307,7 +307,7 @@ Comfort too.
 
 What the game decides: `rules.preset` is `"fixed"` (the default), `"original"` or `"restored"`; the launcher shows it on its
 Advanced tab ("Rules: Original / Fixed / Restored", the arrow keys go round the three) and the settings screen (Alt-T) on its
-Rules row; `--rules fixed` (or `original`, `restored`) sets it for one run; another value in the file is reported and the
+row **Rules for new games**; `--rules fixed` (or `original`, `restored`) sets it for one run; another value in the file is reported and the
 default kept, on the command line it is an error. **Fixed** is the original game with its gameplay bugs fixed, each behind its
 own switch ([faithfulness/SWITCHES.md](faithfulness/SWITCHES.md)); [FIXED.md](FIXED.md) says in a line each what they
 change. **Original** is the original game's rules, its bugs included. **Restored** (since 1.2) is Fixed and every restored
