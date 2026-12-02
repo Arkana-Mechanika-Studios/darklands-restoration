@@ -139,6 +139,50 @@ class WtRemove(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertTrue(w.exists())
 
+    def squash_branch_with_proof(self, proof_text):
+        """w1 gets a commit that master never receives (as after a squash) and a proof file outside the worktree."""
+        w = self.wdir / "w1"
+        (w / "b.txt").write_text("b")
+        git(w, "add", "b.txt")
+        git(w, "commit", "-m", "work squashed elsewhere")
+        proof = self.root / "proof-w1.md"
+        if proof_text is not None:
+            proof.write_text(proof_text, encoding="utf-8")
+        return w, proof
+
+    def test_content_in_master_refused_without_a_usable_proof(self):
+        w, proof = self.squash_branch_with_proof(None)
+        for text in (None, "", "  \n", "proof for w10 and w1-other only"):     # missing, empty, blank, another worktree
+            if text is not None:
+                proof.write_text(text, encoding="utf-8")
+            r = self.run_tool("w1", "--content-in-master", str(proof))
+            self.assertNotEqual(r.returncode, 0, text)
+            self.assertIn("proof file", r.stderr)
+            self.assertTrue(w.exists())
+
+    def test_content_in_master_refused_when_dirty(self):
+        w, proof = self.squash_branch_with_proof("# w1\nevery file of w1 is on master")
+        (w / "notes.txt").write_text("precious")                                # untracked
+        r = self.run_tool("w1", "--content-in-master", str(proof))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("SKIPPED", r.stdout)
+        self.assertIn("notes.txt", r.stderr)
+        (w / "notes.txt").unlink()
+        (w / "a.txt").write_text("changed")                                      # modified tracked file
+        self.assertNotEqual(self.run_tool("w1", "--content-in-master", str(proof)).returncode, 0)
+        self.assertEqual((w / "a.txt").read_text(), "changed")
+
+    def test_content_in_master_removes_clean_worktree_and_keeps_branch(self):
+        w, proof = self.squash_branch_with_proof("# w1\nevery file of w1 is on master")
+        self.assertEqual(self.run_tool("w1", "--content-in-master", str(proof), "--dry-run").returncode, 0)
+        self.assertTrue(w.exists())
+        r = self.run_tool("w1", "--content-in-master", str(proof))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("b) SKIPPED (--content-in-master)", r.stdout)
+        self.assertIn(str(proof.resolve()), r.stdout)
+        self.assertFalse(w.exists())
+        self.assertEqual(git(self.repo, "branch", "--list", "w1").strip(), "w1")
+
     def test_foreign_untracked_refused_but_build_output_ok(self):
         w = self.wdir / "w1"
         (w / "bin").mkdir()
