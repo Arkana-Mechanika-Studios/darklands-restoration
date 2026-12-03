@@ -48,6 +48,9 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libsdl3-0
           echo "SDL_VIDEODRIVER=offscreen" >> "$GITHUB_ENV"
           echo "SDL_RENDER_DRIVER=software" >> "$GITHUB_ENV"
+          # DIAGNOSTIC (to be removed): the processor and the graphics libraries the tests run with
+          lscpu | grep -E "Model name|Flags" | cut -c1-400 || true
+          dpkg -l | grep -E "libegl|mesa|libsdl3|libgl1|libgles" | awk '{print $2, $3}' || true
 
       - name: Build
         run: dotnet build Darklands.slnx -c Release
