@@ -45,7 +45,7 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
     private const int EquipmentBox = 6;
     private const int PackBox = 9;
 
-    /// <summary>The pack list's margin mark of an equipped stack (Comfort): its x in the panel, before the lines' x + 9.</summary>
+    /// <summary>The pack list's margin mark of an equipped stack (Comfort): its x in the panel, before the lines' x + 9 + 8.</summary>
     private const int WornMarkX = 9;
     private const int FormulaeBox = 10;
     private const int SaintsBox = 11;
@@ -1305,26 +1305,32 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 }
                 _s.KeepInPack(k);
                 var packRows = Slot($"box.{k}.rows");
+                // Draw the equipment pack item
+                void DrawPackItem(int j, ItemStack st, int addedMargin = 0)
+                {
+                    t.Draw(c, x + 9 + addedMargin, ListRowY(packRows, j), ui.Format("exe:DS:2DC2", ui.ItemNameArg(st.Code & 0xFFF, _state.Item(st.Code & 0xFFF).Name), st.Quality, st.Count), ListColor);  // "%Fs %02dq (%d)"
+                }
                 for (var j = 0; j < (packRows.Rows ?? b.Lines); j++)
                 {
                     if (_s.Top(k) + j < m.Pack.Count)
                     {
                         var st = m.Pack[_s.Top(k) + j];
-                        // Draw the equipment pack item
-                        void DrawPackItem(int addedMargin = 0)
-                        {
-                              t.Draw(c, x + 9 + addedMargin, ListRowY(packRows, j), ui.Format("exe:DS:2DC2", ui.ItemNameArg(st.Code & 0xFFF, _state.Item(st.Code & 0xFFF).Name), st.Quality, st.Count), ListColor);  // "%Fs %02dq (%d)"
-                        }
+
                         // Not in the original: with the Comfort interface an asterisk in the margin marks a stack the member has equipped
                         //   (Inventory.IsWorn, as the trade pages' pack lists: GitHub issue 4); the panel's brush is laid again under each redraw
-                        if (ui.ComfortInterface && Inventory.IsWorn(_state, _s.Who, st))
+                        if (ui.ComfortInterface)
                         {
-                            DrawPackItem(8);
-                            // Draw the worn mark asterisk next to equipment worn
-                            t.Draw(c, x + WornMarkX, ListRowY(packRows, j), "*", ListColor);
-                        } else
+                            // Draw all items with added margin(addedMargin). Added margin for worn mark for equipment worn
+                            DrawPackItem(j, st, 8);
+                            if (Inventory.IsWorn(_state, _s.Who, st))
+                            {
+                                // Draw the worn mark asterisk before equipment worn
+                                t.Draw(c, x + WornMarkX, ListRowY(packRows, j), "*", ListColor); 
+                            }
+                        }
+                        else
                         {
-                            DrawPackItem();
+                            DrawPackItem(j, st);
                         }
                     }
                 }
