@@ -41,10 +41,13 @@ jobs:
 
       - name: SDL3 (Linux; the program loads the system's libSDL3.so.0)
         if: runner.os == 'Linux'
-        # no screen on the runner, and SDL 3 picks no video driver by itself there: the window tests ask for the off-screen one
+        # no screen on the runner, and SDL 3 picks no video driver by itself there: the window tests ask for the off-screen one.
+        # SDL's software renderer is named too, as the tests expect: since the 2026-11-29 image Mesa's EGL comes preinstalled, and
+        # with it SDL may choose another renderer, whose blending rounds differently (the CRT filter tests differed by 3 to 4)
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl3-0
           echo "SDL_VIDEODRIVER=offscreen" >> "$GITHUB_ENV"
+          echo "SDL_RENDER_DRIVER=software" >> "$GITHUB_ENV"
 
       - name: Build
         run: dotnet build Darklands.slnx -c Release
