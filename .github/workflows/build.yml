@@ -42,15 +42,12 @@ jobs:
       - name: SDL3 (Linux; the program loads the system's libSDL3.so.0)
         if: runner.os == 'Linux'
         # no screen on the runner, and SDL 3 picks no video driver by itself there: the window tests ask for the off-screen one.
-        # SDL's software renderer is named too, as the tests expect: since the 2026-11-29 image Mesa's EGL comes preinstalled, and
-        # with it SDL may choose another renderer, whose blending rounds differently (the CRT filter tests differed by 3 to 4)
+        # Mesa's EGL is named too: with it SDL's off-screen windows get an OpenGL renderer on the CPU, which can blend the CRT
+        # filters' brightening as the reference does (the software renderer leaves it out, a little darker). apt used to bring it
+        # with libsdl3-0; since 2026-12-03 it no longer does, and the CRT filter tests came out 3 to 4 darker
         run: |
-          sudo apt-get update && sudo apt-get install -y libsdl3-0
+          sudo apt-get update && sudo apt-get install -y libsdl3-0 libegl1 libegl-mesa0
           echo "SDL_VIDEODRIVER=offscreen" >> "$GITHUB_ENV"
-          echo "SDL_RENDER_DRIVER=software" >> "$GITHUB_ENV"
-          # DIAGNOSTIC (to be removed): the processor and the graphics libraries the tests run with
-          lscpu | grep -E "Model name|Flags" | cut -c1-400 || true
-          dpkg -l | grep -E "libegl|mesa|libsdl3|libgl1|libgles" | awk '{print $2, $3}' || true
 
       - name: Build
         run: dotnet build Darklands.slnx -c Release

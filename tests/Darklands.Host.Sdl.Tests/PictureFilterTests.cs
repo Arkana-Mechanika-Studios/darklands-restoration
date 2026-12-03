@@ -301,10 +301,6 @@ public sealed class PictureFilterTests
         var reference = PictureFilterReference.Render(argb, Screen.Width, Screen.Height, expected ?? filter, g.Width, g.Height, curvature);
         long total = 0;
         var far = 0;
-        // DIAGNOSTIC (to be removed): the signed difference, by row of the output, and the commonest (shown, reference) pairs
-        long signed = 0;
-        var rowSigned = new long[g.Height];
-        var pairs = new Dictionary<(int, int), int>();
         for (var y = 0; y < g.Height; y++)
         {
             for (var x = 0; x < g.Width; x++)
@@ -317,13 +313,6 @@ public sealed class PictureFilterTests
                     var d = Math.Abs((a >> shift & 0xFF) - (int)(b >> shift & 0xFF));
                     total += d;
                     worst = Math.Max(worst, d);
-                    signed += (a >> shift & 0xFF) - (int)(b >> shift & 0xFF);
-                    rowSigned[y] += (a >> shift & 0xFF) - (int)(b >> shift & 0xFF);
-                }
-                var key = ((int)(a >> 16 & 0xFF), (int)(b >> 16 & 0xFF));
-                if (key.Item1 != key.Item2)
-                {
-                    pairs[key] = pairs.GetValueOrDefault(key) + 1;
                 }
                 if (worst > 12)
                 {
@@ -334,10 +323,7 @@ public sealed class PictureFilterTests
         var pixels = g.Width * g.Height;
         var mean = total / (3.0 * pixels);
         // the renderer is named, so that a failure on another machine says which of SDL's renderers drew the picture
-        var rows = string.Join(" ", rowSigned.Take(24).Select(r => (r / (3.0 * g.Width)).ToString("F1")));
-        var common = string.Join(" ", pairs.OrderByDescending(p => p.Value).Take(8).Select(p => $"{p.Key.Item1}/{p.Key.Item2}x{p.Value}"));
-        Assert.True(mean < tolerance, $"{host.FilterKind} on SDL's {host.RendererName} renderer: mean difference {mean:F2}"
-            + $" | signed {signed / (3.0 * pixels):F2} | {rw}x{rh} graphics {g.X},{g.Y} {g.Width}x{g.Height} | first rows {rows} | red shown/ref {common}");
+        Assert.True(mean < tolerance, $"{host.FilterKind} on SDL's {host.RendererName} renderer: mean difference {mean:F2}");
         Assert.True(far < pixels * farShare, $"{host.FilterKind} on SDL's {host.RendererName} renderer: {far} of {pixels} pixels differ by more than 12");
     }
 
