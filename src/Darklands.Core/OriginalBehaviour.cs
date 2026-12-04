@@ -138,7 +138,7 @@ public sealed class OriginalBehaviour
     /// other quirk stays. The fixed files are still read by the original. The player's game
     /// uses this; future data-safety fixes go here, and besides them only the evident display fixes the user chose for every player
     /// game (<see cref="FixRosterFigurePreview"/>, <see cref="FixPartyInfoBattleCycles"/>, <see cref="FixSheetSkillValueColumn"/>,
-    /// <see cref="FixPartyInfoTownHover"/>, <see cref="FixPointerHotSpotAfterTheMap"/>).
+    /// <see cref="FixPartyInfoTownHover"/>, <see cref="FixPointerHotSpotAfterTheMap"/>, <see cref="FixCreationFigurePreview"/>).
     /// It is the <see cref="RulePreset.Original"/> preset: the flags whose presets in switches.csv include it.
     /// </summary>
     public static OriginalBehaviour DataSafe => Of(RulePreset.Original);
@@ -284,6 +284,17 @@ public sealed class OriginalBehaviour
     // orig: pointer-shape-set(5, 0, DS:9C42) at world-map-start R030+0x0242, never undone by the card engine (R043), the camp (R036),
     //   the inn or the shops (GameUi.PointerHotSpot)
     public bool FixPointerHotSpotAfterTheMap { get => _on[RuleTable.FixPointerHotSpotAfterTheMap]; set => _on[RuleTable.FixPointerHotSpotAfterTheMap] = value; }
+
+    /// <summary>
+    /// Party creation's figure (bottom of the party column) follows only the arrow keys: a click on a name in the list moves the
+    /// highlight and leaves the figure of the character highlighted before, and Delete from the Party and Kill Character leave the
+    /// figure of the character just taken out until the next arrow key. Fixed (an evident display fix, every player game, GitHub
+    /// issue 17): after a click, Delete and Kill the figure shown is the highlighted character's, nothing when it is not in the party.
+    /// What the colour keys change is untouched: the shared figure colours are loaded by the arrows only, as in the original.
+    /// </summary>
+    // orig: R037+0x0444 arrows (0x4800/0x4B00/0x4D00/0x5000) copy back (0x0A, 0xA5) and draw the figure; R037+0x0000's list click,
+    //   D (R037+0x0EF1) and K (R037+0x126B, R037+0x4048) redraw only the highlight, the party row and the list (CharacterCreationScreen)
+    public bool FixCreationFigurePreview { get => _on[RuleTable.FixCreationFigurePreview]; set => _on[RuleTable.FixCreationFigurePreview] = value; }
 
     /// <summary>
     /// A saved game whose two party slots name one character record: the load reads the record into the first slot only, the second

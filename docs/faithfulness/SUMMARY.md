@@ -293,6 +293,14 @@ after 1.0.
     it (`GameUi.DrawnHotSpot`, set by OverlandScreen when the map or its camp is left) the gauntlet is drawn at the mouse (test
     `AfterTheMapAPlayersGameDrawsTheGauntletAtTheMouse`). The game keeps the original's hot spot (`GameUi.PointerHotSpot`) for what
     it computes with it: a Shift hint's leftover chance (`CardScreen.LeftoverChance`) is unchanged.
+* Another evident display fix for every player game (2026-12-04, GitHub issue 17), in `DataSafe`:
+  * `FixCreationFigurePreview`: party creation (R037) draws the highlighted member's figure (PICS\XXXSMALL.PIC at 0x0C, 0xA4)
+    only after an arrow key; a click on a name (R037+0x0000) moves the highlight, and Delete from the Party and Kill Character
+    redraw the party and the list, without the figure, so it stays stale until the next arrow. Faithful keeps it (B-bdb8b5,
+    tests `PartyCreationIssue17Tests`); fixed: after a click, D and K the figure place is cleared and the highlighted member's
+    figure drawn in that member's own colours (set straight from the member, not loaded into the menu's colour state, so the
+    colour keys act as in 1992). The Comfort interface's changes to the same menu (Delete and Kill under Add, the greyed
+    commands, ← / → doing nothing) are interface features, not switches: Classic and the oracle keep the 1992 menu.
   The two exits were kept as documented differences until round restart (the roster's as an undefined-memory divergence D-8e26e9, the
   load's as a deliberate fix D-3fba1b); a reachable end of the program is now treated as the load crashes are; the map's was found in the round.
 * The switches are not exposed in the settings; the player's host sets the profile.

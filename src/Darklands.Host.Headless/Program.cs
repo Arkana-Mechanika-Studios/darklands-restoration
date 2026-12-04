@@ -404,12 +404,15 @@ if (battleStep is not null)
 }
 if (steps.Remove("chargen"))
 {
-    // Debug entry: the "Create characters" menu alone; prints the party it starts.
+    // Debug entry: the "Create characters" menu alone; prints the party it starts. With rules: (or datasafe) the menu shows the player's
+    // display fixes, with interface:comfort the Comfort interface's menu (the issue 17 shots); without them the Faithful, Classic menu.
     var files = OpenGame();
-    var ui = new GameUi(host, new GameAssets(files));
+    var ui = new GameUi(host, new GameAssets(files)) { ComfortInterface = steps.Remove("interface:comfort") };
+    var rules = rulesStep is not null ? Darklands.Core.OriginalBehaviour.Of(Enum.Parse<Darklands.Core.RulePreset>(rulesStep, ignoreCase: true))
+        : steps.Remove("datasafe") ? Darklands.Core.OriginalBehaviour.DataSafe : Darklands.Core.OriginalBehaviour.Faithful;
     try
     {
-        var started = new CharacterCreationScreen(ui, WorldData.Load(files), () => seed).Run();
+        var started = new CharacterCreationScreen(ui, WorldData.Load(files), () => seed) { Behaviour = rules }.Run();
         Console.WriteLine(started is null
             ? "returned to the start screen"
             : $"city {started.CurrentLocation}, card 0x{started.CurrentCard:X2}: " + string.Join("; ", started.Party.Slots.Select(m =>

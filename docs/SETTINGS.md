@@ -375,6 +375,12 @@ games are the same, and the original game loads them):
   do not move, and the mark only shows: selling the last of a worn item still takes it off, as in the original, which marks nothing.
   The character sheet's Pack list marks them the same way, so the sign means one thing everywhere (its Equipment box names the worn
   items but not which pack line, of two of a kind, is the one worn).
+* **Party creation** (since 1.2, GitHub issue 17): in the menu where characters are created and the party is put together,
+  Delete from the Party and Kill Character stand right under Add to the Party (their keys and hot letters are unchanged);
+  the commands that would do nothing are greyed (Add when the highlighted character is already in the party or the party is
+  full; Heraldry, Select Character Image and the three colours until the character is in the party), and pressed they still
+  do nothing, as in the original; ← and → do nothing (the original moves the highlight up with either). The inn's roster is
+  unchanged. Reported by senner007 ([#17](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/17)).
 
 `interface` is a section so that a feature could have its own key beside `mode`; there is none.
 

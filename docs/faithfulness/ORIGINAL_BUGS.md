@@ -17,8 +17,8 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | travel | 4 | 0 | 4 |
 | battles | 69 | 33 | 36 |
 | persistence | 2 | 2 | 0 |
-| screens/presentation | 17 | 12 | 5 |
-| total | 296 | 132 | 164 |
+| screens/presentation | 18 | 13 | 5 |
+| total | 297 | 133 | 164 |
 
 ## Core logic (279)
 
@@ -954,9 +954,9 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   why: OriginalBehaviour.FixSaveWriterSkipsEmptySlots - the same for a slot past party-headcount: the writer tests all five ids, and a slot past party-headcount has status 0 (party-headcount is one past the last slot of status != 0), so its record is left out as well.
 
-## Presentation and host (17)
+## Presentation and host (18)
 
-### screens/presentation (17)
+### screens/presentation (18)
 
 - **B-a480f8** `bug`, no fix flag - `src/Darklands.Presentation/Battles/BattleScreen.Drawing.cs:50` `BattleScreen.RecordScreenPlaces`  
   original: `R014+0x0F58` (0E76:0F58, draft), `R016+0x0A2C` (1EF8:0A2C, draft)  
@@ -966,6 +966,9 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R036+0x0082` (1462:0082, draft), `R036+0x082C` (1462:082C, draft)  
   why: a stay left by a click on an empty party row (R036+0x059F returns at once) skips the clean-up and leaves them at 2: Save Game and Load Saved Game stay off (Alt-S / Alt-L do nothing, the menu items grey) until a screen that sets them to 1 is left (a character sheet R031+0x08F6, the inn's roster, barter); seen in the original at the inn and in a camp (vis10 comm-inn-save, comm-camp-save); kept (not data-damaging: no save is lost or changed). Fixed (FixCampEmptyRowCleanUp): that way out ends the stay as the others do (the clean-up runs). Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1)
+- **B-bdb8b5** `bug`, flag `FixCreationFigurePreview` - `src/Darklands.Presentation/CharacterCreationScreen.cs:642` `CharacterCreationScreen.ShowFigureAfterChange`  
+  original: `R037+0x0444` (1462:0444, draft)  
+  why: OriginalBehaviour.FixCreationFigurePreview - party creation's figure (PICS\XXXSMALL.PIC at 0x0C, 0xA4) is drawn by the arrow keys only (R037+0x0444 cases 0x4800/0x4B00/0x4D00/0x5000: copy back (0x0A, 0xA5), then the slot's figure): R037+0x0000's click on the list moves only the highlight, D (R037+0x0EF1) and K (R037+0x126B, R037+0x4048) redraw only the party row and the list, so the figure of the character highlighted before (or just taken out of the party) stays until the next arrow (GitHub issue 17, senner007). Fixed (an evident display fix, every player game): the highlighted character's figure, or none. Faithful keeps it.
 - **B-c26daf** `bug`, flag `FixSheetSkillValueColumn` - `src/Darklands.Presentation/CharacterSheetScreen.cs:1200` `CharacterSheetScreen.DrawBoxText`  
   original: `R031+0x39C6` (1462:39C6, draft), `R031+0x39A0` (1462:39A0, draft)  
   why: OriginalBehaviour.FixSheetSkillValueColumn - the third group's values (Healing to Woodwise) are printed at the box's x + 3 (0x109), three pixels left of the two groups above (0x10C, DS:2E73 / DS:2E95's columns), so their column stands out of line. Reproduced (the original's frame of vis10 comm-inn is byte-identical to the Faithful C#'s); CharacterSheetSkillColumnTests. Fixed (an evident display fix, every player game, GitHub issue 4): at 0x10C.

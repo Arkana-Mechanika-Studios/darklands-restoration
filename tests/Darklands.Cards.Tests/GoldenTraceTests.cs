@@ -284,6 +284,8 @@ public sealed class GoldenTraceTests
             nameof(OriginalBehaviour.FixPartyInfoTownHover),
             // GitHub issue 11 (2026-12-02): where the hand is drawn after the map, no card reads it
             nameof(OriginalBehaviour.FixPointerHotSpotAfterTheMap),
+            // GitHub issue 17 (2026-12-04): the figure on party creation after a click, Delete and Kill, no card reads it
+            nameof(OriginalBehaviour.FixCreationFigurePreview),
         };
 
         private static PropertyInfo[] PropertiesOf(Type type)
