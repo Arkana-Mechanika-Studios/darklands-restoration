@@ -34,11 +34,12 @@ developers ([the plan in steps](#the-plan-for-developers)).
   original's set (the German edition's umlauts and ß are among them); a letter they lack is drawn as `?`. A pack can bring
   fonts of its own with any letters ([font packs](#font-packs)).
 
-## The principle: Classic stays the reference
+## The principle: the original stays the reference
 
 With no translation pack, the game shows the original English text, exactly as it is in the player's own game files and
 in `DARKLAND.EXE` version 483.07. Localisation must never change that, and a pack changes words only: never what the
-game does, never a saved game. Every step of the plan is checked against the original so that Classic stays exact.
+game does, never a saved game. Every step of the plan is checked against the original so that the reference game (the
+Original rules and the Classic interface, with no pack) stays exact.
 
 The project does not ship the game's original text. It is read at run time from the files the player already owns, as
 the pictures and sounds are today.
@@ -66,7 +67,7 @@ the game's own style); the Japanese and Korean ones with Noto Sans CJK.
 * **Text drawn into the original pictures** (title screens, some panels and signs). It can only be changed by replacing
   those pictures with a picture pack ([PACKS.md](PACKS.md)).
 * **Characters the original fonts lack.** Languages that need other characters will need **font packs**.
-* **Fixed screen space.** In Classic, the screens, buttons and menus have fixed sizes. A translation that is longer than
+* **Fixed screen space.** In the reference game, the screens, buttons and menus have fixed sizes. A translation that is longer than
   the English must be shortened or wrapped. Translators should expect to abbreviate; the template gives each text the
   width of the box the original draws it in, and the pack check flags a translation that does not fit
   ([below](#the-translators-template-and-the-pack-check)).
@@ -645,7 +646,7 @@ outside A–Z takes the picture of its Latin letter (É: E, В: B, Α: A); a cap
 at twice the font's pixels in a square of the pictures' own colours, the text beside it as beside a decorated one.
 
 **The text path.** Without a pack, and for every text that the original's bytes can hold, the game keeps the original's
-drawing exactly (Classic). A translation with other letters, or any text in a pack's font, takes the Unicode path: the
+drawing exactly (the reference game). A translation with other letters, or any text in a pack's font, takes the Unicode path: the
 same layout (the card texts' word wrap, passages, option lines and indents are the same loop), with the letters as
 Unicode and the control codes as tokens.
 
@@ -811,9 +812,9 @@ bitmap, a high-resolution picture, later a TrueType glyph. A font pack says whic
 
 * **Same metrics:** only the look changes (for example sharp high-resolution letters). Every line break, position and
   mouse area stays the original's, the game's 320x200 picture is unchanged under it, and the pack may be used with the
-  original English in Classic.
+  original English of the reference game.
 * **Own metrics:** other widths, or characters the original fonts lack. The layout is computed again, so such a font
-  is used with a translation or an enhanced presentation, never with the original English in Classic.
+  is used with a translation or an enhanced presentation, never with the original English of the reference game.
 
 **One layout, read by everything.** Each text the game shows is laid out once: its lines, where each character sits,
 and which part belongs to which choice. The drawing, the highlight under the pointer and the mouse test all read that
@@ -859,7 +860,7 @@ need.
 
 ## The plan for developers
 
-Each step is checked against the original game, so that Classic output stays identical. A step is not done until that
+Each step is checked against the original game, so that the reference game's output stays identical. A step is not done until that
 check passes.
 
 1. **Message ids out of the game logic.** (Done in 1.1 for the rules, the cards' hints and the screens.) Replace literal English strings in the rules with message ids and
