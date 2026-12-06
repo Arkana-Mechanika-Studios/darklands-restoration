@@ -4,12 +4,12 @@ Version 1.0 was the first release of the faithful game: Darklands 483.07 rebuilt
 original program. This page says what comes after it and in what order. It gives no dates: releases ship when they are
 ready. How work is proposed, decided and reviewed is in `docs/GOVERNANCE.md`; how to take part is in `CONTRIBUTING.md`.
 
-## The promise that does not change
+## What every release keeps
 
-- **The original stays the reference.** The original program is the reference. The Original rule set is the faithful game,
-  checked against the original in every release; tag v1.0 records its first release. Where our game is found to differ
-  from the original (our mistake), the fix goes into Original, and so into every rule set, and the release's notes list it.
-  The original's own bugs stay in Original and are fixed in Fixed. Nothing below may make Original less faithful.
+- **The original program is the reference.** The Original rule set is the faithful game, checked against the original
+  in every release; tag v1.0 records its first release. Where our game is found to differ from the original (our
+  mistake), the fix goes into Original, and so into every rule set, and the release's notes list it. The original's
+  own bugs stay in Original and are fixed in Fixed. Nothing below may make Original less faithful.
 - **Everything new is a switch.** Every departure from the original has an id, and the original path stays beside it.
 - **Presets** gather the switches into the games players choose between:
   - **Original**: the original game, its bugs included (only bugs that damage saved games, and plain display glitches, are
@@ -56,7 +56,7 @@ The game made translatable, with the rules of 1.0 (shipped, with the patches 1.1
   sample packs.
 
 ### 1.2: Fixed, Restored and the Workshop
-The rules become a choice:
+The player chooses the rules:
 
 - the **rules presets** Original, Fixed (the default for new games) and Restored, each fix and restoration a switch of
   the rule table, and a saved game that keeps its rules inside the `.SAV`, which the original game still loads
@@ -87,7 +87,7 @@ The mod system and its tools, built so that the mod format is fixed only once:
 - a **developer mode** in the game (an inspector that names what is under the cursor, live reload).
 
 ### Later
-What the mods show is missing; more of Restored as each item is researched; more platforms as they become ready
+What modders find missing; more of Restored as each item is researched; more platforms as they become ready
 (Linux and the Steam Deck are experimental today).
 
 ## What you can do now

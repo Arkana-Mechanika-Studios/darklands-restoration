@@ -38,7 +38,7 @@ states in `mod.json`.
   every release is checked against the original program with it.
 - **Base game**: the player's own Darklands files. A mod never contains them and never changes them.
 
-## 2. Guarantees (the contract)
+## 2. Guarantees
 
 1. **The reference game is untouched.** Cosmetic mods never change a decision, a random draw or the game's timing. A
    game with cosmetic mods only plays as it would without them; its saves are not marked. This is proved by the impact
