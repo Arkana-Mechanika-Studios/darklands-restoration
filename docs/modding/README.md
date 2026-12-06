@@ -1,28 +1,36 @@
 # Modding Darklands Restoration
 
 This is the friendly way in. It tells you what you can change, where the files go, how to switch things on and how to
-find out why something does not work. The exact references are [PACKS.md](../PACKS.md) (pictures and sound) and
-[MODS.md](../MODS.md) (data mods); this guide points to them whenever you need every detail.
+find out why something does not work. The exact references are [PACKS.md](../PACKS.md) (pictures and sound),
+[LOCALISATION.md](../LOCALISATION.md) (translations and fonts) and [MODS.md](../MODS.md) (data mods); this guide points
+to them whenever you need every detail. How all of these become one mod format in release 1.3 is the
+[mod specification draft](SPEC-DRAFT.md).
 
 * [GRAPHICS.md](GRAPHICS.md): for artists, replacing the game's pictures.
 * [AUDIO.md](AUDIO.md): for musicians and sound designers, replacing music and battle sounds.
 * [DATA-MODS.md](DATA-MODS.md): for writers, adding or changing cards (scenes with a text and choices).
+* [LOCALISATION.md](../LOCALISATION.md): for translators, the game's text in another language, and fonts.
 
-## The three kinds of mod
+## The kinds of pack and mod
 
 | Kind | What it changes | Made of | Changes how the game plays? |
 |---|---|---|---|
 | Picture pack ("HD pack") | what the game looks like | PNG files | no |
 | Sound pack ("audio pack") | the music and the battle sound effects | OGG, WAV or General MIDI files | no |
+| Language pack | the game's text, in another language | Fluent `.ftl` text files, and fonts if the language needs them | no |
+| Font pack | the letters the game's text is drawn in | bitmap fonts (PNG) or TrueType fonts | no |
 | Data mod | the content: new scenes, or a different scene in place of one of the game's | one `mod.json` file | yes |
 
-Packs and mods are separate things. One folder can be both a picture pack and a sound pack (they share an optional
-`pack.json`), but a data mod is always its own folder with its own `mod.json`.
+In release 1.2 packs and mods are still separate things. One folder can be both a picture pack and a sound pack (they
+share an optional `pack.json`), but a data mod is always its own folder with its own `mod.json`. From release 1.3 they
+are one format: a pack is a mod that changes only how the game looks, sounds or reads, and today's packs keep working as
+they are ([SPEC-DRAFT.md](SPEC-DRAFT.md)).
 
-## What "Classic" means
+## Packs never change the game
 
-With no pack and no mod, the game is Classic: it plays exactly as the 1992 game does. Nothing in the program looks
-for packs or mods on its own; they are used only when you choose them.
+Nothing in the program looks for packs or mods on its own; they are used only when you choose them. Without a data mod
+the game plays by the rules you chose (Original, Fixed or Restored; [ORIGINAL-VS-FIXED.md](../ORIGINAL-VS-FIXED.md)). With
+the Original rules and the Classic interface it plays exactly as the 1992 game does.
 
 * **Packs only change presentation.** The game makes the same decisions, draws the same random numbers and keeps the same
   timing with or without a pack. A game played with packs is the same game, looking and sounding different. Your saved
@@ -77,6 +85,8 @@ see it again):
 
 The row shows the pack's name, marked with `(!)` if it cannot be read as a pack, and the help line under the rows says how many
 pictures or sounds it replaces, or what is wrong. **Play** or **Save and quit** writes your choice into the settings file.
+The launcher's Advanced tab has the **Language** and **Fonts** rows for language and font packs, and the settings screen in
+the game (Alt-T) has rows for the language, font and sound packs ([SETTINGS.md](../SETTINGS.md)).
 
 **In the settings file** (`darklands.settings.json`, commented template written on the first run; all the keys are in
 [SETTINGS.md](../SETTINGS.md)):
@@ -99,7 +109,7 @@ DarklandsRP --hd-pack packs/my-first-pack --audio-pack packs/my-first-pack --sou
 `DARKLANDS_AUDIO_PACK` for the sound pack. A choice given on the command line or in the environment shows in the launcher
 but cannot be changed there.
 
-Data mods have no launcher row yet; name them in the settings file or on the command line.
+Data mods have no launcher row yet (it comes with release 1.3); name them in the settings file or on the command line.
 
 ## Testing and troubleshooting
 
@@ -122,7 +132,7 @@ game to stop.
 * **A mod is not played.** A mod is played whole or not at all; the console names the mod and the field that is wrong
   ([MODS.md](../MODS.md#when-a-mod-is-not-played)). Comments and trailing commas are allowed in `mod.json`, but a
   value of the wrong type (`"400"` instead of `400`) is not.
-* **Back to Classic.** Set the rows to None, remove the `mods` entry and the game is exactly the original again.
+* **Back to the plain game.** Set the pack rows to None and remove the `mods` entry: the game is the program's own again.
 
 ## A first pack in ten minutes
 
@@ -168,6 +178,7 @@ are and under which licence, so that others know what they may do with them.
 
 ## Going further
 
-* The exact catalogues, manifests and rules: [PACKS.md](../PACKS.md) and [MODS.md](../MODS.md).
+* The exact catalogues, manifests and rules: [PACKS.md](../PACKS.md), [LOCALISATION.md](../LOCALISATION.md) and [MODS.md](../MODS.md).
+* What mods will be able to do from release 1.3: [SPEC-DRAFT.md](SPEC-DRAFT.md).
 * All the settings: [SETTINGS.md](../SETTINGS.md).
 * Cards written in C# for your own build: [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md).

@@ -139,7 +139,7 @@ A game once played with a mod stays marked, even after the mod is gone.
 ## What a data mod cannot do yet
 
 Data cards cannot yet start battles, give or take items, test skills, change reputation or set events. A checker for mods
-and a launcher row for mods are planned after 1.0. If you build the program yourself you can write cards in C#:
+and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:
 [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md). The program does not load compiled code from mod folders.
 
 ## Where to go next
