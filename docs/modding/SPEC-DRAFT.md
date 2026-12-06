@@ -48,8 +48,9 @@ states in `mod.json`.
    file (§8), and the load screen marks them (when the cleaner drawing is on, `display.cleanDrawing`). **[now]** for cards.
 3. **The save stays an original save.** A `.SAV` written with mods loads in the original game and in this program without
    the mods. Anything new a mod adds carries a *stand-in* from the base game that the `.SAV` holds in its place (§7.3).
-4. **Data only.** A mod is read, never run: JSON, Fluent text, PNG pictures, TrueType fonts, OGG/WAV/MIDI sound. No code,
-   no scripts in a general language, no network, no paths outside the mod's folder **(D2)**.
+4. **Data only, in spec 1.** A mod is read, never run: JSON, Fluent text, PNG pictures, TrueType fonts, OGG/WAV/MIDI
+   sound. No code, no scripts in a general language, no network, no paths outside the mod's folder. A sandboxed script
+   interface may come in a later spec; this guarantee then still holds for everything outside its sandbox **(D2)**.
 5. **Whole or nothing.** A mod with any error is left out entirely, with a message naming the file, the place and the
    reason. The game never starts with half a mod. **[now]**
 6. **Deterministic.** Everything a mod does that involves chance uses the game's own random numbers, so a modded game
@@ -342,8 +343,14 @@ it can be checked, combined and recorded **(D8)**.
 These are the choices this draft makes. Each can still change after the review.
 
 - **D1** One format; "pack" is only the word for a cosmetic mod.
-- **D2** Data only, for good. A small safe expression language for card conditions may come with the card vocabulary,
-  still not code.
+- **D2** Data only in spec 1. A small safe expression language for card conditions may come with the card vocabulary,
+  still not code. When data cannot say what a mod needs, the mod's author asks for a new seam (a new effect, condition,
+  field, slot or switch, added to the engine once and open to every mod from the next release), or proposes the change
+  to the game's own code, behind a switch, through the repository. A **script interface** may follow in a later spec,
+  built on the seams of 1.3 and designed from what modders ask for: a script language run in a sandbox that can call
+  only the game functions given to it (no files, no network, the game's own random numbers), at fixed points of the
+  game, its state kept in the companion file and never in the `.SAV`, and off in the reference game. Mods will never
+  load compiled code.
 - **D3** `id` must equal the folder name.
 - **D4** The same card number from two mods is a conflict unless the later one declares the earlier (`loadAfter` /
   `requires`). **This changes today's behaviour** (today the later wins, with a log line).
@@ -357,4 +364,5 @@ These are the choices this draft makes. Each can still change after the review.
 - **D11** The rights wording of §12, including that translations of the game's text are distributed outside the program.
 
 Questions we would most like answers to: are the ids of §5 the ones you would want to address; is anything you want to
-make impossible under §7 and §9; are the size limits right; does the stand-in rule (D6) work for what you have in mind.
+make impossible under §7 and §9; are the size limits right; does the stand-in rule (D6) work for what you have in mind;
+would you want a script interface (D2), and for what.
