@@ -24,9 +24,54 @@ namespace Darklands.Presentation;
 // DIVERGENCE: the pointer does not change to the hand pictures (handicon, handicn2) over lists; the menu bar (menu-bar-loop) comes with GameUi.Poll (MenuBar), its Alt keys through MenuBarKey.
 // orig: the combat branch of R031+0x0124 (DS:907A == 1 and the member on floor 0x9D: thunk 09C0:1D51 = R022+0x04E4) for a portrait
 //   click, F1..F5 and Enter on a member box: CannotView (BattleScreens.CannotViewMember); tests: SheetCannotViewTests
-public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyList<Formula> formulas, IReadOnlyList<string> saintNames,
-    AlchemyScreen alchemy)
+public sealed class CharacterSheetScreen
 {
+
+    private readonly GameUi ui;
+    private readonly PartyPanel panel;
+
+    private readonly IReadOnlyList<Formula> formulas;
+
+    private readonly IReadOnlyList<string> saintNames;
+
+    private readonly AlchemyScreen alchemy;
+
+    public static IReadOnlyList<DeclaredSlot> DeclaredSlots { get; private set; } = null!;
+
+    private static Dictionary<string, DeclaredSlot> SlotsByName { get; set; } = null!;
+    public CharacterSheetScreen(
+        GameUi _ui,
+        PartyPanel _panel,
+        IReadOnlyList<Formula> _formulas,
+        IReadOnlyList<string> _saintNames,
+        AlchemyScreen _alchemy)
+    {
+        ui = _ui;
+        panel = _panel;
+        formulas = _formulas;
+        saintNames = _saintNames;
+        alchemy = _alchemy;
+
+        Boxes = ui.ComfortInterface
+            ? [
+                .. Boxes.Select((box, index) => index switch
+                {
+                    9 or 10 or 11 => box with
+                    {
+                        PanelX = 162,
+                        PanelY = 10,
+                        PanelW = 157
+                    },
+                    _ => box
+                })
+            ]
+            : Boxes;
+        
+        DeclaredSlots = SlotsOfTheTable();
+        SlotsByName = DeclaredSlots.ToDictionary(s => s.Name, StringComparer.Ordinal); 
+        
+    }
+
     /// <summary>A box of the sheet (table at far 290E:3559, 0x24 bytes each).</summary>
     /// <param name="Flags">1 opens a panel, 2 the panel is a scrolling list, 0x10 it holds items.</param>
     private sealed record Box(int X, int Y, int W, int H, byte Color, int Flags, int PanelX, int PanelY, int PanelW, int PanelH,
@@ -95,9 +140,7 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
     /// age and "(F)/(M)" column of box 1 (issue 5: the age ends at x 299, "(F)" starts at x 302: they move as one column).
     /// </summary>
     // orig: R031+0x0124 (the click tests), R031+0x1E42 (the list lines), the box table R136+0xBBE7
-    public static IReadOnlyList<DeclaredSlot> DeclaredSlots { get; set; } = SlotsOfTheTable();
-
-    private static  Dictionary<string, DeclaredSlot> SlotsByName = DeclaredSlots.ToDictionary(s => s.Name, StringComparer.Ordinal);
+   
 
     /// <summary>The sheet's columns and open panels that show all their rows (plan 16a): what, how many rows, the box's height.</summary>
     public static IReadOnlyList<(string What, int Rows, int Height)> RowBudgets { get; } =
@@ -451,36 +494,6 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
         }
         DrawBoxText(EquipmentBox, onlyDrawLoadBox);
     }
-
-    private bool SlotsInit = false;
-
-
-    // Reinit slot values for comfort interface
-    private void ReInitSlots()
-    {
-        if (!SlotsInit)
-        {
-            Boxes = ui.ComfortInterface
-            ? [
-                .. Boxes.Select((box, index) => index switch
-                {
-                    9 or 10 or 11 => box with
-                    {
-                        PanelX = 162,
-                        PanelY = 10,
-                        PanelW = 157
-                    },
-                    _ => box
-                })
-            ]
-            : Boxes;
-
-            DeclaredSlots = SlotsOfTheTable();
-            SlotsByName = DeclaredSlots.ToDictionary(s => s.Name, StringComparer.Ordinal); 
-        }
-        SlotsInit = true;
-    }
-    
 
     /// <summary>A click: on the sheet (a list line, its arrows, a box) or on the party panel. True to leave.</summary>
     private bool Click(int x, int y)
@@ -984,7 +997,6 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
     // orig: R031+0x264C (1462:264C) draft (bytes match)
     private void Open(int k)
     {
-        ReInitSlots();
         var b = Boxes[k];
         if (!b.Opens)
         {
