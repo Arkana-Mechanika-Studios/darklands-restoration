@@ -52,6 +52,7 @@ public sealed class CharacterSheetScreen
         saintNames = _saintNames;
         alchemy = _alchemy;
 
+        // Alter the scroll box dimensions for Comfort interface
         Boxes = ui.ComfortInterface
             ? [
                 .. Boxes.Select((box, index) => index switch
@@ -67,6 +68,7 @@ public sealed class CharacterSheetScreen
             ]
             : Boxes;
         
+        // When the boxes change, so does the slots
         DeclaredSlots = SlotsOfTheTable();
         SlotsByName = DeclaredSlots.ToDictionary(s => s.Name, StringComparer.Ordinal); 
         
