@@ -24,55 +24,9 @@ namespace Darklands.Presentation;
 // DIVERGENCE: the pointer does not change to the hand pictures (handicon, handicn2) over lists; the menu bar (menu-bar-loop) comes with GameUi.Poll (MenuBar), its Alt keys through MenuBarKey.
 // orig: the combat branch of R031+0x0124 (DS:907A == 1 and the member on floor 0x9D: thunk 09C0:1D51 = R022+0x04E4) for a portrait
 //   click, F1..F5 and Enter on a member box: CannotView (BattleScreens.CannotViewMember); tests: SheetCannotViewTests
-public sealed class CharacterSheetScreen
+public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyList<Formula> formulas, IReadOnlyList<string> saintNames,
+    AlchemyScreen alchemy)
 {
-    private readonly GameUi ui;
-    private readonly PartyPanel panel;
-
-    private readonly IReadOnlyList<Formula> formulas;
-
-    private readonly IReadOnlyList<string> saintNames;
-
-    private readonly AlchemyScreen alchemy;
-
-    public static IReadOnlyList<DeclaredSlot> DeclaredSlots { get; private set; } = null!;
-
-    private static Dictionary<string, DeclaredSlot> SlotsByName { get; set; } = null!;
-    public CharacterSheetScreen(
-        GameUi _ui,
-        PartyPanel _panel,
-        IReadOnlyList<Formula> _formulas,
-        IReadOnlyList<string> _saintNames,
-        AlchemyScreen _alchemy)
-    {
-        ui = _ui;
-        panel = _panel;
-        formulas = _formulas;
-        saintNames = _saintNames;
-        alchemy = _alchemy;
-
-        // Alter the scroll box dimensions for Comfort interface
-        Boxes = ui.ComfortInterface
-            ? [
-                .. Boxes.Select((box, index) => index switch
-                {
-                    9 or 10 or 11 => box with
-                    {
-                        PanelX = 162,
-                        PanelY = 10,
-                        PanelW = 157
-                    },
-                    _ => box
-                })
-            ]
-            : Boxes;
-        
-        // When the boxes change, so does the slots
-        DeclaredSlots = SlotsOfTheTable();
-        SlotsByName = DeclaredSlots.ToDictionary(s => s.Name, StringComparer.Ordinal); 
-        
-    }
-
     /// <summary>A box of the sheet (table at far 290E:3559, 0x24 bytes each).</summary>
     /// <param name="Flags">1 opens a panel, 2 the panel is a scrolling list, 0x10 it holds items.</param>
     private sealed record Box(int X, int Y, int W, int H, byte Color, int Flags, int PanelX, int PanelY, int PanelW, int PanelH,
@@ -88,7 +42,6 @@ public sealed class CharacterSheetScreen
     }
 
     private const int NameBox = 0;
-    private const int WeightBox = 2;
     private const int EquipmentBox = 6;
     private const int PackBox = 9;
 
@@ -105,8 +58,8 @@ public sealed class CharacterSheetScreen
     private const byte ListSelected = 9;
     private const int CtrlF1 = 0x5E00;
 
-    // orig: R136+0xBBE7 far 290E:3559 (the box table, read from the EXE's data section)    
-    private static Box[] Boxes =
+    // orig: R136+0xBBE7 far 290E:3559 (the box table, read from the EXE's data section)
+    private static readonly Box[] Boxes =
     [
         new(64, 1, 193, 10, 190, 12, 0, 1, 193, 10, 0, 0, 0, 3, 12, 1),
         new(262, 1, 55, 10, 190, 12, 0, 1, 55, 10, 0, 0, 1, 4, 0, 1),
@@ -142,7 +95,70 @@ public sealed class CharacterSheetScreen
     /// age and "(F)/(M)" column of box 1 (issue 5: the age ends at x 299, "(F)" starts at x 302: they move as one column).
     /// </summary>
     // orig: R031+0x0124 (the click tests), R031+0x1E42 (the list lines), the box table R136+0xBBE7
-   
+    public static IReadOnlyList<DeclaredSlot> DeclaredSlots { get; } = SlotsOfTheTable(Boxes);
+
+    private static readonly Dictionary<string, DeclaredSlot> SlotsByName = DeclaredSlots.ToDictionary(s => s.Name, StringComparer.Ordinal);
+
+    // ---- the Comfort interface's wide scrolls (senner007, GitHub PR 16; the layout chosen 2026-12-05) ----
+    // With Comfort the Pack, Formulae and Saints scrolls open on the sheet's right half, over the attributes and skills, so the figure
+    // stays in view and long item names fit on their line. Classic keeps the original's scrolls (62, 30 .. 62, 62, 137 wide).
+
+    /// <summary>The left edge of a Comfort scroll: right of the figure's niche (whose right edge is at x 161).</summary>
+    private const int ComfortScrollX = 162;
+
+    /// <summary>The top of a Comfort scroll: just under the name box's text, level with the tops of the attribute and skill boxes.</summary>
+    private const int ComfortScrollY = 10;
+
+    /// <summary>How far right of the first copy of the scroll picture (137 pixels wide) the second copy is drawn to make it wider.</summary>
+    private const int ComfortScrollStretch = 20;
+
+    /// <summary>
+    /// Where, from the scroll's left edge, the second copy takes over: past the second copy's left roll (its first 10 pixels), so the
+    /// first copy's left roll and the second copy's right roll make one scroll.
+    /// </summary>
+    private const int ComfortScrollSeam = ComfortScrollStretch + 10;
+
+    /// <summary>The scroll picture's width (armbrs13: the original's list panel width).</summary>
+    private const int ScrollPictureWidth = 137;
+
+    /// <summary>A Comfort scroll's width: both copies together (157); the second copy ends at x 318, by the screen's right edge.</summary>
+    private const int ComfortScrollWidth = ComfortScrollStretch + ScrollPictureWidth;
+
+    /// <summary>The box table with Comfort: the original's, with the Pack, Formulae and Saints scrolls moved right and widened.</summary>
+    private static readonly Box[] ComfortBoxes =
+        [.. Boxes.Select((b, i) => i is PackBox or FormulaeBox or SaintsBox
+            ? b with { PanelX = ComfortScrollX, PanelY = ComfortScrollY, PanelW = ComfortScrollWidth }
+            : b)];
+
+    /// <summary>The declared slots with Comfort (the scrolls' lines, arrows and rows where the Comfort scrolls are), by name.</summary>
+    private static readonly Dictionary<string, DeclaredSlot> ComfortSlotsByName =
+        SlotsOfTheTable(ComfortBoxes).ToDictionary(s => s.Name, StringComparer.Ordinal);
+
+    /// <summary>
+    /// The box table of the interface in use: Classic's is the original's, Comfort's has the wide scrolls. Chosen at each use, never
+    /// stored, so an interface switched in the settings during a game holds from the next draw, both ways.
+    /// </summary>
+    private Box[] Table => ui.ComfortInterface ? ComfortBoxes : Boxes;
+
+    /// <summary>The declared slots of the interface in use, by name (see <see cref="Table"/>).</summary>
+    private Dictionary<string, DeclaredSlot> SlotsNow => ui.ComfortInterface ? ComfortSlotsByName : SlotsByName;
+
+    /// <summary>The figure's niche as the sheet copies it from the back page after drawing the figure again (x 60..197, y 13..182).</summary>
+    // orig: the copy after the figure in R031+0x192E / R031+0x19E2 (ready, unready) and the drop, give and drag paths
+    private static readonly (int X, int Y, int W, int H) FigureArea = (0x3C, 0x0D, 0x8A, 0xAA);
+
+    /// <summary>
+    /// The screen area saved under an open box: its panel and a column to its left, two to its right and 0x11 rows below (the
+    /// scroll's shadow and rolls), restored when it closes.
+    /// </summary>
+    private static (int X, int Y, int W, int H) PanelArea(Box b) => (b.PanelX - 1, b.PanelY, b.PanelW + 3, b.PanelH + 0x11);
+
+    /// <summary>
+    /// The figure's niche without the two columns at x 196..197 that <see cref="FigureArea"/> takes from the boxes on its right (their
+    /// frames' left edge, which the cursor frame recolours): what Comfort brings up to date under an open scroll, so that closing it
+    /// gives back the boxes' frames as they were.
+    /// </summary>
+    private static readonly (int X, int Y, int W, int H) NicheArea = (FigureArea.X, FigureArea.Y, 196 - FigureArea.X, FigureArea.H);
 
     /// <summary>The sheet's columns and open panels that show all their rows (plan 16a): what, how many rows, the box's height.</summary>
     public static IReadOnlyList<(string What, int Rows, int Height)> RowBudgets { get; } =
@@ -190,12 +206,12 @@ public sealed class CharacterSheetScreen
         return column.Cells![cell];
     }
 
-    private static List<DeclaredSlot> SlotsOfTheTable()
+    private static List<DeclaredSlot> SlotsOfTheTable(Box[] table)
     {
         var slots = new List<DeclaredSlot> { DeclaredSlot.List("party.rows", 0, 0, PartyPanel.Width + 1, 5, PartyPanel.RowHeight) };
-        for (var i = 0; i < Boxes.Length; i++)
+        for (var i = 0; i < table.Length; i++)
         {
-            var b = Boxes[i];
+            var b = table[i];
             slots.Add(DeclaredSlot.Area($"box.{i}", b.X, b.Y, b.W + 1, b.H + 1));
             if (b.IsList)
             {
@@ -305,7 +321,7 @@ public sealed class CharacterSheetScreen
     /// </summary>
     private (int X, int Top, int Step) ColumnAt(string name, int count, Box box)
     {
-        var own = SlotsByName[name].Layout;
+        var own = SlotsNow[name].Layout;
         var laid = Slot(name);
         var step = RowStep;
         var originalTop = own.Y ?? 0;
@@ -339,7 +355,7 @@ public sealed class CharacterSheetScreen
     }
 
     /// <summary>A cell of a column as laid out now: its offset from the column's left edge (the pack's, else the original's).</summary>
-    private int CellOf(string name, string cell) => CellOffset(SlotsByName[name].Layout, Slot(name), cell);
+    private int CellOf(string name, string cell) => CellOffset(SlotsNow[name].Layout, Slot(name), cell);
 
     /// <summary>The top of an open panel's <paramref name="count"/> rows: 5 below the panel's top (the original's), with taller rows as high as lets them end inside it.</summary>
     private int PanelTop(Box b, int count)
@@ -360,7 +376,7 @@ public sealed class CharacterSheetScreen
         (rows.X ?? 0, (rows.Y ?? 0) + line * (rows.RowHeight ?? 0), rows.Width ?? 0, rows.RowHeight ?? 0);
 
     // a declared slot as laid out now (a pack's of the same kind, else the table's numbers)
-    private SlotLayout Slot(string name) => ui.Slot(ScreenId, SlotsByName[name]);
+    private SlotLayout Slot(string name) => ui.Slot(ScreenId, SlotsNow[name]);
 
     /// <summary>The brush pictures of the boxes that open (index <see cref="Box.Picture"/>).</summary>
     private static readonly string[] Brushes = ["armbrs13", "armbrsh1", "armbrsh2", "armbrsh3", "armbrsh4", "armbrsh5"];
@@ -382,7 +398,6 @@ public sealed class CharacterSheetScreen
 
     private GameState _state = null!;
     private SavedRegion? _underPanel;
-    private SavedRegion? _underPanel_equipment_box;
 
     /// <summary>Keys the game's menu bar handles while the sheet is up (Alt-Q, Alt-P …); true when one was handled.</summary>
     public Func<int, bool>? MenuBarKey { get; set; }
@@ -401,7 +416,7 @@ public sealed class CharacterSheetScreen
 
     private Character Member => _s.Member;
 
-    private Box Current => Boxes[_s.Cursor];
+    private Box Current => Table[_s.Cursor];
 
     private int Index => _s.Index;
 
@@ -486,17 +501,9 @@ public sealed class CharacterSheetScreen
         DrawSheet();
     }
 
-    private void ReDrawEquipmentPanel()
-    {
-        var e = Boxes[EquipmentBox];
-        Back.Restore(_underPanel_equipment_box!);
-        Screen.CopyFrom(BackPage, e.X, e.Y, e.W, e.H);
-        DrawBoxText(EquipmentBox);
-    }
-
     /// <summary>A click: on the sheet (a list line, its arrows, a box) or on the party panel. True to leave.</summary>
     private bool Click(int x, int y)
-    { 
+    {
         var b = Current;
         if (Slot("party.rows").RowAt(x, y) < 0)
         {
@@ -553,7 +560,6 @@ public sealed class CharacterSheetScreen
                 {
                     Screen.Restore(_underPanel);
                     _underPanel = null;
-                    if (ui.ComfortInterface ) ReDrawEquipmentPanel();      
                 }
                 if (_s.IsOpen && _s.Cursor == i)
                 {
@@ -566,7 +572,6 @@ public sealed class CharacterSheetScreen
                     Open(i);
                     _s.MoveCursor(i);
                 }
-
             }
             return false;
         }
@@ -762,11 +767,14 @@ public sealed class CharacterSheetScreen
                 {
                     return;
                 }
+                if (ui.ComfortInterface)
+                {
+                    RedrawUnderComfortScroll(PackBox);
+                    return;
+                }
                 RedrawBodyUnderPanel();
-                var p = Boxes[PackBox];
-                _underPanel = Screen.Save(p.PanelX - 1, p.PanelY, p.PanelW + 3, p.PanelH + 0x11);
                 DrawListPanel(PackBox);
-                DrawBoxText(ui.ComfortInterface ? WeightBox : EquipmentBox);
+                DrawBoxText(EquipmentBox);
                 return;
             case 'a' when packOpen:
             case 'u' when packOpen:
@@ -788,8 +796,13 @@ public sealed class CharacterSheetScreen
                     return;
                 }
                 DrawPanel();
+                if (ui.ComfortInterface)
+                {
+                    RedrawUnderComfortScroll(PackBox);
+                    return;
+                }
                 DrawListPanel(PackBox);
-                DrawBoxText(ui.ComfortInterface ? WeightBox : EquipmentBox);
+                DrawBoxText(EquipmentBox);
                 return;
             case 'd' or 'a' or 'u' or 'p':
                 // orig: R031+0x185E (D), R031+0x192E (A), R031+0x19E2 (U), R031+0x1B2C (P): without the pack open (P: the cursor on
@@ -829,10 +842,15 @@ public sealed class CharacterSheetScreen
             {
                 return;
             }
+            if (ui.ComfortInterface)
+            {
+                RedrawUnderComfortScroll(PackBox);
+                return;
+            }
             RedrawBodyUnderPanel();
             _underPanel = Screen.Save(Current.PanelX - 1, Current.PanelY, Current.PanelW + 3, Current.PanelH + 0x11);
             DrawListPanel(PackBox);
-            DrawBoxText(ui.ComfortInterface ? WeightBox : EquipmentBox);
+            DrawBoxText(EquipmentBox);
             return;
         }
         // DIVERGENCE: the original reads party[(key & 0xF) + 11] (records past the five members, normally not "able"),
@@ -853,7 +871,7 @@ public sealed class CharacterSheetScreen
     // orig: R031+0x1E42 (1462:1E42) draft (bytes match)
     private void ClickListLine(int k, int y)
     {
-        var b = Boxes[k];
+        var b = Table[k];
         var shift = ui.ShiftHeld;
         var rows = Slot($"box.{k}.rows");
         var line = rows.RowOf(y);
@@ -908,12 +926,16 @@ public sealed class CharacterSheetScreen
         else if (b.HoldsItems && _s.GiveTo(Slot("party.rows").RowOf(my), index, shift))
         {
             // DORMANT: the original also redraws for a drag from the equipment box (k == 6), which is no list and never gets here.
-            if (k == PackBox)
+            if (k == PackBox && ui.ComfortInterface)
+            {
+                RedrawUnderComfortScroll(PackBox);
+            }
+            else if (k == PackBox)
             {
                 RedrawBodyUnderPanel();
                 _underPanel = Screen.Save(b.PanelX - 1, b.PanelY, b.PanelW + 3, b.PanelH + 0x11);
                 DrawListPanel(PackBox);
-                DrawBoxText(ui.ComfortInterface ? WeightBox : EquipmentBox);
+                DrawBoxText(EquipmentBox);
             }
         }
     }
@@ -921,10 +943,20 @@ public sealed class CharacterSheetScreen
     /// <summary>After readying or unreadying: the figure, the open box again, and the equipment summary.</summary>
     private void AfterEquipping()
     {
-        RedrawBodyUnderPanel();
+        if (ui.ComfortInterface)
+        {
+            RedrawUnderComfortScroll(_s.Cursor);
+            return;
+        }
+        if (_underPanel is not null)
+        {
+            Back.Restore(_underPanel);
+        }
+        DrawBody();
+        Screen.CopyFrom(BackPage, FigureArea.X, FigureArea.Y, FigureArea.W, FigureArea.H);
         if (_s.Cursor == PackBox)
         {
-            var b = Boxes[PackBox];
+            var b = Table[PackBox];
             _underPanel = Screen.Save(b.PanelX - 1, b.PanelY, b.PanelW + 3, b.PanelH + 0x11);
             DrawListPanel(_s.Cursor);
         }
@@ -932,7 +964,9 @@ public sealed class CharacterSheetScreen
         {
             Open(_s.Cursor);
         }
-        DrawBoxText(ui.ComfortInterface ? WeightBox : EquipmentBox);
+        var e = Table[EquipmentBox];
+        Screen.CopyFrom(BackPage, e.X, e.Y, e.W, e.H);
+        DrawBoxText(EquipmentBox);
     }
 
     /// <summary>The figure is drawn again and copied over the sheet (which also wipes the open panel).</summary>
@@ -943,14 +977,7 @@ public sealed class CharacterSheetScreen
             Back.Restore(_underPanel);
         }
         DrawBody();
-        if (ui.ComfortInterface)
-        {
-            Screen.CopyFrom(BackPage, 60, 10, 137, 174);
-            Screen.CopyFrom(BackPage, 180, 10, 137, 134);
-        } else
-        {
-            Screen.CopyFrom(BackPage, 0x3C, 0x0D, 0x8A, 0xAA); 
-        }
+        Screen.CopyFrom(BackPage, FigureArea.X, FigureArea.Y, FigureArea.W, FigureArea.H);
     }
 
     // C: the mouse paths recolour from x + 8, the keyboard paths from x + 5 (the same pixels change: the text starts at x + 9).
@@ -996,7 +1023,7 @@ public sealed class CharacterSheetScreen
     // orig: R031+0x264C (1462:264C) draft (bytes match)
     private void Open(int k)
     {
-        var b = Boxes[k];
+        var b = Table[k];
         if (!b.Opens)
         {
             if (k == NameBox && _s.Cursor == k)
@@ -1017,6 +1044,9 @@ public sealed class CharacterSheetScreen
         _underPanel = Screen.Save(b.PanelX - 1, b.PanelY, b.PanelW + 3, b.PanelH + 0x11);
         if (b.IsList)
         {
+            // Comfort keeps the back page as the sheet's background and figure (the scroll is put together on it and taken off again)
+            var area = PanelArea(b);
+            var background = ui.ComfortInterface ? Back.Save(area.X, area.Y, area.W, area.H) : null;
             // The scroll unrolls: four growing pieces, then the whole scroll (each drawn on the back page and copied over).
             foreach (var (picture, offset) in new[] { ("armbrsh8", 0x71), ("armbrsh9", 0x67), ("armbrs10", 0x4E), ("armbrs12", 0x11), ("armbrs13", 0) })
             {
@@ -1025,8 +1055,15 @@ public sealed class CharacterSheetScreen
                 Screen.CopyFrom(BackPage, b.PanelX, b.PanelY, b.PanelW, b.PanelH);
                 ui.Wait(20, skippable: false);
             }
-            if (ui.ComfortInterface) DrawOverlappingScroll(k);
-            Back.Restore(_underPanel);
+            if (background is not null)
+            {
+                DrawOverlappingScroll(b);
+                Back.Restore(background);
+            }
+            else
+            {
+                Back.Restore(_underPanel);
+            }
             // C: thunk 09C0:1905("full up", "a") is a heap check with no visible effect.
         }
         else
@@ -1037,13 +1074,6 @@ public sealed class CharacterSheetScreen
         _s.Opened();
     }
 
-    private void DrawOverlappingScroll(int k)
-    {
-        var b = Boxes[k];
-        ScreenDrawing.Overlay(ui, "armbrs13", b.PanelX + 20, b.PanelY, Back);
-        Screen.CopyFrom(BackPage, b.PanelX + 30, b.PanelY, b.PanelW - 30, b.PanelH); 
-    }
-
     // orig: R031+0x0950 (1462:0950) draft (bytes match)
     private void ClosePanel()
     {
@@ -1051,7 +1081,6 @@ public sealed class CharacterSheetScreen
         {
             Screen.Restore(_underPanel);
             _underPanel = null;
-            ReDrawEquipmentPanel();
         }
         // orig: R031+0x09A2: pointer-shape-set(0, 0, DS:9C42) whether a panel was open or not (GameUi.PointerHotSpot)
         (ui.PointerHotSpot, ui.PointerShape) = ((0, 0), null);
@@ -1065,7 +1094,7 @@ public sealed class CharacterSheetScreen
     // orig: R031+0x1D44 (1462:1D44) draft (bytes match)
     private void Outline(int k, byte color)
     {
-        var b = Boxes[k];
+        var b = Table[k];
         if (color == 0xFF)
         {
             // DIVERGENCE: the original redraws only panel row k − 12 (party-panel-frame-set(k − 12)); here the whole panel.
@@ -1079,10 +1108,64 @@ public sealed class CharacterSheetScreen
     // orig: R031+0x25DE (1462:25DE) draft (bytes match)
     private void DrawListPanel(int k)
     {
-        var b = Boxes[k];
-        ScreenDrawing.Overlay(ui, "armbrs13", b.PanelX, b.PanelY);
-        if (ui.ComfortInterface) DrawOverlappingScroll(k);
+        var b = Table[k];
+        if (ui.ComfortInterface)
+        {
+            DrawOverlappingScroll(b);
+        }
+        else
+        {
+            ScreenDrawing.Overlay(ui, "armbrs13", b.PanelX, b.PanelY);
+        }
         DrawPanelText(k);
+    }
+
+    /// <summary>
+    /// Comfort: a wide scroll (senner007's, PR 16), the scroll picture twice, the second <see cref="ComfortScrollStretch"/> pixels
+    /// right of the first and shown from <see cref="ComfortScrollSeam"/> on. Both copies are put together on the back page over
+    /// the sheet as it looks with the scroll closed (the saved panel area), so the picture's see-through pixels show the sheet as
+    /// the original's scroll does; then copied onto the screen, and the back page is given back its background and figure.
+    /// </summary>
+    private void DrawOverlappingScroll(Box b)
+    {
+        var (x, y, w, h) = PanelArea(b);
+        var background = Back.Save(x, y, w, h);
+        if (_underPanel is not null)
+        {
+            Back.Restore(_underPanel);
+        }
+        ScreenDrawing.Overlay(ui, "armbrs13", b.PanelX, b.PanelY, Back);
+        Screen.CopyFrom(BackPage, x, y, b.PanelX + ComfortScrollSeam - x, h);
+        ScreenDrawing.Overlay(ui, "armbrs13", b.PanelX + ComfortScrollStretch, b.PanelY, Back);
+        Screen.CopyFrom(BackPage, b.PanelX + ComfortScrollSeam, y, x + w - (b.PanelX + ComfortScrollSeam), h);
+        Back.Restore(background);
+    }
+
+    /// <summary>
+    /// Comfort, a scroll open: after something under it changed (an item readied, unreadied, dropped, given, drunk), the sheet as
+    /// it looks with the scroll closed is brought up to date (the figure, the equipment and the load, as the original redraws them)
+    /// and kept as the saved panel area, and the scroll is drawn again over it. Closing the scroll then shows the sheet exactly as it
+    /// is now. (Classic draws these over the open scroll, as the original: RedrawBodyUnderPanel, AfterEquipping.)
+    /// </summary>
+    private void RedrawUnderComfortScroll(int k)
+    {
+        var b = Table[k];
+        if (_underPanel is not null)
+        {
+            Screen.Restore(_underPanel);
+        }
+        DrawBody();
+        Screen.CopyFrom(BackPage, NicheArea.X, NicheArea.Y, NicheArea.W, NicheArea.H);
+        // the equipment box's text is drawn on the clean page copied over the box from its frame's top-left corner (the frame runs
+        // from x to x + W, the copy to x + W - 1): its top and left lines are kept as they are on the screen (framed or not)
+        var e = Table[EquipmentBox];
+        var (top, left) = (Screen.Save(e.X, e.Y, e.W, 1), Screen.Save(e.X, e.Y, 1, e.H));
+        DrawBoxText(EquipmentBox);
+        Screen.Restore(top);
+        Screen.Restore(left);
+        var (x, y, w, h) = PanelArea(b);
+        _underPanel = Screen.Save(x, y, w, h);
+        DrawListPanel(k);
     }
 
     // ---- drawing the sheet ----------------------------------------------------------
@@ -1097,7 +1180,7 @@ public sealed class CharacterSheetScreen
     /// <summary>The background, the figure, the panel with the member's frame, and the text of every box.</summary>
     // orig: R031+0x0A82 (1462:0A82) draft (bytes match)
     private void DrawSheet()
-    {        
+    {
         var picture = ui.Assets.Picture("armback");
         Back.DrawPicture(picture);
         Screen.UsePalette(picture);
@@ -1213,7 +1296,7 @@ public sealed class CharacterSheetScreen
     private void DrawBoxText(int i)
     {
         var m = Member;
-        var b = Boxes[i];
+        var b = Table[i];
         var t = ui.Text;
         var c = Screen;
         switch (i)
@@ -1255,10 +1338,6 @@ public sealed class CharacterSheetScreen
                 DrawSkillColumn(5, LearnedLabels, "exe:DS:2E95", 7, SkillValueX);
                 break;
             case 6:
-                if (_underPanel_equipment_box is null)
-                {
-                    _underPanel_equipment_box = Screen.Save(b.X, b.Y, b.W, b.H);
-                }
                 c.CopyFrom(BackPage, b.X, b.Y, b.W, b.H);
                 string[] none = ["exe:DS:2E9A", "exe:DS:2EA4", "exe:DS:2EAF", "exe:DS:2EBA", "exe:DS:2EC4"];
                 for (var slot = 0; slot < 5; slot++)
@@ -1305,7 +1384,7 @@ public sealed class CharacterSheetScreen
     private void DrawSkillColumn(int box, string[] labels, string valueFormat, int firstSkill, int originalValueX)
     {
         var name = $"skills.{box}.column";
-        var (x, top, step) = ColumnAt(name, labels.Length, Boxes[box]);
+        var (x, top, step) = ColumnAt(name, labels.Length, Table[box]);
         var labelX = x + CellOf(name, "label");
         // the values keep their place relative to the column's left edge (0x10C): Original's slip moves with the column
         var valueX = x + CellOf(name, "value") + (originalValueX - SkillValueX);
@@ -1325,7 +1404,7 @@ public sealed class CharacterSheetScreen
     private void DrawPanelText(int k)
     {
         var m = Member;
-        var b = Boxes[k];
+        var b = Table[k];
         var t = ui.Text;
         var c = Screen;
         int x = b.PanelX, y = b.PanelY;
@@ -1397,7 +1476,7 @@ public sealed class CharacterSheetScreen
                             if (Inventory.IsWorn(_state, _s.Who, st))
                             {
                                 // Draw the worn mark asterisk before equipment worn
-                                t.Draw(c, x + WornMarkX, ListRowY(packRows, j), "*", ListColor); 
+                                t.Draw(c, x + WornMarkX, ListRowY(packRows, j), "*", ListColor);
                             }
                         }
                         else
@@ -1433,7 +1512,7 @@ public sealed class CharacterSheetScreen
     /// <summary>The visible names of a formula or saint list, from the first visible line.</summary>
     private void DrawNames(List<string> names, int k)
     {
-        var b = Boxes[k];
+        var b = Table[k];
         var rows = Slot($"box.{k}.rows");
         for (var n = 0; n < (rows.Rows ?? b.Lines) && _s.Top(k) + n < names.Count; n++)
         {
