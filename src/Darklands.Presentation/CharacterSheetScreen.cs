@@ -26,7 +26,6 @@ namespace Darklands.Presentation;
 //   click, F1..F5 and Enter on a member box: CannotView (BattleScreens.CannotViewMember); tests: SheetCannotViewTests
 public sealed class CharacterSheetScreen
 {
-
     private readonly GameUi ui;
     private readonly PartyPanel panel;
 
@@ -89,6 +88,7 @@ public sealed class CharacterSheetScreen
     }
 
     private const int NameBox = 0;
+    private const int WeightBox = 2;
     private const int EquipmentBox = 6;
     private const int PackBox = 9;
 
@@ -486,15 +486,12 @@ public sealed class CharacterSheetScreen
         DrawSheet();
     }
 
-    private void ReDrawEquipmentPanel(bool onlyDrawLoadBox)
+    private void ReDrawEquipmentPanel()
     {
-        if (!onlyDrawLoadBox)
-        {
-            var e = Boxes[EquipmentBox];
-            Back.Restore(_underPanel_equipment_box!);
-            Screen.CopyFrom(BackPage, e.X, e.Y, e.W, e.H);
-        }
-        DrawBoxText(EquipmentBox, onlyDrawLoadBox);
+        var e = Boxes[EquipmentBox];
+        Back.Restore(_underPanel_equipment_box!);
+        Screen.CopyFrom(BackPage, e.X, e.Y, e.W, e.H);
+        DrawBoxText(EquipmentBox);
     }
 
     /// <summary>A click: on the sheet (a list line, its arrows, a box) or on the party panel. True to leave.</summary>
@@ -556,7 +553,7 @@ public sealed class CharacterSheetScreen
                 {
                     Screen.Restore(_underPanel);
                     _underPanel = null;
-                    if (ui.ComfortInterface ) ReDrawEquipmentPanel(onlyDrawLoadBox: false);      
+                    if (ui.ComfortInterface ) ReDrawEquipmentPanel();      
                 }
                 if (_s.IsOpen && _s.Cursor == i)
                 {
@@ -769,7 +766,7 @@ public sealed class CharacterSheetScreen
                 var p = Boxes[PackBox];
                 _underPanel = Screen.Save(p.PanelX - 1, p.PanelY, p.PanelW + 3, p.PanelH + 0x11);
                 DrawListPanel(PackBox);
-                DrawBoxText(EquipmentBox, onlyDrawLoadBox :ui.ComfortInterface);
+                DrawBoxText(ui.ComfortInterface ? WeightBox : EquipmentBox);
                 return;
             case 'a' when packOpen:
             case 'u' when packOpen:
@@ -792,7 +789,7 @@ public sealed class CharacterSheetScreen
                 }
                 DrawPanel();
                 DrawListPanel(PackBox);
-                DrawBoxText(EquipmentBox, onlyDrawLoadBox : ui.ComfortInterface);
+                DrawBoxText(ui.ComfortInterface ? WeightBox : EquipmentBox);
                 return;
             case 'd' or 'a' or 'u' or 'p':
                 // orig: R031+0x185E (D), R031+0x192E (A), R031+0x19E2 (U), R031+0x1B2C (P): without the pack open (P: the cursor on
@@ -835,7 +832,7 @@ public sealed class CharacterSheetScreen
             RedrawBodyUnderPanel();
             _underPanel = Screen.Save(Current.PanelX - 1, Current.PanelY, Current.PanelW + 3, Current.PanelH + 0x11);
             DrawListPanel(PackBox);
-            DrawBoxText(EquipmentBox, onlyDrawLoadBox : ui.ComfortInterface);
+            DrawBoxText(ui.ComfortInterface ? WeightBox : EquipmentBox);
             return;
         }
         // DIVERGENCE: the original reads party[(key & 0xF) + 11] (records past the five members, normally not "able"),
@@ -916,7 +913,7 @@ public sealed class CharacterSheetScreen
                 RedrawBodyUnderPanel();
                 _underPanel = Screen.Save(b.PanelX - 1, b.PanelY, b.PanelW + 3, b.PanelH + 0x11);
                 DrawListPanel(PackBox);
-                DrawBoxText(EquipmentBox, onlyDrawLoadBox : ui.ComfortInterface);
+                DrawBoxText(ui.ComfortInterface ? WeightBox : EquipmentBox);
             }
         }
     }
@@ -935,7 +932,7 @@ public sealed class CharacterSheetScreen
         {
             Open(_s.Cursor);
         }
-        ReDrawEquipmentPanel(onlyDrawLoadBox: ui.ComfortInterface);
+        DrawBoxText(ui.ComfortInterface ? WeightBox : EquipmentBox);
     }
 
     /// <summary>The figure is drawn again and copied over the sheet (which also wipes the open panel).</summary>
@@ -1054,7 +1051,7 @@ public sealed class CharacterSheetScreen
         {
             Screen.Restore(_underPanel);
             _underPanel = null;
-            ReDrawEquipmentPanel(onlyDrawLoadBox : false);
+            ReDrawEquipmentPanel();
         }
         // orig: R031+0x09A2: pointer-shape-set(0, 0, DS:9C42) whether a panel was open or not (GameUi.PointerHotSpot)
         (ui.PointerHotSpot, ui.PointerShape) = ((0, 0), null);
@@ -1213,7 +1210,7 @@ public sealed class CharacterSheetScreen
 
     /// <summary>The text of a box on the sheet itself.</summary>
     // orig: R031+0x39C6 (1462:39C6) draft (bytes match), called through R031+0x39A0
-    private void DrawBoxText(int i, bool onlyDrawLoadBox = false)
+    private void DrawBoxText(int i)
     {
         var m = Member;
         var b = Boxes[i];
@@ -1262,15 +1259,12 @@ public sealed class CharacterSheetScreen
                 {
                     _underPanel_equipment_box = Screen.Save(b.X, b.Y, b.W, b.H);
                 }
-                // Only redraw the equipment box if Classic interface
-                if (!onlyDrawLoadBox) {
-                    c.CopyFrom(BackPage, b.X, b.Y, b.W, b.H);
-                    string[] none = ["exe:DS:2E9A", "exe:DS:2EA4", "exe:DS:2EAF", "exe:DS:2EBA", "exe:DS:2EC4"];
-                    for (var slot = 0; slot < 5; slot++)
-                    {
-                        var code = Inventory.EquippedType(_state, _s.Who, (EquipmentSlot)slot) != -1 ? Inventory.Equipped(_state, _s.Who, (EquipmentSlot)slot) : -1;
-                        t.Draw(c, b.X + 4, 0x58 + slot * 10, code != -1 ? ui.ItemShortName(code, _state.Item(code).ShortName) : ui.Words(none[slot]), TextColor);
-                    }
+                c.CopyFrom(BackPage, b.X, b.Y, b.W, b.H);
+                string[] none = ["exe:DS:2E9A", "exe:DS:2EA4", "exe:DS:2EAF", "exe:DS:2EBA", "exe:DS:2EC4"];
+                for (var slot = 0; slot < 5; slot++)
+                {
+                    var code = Inventory.EquippedType(_state, _s.Who, (EquipmentSlot)slot) != -1 ? Inventory.Equipped(_state, _s.Who, (EquipmentSlot)slot) : -1;
+                    t.Draw(c, b.X + 4, 0x58 + slot * 10, code != -1 ? ui.ItemShortName(code, _state.Item(code).ShortName) : ui.Words(none[slot]), TextColor);
                 }
                 DrawBoxText(2);
                 break;
