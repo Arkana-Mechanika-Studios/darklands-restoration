@@ -138,7 +138,8 @@ public sealed class OriginalBehaviour
     /// other quirk stays. The fixed files are still read by the original. The player's game
     /// uses this; future data-safety fixes go here, and besides them only the evident display fixes the user chose for every player
     /// game (<see cref="FixRosterFigurePreview"/>, <see cref="FixPartyInfoBattleCycles"/>, <see cref="FixSheetSkillValueColumn"/>,
-    /// <see cref="FixPartyInfoTownHover"/>, <see cref="FixPointerHotSpotAfterTheMap"/>, <see cref="FixCreationFigurePreview"/>).
+    /// <see cref="FixPartyInfoTownHover"/>, <see cref="FixPointerHotSpotAfterTheMap"/>, <see cref="FixCreationFigurePreview"/>,
+    /// <see cref="FixSheetDropFigure"/>).
     /// It is the <see cref="RulePreset.Original"/> preset: the flags whose presets in switches.csv include it.
     /// </summary>
     public static OriginalBehaviour DataSafe => Of(RulePreset.Original);
@@ -295,6 +296,16 @@ public sealed class OriginalBehaviour
     // orig: R037+0x0444 arrows (0x4800/0x4B00/0x4D00/0x5000) copy back (0x0A, 0xA5) and draw the figure; R037+0x0000's list click,
     //   D (R037+0x0EF1) and K (R037+0x126B, R037+0x4048) redraw only the highlight, the party row and the list (CharacterCreationScreen)
     public bool FixCreationFigurePreview { get => _on[RuleTable.FixCreationFigurePreview]; set => _on[RuleTable.FixCreationFigurePreview] = value; }
+
+    /// <summary>
+    /// The character sheet with the Pack open: D drops the lit stack and draws the figure again, but the sheet kept under the Pack is
+    /// not brought up to date, so closing the Pack shows it as it was before the drop (a dropped worn item still on the figure until
+    /// the sheet is drawn again). Fixed (an evident display fix, every player game, senner007's GitHub PR 16): it is saved again after
+    /// the drop, as after a give, and closing shows the member as they now are.
+    /// </summary>
+    // orig: R031+0x185E (D) jumps from R031+0x192B to R031+0x17A6, past the panel rect's new save (047C:04D5 at R031+0x1796, DS:867A)
+    //   that the give to a member makes (CharacterSheetScreen)
+    public bool FixSheetDropFigure { get => _on[RuleTable.FixSheetDropFigure]; set => _on[RuleTable.FixSheetDropFigure] = value; }
 
     /// <summary>
     /// A saved game whose two party slots name one character record: the load reads the record into the first slot only, the second

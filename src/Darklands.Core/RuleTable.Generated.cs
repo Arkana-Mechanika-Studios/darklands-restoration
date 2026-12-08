@@ -343,6 +343,9 @@ public static partial class RuleTable
     /// <summary>The index of <c>fix.creation.figure-preview</c> (<see cref="OriginalBehaviour.FixCreationFigurePreview"/>).</summary>
     public const int FixCreationFigurePreview = 111;
 
+    /// <summary>The index of <c>fix.sheet.drop-figure</c> (<see cref="OriginalBehaviour.FixSheetDropFigure"/>).</summary>
+    public const int FixSheetDropFigure = 112;
+
     /// <summary>Every fix flag of the switch register, in its order (the index of each is its place here).</summary>
     public static IReadOnlyList<Rule> Flags { get; } =
     [
@@ -458,5 +461,6 @@ public static partial class RuleTable
         new("fix.cards.teacher-fee-told", nameof(OriginalBehaviour.FixTeacherFeeTold), "gameplay", false, true, true, 109),
         new("fix.pointer.hot-spot-after-map", nameof(OriginalBehaviour.FixPointerHotSpotAfterTheMap), "visual", true, true, true, 110),
         new("fix.creation.figure-preview", nameof(OriginalBehaviour.FixCreationFigurePreview), "visual", true, true, true, 111),
+        new("fix.sheet.drop-figure", nameof(OriginalBehaviour.FixSheetDropFigure), "visual", true, true, true, 112),
     ];
 }

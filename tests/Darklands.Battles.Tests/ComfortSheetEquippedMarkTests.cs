@@ -55,10 +55,12 @@ public sealed class ComfortSheetEquippedMarkTests
         }
     }
 
-    // the Pack panel (box 9's panel at 62, 30): its lines at x + 9, y + 9 + 8 j; the mark in the margin before them
-    private const int PanelX = 62, PanelY = 30, Lines = 14;
+    // the Pack panel (box 9's panel): Classic's at 62, 30, Comfort's wide scroll at 162, 10 (PR 16); its rows at y + 9 + 8 j; Comfort's
+    // mark at x + 9, its lines' text 8 further right (Classic's text starts at x + 9 too)
+    private const int ClassicPanelX = 62, ClassicPanelY = 30, ComfortPanelX = 162, ComfortPanelY = 10, Lines = 14;
 
-    private static (byte[] Pixels, bool[] Worn)? Sheet(bool comfort)
+    /// <summary>The sheet with the Pack list up; with <paramref name="wearing"/> member 0 wears the second pack stack as body armour.</summary>
+    private static (byte[] Pixels, bool[] Worn)? Sheet(bool comfort, bool wearing)
     {
         if (GameFolder.Files is not { } files)
         {
@@ -71,9 +73,12 @@ public sealed class ComfortSheetEquippedMarkTests
         state.Data = world;
         state.Party.LeaderIndex = 0;
         var m = state.Party.Slot(0);
-        // the member wears the second stack of the pack as body armour (the armour test has no item-kind condition): one line marked
-        m.Weapon = m.MissileWeapon = m.LimbArmor = m.Shield = EquippedItem.None;
-        m.VitalArmor = new EquippedItem(m.Pack[1].Type, m.Pack[1].Quality);
+        // the armour test has no item-kind condition: wearing the second stack marks one line
+        m.Weapon = m.MissileWeapon = m.LimbArmor = m.Shield = m.VitalArmor = EquippedItem.None;
+        if (wearing)
+        {
+            m.VitalArmor = new EquippedItem(m.Pack[1].Type, m.Pack[1].Quality);
+        }
         var panel = new PartyPanel(ui.Assets);
         var formulas = FormulaBook.Load(ui.Assets.Files, world);
         try
@@ -89,39 +94,23 @@ public sealed class ComfortSheetEquippedMarkTests
         return (host.Pixels!, worn);
     }
 
+    /// <summary>For each pack line: whether its margin (left of the line's text) differs between the two pictures.</summary>
+    private static bool[] MarginsThatDiffer(byte[] a, byte[] b, int panelX, int panelY) =>
+        [.. Enumerable.Range(0, Lines).Select(line =>
+            Enumerable.Range(panelY + 9 + line * 8, 8).Any(y => Enumerable.Range(panelX + 9, 8).Any(x => a[y * 320 + x] != b[y * 320 + x])))];
+
     [Fact]
     public void ThePackListMarksTheWornStacksWithComfortOnly()
     {
-        if (Sheet(false) is not var (classic, worn) || Sheet(true) is not var (comfort, _))
+        if (Sheet(false, true) is not var (classic, worn) || Sheet(false, false) is not var (classicBare, _)
+            || Sheet(true, true) is not var (comfort, _) || Sheet(true, false) is not var (comfortBare, _))
         {
             return;
         }
         Assert.Contains(true, worn);
         Assert.Contains(false, worn);
-        // the list is up (the panel differs from the closed sheet's picture there) and only the margins of worn lines differ
-        for (var y = 0; y < 200; y++)
-        {
-            for (var x = 0; x < 320; x++)
-            {
-                var line = y - PanelY - 9 >> 3;
-                if (x is >= PanelX + 1 and < PanelX + 9 && line is >= 0 and < Lines && worn[line])
-                {
-                    continue;
-                }
-                Assert.True(classic[y * 320 + x] == comfort[y * 320 + x], $"({x}, {y}) differs outside the marks");
-            }
-        }
-        for (var line = 0; line < Lines; line++)
-        {
-            var marked = false;
-            for (var y = PanelY + 9 + line * 8; y < PanelY + 17 + line * 8; y++)
-            {
-                for (var x = PanelX + 1; x < PanelX + 9; x++)
-                {
-                    marked |= classic[y * 320 + x] != comfort[y * 320 + x];
-                }
-            }
-            Assert.True(marked == worn[line], $"pack line {line}: marked {marked}, worn {worn[line]}");
-        }
+        // Classic: no mark (the 1992 list); Comfort: a mark in the margin of each worn line, and only there
+        Assert.All(MarginsThatDiffer(classic, classicBare, ClassicPanelX, ClassicPanelY), Assert.False);
+        Assert.Equal(worn, MarginsThatDiffer(comfort, comfortBare, ComfortPanelX, ComfortPanelY));
     }
 }
