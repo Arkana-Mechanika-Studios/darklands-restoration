@@ -375,6 +375,10 @@ games are the same, and the original game loads them):
   do not move, and the mark only shows: selling the last of a worn item still takes it off, as in the original, which marks nothing.
   The character sheet's Pack list marks them the same way, so the sign means one thing everywhere (its Equipment box names the worn
   items but not which pack line, of two of a kind, is the one worn).
+* **Reordering the Pack with the keys** (since 1.2, proposed by senner007, GitHub issue 18): on a character sheet with the
+  Pack open, Shift+↑ / Shift+↓ move the lit item one line up or down, as dragging it does, and the highlight goes with it; the
+  list scrolls when the item leaves the page. At the first item Shift+↑, and at the last Shift+↓, do nothing. In the original
+  (and with Classic) Shift with an arrow is the plain arrow: the BIOS gives the same key, and the highlight moves alone.
 * **Party creation** (since 1.2, GitHub issue 17): in the menu where characters are created and the party is put together,
   Delete from the Party and Kill Character stand right under Add to the Party (their keys and hot letters are unchanged);
   the commands that would do nothing are greyed (Add when the highlighted character is already in the party or the party is

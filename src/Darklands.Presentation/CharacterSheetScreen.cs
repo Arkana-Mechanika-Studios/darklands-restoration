@@ -691,6 +691,10 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 _s.MoveCursor(key == Keys.Left ? b.Left : b.Right);
                 Outline(_s.Cursor, CursorColor);
                 return;
+            case Keys.Up or Keys.Down when ui.ComfortInterface && ui.ShiftHeld && _s.Cursor == PackBox && _s.IsOpen:
+                // Comfort: Shift with ↑ / ↓ moves the lit stack (in the original, and in Classic, it is the plain arrow)
+                ShiftPackLine(key == Keys.Up ? -1 : 1);
+                return;
             case Keys.Up when listOpen:
                 switch (_s.KeyUp())
                 {
@@ -968,6 +972,36 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 DrawBoxText(EquipmentBox);
             }
         }
+    }
+
+    /// <summary>
+    /// Comfort, the Pack open: Shift+↑ / Shift+↓ move the lit stack one line up or down (senner007's proposal, GitHub issue 18) by
+    /// the relocation a drag makes (<see cref="Simulation.SheetSession.MovePackLine"/>), and the highlight follows it as ↑ / ↓ move
+    /// it: one line, or the list one line when the stack leaves the page. At the first stack ↑, and at the last ↓, do nothing.
+    /// The original has no such keys: Shift with an arrow gives the BIOS the same key as the arrow, and the sheet moves the
+    /// highlight only (vis10 of DKSAVE8, Shift held: the original's frames equal the Faithful C#'s but for the pointer).
+    /// </summary>
+    private void ShiftPackLine(int step)
+    {
+        var line = _s.Selected(PackBox);
+        if (step < 0 ? _s.Index == 0 : !_s.HasLine(PackBox, line + 1))
+        {
+            return;
+        }
+        // the lines are counted from the list's top on show: line − 1 is the stack above the page when the lit line is its first
+        _s.MovePackLine(PackBox, line, line + step);
+        if (step < 0)
+        {
+            if (_s.KeyUp() == Simulation.SheetStep.Select)
+            {
+                _s.Select(-1);
+            }
+        }
+        else
+        {
+            _s.KeyDown(Slot($"box.{PackBox}.rows").Rows ?? Table[PackBox].Lines);
+        }
+        DrawListPanel(PackBox);
     }
 
     /// <summary>After readying or unreadying: the figure, the open box again, and the equipment summary.</summary>

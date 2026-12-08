@@ -9,17 +9,19 @@ using Darklands.Simulation;
 namespace Darklands.Battles.Tests;
 
 /// <summary>
-/// Scripted visits to the character sheet (ComfortSheetScrollTests, SheetDropFigureTests, SheetIssue18Tests): a host that presses keys, clicks and keeps
+/// Scripted visits to the character sheet (ComfortSheetScrollTests, SheetDropFigureTests, SheetIssue18Tests,
+/// SheetShiftReorderTests): a host that presses keys, clicks and keeps
 /// frames at set times, and a new game's sheet shown through it.
 /// </summary>
 internal static class SheetScript
 {
     /// <summary>
     /// One step of a scripted visit to the sheet: after <paramref name="After"/> frames, press a key, click a point (the button held
-    /// two frames), drag from <paramref name="Click"/> to <paramref name="DragTo"/> (the button held two frames at each) or keep the
-    /// frame on show under a name.
+    /// two frames), drag from <paramref name="Click"/> to <paramref name="DragTo"/> (the button held two frames at each), hold or let
+    /// go of Shift, or keep the frame on show under a name.
     /// </summary>
-    internal sealed record Step(int After, int Key = 0, (int X, int Y)? Click = null, string? Keep = null, (int X, int Y)? DragTo = null);
+    internal sealed record Step(int After, int Key = 0, (int X, int Y)? Click = null, string? Keep = null, (int X, int Y)? DragTo = null,
+        bool? Shift = null);
 
     /// <summary>A host that plays the steps in order and keeps the frames it is asked to; the pointer is never drawn.</summary>
     private sealed class ScriptHost(IEnumerable<Step> steps) : IHost, IVideo, IInput, IClock
@@ -30,6 +32,7 @@ internal static class SheetScript
         private int _key;
         private (int X, int Y) _at;
         private (int X, int Y)? _dragTo;
+        private bool _shift;
         private byte[] _shown = [];
         private long _now;
         private int _idle;
@@ -43,7 +46,7 @@ internal static class SheetScript
         public bool QuitRequested => _idle > 400;
         public MouseState Mouse => new(_at.X, _at.Y, _held > 0 ? MouseButtons.Left : MouseButtons.None);
         public bool PointerInWindow => false;
-        public bool ShiftHeld => false;
+        public bool ShiftHeld => _shift;
         public long Milliseconds => _now;
 
         public void Present(Screen screen) => _shown = (byte[])screen.Pixels.Clone();
@@ -81,6 +84,10 @@ internal static class SheetScript
             {
                 Kept[name] = _shown;
             }
+            if (step.Shift is { } shift)
+            {
+                _shift = shift;
+            }
             if (step.Key != 0)
             {
                 _key = step.Key;
@@ -101,6 +108,8 @@ internal static class SheetScript
     internal static Step Keep(string name) => new(60, Keep: name);
 
     internal static Step Drag((int X, int Y) from, (int X, int Y) to) => new(60, Click: from, DragTo: to);
+
+    internal static Step Shift(bool held) => new(1, Shift: held);
 
     /// <summary>
     /// Shows the sheet of member 0 of a new game, with the second pack stack worn as body armour, once per step list (each list a
