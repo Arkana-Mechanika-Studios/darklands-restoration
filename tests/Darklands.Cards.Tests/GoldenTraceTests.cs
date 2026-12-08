@@ -286,6 +286,8 @@ public sealed class GoldenTraceTests
             nameof(OriginalBehaviour.FixPointerHotSpotAfterTheMap),
             // GitHub issue 17 (2026-12-04): the figure on party creation after a click, Delete and Kill, no card reads it
             nameof(OriginalBehaviour.FixCreationFigurePreview),
+            // GitHub PR 16 (2026-12-08): the sheet kept under the Pack after a drop, no card reads it
+            nameof(OriginalBehaviour.FixSheetDropFigure),
         };
 
         private static PropertyInfo[] PropertiesOf(Type type)

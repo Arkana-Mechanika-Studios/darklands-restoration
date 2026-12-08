@@ -303,6 +303,12 @@ after 1.0.
     commands, ← / → doing nothing) are interface features, not switches: Classic and the oracle keep the 1992 menu.
   The two exits were kept as documented differences until round restart (the roster's as an undefined-memory divergence D-8e26e9, the
   load's as a deliberate fix D-3fba1b); a reachable end of the program is now treated as the load crashes are; the map's was found in the round.
+* Another evident display fix for every player game (2026-12-08, GitHub pull request 16), in `DataSafe`:
+  * `FixSheetDropFigure`: the character sheet's D with the Pack open (R031+0x185E) draws the figure again but jumps (R031+0x192B)
+    past the new save of the screen under the Pack that a give makes (R031+0x1763..0x17A1), so closing the Pack (R031+0x0950)
+    puts back the sheet as it was when the Pack opened: a dropped worn item stays on the figure. Faithful keeps it (B-d55c17,
+    vis10 of DKSAVE8: the original's frames equal the Faithful C#'s but for the pointer; tests `SheetDropFigureTests`); fixed:
+    the area is saved again after the drop, as after a give. The Comfort interface's wide scroll always brings it up to date.
 * The switches are not exposed in the settings; the player's host sets the profile.
 
 ## Coverage of the original functions

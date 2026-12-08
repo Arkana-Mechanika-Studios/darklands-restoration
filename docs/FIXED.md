@@ -1391,3 +1391,20 @@ them.
   |---|---|
   | ![Gretchen deleted from the party, and her figure still stands below the empty party column](screenshots/fixed/creation-figure-preview/before.png) | ![Gretchen deleted from the party, and the figure place is empty](screenshots/fixed/creation-figure-preview/after.png) |
   | ![A click on Gretchen's name, a member: the highlight moves, the figure place stays empty](screenshots/fixed/creation-figure-preview/click-before.png) | ![A click on Gretchen's name: her figure is shown](screenshots/fixed/creation-figure-preview/click-after.png) |
+
+- **On the character sheet, a dropped item stays on the figure until the sheet is drawn again.** *Reported by senner007 ([pull request 16](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/pull/16)).*
+  With the Pack open on a character sheet, D drops the lit item (Shift-D the whole stack) and the figure is drawn without it.
+  In the 1992 game, closing the Pack then puts back the sheet as it was when the Pack opened: a dropped worn armour or weapon
+  is still on the figure, although the equipment box already says it is gone, until another member's sheet or the sheet
+  again is shown.
+
+  **Now:** after a drop, closing the Pack shows the member as they now are, as it already did after giving an item to
+  another member.
+
+  **To see it:** on a character sheet, open the Pack, drop the worn armour with D, and close the Pack.
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.2.0. *Register:* [B-d55c17](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (the 1992 game; 2x) | Now (2x) |
+  |---|---|
+  | ![The chainmail dropped and the Pack closed: Hans still wears it, the equipment box says No V:Armor](screenshots/fixed/sheet-drop-figure/before.png) | ![The chainmail dropped and the Pack closed: Hans without it](screenshots/fixed/sheet-drop-figure/after.png) |

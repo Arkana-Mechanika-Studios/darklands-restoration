@@ -763,6 +763,9 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
         switch (char.ToLowerInvariant(Keys.CharacterOf(key)))
         {
             case 'd' when packOpen:
+                // orig: R031+0x185E (D): the stack dropped, the saved panel rect onto the back page (R031+0x18FD), the figure and its
+                //   copy to the screen, then a jump (R031+0x192B) to R031+0x17A6 (the list, the equipment box): past the new save of the
+                //   panel rect that a give makes first (R031+0x1763..0x17A1)
                 if (!_s.Drop(ui.ShiftHeld))
                 {
                     return;
@@ -773,6 +776,16 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                     return;
                 }
                 RedrawBodyUnderPanel();
+                // BUG: OriginalBehaviour.FixSheetDropFigure - the screen under the open Pack is not saved again after D, so closing the Pack
+                //   puts back the sheet as it was before the drop: a dropped worn item is still on the figure (the equipment box already says
+                //   it is gone) until the sheet is drawn again. Reproduced (vis10 of DKSAVE8, the chainmail dropped: the original's frames
+                //   equal the Faithful C#'s but for the pointer); SheetDropFigureTests. Fixed (an evident display fix, every player game,
+                //   senner007's GitHub PR 16): saved again after the figure, as a give does.
+                if (_state.Behaviour.FixSheetDropFigure)
+                {
+                    var (x, y, w, h) = PanelArea(Table[PackBox]);
+                    _underPanel = Screen.Save(x, y, w, h);
+                }
                 DrawListPanel(PackBox);
                 DrawBoxText(EquipmentBox);
                 return;
