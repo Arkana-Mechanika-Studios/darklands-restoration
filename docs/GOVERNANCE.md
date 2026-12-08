@@ -22,7 +22,8 @@ become decisions. What is planned is in `docs/ROADMAP.md`; the practical side of
    against the original, and documented.
 5. **Saved games stay compatible both ways** where the rule set allows: an Original or Fixed save loads in the original
    game. New things are saved through stand-ins the original understands.
-6. **Data, not code, for mods.** Mods and packs are data only; code changes go through the repository and review.
+6. **Data, not code, for mods.** Mods and packs are data only (a sandboxed script interface may come in a later mod
+   specification; compiled code never); changes to the game's own code go through the repository and review.
 7. **Neutral sources and clean rights.** Committed text cites the original program by its coordinates and describes it in
    our own words. The original game's files are never redistributed; tools read the player's own copy.
 8. **Evidence over opinion.** Questions about what the original does are settled by running it; questions about what the

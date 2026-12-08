@@ -322,8 +322,9 @@ public sealed class PictureFilterTests
         }
         var pixels = g.Width * g.Height;
         var mean = total / (3.0 * pixels);
-        Assert.True(mean < tolerance, $"{host.FilterKind}: mean difference {mean:F2}");
-        Assert.True(far < pixels * farShare, $"{host.FilterKind}: {far} of {pixels} pixels differ by more than 12");
+        // the renderer is named, so that a failure on another machine says which of SDL's renderers drew the picture
+        Assert.True(mean < tolerance, $"{host.FilterKind} on SDL's {host.RendererName} renderer: mean difference {mean:F2}");
+        Assert.True(far < pixels * farShare, $"{host.FilterKind} on SDL's {host.RendererName} renderer: {far} of {pixels} pixels differ by more than 12");
     }
 
     [Theory]

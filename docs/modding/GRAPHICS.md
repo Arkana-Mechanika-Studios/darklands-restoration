@@ -20,8 +20,10 @@ replacement is stretched over the rectangle its asset covers.
 
 ## What you cannot replace (yet)
 
-* **Fonts and text.** The game's text is drawn by the game, in its own letters, over your pictures. Only the drop capitals
-  (`dropcap_A.png` to `dropcap_Z.png`) are pictures.
+* **Fonts and text.** The game's text is drawn by the game over your pictures; a picture pack does not change it. The
+  letters themselves are changed by a font pack, and the words by a language pack
+  ([LOCALISATION.md](../LOCALISATION.md#font-packs)). Only the drop capitals (`dropcap_A.png` to `dropcap_Z.png`) are
+  pictures.
 * **Menus, boxes and the pointer** stay as they are, drawn over whatever you replaced. That is deliberate: a replaced
   picture shows only where the original picture is still visible.
 * **Colour cycling** (palette animation) does not carry over to a replacement.

@@ -5,7 +5,7 @@ of one of the game's. Where a [pack](PACKS.md) only changes what the game looks 
 itself, so a game played with a mod is a *modded* game: its saved games are marked (below) and it no longer plays as
 the 1992 game would.
 
-Without a mod nothing of this is used: the game runs exactly its own 366 cards (Classic), which stay the permanent
+Without a mod nothing of this is used: the game runs exactly its own 366 cards, which stay the permanent
 reference the restoration is checked against.
 
 A mod is data: one `mod.json` file in a folder of its own, with texts, choices and a few effects. Reading a mod never
@@ -230,8 +230,9 @@ A saved game stays in the original format, so the original game (and this progra
 * Loaded **without** them, a message names the missing mods and the game goes on from the cards the `.SAV` names (for the
   example, the gate). Nothing breaks.
 * A game once played with a mod stays marked: its later saves get a companion file even after the mod is gone.
-* The load screen marks such a saved game with a `*` at the right end of its first line, in the presets that draw the screens clean
-  (`display.cleanDrawing`: Fixed, Classic + comfort). Classic draws the load screen as the 1992 game, without the mark. Only a
+* The load screen marks such a saved game with a `*` at the right end of its first line, when the screens are drawn clean
+  (the Clean drawing setting, `display.cleanDrawing`, [SETTINGS.md](SETTINGS.md); off by default, whatever the rules preset).
+  Without it the load screen is drawn as the 1992 game, without the mark. Only a
   companion file that belongs to its `.SAV` marks it.
 
 Without mods, and for a game never played with one, no companion file is written: the saves are the same as before.

@@ -36,7 +36,7 @@ public sealed class CharacterCreationScreen
     private const int FirstFigureColor = 235;
 
     /// <summary>The commands from top to bottom: label text, key, label y.</summary>
-    private static readonly (int Text, char Key, int Y)[] Commands =
+    private static readonly (int Text, char Key, int Y)[] OriginalCommands =
     [
         (CreationData.CreateCharacter, 'c', 0x1C),
         (CreationData.AddToParty, 'a', 0x2B),
@@ -50,6 +50,20 @@ public sealed class CharacterCreationScreen
         (CreationData.BeginAdventure, 'b', 0xA3),
         (CreationData.ReturnToMainMenu, 'r', 0xB2),
     ];
+
+    /// <summary>
+    /// The Comfort interface's order (not in the original; GitHub issue 17): Delete from the Party and Kill Character right under Add
+    /// to the Party, the rest in the original's order, each label on the original's rows; the keys and hot letters are unchanged.
+    /// </summary>
+    // C: a translation pack's layout that places these labels itself (interface/layout.json, Y) keeps its own places; none does now.
+    private static readonly (int Text, char Key, int Y)[] ComfortCommands =
+        [.. "cadkhs123br".Select((key, row) => (Array.Find(OriginalCommands, c => c.Key == key).Text, key, 0x1C + 15 * row))];
+
+    /// <summary>The commands as this run shows them (the original's order, or the Comfort interface's).</summary>
+    private (int Text, char Key, int Y)[] Commands => _ui.ComfortInterface ? ComfortCommands : OriginalCommands;
+
+    /// <summary>The colour of a command that would do nothing now (the Comfort interface): a mid grey of CRETSCRN.PIC's grey ramp (121, 121, 121), between the labels' 85 and the stripes' 162.</summary>
+    private const byte GreyedColor = 70;
 
     /// <summary>
     /// The highlighted row, the figure image chosen last and the figure colours: data-segment globals that outlive the menu and that
@@ -120,6 +134,16 @@ public sealed class CharacterCreationScreen
 
     /// <summary>Told every name the creation makes up (the cards' first named slot, see CharacterCreation.MadeUpName).</summary>
     public Action<string>? MadeUpName { get; init; }
+
+    /// <summary>The rules of the player's game (the display fix <see cref="OriginalBehaviour.FixCreationFigurePreview"/>); the testers' Faithful by default.</summary>
+    public OriginalBehaviour Behaviour { get; init; } = OriginalBehaviour.Faithful;
+
+    /// <summary>The menu's picture without the labels and with them: a greyed command's label is drawn from the two (the Comfort interface).</summary>
+    private readonly Canvas _plain = new(new Screen());
+    private readonly Canvas _labelled = new(new Screen());
+
+    /// <summary>Which commands are greyed on the screen now (the Comfort interface), by key; empty: none drawn yet.</summary>
+    private readonly Dictionary<char, bool> _greyed = [];
 
     /// <summary>The figure codes from PICS\F??STAT.PIC, A??STAT.PIC, C??STAT.PIC (<c>R037+0x4562</c>).</summary>
     // DIVERGENCE: DOS lists the files in directory order (R037+0x4562 appends find-first / find-next results unsorted), which is the order the
@@ -198,6 +222,7 @@ public sealed class CharacterCreationScreen
         using var wheel = _ui.UseSelectionList(static () => true);
         while (true)
         {
+            DrawGreyedCommands();
             var action = _ui.WaitForAction();
             var key = action.IsLeftClick ? Click(_ui.Laid.Map(action.X, action.Y).X, _ui.Laid.Map(action.X, action.Y).Y) : action.Key;
             if (key == Keys.None)
@@ -214,6 +239,12 @@ public sealed class CharacterCreationScreen
                 throw new QuitGameException();
             }
             var c = char.ToLowerInvariant(Keys.CharacterOf(key));
+            // Not in the original (the Comfort interface, GameUi.ComfortInterface; GitHub issue 17): Left and Right do nothing here (the
+            //   original's key table takes both as a second Up)
+            if (_ui.ComfortInterface && key is Keys.Left or Keys.Right)
+            {
+                continue;
+            }
             if (key is Keys.Up or Keys.Left or Keys.Right or Keys.Down)
             {
                 Select(key == Keys.Down ? Shared.Selected + 1 : Shared.Selected - 1, wrap: true);
@@ -258,6 +289,7 @@ public sealed class CharacterCreationScreen
                     Press('d', () => _roster.DropFromParty(Shared.Selected));
                     DrawPartyRow(slot);
                     DrawList();
+                    ShowFigureAfterChange();
                     break;
                 }
                 case 'h' when _roster.Characters.Count > 0:
@@ -286,6 +318,7 @@ public sealed class CharacterCreationScreen
                     Press('k', () => _roster.Kill(Shared.Selected));
                     DrawPartyRow(slot);
                     DrawList();
+                    ShowFigureAfterChange();
                     break;
                 }
                 case 'b' when _roster.Characters.Count > 0:
@@ -319,6 +352,7 @@ public sealed class CharacterCreationScreen
             if (_roster.Characters.Count > row)
             {
                 Select(row, wrap: false);
+                ShowFigureAfterChange();
             }
             return Keys.None;
         }
@@ -415,8 +449,15 @@ public sealed class CharacterCreationScreen
 
     /// <summary>The command's button shows pressed while it runs, then the menu comes back.</summary>
     // orig: gfx-picture-draw(buttnCR2 at 0x43, y - 4) + the label at 0x4A, then gfx-rect-copy(back, 0x43, y - 4, 0x82, 0x0E)
+    // Not in the original (the Comfort interface; GitHub issue 17): a greyed command's button is not drawn pressed; the command runs as in
+    //   Classic (it does nothing), and so does everything the key does after it.
     private void Press(char key, Action action)
     {
+        if (Greyed(key))
+        {
+            action();
+            return;
+        }
         var y = PressDown(key);
         action();
         CopyBack(0x43, y, 0x82, 0x0E);
@@ -471,9 +512,18 @@ public sealed class CharacterCreationScreen
         var picture = _ui.Assets.Picture("cretscrn");
         _back.DrawPicture(picture);
         Screen.UsePalette(picture);
+        if (_ui.ComfortInterface)
+        {
+            _plain.DrawPicture(picture);
+        }
         foreach (var (text, _, y) in Commands)
         {
             _ui.Text.DrawCoded(_back, 0x48, y, _data.Texts[text], LabelColor);
+        }
+        if (_ui.ComfortInterface)
+        {
+            _labelled.Restore(_back.Save(0, 0, Canvas.Width, Canvas.Height));
+            _greyed.Clear();
         }
         Screen.Draw(_back.Screen.Pixels, Canvas.Width, Canvas.Height, 0, 0);
         DrawList();
@@ -584,13 +634,95 @@ public sealed class CharacterCreationScreen
         }
     }
 
+    /// <summary>
+    /// The fixed figure (<see cref="OriginalBehaviour.FixCreationFigurePreview"/>) after a click on the list, Delete and Kill: the place
+    /// cleared, then the highlighted character's figure in its own colours if it is in one of the first four slots. Only what is shown:
+    /// the shared figure colours that the colour keys cycle stay as the arrows left them.
+    /// </summary>
+    // BUG: OriginalBehaviour.FixCreationFigurePreview - party creation's figure (PICS\XXXSMALL.PIC at 0x0C, 0xA4) is drawn by the arrow
+    //   keys only (R037+0x0444 cases 0x4800/0x4B00/0x4D00/0x5000: copy back (0x0A, 0xA5), then the slot's figure): R037+0x0000's click on
+    //   the list moves only the highlight, D (R037+0x0EF1) and K (R037+0x126B, R037+0x4048) redraw only the party row and the list, so the
+    //   figure of the character highlighted before (or just taken out of the party) stays until the next arrow (GitHub issue 17,
+    //   senner007). Fixed (an evident display fix, every player game): the highlighted character's figure, or none. Faithful keeps it.
+    private void ShowFigureAfterChange()
+    {
+        if (!Behaviour.FixCreationFigurePreview)
+        {
+            return;
+        }
+        CopyBack(0x0A, 0xA5, 0x24, 0x24);
+        var slot = _roster.SlotOf(Shared.Selected, CreationRoster.MenuSlots);
+        if (slot < 0 || _roster.Member(slot) is not { } member || !_ui.Assets.PictureExists(member.Image + "small"))
+        {
+            return;
+        }
+        ApplyFigureColours(member.ImagePalette);
+        Screen.Draw(_ui.Assets.Picture(member.Image + "small").Image, 0x0C, 0xA4, transparent: true);
+    }
+
+    // ---- The greyed commands (the Comfort interface, GameUi.ComfortInterface; GitHub issue 17). Not in the original. ----
+    // A command that would do nothing for the highlighted character is drawn greyed: Add to the Party when the character is already in
+    // the party or the party is full, Heraldry, Select Character Image and the three colours when it is not in the party (the manual: add
+    // the character before you choose its image). The keys and clicks are the same: a greyed command runs as in Classic, where it does
+    // nothing. Only party creation: the inn's Add takes a member out again, and stays live there.
+
+    /// <summary>Whether the command would do nothing now (the Comfort interface only; Classic greys nothing).</summary>
+    private bool Greyed(char key)
+    {
+        if (!_ui.ComfortInterface)
+        {
+            return false;
+        }
+        var count = _roster.Characters.Count;
+        var selected = Shared.Selected;
+        var inParty = count > 0 && _roster.SlotOf(selected) is var slot && slot >= 0 && _roster.Member(slot) is not null;
+        return key switch
+        {
+            // CreationRoster.AddToParty's own tests: already in the first four slots, or no free one
+            'a' => count == 0 || _roster.SlotOf(selected, CreationRoster.MenuSlots) >= 0 || _roster.SlotOf(-1, CreationRoster.MenuSlots) < 0,
+            // NextShield, SetImage and Colour act only on a character in a slot
+            'h' or 's' or '1' or '2' or '3' => !inParty,
+            _ => false,
+        };
+    }
+
+    /// <summary>Each command's label greyed or not as <see cref="Greyed"/> says, on the screen and in the back window (only what changed).</summary>
+    private void DrawGreyedCommands()
+    {
+        if (!_ui.ComfortInterface)
+        {
+            return;
+        }
+        foreach (var (_, key, y) in Commands)
+        {
+            var greyed = Greyed(key);
+            if (_greyed.TryGetValue(key, out var shown) ? shown == greyed : !greyed)
+            {
+                continue;
+            }
+            _greyed[key] = greyed;
+            // the button's stripe: the label's pixels (where the labelled picture differs from the plain one) greyed, or as drawn
+            for (var j = y - 4; j < y - 4 + 0x0E; j++)
+            {
+                for (var i = 0x43; i < 0x43 + 0x82; i++)
+                {
+                    var label = _labelled[i, j];
+                    _back[i, j] = greyed && label != _plain[i, j] ? GreyedColor : label;
+                }
+            }
+            CopyBack(0x43, y - 4, 0x82, 0x0E);
+        }
+    }
+
     /// <summary>The shared figure palette into colours 235..242 (6-bit VGA values).</summary>
-    private void ApplyFigureColours()
+    private void ApplyFigureColours() => ApplyFigureColours(Shared.Colours.Palette);
+
+    /// <summary>A figure palette (24 bytes, 6-bit VGA values) into colours 235..242.</summary>
+    private void ApplyFigureColours(byte[] palette)
     {
         for (var i = 0; i < 8; i++)
         {
-            Screen.SetColor(FirstFigureColor + i, new Content.Formats.Graphics.Rgb24(
-                Vga(Shared.Colours.Palette[3 * i]), Vga(Shared.Colours.Palette[3 * i + 1]), Vga(Shared.Colours.Palette[3 * i + 2])));
+            Screen.SetColor(FirstFigureColor + i, new Content.Formats.Graphics.Rgb24(Vga(palette[3 * i]), Vga(palette[3 * i + 1]), Vga(palette[3 * i + 2])));
         }
     }
 

@@ -4,12 +4,12 @@ Version 1.0 was the first release of the faithful game: Darklands 483.07 rebuilt
 original program. This page says what comes after it and in what order. It gives no dates: releases ship when they are
 ready. How work is proposed, decided and reviewed is in `docs/GOVERNANCE.md`; how to take part is in `CONTRIBUTING.md`.
 
-## The promise that does not change
+## What every release keeps
 
-- **The original stays the reference.** The original program is the reference. The Original rule set is the faithful game,
-  checked against the original in every release; tag v1.0 records its first release. Where our game is found to differ
-  from the original (our mistake), the fix goes into Original, and so into every rule set, and the release's notes list it.
-  The original's own bugs stay in Original and are fixed in Fixed. Nothing below may make Original less faithful.
+- **The original program is the reference.** The Original rule set is the faithful game, checked against the original
+  in every release; tag v1.0 records its first release. Where our game is found to differ from the original (our
+  mistake), the fix goes into Original, and so into every rule set, and the release's notes list it. The original's
+  own bugs stay in Original and are fixed in Fixed. Nothing below may make Original less faithful.
 - **Everything new is a switch.** Every departure from the original has an id, and the original path stays beside it.
 - **Presets** gather the switches into the games players choose between:
   - **Original**: the original game, its bugs included (only bugs that damage saved games, and plain display glitches, are
@@ -41,51 +41,63 @@ The work is organised in ten tracks. Each has its own goal, its own standard of 
 
 ## Releases
 
-### 1.0.x: fixes to the faithful game only
-Anything found in 1.0 that differs from the original. No new switches.
+### 1.0 and 1.0.x: the faithful game
+The faithful game, and then only fixes where it differed from the original. No new switches.
 
-### 1.1: fixed, translatable and modular
-One development line that reworks each part of the engine once. In order:
+### 1.1: localisation
+The game made translatable, with the rules of 1.0 (shipped, with the patches 1.1.1 to 1.1.5):
 
-1. Code-health work held back for 1.0 (file layout; settings read only by the hosts).
-2. Screens that only read the game and send commands, together with every text of the game given an id instead of
-   English text in the code. Each step checked against the original.
-3. One table of rule switches and rule values, the Original and Fixed presets, and the first fixed rules: as many of the
-   original's gameplay bugs as can be done, each one a switch tied to its register id.
-4. An in-game settings screen (the game and its clock stand still while it is open), and input recording in problem
-   reports, so a report can be replayed exactly.
-5. Fonts split into their metrics and their look, sharper fonts, and the translation loader: the **first translatable
-   build**, with a test language that shows every text that is not yet translated. Translators are invited here.
-6. Camp, the travel map and the game loop restructured, checked against the original at each step.
-7. The battle engine restructured, checked against the original after every change, and then the battle fixes (among
-   them the party-split bugs).
-8. Game data as data: items, saints, formulae, places and enemies addressed by stable ids; new pictures and sounds;
-   cards described as data; the world map's structure.
-9. A registry of screens, and layouts for languages whose words are longer than English.
-10. The **Restored** preset, with its first items.
+- **language packs** that change every word the game writes (card texts, screens, the names of items, places and saints,
+  battle messages), in Latin, Greek and Cyrillic letters and in Chinese, Japanese and Korean;
+- **font packs**: pixel fonts in the game's style, and sharp TrueType fonts (the HD fonts pack for English);
+- the **Interface** switch: **Comfort**, the default, changes how orders are given and never what the game decides;
+  **Classic** is the 1992 interface;
+- the **Darklands Workshop**, a separate download in beta: the translators' editor, with the game's own check and short
+  sample packs.
 
-If this line takes long, a release may be cut at a step boundary where what is done is complete in itself (for example
-after step 5).
+### 1.2: Fixed, Restored and the Workshop
+The player chooses the rules:
 
-### 1.2: mods
-The mod system and its tools, built once the engine work above is finished, so the mod format is fixed only once:
+- the **rules presets** Original, Fixed (the default for new games) and Restored, each fix and restoration a switch of
+  the rule table, and a saved game that keeps its rules inside the `.SAV`, which the original game still loads
+  (`docs/ORIGINAL-VS-FIXED.md`, `docs/FIXED.md`, `docs/RESTORED.md`);
+- the **first fixed rules** and the **first restorations**: neither is complete yet, and both grow in later versions;
+- an **in-game settings screen** (Alt-T), more Comfort conveniences, and input recording in problem reports;
+- more of the game's texts for language packs, and pixel fonts on a grid for Chinese, Japanese and Korean;
+- a new **Workshop** beta with the **Cards page**: the game's cards and their links as a graph, played from any card.
+
+### 1.2.x: patches
+They ship as each is ready, the rules of every preset checked against the original as in every release:
+
+- the battle engine restructured, checked against the original after every change, and then the battle fixes (among them
+  the party-split bugs);
+- the remaining sets of fixes of the original's bugs, set by set;
+- fixes for the problems players report; restorations that need only wiring may come here too, one by one.
+
+### 1.3: mods
+The mod system and its tools, built so that the mod format is fixed only once:
 
 - the mod specification, after a community review of the draft (`docs/modding/SPEC-DRAFT.md`);
-- the mod loader, a checker that explains every problem, a packager, and mods in the launcher;
-- a developer mode in the game (an inspector that names what is under the cursor, live reload);
-- the **Darklands Workshop**: one window with an editor for each kind of mod (pictures, sounds, fonts, texts, cards and
-  quests, items and other data, rules, battles, saved games, the world map, screens), each showing its change in the
-  running game;
-- public notes on the original game's file formats.
+- the parts of the engine mods need: game data as data, cards described as data, the world's structure, and a registry
+  of screens;
+- one mod format and its loader: today's picture, sound, language and font packs become mods, with a checker that
+  explains every problem, packing, and one Mods row in the launcher; the **Custom** preset for a game whose switches
+  differ from its preset;
+- **Workshop editors** for each kind of mod, each with a sample mod, showing its change in the running game;
+- a **developer mode** in the game (an inspector that names what is under the cursor, live reload).
 
 ### Later
-What the mods show is missing; more platforms as they become ready.
+What modders find missing; more of Restored as each item is researched; more platforms as they become ready
+(Linux and the Steam Deck are experimental today).
 
 ## What you can do now
 
-- **Play 1.0 and report** anything that differs from the original (Ctrl+F12 in the game packs a report).
+- **Play 1.2 and report** anything that seems wrong or differs from the original (Ctrl+F12 in the game packs a report,
+  with a recording of what you did).
+- **Choose your rules** and tell us about the fixes and restorations: `docs/FIXED.md`, `docs/RESTORED.md`.
 - **Read the mod specification draft** and tell us what you think.
 - **Research**: what the designers meant, what the manual and the hint book say that the game does not do, the history
   behind places, saints and alchemy.
-- **Translators**: say on Discord which language you would like to work on; the test builds of 1.1 will come to you first.
-- **Artists and musicians**: picture and sound packs already work (`docs/PACKS.md`).
+- **Translators**: the Workshop is ready for you (`docs/LOCALISATION.md`); say on Discord which language you are working
+  on.
+- **Artists and musicians**: picture and sound packs already work (`docs/PACKS.md`), and so do font packs.

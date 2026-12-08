@@ -1374,3 +1374,20 @@ them.
   | Before (the 1992 game's drawing; 3x) | Now (3x) |
   |---|---|
   | ![The line lit, and the hand drawn 5 pixels left of the mouse, on the line's last letters](screenshots/fixed/pointer-after-map/before.png) | ![The line lit, and the tip of the hand at the mouse, clear of the words](screenshots/fixed/pointer-after-map/after.png) |
+- **On party creation the figure does not follow a click, Delete or Kill.** *Reported by senner007 ([#17](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/17)).*
+  In the menu where you create characters and put the party together (Create a Character, Add to the Party ...), the 1992
+  game shows the highlighted member's figure at the bottom of the party column only after ↑ or ↓. A click on a name in the
+  list moves the highlight but leaves the figure as it was, and after Delete from the Party or Kill Character the figure of
+  the character who has just left stays there until the next arrow key.
+
+  **Now:** a click on a name shows that member's figure (or none, for a character not in the party), and Delete and Kill
+  clear the figure at once, or show the next member's when the highlight lands on one.
+
+  **To see it:** on party creation, add a character, then press D; or click a member's name in the list.
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.2.0. *Register:* [B-bdb8b5](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (the 1992 game; 2x) | Now (2x) |
+  |---|---|
+  | ![Gretchen deleted from the party, and her figure still stands below the empty party column](screenshots/fixed/creation-figure-preview/before.png) | ![Gretchen deleted from the party, and the figure place is empty](screenshots/fixed/creation-figure-preview/after.png) |
+  | ![A click on Gretchen's name, a member: the highlight moves, the figure place stays empty](screenshots/fixed/creation-figure-preview/click-before.png) | ![A click on Gretchen's name: her figure is shown](screenshots/fixed/creation-figure-preview/click-after.png) |

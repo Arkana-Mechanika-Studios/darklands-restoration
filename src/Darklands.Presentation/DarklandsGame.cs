@@ -259,7 +259,7 @@ public sealed class DarklandsGame
                     case StartChoice.LoadGame when new LoadGameScreen(_ui, Saves, LoadScreenTexts).Run(fromStartScreen: true, name => LoadSavedGame(name, StartUpSession())) is { } loaded:
                         PlayFrom(loaded.State);
                         break;
-                    case StartChoice.CreateCharacters when new CharacterCreationScreen(_ui, World, Seed, PartyTicks) { MadeUpName = name => _cardVariables.Named[0] = name }.Run() is { } created:
+                    case StartChoice.CreateCharacters when new CharacterCreationScreen(_ui, World, Seed, PartyTicks) { MadeUpName = name => _cardVariables.Named[0] = name, Behaviour = Behaviour }.Run() is { } created:
                         created.BattleFile = ProgramBattleFile();
                         PlayFrom(created);
                         break;
@@ -293,7 +293,7 @@ public sealed class DarklandsGame
         switch (at.Screen)
         {
             case "CharacterGeneratorScreen":
-                if (new CharacterCreationScreen(_ui, World, Seed, PartyTicks) { MadeUpName = name => _cardVariables.Named[0] = name }.Run() is { } created)
+                if (new CharacterCreationScreen(_ui, World, Seed, PartyTicks) { MadeUpName = name => _cardVariables.Named[0] = name, Behaviour = Behaviour }.Run() is { } created)
                 {
                     created.BattleFile = ProgramBattleFile();
                     PlayFrom(created);
