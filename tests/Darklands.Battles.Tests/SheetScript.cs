@@ -9,16 +9,17 @@ using Darklands.Simulation;
 namespace Darklands.Battles.Tests;
 
 /// <summary>
-/// Scripted visits to the character sheet (ComfortSheetScrollTests, SheetDropFigureTests): a host that presses keys, clicks and keeps
+/// Scripted visits to the character sheet (ComfortSheetScrollTests, SheetDropFigureTests, SheetIssue18Tests): a host that presses keys, clicks and keeps
 /// frames at set times, and a new game's sheet shown through it.
 /// </summary>
 internal static class SheetScript
 {
     /// <summary>
     /// One step of a scripted visit to the sheet: after <paramref name="After"/> frames, press a key, click a point (the button held
-    /// two frames) or keep the frame on show under a name.
+    /// two frames), drag from <paramref name="Click"/> to <paramref name="DragTo"/> (the button held two frames at each) or keep the
+    /// frame on show under a name.
     /// </summary>
-    internal sealed record Step(int After, int Key = 0, (int X, int Y)? Click = null, string? Keep = null);
+    internal sealed record Step(int After, int Key = 0, (int X, int Y)? Click = null, string? Keep = null, (int X, int Y)? DragTo = null);
 
     /// <summary>A host that plays the steps in order and keeps the frames it is asked to; the pointer is never drawn.</summary>
     private sealed class ScriptHost(IEnumerable<Step> steps) : IHost, IVideo, IInput, IClock
@@ -28,6 +29,7 @@ internal static class SheetScript
         private int _held;
         private int _key;
         private (int X, int Y) _at;
+        private (int X, int Y)? _dragTo;
         private byte[] _shown = [];
         private long _now;
         private int _idle;
@@ -60,6 +62,11 @@ internal static class SheetScript
             if (_held > 0)
             {
                 _held--;
+                // a drag: the pointer moves to where the button is let go, two frames before it is
+                if (_held == 2 && _dragTo is { } to)
+                {
+                    (_at, _dragTo) = (to, null);
+                }
             }
             if (--_countdown > 0)
             {
@@ -80,7 +87,7 @@ internal static class SheetScript
             }
             if (step.Click is { } point)
             {
-                (_at, _held) = (point, 2);
+                (_at, _held, _dragTo) = step.DragTo is { } to ? (point, 4, to) : (point, 2, ((int, int)?)null);
             }
             _countdown = _steps.TryPeek(out var next) ? next.After : 1;
         }
@@ -92,6 +99,8 @@ internal static class SheetScript
     internal static Step Key(int key) => new(60, Key: key);
 
     internal static Step Keep(string name) => new(60, Keep: name);
+
+    internal static Step Drag((int X, int Y) from, (int X, int Y) to) => new(60, Click: from, DragTo: to);
 
     /// <summary>
     /// Shows the sheet of member 0 of a new game, with the second pack stack worn as body armour, once per step list (each list a

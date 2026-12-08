@@ -288,6 +288,8 @@ public sealed class GoldenTraceTests
             nameof(OriginalBehaviour.FixCreationFigurePreview),
             // GitHub PR 16 (2026-12-08): the sheet kept under the Pack after a drop, no card reads it
             nameof(OriginalBehaviour.FixSheetDropFigure),
+            // GitHub issue 18 (2026-12-08): the sheet's leftovers under a scroll and the highlight after a drag, no card reads them
+            nameof(OriginalBehaviour.FixSheetPanelLeftovers), nameof(OriginalBehaviour.FixSheetDragHighlight),
         };
 
         private static PropertyInfo[] PropertiesOf(Type type)

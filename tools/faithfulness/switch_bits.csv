@@ -112,3 +112,5 @@ bit,id
 110,fix.pointer.hot-spot-after-map
 111,fix.creation.figure-preview
 112,fix.sheet.drop-figure
+113,fix.sheet.panel-leftovers
+114,fix.sheet.drag-highlight

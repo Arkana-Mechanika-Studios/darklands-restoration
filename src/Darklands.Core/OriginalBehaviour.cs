@@ -139,7 +139,7 @@ public sealed class OriginalBehaviour
     /// uses this; future data-safety fixes go here, and besides them only the evident display fixes the user chose for every player
     /// game (<see cref="FixRosterFigurePreview"/>, <see cref="FixPartyInfoBattleCycles"/>, <see cref="FixSheetSkillValueColumn"/>,
     /// <see cref="FixPartyInfoTownHover"/>, <see cref="FixPointerHotSpotAfterTheMap"/>, <see cref="FixCreationFigurePreview"/>,
-    /// <see cref="FixSheetDropFigure"/>).
+    /// <see cref="FixSheetDropFigure"/>, <see cref="FixSheetPanelLeftovers"/>, <see cref="FixSheetDragHighlight"/>).
     /// It is the <see cref="RulePreset.Original"/> preset: the flags whose presets in switches.csv include it.
     /// </summary>
     public static OriginalBehaviour DataSafe => Of(RulePreset.Original);
@@ -306,6 +306,28 @@ public sealed class OriginalBehaviour
     // orig: R031+0x185E (D) jumps from R031+0x192B to R031+0x17A6, past the panel rect's new save (047C:04D5 at R031+0x1796, DS:867A)
     //   that the give to a member makes (CharacterSheetScreen)
     public bool FixSheetDropFigure { get => _on[RuleTable.FixSheetDropFigure]; set => _on[RuleTable.FixSheetDropFigure] = value; }
+
+    /// <summary>
+    /// The character sheet's scrolls (the Pack, Formulae, Saints) are unrolled on the back page over the screen saved under them,
+    /// text included, and that screen stays in the back page: the equipment and load boxes, copied from the back page and written
+    /// again after a ready, unready, drop, give or drink, come back over old letters (the first letter of the equipment box, the load
+    /// box after the tall Saints scroll), and the equipment box loses its frame's top line. Fixed (an evident display fix, every
+    /// player game, senner007's GitHub issue 18): the back page is given back its clean background after the unroll, and the sheet
+    /// under an open scroll is brought up to date as the Comfort interface does (the figure in its niche, the equipment box with its
+    /// frame kept).
+    /// </summary>
+    // orig: R031+0x2749 saves the panel rect (047C:04D5, DS:867A); R031+0x2815 (each unroll piece), R031+0x1999 (A), R031+0x1A50 (U)
+    //   draw it onto the back page; R031+0x1B21 copies box 6 back from it (CharacterSheetScreen)
+    public bool FixSheetPanelLeftovers { get => _on[RuleTable.FixSheetPanelLeftovers]; set => _on[RuleTable.FixSheetPanelLeftovers] = value; }
+
+    /// <summary>
+    /// The character sheet's Pack: a stack dragged to another line moves there, but the highlight stays on the line it was picked
+    /// from, now another stack, and U, A, D and P act on that one. Fixed (an evident display fix, every player game, senner007's
+    /// GitHub issue 18): the highlight follows the moved stack, and the keys act on it.
+    /// </summary>
+    // orig: R031+0x1E42 (the list click): item-relocate (18E7:10D2) at R031+0x2044, the list redrawn (R031+0x25DE) at R031+0x204F;
+    //   nothing writes the box's lit line (its record +0x0B) between them (CharacterSheetScreen)
+    public bool FixSheetDragHighlight { get => _on[RuleTable.FixSheetDragHighlight]; set => _on[RuleTable.FixSheetDragHighlight] = value; }
 
     /// <summary>
     /// A saved game whose two party slots name one character record: the load reads the record into the first slot only, the second

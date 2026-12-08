@@ -309,6 +309,19 @@ after 1.0.
     puts back the sheet as it was when the Pack opened: a dropped worn item stays on the figure. Faithful keeps it (B-d55c17,
     vis10 of DKSAVE8: the original's frames equal the Faithful C#'s but for the pointer; tests `SheetDropFigureTests`); fixed:
     the area is saved again after the drop, as after a give. The Comfort interface's wide scroll always brings it up to date.
+* Two more evident display fixes for every player game (2026-12-08, GitHub issue 18), in `DataSafe`:
+  * `FixSheetPanelLeftovers`: a scroll opening on the sheet saves the screen under it (R031+0x2749) and draws it onto the back
+    page for each piece of the unroll (R031+0x2815), as A (R031+0x1999) and U (R031+0x1A50) do again; the equipment box, copied
+    back from that page (R031+0x1B21) and written again, shows its old first letter under the new and loses its frame's top
+    line, and after the tall Saints scroll the load box shows the old load under the new. Faithful keeps it (B-adf28d, vis10
+    of DKSAVE8: the original's frames equal the Faithful C#'s but for the pointer; tests `SheetIssue18Tests`); fixed: the back
+    page gets its clean background back after the unroll, and the Classic sheet under an open scroll is brought up to date as
+    Comfort's (the figure in its niche, the equipment box with its frame kept). This path also covers `FixSheetDropFigure`'s
+    drop in Classic, and leaves no column of the scroll at x 198 nor the old text at x 200 after it.
+  * `FixSheetDragHighlight`: a Pack line dragged to another (R031+0x1E42) is moved (R031+0x2044) and the list redrawn
+    (R031+0x204F) with the lit line unchanged, so the highlight and U, A, D, P stay on the stack that slid into the picked
+    line. Faithful keeps it (B-253406, vis10: frames equal but for the pointer; `SheetIssue18Tests`); fixed: the line the
+    stack now stands on is lit.
 * The switches are not exposed in the settings; the player's host sets the profile.
 
 ## Coverage of the original functions

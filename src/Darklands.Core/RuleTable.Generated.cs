@@ -346,6 +346,12 @@ public static partial class RuleTable
     /// <summary>The index of <c>fix.sheet.drop-figure</c> (<see cref="OriginalBehaviour.FixSheetDropFigure"/>).</summary>
     public const int FixSheetDropFigure = 112;
 
+    /// <summary>The index of <c>fix.sheet.panel-leftovers</c> (<see cref="OriginalBehaviour.FixSheetPanelLeftovers"/>).</summary>
+    public const int FixSheetPanelLeftovers = 113;
+
+    /// <summary>The index of <c>fix.sheet.drag-highlight</c> (<see cref="OriginalBehaviour.FixSheetDragHighlight"/>).</summary>
+    public const int FixSheetDragHighlight = 114;
+
     /// <summary>Every fix flag of the switch register, in its order (the index of each is its place here).</summary>
     public static IReadOnlyList<Rule> Flags { get; } =
     [
@@ -462,5 +468,7 @@ public static partial class RuleTable
         new("fix.pointer.hot-spot-after-map", nameof(OriginalBehaviour.FixPointerHotSpotAfterTheMap), "visual", true, true, true, 110),
         new("fix.creation.figure-preview", nameof(OriginalBehaviour.FixCreationFigurePreview), "visual", true, true, true, 111),
         new("fix.sheet.drop-figure", nameof(OriginalBehaviour.FixSheetDropFigure), "visual", true, true, true, 112),
+        new("fix.sheet.panel-leftovers", nameof(OriginalBehaviour.FixSheetPanelLeftovers), "visual", true, true, true, 113),
+        new("fix.sheet.drag-highlight", nameof(OriginalBehaviour.FixSheetDragHighlight), "visual", true, true, true, 114),
     ];
 }

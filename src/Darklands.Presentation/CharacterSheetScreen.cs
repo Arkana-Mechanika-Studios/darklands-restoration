@@ -399,6 +399,13 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
     private GameState _state = null!;
     private SavedRegion? _underPanel;
 
+    /// <summary>
+    /// True when the back page is kept clean under an open scroll and the sheet under it is brought up to date after a change
+    /// (<see cref="RedrawUnderScroll"/>): always with the Comfort interface (its wide scroll), and in the Classic interface of every
+    /// player game (<see cref="OriginalBehaviour.FixSheetPanelLeftovers"/>). False only for the 1992 drawing (Faithful, Classic).
+    /// </summary>
+    private bool CleanUnderScroll => ui.ComfortInterface || _state.Behaviour.FixSheetPanelLeftovers;
+
     /// <summary>Keys the game's menu bar handles while the sheet is up (Alt-Q, Alt-P …); true when one was handled.</summary>
     public Func<int, bool>? MenuBarKey { get; set; }
 
@@ -770,9 +777,9 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 {
                     return;
                 }
-                if (ui.ComfortInterface)
+                if (CleanUnderScroll)
                 {
-                    RedrawUnderComfortScroll(PackBox);
+                    RedrawUnderScroll(PackBox);
                     return;
                 }
                 RedrawBodyUnderPanel();
@@ -809,9 +816,9 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                     return;
                 }
                 DrawPanel();
-                if (ui.ComfortInterface)
+                if (CleanUnderScroll)
                 {
-                    RedrawUnderComfortScroll(PackBox);
+                    RedrawUnderScroll(PackBox);
                     return;
                 }
                 DrawListPanel(PackBox);
@@ -855,9 +862,9 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
             {
                 return;
             }
-            if (ui.ComfortInterface)
+            if (CleanUnderScroll)
             {
-                RedrawUnderComfortScroll(PackBox);
+                RedrawUnderScroll(PackBox);
                 return;
             }
             RedrawBodyUnderPanel();
@@ -909,6 +916,16 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                     // orig: R031+0x5922 (item-relocate) via SheetSession.MovePackLine (moved when line `to` holds a stack)
                     if (_s.MovePackLine(k, rows.RowOf(y), to))
                     {
+                        // BUG: OriginalBehaviour.FixSheetDragHighlight - after the move the lit line is still the one the stack was picked
+                        //   from (R031+0x2044 relocates, R031+0x204F redraws the list, nothing writes the box's lit line between them), now
+                        //   another stack, and U, A, D, P act on that one. Reproduced (vis10 of DKSAVE8, the Crossbow dragged from line 0 to
+                        //   3: the original's frames equal the Faithful C#'s but for the pointer); SheetIssue18Tests. Fixed (an evident
+                        //   display fix, every player game, senner007's GitHub issue 18): the line the stack now stands on is lit (only when
+                        //   it moved: a drop past the last stack moves nothing, and the picked line stays lit).
+                        if (_state.Behaviour.FixSheetDragHighlight && _s.HasLine(k, to))
+                        {
+                            _s.SelectLine(to);
+                        }
                         DrawListPanel(k);
                     }
                 }
@@ -939,9 +956,9 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
         else if (b.HoldsItems && _s.GiveTo(Slot("party.rows").RowOf(my), index, shift))
         {
             // DORMANT: the original also redraws for a drag from the equipment box (k == 6), which is no list and never gets here.
-            if (k == PackBox && ui.ComfortInterface)
+            if (k == PackBox && CleanUnderScroll)
             {
-                RedrawUnderComfortScroll(PackBox);
+                RedrawUnderScroll(PackBox);
             }
             else if (k == PackBox)
             {
@@ -956,9 +973,9 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
     /// <summary>After readying or unreadying: the figure, the open box again, and the equipment summary.</summary>
     private void AfterEquipping()
     {
-        if (ui.ComfortInterface)
+        if (CleanUnderScroll)
         {
-            RedrawUnderComfortScroll(_s.Cursor);
+            RedrawUnderScroll(_s.Cursor);
             return;
         }
         if (_underPanel is not null)
@@ -1057,9 +1074,10 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
         _underPanel = Screen.Save(b.PanelX - 1, b.PanelY, b.PanelW + 3, b.PanelH + 0x11);
         if (b.IsList)
         {
-            // Comfort keeps the back page as the sheet's background and figure (the scroll is put together on it and taken off again)
+            // Comfort and the Classic player games keep the back page as the sheet's background and figure (the scroll is put together
+            // on it and taken off again)
             var area = PanelArea(b);
-            var background = ui.ComfortInterface ? Back.Save(area.X, area.Y, area.W, area.H) : null;
+            var background = CleanUnderScroll ? Back.Save(area.X, area.Y, area.W, area.H) : null;
             // The scroll unrolls: four growing pieces, then the whole scroll (each drawn on the back page and copied over).
             foreach (var (picture, offset) in new[] { ("armbrsh8", 0x71), ("armbrsh9", 0x67), ("armbrs10", 0x4E), ("armbrs12", 0x11), ("armbrs13", 0) })
             {
@@ -1068,13 +1086,23 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 Screen.CopyFrom(BackPage, b.PanelX, b.PanelY, b.PanelW, b.PanelH);
                 ui.Wait(20, skippable: false);
             }
-            if (background is not null)
+            if (ui.ComfortInterface)
             {
                 DrawOverlappingScroll(b);
+            }
+            if (background is not null)
+            {
                 Back.Restore(background);
             }
             else
             {
+                // BUG: OriginalBehaviour.FixSheetPanelLeftovers - the screen under the scroll, text included, stays in the back page
+                //   (R031+0x2749 saves it, R031+0x2815 draws it there for each piece of the unroll, as R031+0x1999 (A) and R031+0x1A50
+                //   (U) do again); the equipment and load boxes, copied back from it (R031+0x1B21) and written again, show old letters
+                //   under the new and the equipment box loses its frame's top line. Reproduced (vis10 of DKSAVE8: the Pack, U; Saints,
+                //   then the Pack, U: the original's frames equal the Faithful C#'s but for the pointer); SheetIssue18Tests. Fixed (an
+                //   evident display fix, every player game, senner007's GitHub issue 18): the clean background is given back here, and
+                //   the sheet under the scroll is brought up to date as with Comfort (RedrawUnderScroll).
                 Back.Restore(_underPanel);
             }
             // C: thunk 09C0:1905("full up", "a") is a heap check with no visible effect.
@@ -1155,12 +1183,13 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
     }
 
     /// <summary>
-    /// Comfort, a scroll open: after something under it changed (an item readied, unreadied, dropped, given, drunk), the sheet as
-    /// it looks with the scroll closed is brought up to date (the figure, the equipment and the load, as the original redraws them)
-    /// and kept as the saved panel area, and the scroll is drawn again over it. Closing the scroll then shows the sheet exactly as it
-    /// is now. (Classic draws these over the open scroll, as the original: RedrawBodyUnderPanel, AfterEquipping.)
+    /// A scroll open, with Comfort or in a Classic player game (<see cref="CleanUnderScroll"/>): after something under it changed (an
+    /// item readied, unreadied, dropped, given, drunk), the sheet as it looks with the scroll closed is brought up to date (the
+    /// figure, the equipment and the load, as the original redraws them) and kept as the saved panel area, and the scroll is drawn
+    /// again over it. Closing the scroll then shows the sheet exactly as it is now. (The 1992 drawing, Faithful Classic, draws these
+    /// over the open scroll from a back page that holds the old screen: RedrawBodyUnderPanel, AfterEquipping.)
     /// </summary>
-    private void RedrawUnderComfortScroll(int k)
+    private void RedrawUnderScroll(int k)
     {
         var b = Table[k];
         if (_underPanel is not null)

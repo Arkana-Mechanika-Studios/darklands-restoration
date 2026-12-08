@@ -1396,7 +1396,9 @@ them.
   With the Pack open on a character sheet, D drops the lit item (Shift-D the whole stack) and the figure is drawn without it.
   In the 1992 game, closing the Pack then puts back the sheet as it was when the Pack opened: a dropped worn armour or weapon
   is still on the figure, although the equipment box already says it is gone, until another member's sheet or the sheet
-  again is shown.
+  again is shown. With every worn item dropped, the figure even lost the top of its helmet: the part above the Pack was drawn
+  again without it, the rest put back with it (also reported by senner007 on
+  [#18](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/18)).
 
   **Now:** after a drop, closing the Pack shows the member as they now are, as it already did after giving an item to
   another member.
@@ -1408,3 +1410,37 @@ them.
   | Before (the 1992 game; 2x) | Now (2x) |
   |---|---|
   | ![The chainmail dropped and the Pack closed: Hans still wears it, the equipment box says No V:Armor](screenshots/fixed/sheet-drop-figure/before.png) | ![The chainmail dropped and the Pack closed: Hans without it](screenshots/fixed/sheet-drop-figure/after.png) |
+
+- **On the character sheet, the equipment and load boxes show old letters under the new ones after a scroll was open.** *Reported by senner007 ([#18](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/18)).*
+  When a scroll opens on a character sheet (the Pack, Formulae, Saints), the 1992 game keeps what was on the screen under it,
+  text included, in the clean background it redraws the boxes from. When an item is then readied, unreadied, dropped, given
+  or drunk, the equipment box is written again over that copy: its first letter stands on a column of the old one, and the
+  box loses the top line of its frame. After the tall Saints scroll, the load box does the same: "Normal Load 39/45" over
+  "Heavy Load 62/45".
+
+  **Now:** the boxes are written on a clean background, with their frames, with both interfaces. The Comfort interface
+  already drew them so since 1.2.0's wide Pack scroll.
+
+  **To see it:** on a character sheet, open the Pack and unready the worn armour with U (the equipment box's first letter);
+  or open and close Saints first, then open the Pack and press U (the load box).
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.2.0. *Register:* [B-adf28d](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (the 1992 game; 2x) | Now (2x) |
+  |---|---|
+  | ![The armour unreadied and the Pack closed: the N of No V:Armor stands on a column of the old V, the box's top line is gone](screenshots/fixed/sheet-panel-leftovers/equipment-before.png) | ![The same: the equipment box clean, with its frame](screenshots/fixed/sheet-panel-leftovers/equipment-after.png) |
+  | ![Saints opened and closed, then the Pack and U: Normal Load 39/45 drawn over Heavy Load 62/45](screenshots/fixed/sheet-panel-leftovers/load-before.png) | ![The same: Normal Load 39/45 alone](screenshots/fixed/sheet-panel-leftovers/load-after.png) |
+
+- **On the character sheet, after a Pack item is dragged to another line, the highlight stays behind.** *Reported by senner007 ([#18](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/18)).*
+  In the Pack, an item can be dragged with the mouse to another line to reorder the list. In the 1992 game the item moves, but
+  the highlight stays on the line it was picked from, which now holds another item. U, A, D and P then act on that other item.
+
+  **Now:** the highlight follows the moved item, and the keys act on it.
+
+  **To see it:** on a character sheet, open the Pack and drag the first item a few lines down.
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.2.0. *Register:* [B-253406](faithfulness/ORIGINAL_BUGS.md).
+
+  | Before (the 1992 game; 2x) | Now (2x) |
+  |---|---|
+  | ![The Crossbow dragged from the first line to the fourth: Noxious Aroma, now first, is highlighted](screenshots/fixed/sheet-drag-highlight/before.png) | ![The same drag: the Crossbow, on the fourth line, is highlighted](screenshots/fixed/sheet-drag-highlight/after.png) |
