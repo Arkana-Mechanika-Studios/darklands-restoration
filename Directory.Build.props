@@ -5,9 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <!-- the release version of every project and of the program players start (shown on the start screen) -->
-    <Version>1.1.5</Version>
+    <Version>1.2.0</Version>
     <!-- the Workshop's own version (docs/LOCALISATION.md): its one source; the Workshop shows it, packs and exports record it -->
-    <WorkshopVersion>1.1.0-beta.3</WorkshopVersion>
+    <WorkshopVersion>1.2.0-beta.3</WorkshopVersion>
     <!-- the oldest game program the Workshop plays with (the Cards page's play, its scenario option, came in 1.2.0; Play in game's options in
          1.1.0): an older one beside it is said so in words; only the numbers count, so a 1.2.0 release candidate plays -->
     <WorkshopNeedsGame>1.2.0</WorkshopNeedsGame>

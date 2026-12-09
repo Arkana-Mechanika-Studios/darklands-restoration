@@ -49,10 +49,9 @@ and their own decorated capitals. Put a pack in `packs/languages` and choose it 
 </p>
 
 **The Darklands Workshop** is the translators' editor, a separate download:
-**[Workshop 1.1.0-beta.3](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/releases/tag/workshop-v1.1.0-beta.3)**
-for the stable game 1.1.5, or, to test 1.2, **[Workshop 1.2.0-beta.2](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/releases/tag/v1.2.0-rc2)**
-in the 1.2.0-rc2 test release, which needs the game 1.2.0-rc2 (Windows; Linux experimental). Unzip it into the game's
-folder; it makes a `Workshop` folder there. It:
+**[Workshop 1.2.0-beta.3](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/releases/tag/v1.2.0)**,
+in the files of the 1.2.0 release; it needs the game 1.2.0 or later (Windows; Linux experimental). Unzip it into the
+game's folder; it makes a `Workshop` folder there. It:
 
 - shows every text of the game, grouped by screen and by card, and draws your translation as the game will, in your
   pack's fonts, with a bar that says whether it fits its box;
@@ -60,7 +59,7 @@ folder; it makes a `Workshop` folder there. It:
 - builds a pixel font for your alphabet in the game's style, from your copy of the game;
 - keeps a glossary and pack variables (pronouns), exports and imports texts (JSON, CSV, XLIFF 2.0), and works with an
   AI translator (**Copy for AI**, **Paste result**);
-- (1.2.0-beta.2) has a **Cards** page that shows how the game's cards fit together (their texts, exits and the world's state, as a
+- has a **Cards** page that shows how the game's cards fit together (their texts, exits and the world's state, as a
   graph and card by card) and starts the game at a chosen card (**Play this card**); its database is built from your own
   game folder and stays on your computer;
 - comes with short samples of the game's opening in French, Spanish, Polish, Russian, Greek, Japanese and Korean, to
@@ -175,19 +174,23 @@ want:
 Everything else is in `docs/SETTINGS.md`, which also lists the command-line forms (`--fullscreen`,
 `--scale 2`, `--no-intro` and so on).
 
-## Status: version 1.1.5
+## Status: version 1.2.0
 
-1.1 makes the game translatable (language packs, the Workshop beta), adds HD fonts for English and the Interface
-switch; the game's rules are those of 1.0. 1.1.4 keeps the pointer over the HD fonts' text and lets language packs reach
-the texts the game still drew in English; 1.1.5 mends the cities after a game loaded in the wilderness. The whole game plays: character creation, cities and their streets, inns and shops, guilds, banks and
+1.2 lets you choose the rules: **Fixed**, the default for new games, mends the 1992 game's gameplay bugs so that it does
+what its own texts and the manual say; **Original** keeps the 1992 rules; **Restored** adds four things the 1992 game
+holds but never lets you reach. A game saved before 1.2 loads with the Original rules and can be switched in the new
+settings screen (Alt+T). 1.1 made the game translatable (language packs, the Workshop beta) and added HD fonts for
+English and the Interface switch. The release notes are in [`releases/1.2.0`](releases/1.2.0/release-notes.md).
+The whole game plays: character creation, cities and their streets, inns and shops, guilds, banks and
 churches, the world map and its encounters, battles, camping, saints and alchemy, saving and loading.
-If anything differs from the original, please report it (above, "Reporting a problem").
+If anything plays differently from what you expect, please report it (above, "Reporting a problem").
 
-The original's bugs are part of Darklands and are kept, with one exception: the few that damage a saved game or
-lose your items (the inn's item stores, a member leaving the party, a damaged saved file...) are fixed, and the
-saved games stay readable by the original. A handful of plain drawing glitches are fixed too. Every one of these,
-and everything else that is knowingly different from the original, is listed with its reason in `docs/faithfulness`
-(the bugs: [ORIGINAL_BUGS.md](docs/faithfulness/ORIGINAL_BUGS.md)). The tests still play the fully faithful game,
+With the Original rules, the original's bugs are part of Darklands and are kept, with one exception: the few that
+damage a saved game or lose your items (the inn's item stores, a member leaving the party, a damaged saved file...)
+are fixed, and the saved games stay readable by the original. A handful of plain drawing glitches are fixed too.
+Every one of these, and everything else that is knowingly different from the original, is listed with its reason in
+`docs/faithfulness` (the bugs: [ORIGINAL_BUGS.md](docs/faithfulness/ORIGINAL_BUGS.md)); what the Fixed rules change is
+in [FIXED.md](docs/FIXED.md). The tests still play the fully faithful game,
 every bug included, against the original. Things not done yet are listed where they belong (battles:
 `docs/BATTLES.md`).
 

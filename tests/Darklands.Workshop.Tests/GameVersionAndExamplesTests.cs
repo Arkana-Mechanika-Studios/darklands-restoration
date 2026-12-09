@@ -22,10 +22,10 @@ public sealed class GameVersionAndExamplesTests
     }
 
     [Fact]
-    public void TheReleaseIs115AndTheWorkshopNeedsThe120Game()
+    public void TheReleaseIs120AndTheWorkshopNeedsThe120Game()
     {
         var props = XDocument.Load(Path.Combine(Root(), "Directory.Build.props"));
-        Assert.Equal("1.1.5", props.Descendants("Version").Single().Value);
+        Assert.Equal("1.2.0", props.Descendants("Version").Single().Value);
         Assert.Equal(props.Descendants("WorkshopNeedsGame").Single().Value, WorkshopVersion.NeedsGame);
         Assert.Equal("1.2.0", WorkshopVersion.NeedsGame);
         // the version comes from the build (the assembly's metadata), not from WorkshopVersion's fallback
