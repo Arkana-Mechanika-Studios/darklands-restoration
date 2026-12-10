@@ -5,15 +5,19 @@ using Darklands.Core.World;
 
 namespace Darklands.Content;
 
-/// <summary>The static world: cities (DARKLAND.CTY), places (DARKLAND.LOC) and items (DARKLAND.LST).</summary>
+/// <summary>
+/// The static world: cities (DARKLAND.CTY), places (DARKLAND.LOC) and items (DARKLAND.LST), with the city descriptions and the
+/// saints' numbers. Built only by the data layer (<see cref="GameData.World"/>), once per game folder.
+/// </summary>
 public sealed class WorldData : IGameData
 {
     private readonly Lazy<OriginalWords> _words;
 
-    private WorldData(DarklandCities cities, DarklandLocations locations, DarklandList items, DarklandDescriptions descriptions,
-        Lazy<OriginalWords> words)
+    internal WorldData(DarklandCities cities, DarklandLocations locations, DarklandList items, DarklandDescriptions descriptions,
+        IReadOnlyList<Darklands.Core.Characters.SaintInfo> saints, Lazy<OriginalWords> words)
     {
         _words = words;
+        Saints = saints;
         Cities = cities;
         Descriptions = descriptions;
         LocationRecords = locations;
@@ -49,17 +53,18 @@ public sealed class WorldData : IGameData
     /// <summary>The item list as the rules see it.</summary>
     public IReadOnlyList<ItemDefinition> ItemDefinitions { get; }
 
+    /// <summary>The saints' numbers, in saint order (served by the data layer; see <see cref="GameData.Saints"/>).</summary>
+    public IReadOnlyList<Darklands.Core.Characters.SaintInfo> Saints { get; }
+
+    /// <inheritdoc/>
+    public Darklands.Core.Characters.SaintInfo Saint(int saint) => Saints[saint];
+
     // orig: world-read R043+0x0100 (1462:0100) matched (4/6 functions of the file match; the mismatch is a tool limit); loads darkland.lst (item list), darkland.cty (the current city's record), the location file, darkland.dsc (the current city's description) and events.tmp
     // DIVERGENCE: the original reads one city record and one description (those of location-now) and keeps them as city-record / city-description; here every city is decoded and the working copy comes from GameState.City; the events.tmp file is the saved game's event list (Persistence).
     // DIVERGENCE: a missing darkland.dsc stops the original ("Could not open city description file"); here the descriptions are empty.
-    public static WorldData Load(GameFiles files) => new(
-        new DarklandCitiesDecoder().Decode(files.Read("DARKLAND.CTY"), "DARKLAND.CTY"),
-        new DarklandLocationsDecoder().Decode(files.Read("DARKLAND.LOC"), "DARKLAND.LOC"),
-        DarklandListDecoder.DecodeBytes(files.Read("DARKLAND.LST"), "DARKLAND.LST"),
-        files.Exists("DARKLAND.DSC")
-            ? new DarklandDescriptionsDecoder().Decode(files.Read("DARKLAND.DSC"), "DARKLAND.DSC")
-            : new DarklandDescriptions("DARKLAND.DSC", []),
-        new Lazy<OriginalWords>(() => OriginalWords.Load(files)));
+    // C: the files are decoded by the data layer, GameData.DecodeWorld; the world of a game folder is GameData.For(files).World.
+    /// <summary>The world of a game folder: the data layer's (<see cref="GameData.World"/>), the same object for every caller.</summary>
+    public static WorldData Load(GameFiles files) => GameData.For(files).World;
 
     /// <summary>Fresh, mutable locations for a new game.</summary>
     // orig: the location part of world-read R043+0x0100 (1462:0100): the file is a word count and then 0x3A-byte records; locations[i] (far table R136+0xE9EE) points into them

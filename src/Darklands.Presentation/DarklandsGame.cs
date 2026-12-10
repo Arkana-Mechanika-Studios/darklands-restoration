@@ -30,8 +30,8 @@ public sealed class DarklandsGame
         SaveDirectory = DefaultSaveDirectory(files.Root);
     }
 
-    /// <summary>The world's data, read on first use (after the program start has checked the files).</summary>
-    private WorldData World => _worldData ??= WorldData.Load(_files);
+    /// <summary>The world's data, from the data layer on first use (after the program start has checked the files).</summary>
+    private WorldData World => _worldData ??= GameData.For(_files).World;
 
     public GameUi Ui => _ui;
 
@@ -178,8 +178,8 @@ public sealed class DarklandsGame
 
     /// <summary>The start of a translation test at <paramref name="target"/> (<c>card:$FILE#n</c> or <c>screen:Name</c>; see <see cref="Presentation.StartAt"/>).</summary>
     public StartAt? ResolveStartAt(string target, out string? error) =>
-        // the search's card runs on a world of their own (the game's stays as the files have it)
-        Presentation.StartAt.Resolve(target, WorldData.Load(_files), _cards.Cards,
+        // the search's cards run on game states of their own; the records they read are the data layer's, which nothing writes
+        Presentation.StartAt.Resolve(target, GameData.For(_files).World, _cards.Cards,
             _personalNames ??= new TablePersonalNames(Content.Formats.Characters.PersonalNamesDecoder.Decode(_ui.Assets.Files.Read("DARKLAND.EXE"))),
             _ui.Assets, out error);
 

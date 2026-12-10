@@ -55,7 +55,7 @@ public sealed class SaintPrayer
             //   with, 0 both times (sub ax, ax; then 0 & 2): no member list, offer 0.
             return;
         }
-        var info = SaintTable.Of(saint);
+        var info = state.Data.Saint(saint);
         ChoosesMember = (info.Use & (mode == PrayerMode.ForParty ? SaintUse.Party : SaintUse.Self)) != 0;
         Favor = DivineFavor < info.MinFavor ? 0 : info.MinFavor;
     }

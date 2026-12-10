@@ -1,0 +1,268 @@
+using System.Globalization;
+using Darklands.Core.Battles;
+using Darklands.Core.Characters;
+using Darklands.Core.World;
+
+namespace Darklands.Content.Records;
+
+/// <summary>When a change to a field takes effect, as a mod will be able to make it (release 1.3; nothing changes a field yet).</summary>
+public enum FieldEffect
+{
+    /// <summary>At once, also in a game already running (the record is read again on every load).</summary>
+    RunningGame,
+
+    /// <summary>From the next battle; a battle saved in progress keeps the copy it holds.</summary>
+    NextBattle,
+
+    /// <summary>For new games only: a saved game holds its own copy of the record (the 414 places).</summary>
+    NewGamesOnly,
+
+    /// <summary>At once; a saved game's packs hold a copy of it, to be refreshed from the data layer on load in a modded game (release 1.3).</summary>
+    SavedCopy,
+
+    /// <summary>Words: changed by a language pack, not by a data mod.</summary>
+    Text,
+
+    /// <summary>What the field does is not known yet; it is shown, and no mod may change it until it is.</summary>
+    Unknown,
+}
+
+/// <summary>One field of a record kind: its readable name (the name a mod's file will use), its label, its range and when a change takes effect.</summary>
+/// <param name="Name">The field's name in a mod's files: readable English, lower camel case ("mysticNumber").</param>
+/// <param name="Label">The field's label in the Workshop ("Mystic number").</param>
+/// <param name="Range">The values the file's field can hold, in words ("0 to 255").</param>
+/// <param name="Note">What the game does with it, when that helps a modder (empty if the label says enough).</param>
+public sealed record RecordField(string Name, string Label, string Range, FieldEffect Effect, string Note = "");
+
+/// <summary>One record as the Workshop shows it: its id, its title and one value per field of its kind, as text.</summary>
+/// <param name="Id">The record's id in a mod's files: kind word and number ("item:42").</param>
+public sealed record RecordRow(int Index, string Id, string Title, IReadOnlyList<string> Values);
+
+/// <summary>A kind of record (items, cities, places …): where it comes from, what the saved game keeps of it, and its fields.</summary>
+public sealed class RecordKind
+{
+    private readonly Func<GameData, IReadOnlyList<RecordRow>> _rows;
+
+    internal RecordKind(string word, string title, string source, string inTheSave, IReadOnlyList<RecordField> fields, Func<GameData, IReadOnlyList<RecordRow>> rows)
+    {
+        Word = word;
+        Title = title;
+        Source = source;
+        InTheSave = inTheSave;
+        Fields = fields;
+        _rows = rows;
+    }
+
+    /// <summary>The kind's word in a record id ("item" in "item:42"); the spec reserves these words as mod ids.</summary>
+    public string Word { get; }
+
+    /// <summary>The kind's name in the Workshop ("Items").</summary>
+    public string Title { get; }
+
+    /// <summary>Where the records come from: the player's file, or the program for the saints' numbers.</summary>
+    public string Source { get; }
+
+    /// <summary>What a saved game keeps of these records, in a sentence.</summary>
+    public string InTheSave { get; }
+
+    public IReadOnlyList<RecordField> Fields { get; }
+
+    /// <summary>Every record of this kind in <paramref name="data"/>, with its values (read from the player's files, never shipped).</summary>
+    public IReadOnlyList<RecordRow> Rows(GameData data) => _rows(data);
+}
+
+/// <summary>
+/// The record catalogue: every kind of the game's records with its fields, as the data layer serves them. It is the modding API of
+/// the records (docs/modding/RECORDS.md lists the same kinds and fields; a test keeps the two together) and what the Workshop's
+/// Records page shows. Release 1.3 step 1: it only reads; later steps let a mod change the fields it marks as changeable.
+/// </summary>
+public static class RecordCatalogue
+{
+    private const string Byte = "0 to 255";
+    private const string SignedByte = "-128 to 127";
+    private const string Word = "0 to 65535";
+    private const string SignedWord = "-32768 to 32767";
+
+    /// <summary>The kinds, in the order the Workshop lists them.</summary>
+    public static IReadOnlyList<RecordKind> Kinds => AllKinds.Value;
+
+    // built on first use, once the tables below (shops, attribute and skill names) are set: static fields are set in the order written
+    private static readonly Lazy<IReadOnlyList<RecordKind>> AllKinds = new(() => [Items(), Cities(), Places(), Formulae(), Saints(), EnemyTypes(), EnemyTemplates()]);
+
+    /// <summary>The kind of a word ("item"), or null.</summary>
+    public static RecordKind? Kind(string word) => Kinds.FirstOrDefault(k => k.Word == word);
+
+    // ---- one column: a field and how to read its value from a record ----
+
+    private sealed record Column<T>(RecordField Field, Func<T, object?> Value);
+
+    private static Column<T> C<T>(string name, string label, string range, FieldEffect effect, Func<T, object?> value, string note = "") =>
+        new(new RecordField(name, label, range, effect, note), value);
+
+    /// <summary>One column per entry of a list field, named after the entries ("attributeStrength").</summary>
+    private static IEnumerable<Column<T>> Each<T, TValue>(string prefix, string labelPrefix, IReadOnlyList<string> entries, string range, FieldEffect effect,
+        Func<T, IReadOnlyList<TValue>> list) =>
+        entries.Select((entry, i) => C<T>(prefix + entry, $"{labelPrefix}: {Spaced(entry)}", range, effect, r => list(r)[i]));
+
+    /// <summary>Builds a kind from its records and columns: each record's values are its columns' values, as text.</summary>
+    private static RecordKind Kind<T>(string word, string title, string source, string inTheSave, Func<GameData, IEnumerable<T>> records,
+        Func<T, int> index, Func<T, string> name, IEnumerable<Column<T>> columns)
+    {
+        var all = columns.ToList();
+        return new RecordKind(word, title, source, inTheSave, [.. all.Select(c => c.Field)],
+            data => [.. records(data).Select(r => new RecordRow(index(r), $"{word}:{index(r)}", name(r), [.. all.Select(c => Show(c.Value(r)))]))]);
+    }
+
+    private static string Show(object? value) => value switch
+    {
+        null => "",
+        string s => s,
+        IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+        _ => value.ToString() ?? "",
+    };
+
+    /// <summary>"DivineFavor" as "Divine favor".</summary>
+    private static string Spaced(string pascal)
+    {
+        var words = System.Text.RegularExpressions.Regex.Replace(pascal, "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant();
+        return char.ToUpperInvariant(words[0]) + words[1..];
+    }
+
+    private static string Hex(long value, int digits) => "0x" + value.ToString("X" + digits, CultureInfo.InvariantCulture);
+
+    // ---- the kinds ----
+
+    private static RecordKind Items() => Kind<Formats.World.DarklandItemDefinition>("item", "Items", "DARKLAND.LST",
+        "A pack's stack holds the item's number and copies of its type and weight; shops' stock and some events hold item numbers.",
+        d => d.World.Items.Items, i => i.Code, i => i.Name,
+        [
+            C<Formats.World.DarklandItemDefinition>("name", "Name", "20 letters", FieldEffect.Text, i => i.Name),
+            C<Formats.World.DarklandItemDefinition>("shortName", "Short name", "10 letters", FieldEffect.Text, i => i.ShortName),
+            C<Formats.World.DarklandItemDefinition>("type", "Type", Word, FieldEffect.SavedCopy, i => i.Type,
+                "equipment and the combat tables compare types"),
+            C<Formats.World.DarklandItemDefinition>("kinds", "Kind bits", "32 bits", FieldEffect.RunningGame,
+                i => Hex((uint)(i.Flags[0] | i.Flags[1] << 8 | i.Flags[2] << 16) | (uint)i.Flags[3] << 24, 8), "what the item is: weapon kinds, armour, potion, mount …"),
+            C<Formats.World.DarklandItemDefinition>("tradeBits", "Trade bits", Byte, FieldEffect.RunningGame, i => i.Flags.Count > 4 ? Hex(i.Flags[4], 2) : "",
+                "0x80: shops neither sell nor buy it"),
+            C<Formats.World.DarklandItemDefinition>("weight", "Weight", Byte, FieldEffect.SavedCopy, i => i.Weight),
+            C<Formats.World.DarklandItemDefinition>("quality", "Quality", Byte, FieldEffect.RunningGame, i => i.Quality, "the default quality"),
+            C<Formats.World.DarklandItemDefinition>("rarity", "Rarity", Byte, FieldEffect.RunningGame, i => i.Rarity, "how rarely shops stock it"),
+            C<Formats.World.DarklandItemDefinition>("value", "Value", SignedWord, FieldEffect.RunningGame, i => (short)i.Value, "the base price"),
+            C<Formats.World.DarklandItemDefinition>("unnamed1", "Unnamed word 1", Word, FieldEffect.Unknown, i => i.Unknown1),
+            C<Formats.World.DarklandItemDefinition>("unnamed2", "Unnamed word 2", Word, FieldEffect.Unknown, i => i.Unknown2),
+        ]);
+
+    private static readonly (CityShop Shop, string Name)[] Shops =
+    [
+        (CityShop.Blacksmith, "Blacksmith"), (CityShop.Merchant, "Merchant"), (CityShop.Swordsmith, "Swordsmith"), (CityShop.Armorer, "Armorer"),
+        (CityShop.Gunsmith, "Gunsmith"), (CityShop.Bowyer, "Bowyer"), (CityShop.Tinker, "Tinker"), (CityShop.Jeweler, "Jeweler"),
+        (CityShop.Clothier, "Clothier"),
+    ];
+
+    private static RecordKind Cities() => Kind<(Formats.World.DarklandCity City, string Description)>("city", "Cities", "DARKLAND.CTY, DARKLAND.DSC",
+        "Nothing but the number of the city the party is in: a saved game reads the city's record again from the file on every load.",
+        d => d.World.Cities.Cities.Select(c => (c, d.World.CityDescription(c.Index))), c => c.City.Index, c => c.City.ShortName,
+        new Column<(Formats.World.DarklandCity City, string Description)>[]
+        {
+            C<(Formats.World.DarklandCity City, string Description)>("shortName", "Short name", "text", FieldEffect.Text, c => c.City.ShortName),
+            C<(Formats.World.DarklandCity City, string Description)>("fullName", "Full name", "text", FieldEffect.Text, c => c.City.FullName),
+            C<(Formats.World.DarklandCity City, string Description)>("description", "Description", "text", FieldEffect.Text, c => c.Description),
+            C<(Formats.World.DarklandCity City, string Description)>("leaderName", "Leader", "text", FieldEffect.Text, c => c.City.LeaderName),
+            C<(Formats.World.DarklandCity City, string Description)>("rulerName", "Ruler", "text", FieldEffect.Text, c => c.City.RulerName),
+            C<(Formats.World.DarklandCity City, string Description)>("size", "Size", Word, FieldEffect.RunningGame, c => c.City.Data.Size),
+            C<(Formats.World.DarklandCity City, string Description)>("cityType", "City type", Word, FieldEffect.RunningGame, c => c.City.Data.CityType),
+            C<(Formats.World.DarklandCity City, string Description)>("contents", "Buildings", "16 bits", FieldEffect.RunningGame, c => Hex(c.City.Data.Contents, 4),
+                "which buildings the city has (town hall, fortress, cathedral …)"),
+            C<(Formats.World.DarklandCity City, string Description)>("entryX", "Entry, column", Word, FieldEffect.RunningGame, c => c.City.Data.EntryX),
+            C<(Formats.World.DarklandCity City, string Description)>("entryY", "Entry, row", Word, FieldEffect.RunningGame, c => c.City.Data.EntryY),
+            C<(Formats.World.DarklandCity City, string Description)>("exitX", "Exit, column", Word, FieldEffect.RunningGame, c => c.City.Data.ExitX),
+            C<(Formats.World.DarklandCity City, string Description)>("exitY", "Exit, row", Word, FieldEffect.RunningGame, c => c.City.Data.ExitY),
+            C<(Formats.World.DarklandCity City, string Description)>("docks", "Dock destinations", "four city numbers", FieldEffect.RunningGame,
+                c => string.Join(", ", c.City.Data.DockDestinations)),
+        }.Concat(Shops.Select(s => C<(Formats.World.DarklandCity City, string Description)>("shop" + s.Name, $"Shop quality: {Spaced(s.Name)}",
+            SignedByte, FieldEffect.RunningGame, c => (sbyte)c.City.RawBytes[(int)s.Shop], "0: no such shop"))));
+
+    private static RecordKind Places() => Kind<Location>("place", "Places", "DARKLAND.LOC",
+        "All 414 places in full: a saved game never reads the file again, so a change reaches new games only.",
+        d => d.World.CreateLocations(), p => p.Index, p => p.Name,
+        [
+            C<Location>("name", "Name", "20 letters", FieldEffect.Text, p => p.Name),
+            C<Location>("icon", "Map icon", Word, FieldEffect.NewGamesOnly, p => p.Icon),
+            C<Location>("x", "Map column", Word, FieldEffect.NewGamesOnly, p => p.X),
+            C<Location>("y", "Map row", Word, FieldEffect.NewGamesOnly, p => p.Y),
+            C<Location>("noticeRange", "Notice range", Word, FieldEffect.NewGamesOnly, p => p.NoticeRange, "how far away a travelling party notices it"),
+            C<Location>("danger", "Danger", Word, FieldEffect.NewGamesOnly, p => p.Danger, "added to the weight of encounters near it"),
+            C<Location>("arrivalCard", "Arrival card", Word, FieldEffect.NewGamesOnly, p => p.ArrivalCard, "the card shown when the party arrives"),
+            C<Location>("encounterCard", "Encounter card", Word, FieldEffect.NewGamesOnly, p => p.EncounterCard),
+            C<Location>("size", "Size", SignedByte, FieldEffect.NewGamesOnly, p => p.Size),
+            C<Location>("reputation", "Reputation", SignedWord, FieldEffect.NewGamesOnly, p => p.Reputation, "the party's standing there at the start"),
+            C<Location>("flags", "Flags", Byte, FieldEffect.NewGamesOnly, p => Hex(p.Flags, 2)),
+        ]);
+
+    private static RecordKind Formulae() => Kind<Core.Items.Formula>("formula", "Formulae", "DARKLAND.ALC, names in DARKLAND.LST",
+        "A member's known formulae, one bit each (room for exactly 66).",
+        d => d.Formulas, f => f.Index, f => f.Name,
+        new Column<Core.Items.Formula>[]
+        {
+            C<Core.Items.Formula>("name", "Name", "text", FieldEffect.Text, f => f.Name),
+            C<Core.Items.Formula>("shortName", "Short name", "text", FieldEffect.Text, f => f.ShortName),
+            C<Core.Items.Formula>("description", "Description", "text", FieldEffect.Text, f => f.Description),
+            C<Core.Items.Formula>("potion", "Makes", "fixed", FieldEffect.Unknown,
+                f => $"item {Core.Items.Potions.FirstPotion + f.Index / 3}, grade {f.Index % 3 + 1}", "formula f makes potion item 95 + f / 3 at grade f % 3; set by its number"),
+            C<Core.Items.Formula>("mysticNumber", "Mystic number", Word, FieldEffect.RunningGame, f => f.MysticNumber),
+            C<Core.Items.Formula>("risk", "Risk", Word, FieldEffect.RunningGame, f => f.Risk, "0 low, 1 medium, 2 high"),
+        }.Concat(Enumerable.Range(0, 5).Select(k => C<Core.Items.Formula>($"ingredient{k + 1}", $"Ingredient {k + 1}", "count and item number",
+            FieldEffect.RunningGame, f => k < f.Slots.Count && f.Slots[k].Count != 0 ? $"{f.Slots[k].Count} x item {f.Slots[k].Item}" : ""))));
+
+    private static RecordKind Saints() => Kind<(int Index, SaintInfo Info, string Name, string Description)>("saint", "Saints",
+        "names in DARKLAND.LST, descriptions in DARKLAND.SNT, numbers in the program",
+        "A member's known saints, one bit each (room for 160; 136 used). What a prayer does is the program's code.",
+        d => d.Saints.Select((s, i) => (i, s, i < d.World.Items.Saints.Count ? d.World.Items.Saints[i].FullName : "", d.SaintDescription(i))),
+        s => s.Index, s => s.Name,
+        [
+            C<(int Index, SaintInfo Info, string Name, string Description)>("name", "Name", "text", FieldEffect.Text, s => s.Name),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("description", "Description", "text", FieldEffect.Text, s => s.Description),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("feastDay", "Feast day", "0 to 365", FieldEffect.RunningGame, s => s.Info.FeastDay,
+                "the day of the year"),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("background", "Picture", "0 to 13", FieldEffect.RunningGame, s => s.Info.Background,
+                "the prayer screen's picture"),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("minFavor", "Least Divine Favor", Byte, FieldEffect.RunningGame, s => s.Info.MinFavor),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("maxFavor", "Most Divine Favor", Byte, FieldEffect.RunningGame, s => s.Info.MaxFavor),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("minVirtue", "Least Virtue", Byte, FieldEffect.RunningGame, s => s.Info.MinVirtue),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("baseChance", "Base chance", "0 to 100", FieldEffect.RunningGame, s => s.Info.BaseChance),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("use", "Prayed for", "1, 2 or 3", FieldEffect.RunningGame,
+                s => (int)s.Info.Use switch { 1 => "self", 2 => "party", var u => u.ToString(CultureInfo.InvariantCulture) }, "1 the praying member, 2 the whole party; one saint has 3, not yet known"),
+        ]);
+
+    private static RecordKind EnemyTypes() => Kind<EnemyType>("enemy", "Enemy types", "DARKLAND.ENM",
+        "A battle saved in progress holds its own copy of each enemy on the field.",
+        d => d.Enemies.Types, t => t.Index, t => t.Name,
+        [
+            C<EnemyType>("name", "Name", "text", FieldEffect.Text, t => t.Name),
+            C<EnemyType>("template", "Template", SignedWord, FieldEffect.NextBattle, t => t.Template, "the template of its first variant"),
+            C<EnemyType>("weapons", "Weapons it may carry", "6 bits", FieldEffect.NextBattle, t => Hex(t.Flags & 0x3F, 2), "which of the template's hand weapons"),
+            C<EnemyType>("usesMissiles", "Uses missiles", "yes or no", FieldEffect.NextBattle, t => t.UsesMissiles ? "yes" : "no"),
+            C<EnemyType>("castsSpells", "Casts spells", "yes or no", FieldEffect.NextBattle, t => t.CastsSpells ? "yes" : "no"),
+        ]);
+
+    private static readonly string[] AttributeNames = Enum.GetNames<Core.Characters.Attribute>();
+    private static readonly string[] SkillNames = Enum.GetNames<Skill>();
+
+    private static RecordKind EnemyTemplates() => Kind<EnemyTemplate>("enemy-template", "Enemy templates", "DARKLAND.ENM",
+        "A battle saved in progress holds its own copy of each enemy on the field.",
+        d => d.Enemies.Templates, t => t.Index, t => t.Name,
+        new[]
+        {
+            C<EnemyTemplate>("name", "Internal name", "10 letters", FieldEffect.Unknown, t => t.Name, "a name for the program, never shown"),
+            C<EnemyTemplate>("image", "Figures", "4 letters", FieldEffect.NextBattle, t => t.Image, "the battle figures' family"),
+            C<EnemyTemplate>("variantCount", "Variants", SignedByte, FieldEffect.NextBattle, t => t.VariantCount, "on the first template of a kind; -1 on the others"),
+            C<EnemyTemplate>("load", "Base load", SignedByte, FieldEffect.NextBattle, t => t.Load),
+            C<EnemyTemplate>("armourQuality", "Armour quality", SignedByte, FieldEffect.NextBattle, t => t.ArmourQuality),
+            C<EnemyTemplate>("shieldQuality", "Shield quality", SignedByte, FieldEffect.NextBattle, t => t.ShieldQuality),
+            C<EnemyTemplate>("weaponQuality", "Weapon quality", SignedByte, FieldEffect.NextBattle, t => t.WeaponQuality),
+            C<EnemyTemplate>("missileQuality", "Missile weapon quality", SignedByte, FieldEffect.NextBattle, t => t.MissileQuality),
+            C<EnemyTemplate>("ammunitionCount", "Ammunition", Byte, FieldEffect.NextBattle, t => t.AmmunitionCount),
+        }
+        .Concat(Each<EnemyTemplate, sbyte>("attribute", "Attribute", AttributeNames, SignedByte, FieldEffect.NextBattle, t => t.Attributes))
+        .Concat(Each<EnemyTemplate, sbyte>("skill", "Skill", SkillNames, SignedByte, FieldEffect.NextBattle, t => t.Skills)));
+}

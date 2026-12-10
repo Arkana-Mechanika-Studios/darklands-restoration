@@ -14,7 +14,7 @@ public sealed class BattleAssets
         Files = files;
         Executable = DarklandsExecutable.Load(files);
         Tables = CombatTablesReader.Read(Executable);
-        Enemies = EnemyCatalogueDecoder.Decode(files.Read("DARKLAND.ENM"));
+        Enemies = GameData.For(files).Enemies;
         Maps = PreparedMaps.Load(files);
         Citadel = CitadelFiles.Load(files);
         TileSets = CatArchive.Decode(files.Read("BC"));
@@ -25,7 +25,7 @@ public sealed class BattleAssets
         EnemyPalettes = EnemyPalettes.Load(files);
         CommonColors = files.Read("COMNCLRS.DAT");
         BackgroundPalettes = files.Read("BKGNDPAL.DAT");
-        Items = WorldData.Load(files).ItemDefinitions;
+        Items = GameData.For(files).World.ItemDefinitions;
     }
 
     /// <summary>The item definitions (DARKLAND.LST), for the enemies' equipment.</summary>

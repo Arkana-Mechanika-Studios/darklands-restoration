@@ -11,7 +11,7 @@ internal static class DebugScreens
 {
     public static void Run(IHost host, GameFiles files, string which, uint seed, Action<GameUi>? packs = null)
     {
-        var world = WorldData.Load(files);
+        var world = GameData.For(files).World;
         var ui = new GameUi(host, new GameAssets(files));
         // a translation pack (the screen's words and names) and a font pack
         packs?.Invoke(ui);
@@ -32,7 +32,7 @@ internal static class DebugScreens
                         Darklands.Core.Rules.PrayerMode.ForMember, Darklands.Core.Rules.SaintEffects.Instance);
                     break;
                 case ['f', 'o', 'r', 'm', 'u', 'l', 'a', ..]:
-                    new AlchemyScreen(ui, panel, FormulaBook.Load(files, world)).ShowFormula(state, 0,
+                    new AlchemyScreen(ui, panel, GameData.For(files).Formulas).ShowFormula(state, 0,
                         int.Parse(which[7..], System.Globalization.CultureInfo.InvariantCulture));
                     break;
                 default: screens.Camp(which.Length > 4 ? which[4] - '0' : 0); break;

@@ -381,7 +381,7 @@ public sealed class CharacterCreationScreen
         }
         if (_sheet is null)
         {
-            var formulas = FormulaBook.Load(_ui.Assets.Files, _world);
+            var formulas = GameData.For(_ui.Assets.Files).Formulas;
             _sheet = new CharacterSheetScreen(_ui, _panel, formulas, _world.Items.Saints.Select(s => s.FullName).ToList(), new AlchemyScreen(_ui, _panel, formulas));
             _sheet.PartySize = () => 0;
             _sheet.ShowSaint = (member, saint) => new SaintPrayerScreen(_ui, _panel) { InBattle = () => false }

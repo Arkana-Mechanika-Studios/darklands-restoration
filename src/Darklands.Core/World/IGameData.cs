@@ -19,6 +19,12 @@ public interface IGameData
     /// returns (shorter at the end of the file, empty past it); null without the file.
     /// </summary>
     byte[]? CityFileBytes(long offset, int length) => null;
+
+    /// <summary>
+    /// A saint's numbers (feast day, favor and virtue limits, base chance, use), as the data layer serves them; without game data,
+    /// the original's own table.
+    /// </summary>
+    Characters.SaintInfo Saint(int saint) => Characters.SaintTable.Of(saint);
 }
 
 /// <summary>No game data: items are unknown (weight 0, no flags) and cities empty.</summary>

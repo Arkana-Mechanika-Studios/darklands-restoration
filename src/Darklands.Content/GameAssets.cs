@@ -13,7 +13,6 @@ public sealed class GameAssets(GameFiles files)
     private readonly Dictionary<string, MessageFile> _messages = new(StringComparer.OrdinalIgnoreCase);
     private Fnt? _fonts;
     private MsgFilesArchive? _messageArchive;
-    private Saints? _saints;
 
     public GameFiles Files => files;
 
@@ -70,14 +69,8 @@ public sealed class GameAssets(GameFiles files)
     //   fseek(saint * 360 + 1), fread 360 bytes
     // C: text mode: CR LF would read as LF and ^Z would end the read; the stock file has neither.
     // DIVERGENCE: without the file the original prints "saint file" and exits to DOS; here the description is empty.
-    public string SaintDescription(int saint)
-    {
-        if (_saints is null && files.Exists("DARKLAND.SNT"))
-        {
-            _saints = SaintsDecoder.DecodeBytes(files.Read("DARKLAND.SNT"), "DARKLAND.SNT");
-        }
-        return _saints is not null && saint >= 0 && saint < _saints.Descriptions.Count ? _saints.Descriptions[saint].Text : "";
-    }
+    // C: the file is decoded once by the data layer (GameData.SaintDescription).
+    public string SaintDescription(int saint) => GameData.For(files).SaintDescription(saint);
 
     /// <summary>True when the game's MSGFILES holds a message file of that card name (as text-bank-read would find it: name + ".MSG", 12 characters).</summary>
     public bool IsGameMessageFile(string cardName)

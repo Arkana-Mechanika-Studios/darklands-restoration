@@ -40,7 +40,7 @@ public static class ColumnBoxes
     {
         ArgumentNullException.ThrowIfNull(assets);
         var font = new TextPainter(assets.Font(1));
-        var formulae = WorldData.Load(assets.Files).Items.Formulae;
+        var formulae = GameData.For(assets.Files).World.Items.Formulae;
         var columns = formulae.Select(f => new TextBox(DataNames.FormulaShort(f.Index), font.Measure(f.ShortName), FormulaShortRoom, true, 1, null)
         {
             Screens = ["AlchemyScreen"],

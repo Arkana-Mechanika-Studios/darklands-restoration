@@ -40,6 +40,9 @@ public static class SaintTable
 
     public static SaintInfo Of(int saint) => Saints[saint];
 
+    /// <summary>All 136 rows, in saint order: the table the data layer serves (GameData.Saints, IGameData.Saint).</summary>
+    public static IReadOnlyList<SaintInfo> All => Saints;
+
     // Columns of every row: the SaintInfo fields (FeastDay, Background, MinFavor, MaxFavor, MinVirtue, BaseChance, Use).
     private static readonly SaintInfo[] Saints =
     [

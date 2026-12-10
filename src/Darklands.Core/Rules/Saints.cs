@@ -78,7 +78,7 @@ public static class Saints
     //   record +0x60. All 136 functions pass their own t5/t4/t2 and a bonus of 0 (the bonus param-plus-10 is always 0).
     public static int Chance(GameState s, int who, int saint, int favor)
     {
-        var info = SaintTable.Of(saint);
+        var info = s.Data.Saint(saint);
         if (saint == SaintTable.NeedsAWoman && PartyQueries.AbleWomen(s) == 0)
         {
             return 0;
@@ -93,7 +93,7 @@ public static class Saints
     // DIVERGENCE: the original indexes the records with who as given (−1 reads before the party); callers resolve it.
     public static int ChanceLow(GameState s, int who, int saint)
     {
-        var cost = SaintTable.Of(saint).MinFavor;
+        var cost = s.Data.Saint(saint).MinFavor;
         return s.Party.Slot(who)[Attribute.DivineFavor] < cost ? 0 : Chance(s, who, saint, cost);
     }
 
@@ -102,7 +102,7 @@ public static class Saints
     // C: declared void; the chance comes back in AX from saint-handler-tables[s](who, cost, 7).
     public static int ChanceHigh(GameState s, int who, int saint)
     {
-        var cost = Math.Min(SaintTable.Of(saint).MaxFavor, s.Party.Slot(who)[Attribute.DivineFavor]);
+        var cost = Math.Min(s.Data.Saint(saint).MaxFavor, s.Party.Slot(who)[Attribute.DivineFavor]);
         return Chance(s, who, saint, cost);
     }
 }

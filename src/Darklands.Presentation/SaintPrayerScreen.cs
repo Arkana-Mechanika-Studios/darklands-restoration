@@ -1,4 +1,5 @@
 using Darklands.Cards;
+using Darklands.Content;
 using Darklands.Content.Formats.Graphics;
 using Darklands.Core;
 using Darklands.Core.Characters;
@@ -281,7 +282,7 @@ public sealed class SaintPrayerScreen(GameUi ui, PartyPanel panel)
     //   the picture the original showed (local/batch/b32/a6-saint/after-saint.png).
     private void LoadBackground(int saint)
     {
-        var picture = (saint is >= 0 and < SaintTable.Count ? SaintTable.Of(saint).Background : -1) switch
+        var picture = (saint is >= 0 and < SaintTable.Count ? GameData.For(ui.Assets.Files).Saints[saint].Background : -1) switch
         {
             >= 0 and <= 9 and var n => $"sntback{n}",
             >= 10 and <= 13 => "sntback0",
@@ -373,7 +374,7 @@ public sealed class SaintPrayerScreen(GameUi ui, PartyPanel panel)
         {
             return;
         }
-        var day = SaintTable.Of(saint).FeastDay;
+        var day = GameData.For(ui.Assets.Files).Saints[saint].FeastDay;
         var date = $"{ui.Word(Darklands.Content.Formats.Text.Strings.OriginalWords.MonthNames, Quests.MonthOf(day))} {Quests.DayOfMonth(day)}";
         var measured = _text.Measure(date);
         var width = measured < 0x31 ? measured : 0x32;
@@ -396,21 +397,19 @@ public sealed class SaintPrayerScreen(GameUi ui, PartyPanel panel)
     //   formula's full name ("Raimundus L's Firewall" in the stock list, as the original's screen shows it).
     private string SaintName(int saint)
     {
-        _list ??= Content.Formats.World.DarklandListDecoder.DecodeBytes(ui.Assets.Files.Read("DARKLAND.LST"), "DARKLAND.LST");
-        var names = _list.Saints;
-        return saint >= 0 && saint < names.Count ? names[saint].FullName
-            : saint == -1 && _list.Formulae.Count > 0 ? _list.Formulae[^1].FullName
+        var list = GameData.For(ui.Assets.Files).World.Items;
+        return saint >= 0 && saint < list.Saints.Count ? list.Saints[saint].FullName
+            : saint == -1 && list.Formulae.Count > 0 ? list.Formulae[^1].FullName
             : "";
     }
-
-    private Content.Formats.World.DarklandList? _list;
 
     // the name as the pack gives it (a saint's, or slot -1's: the last formula's)
     private string ShownSaintName(int saint)
     {
         var original = SaintName(saint);
+        var formulae = GameData.For(ui.Assets.Files).World.Items.Formulae;
         return saint >= 0 ? ui.SaintName(saint, original)
-            : saint == -1 && _list!.Formulae.Count > 0 ? ui.FormulaName(_list.Formulae.Count - 1, original)
+            : saint == -1 && formulae.Count > 0 ? ui.FormulaName(formulae.Count - 1, original)
             : original;
     }
 

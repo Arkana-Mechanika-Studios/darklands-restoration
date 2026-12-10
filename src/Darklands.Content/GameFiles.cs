@@ -36,7 +36,12 @@ public sealed class GameFiles
     /// Makes every later <see cref="Read"/> / <see cref="Exists"/> of <paramref name="name"/> see <paramref name="contents"/> instead of the
     /// file (the folder itself is not touched).
     /// </summary>
-    public void Replace(string name, byte[] contents) => _replaced[name] = contents;
+    public void Replace(string name, byte[] contents)
+    {
+        _replaced[name] = contents;
+        // the records already read from this folder may hold the file's old bytes: the data layer reads them again
+        GameData.Forget(this);
+    }
 
     /// <summary>
     /// The player's override of CONFIG.DRK's four words (card number, port, IRQ, DMA), applied as if the file held them: a null

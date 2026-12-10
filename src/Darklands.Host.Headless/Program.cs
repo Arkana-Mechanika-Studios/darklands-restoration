@@ -327,7 +327,7 @@ if (battleStep is not null)
     HeadlessSettings.Offer(host, ui, null, steps.Contains("interface:comfort"), SettingsLine(steps));
     // a translation pack (the battle's words and names) and a font pack
     UsePacks(ui);
-    var state = Darklands.Simulation.NewGame.Quickstart(WorldData.Load(files), seed, () => seed);
+    var state = Darklands.Simulation.NewGame.Quickstart(GameData.For(files).World, seed, () => seed);
     var groups = new List<(int, int, int)>();
     for (var k = 2; k + 2 < numbers.Length; k += 3)
     {
@@ -337,7 +337,7 @@ if (battleStep is not null)
     {
         groups.Add((-1, 0, 0));
     }
-    var world = WorldData.Load(files);
+    var world = GameData.For(files).World;
     state.Data = world;
     // give:<code>,<quality>,<count> (debug): every member gets that stack before the battle (potions to throw …).
     foreach (var give in gives)
@@ -412,7 +412,7 @@ if (steps.Remove("chargen"))
         : steps.Remove("datasafe") ? Darklands.Core.OriginalBehaviour.DataSafe : Darklands.Core.OriginalBehaviour.Faithful;
     try
     {
-        var started = new CharacterCreationScreen(ui, WorldData.Load(files), () => seed) { Behaviour = rules }.Run();
+        var started = new CharacterCreationScreen(ui, GameData.For(files).World, () => seed) { Behaviour = rules }.Run();
         Console.WriteLine(started is null
             ? "returned to the start screen"
             : $"city {started.CurrentLocation}, card 0x{started.CurrentCard:X2}: " + string.Join("; ", started.Party.Slots.Select(m =>
@@ -450,7 +450,7 @@ if (steps.Count > 0 && steps[0].StartsWith("saint:", StringComparison.Ordinal))
     var spec = steps[0][6..].Split(',');
     host.Skip();
     var files = OpenGame();
-    var world = WorldData.Load(files);
+    var world = GameData.For(files).World;
     var ui = new GameUi(host, new GameAssets(files));
     // a translation pack (the saint screen's words and names) and a font pack
     UsePacks(ui);

@@ -29,7 +29,7 @@ public sealed class GameScreens2 : IGameScreens
         _ui = ui;
         _state = state;
         _others = others;
-        var formulas = FormulaBook.Load(ui.Assets.Files, world);
+        var formulas = GameData.For(ui.Assets.Files).Formulas;
         _partyInfo = new PartyInfoScreen(ui, panel);
         _alchemy = new AlchemyScreen(ui, panel, formulas);
         _sheet = new CharacterSheetScreen(ui, panel, formulas, world.Items.Saints.Select(s => s.FullName).ToList(), _alchemy);

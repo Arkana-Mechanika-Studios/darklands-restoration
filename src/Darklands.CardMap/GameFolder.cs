@@ -11,7 +11,7 @@ public static class GameFolder
     public static GameData LoadData(string folder)
     {
         var files = new GameFiles(folder);
-        var world = WorldData.Load(files);
+        var world = Darklands.Content.GameData.For(files).World;
         var locations = world.CreateLocations();
         var cities = new List<(int, string, int, IReadOnlyDictionary<string, int>, int)>();
         for (var i = 0; i < Location.CityCount && i < locations.Count; i++)

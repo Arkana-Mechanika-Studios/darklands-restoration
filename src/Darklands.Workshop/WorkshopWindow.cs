@@ -88,6 +88,11 @@ internal sealed class WorkshopWindow : Window
         {
             Opened += (_, _) => OpenCards();
         }
+        // the Records page at the start (--records)
+        if (args.Contains(RecordsFlag))
+        {
+            Opened += (_, _) => OpenRecords();
+        }
         Closing += (_, e) =>
         {
             if (_editor?.Dirty == true)
@@ -325,6 +330,7 @@ internal sealed class WorkshopWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Game folder…", "gamepad", () => _ = ChooseGame()));
         menu.Items.Add(Item("Cards…", "list", OpenCards, _game is not null));
+        menu.Items.Add(Item("Records… (beta)", "list", OpenRecords, _game is not null));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Translator's guide", "book", () => _ = Launcher.LaunchUriAsync(new Uri(ProjectLinks.TranslatorGuide))));
         menu.Items.Add(Item("Report a problem…", "alert", ReportProblem));
@@ -354,6 +360,30 @@ internal sealed class WorkshopWindow : Window
 
     /// <summary>The Cards window (tests).</summary>
     internal CardsPage.CardsWindow? CardsForTests => _cards;
+
+    /// <summary>The Workshop's flag that opens the Records page at the start.</summary>
+    internal const string RecordsFlag = "--records";
+
+    private RecordsPage.RecordsWindow? _records;
+
+    // the Records page (the game's records as the data layer serves them; read only, beta), a window of its own beside the editor
+    private void OpenRecords()
+    {
+        if (_game is null)
+        {
+            return;
+        }
+        if (_records is { IsVisible: true })
+        {
+            _records.Activate();
+            return;
+        }
+        _records = new RecordsPage.RecordsWindow(_game);
+        _records.Show();
+    }
+
+    /// <summary>The Records window (tests).</summary>
+    internal RecordsPage.RecordsWindow? RecordsForTests => _records;
 
     // a problem report (WorkshopReport): the zip beside the program, its folder and the issue form opened; nothing is sent
     private void ReportProblem()

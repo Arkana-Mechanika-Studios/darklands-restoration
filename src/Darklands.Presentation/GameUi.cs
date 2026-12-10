@@ -222,7 +222,7 @@ public sealed class GameUi
         {
             return saved;
         }
-        _world ??= WorldData.Load(Assets.Files);
+        _world ??= GameData.For(Assets.Files).World;
         for (var i = 0; i < _world.LocationRecords.Locations.Count; i++)
         {
             if (_world.FileLocationName(i) == saved)
@@ -260,7 +260,7 @@ public sealed class GameUi
         {
             return place.Name;
         }
-        _world ??= WorldData.Load(Assets.Files);
+        _world ??= GameData.For(Assets.Files).World;
         return Name(DataNames.Location(place.Index), place.Name, _world.FileLocationName(place.Index));
     }
 
@@ -278,7 +278,7 @@ public sealed class GameUi
             return stored;
         }
         _enemyTypes ??= Assets.Files.Exists("DARKLAND.ENM")
-            ? Content.Formats.Battles.EnemyCatalogueDecoder.Decode(Assets.Files.Read("DARKLAND.ENM")).Types
+            ? GameData.For(Assets.Files).Enemies.Types
                 .GroupBy(t => t.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Index, StringComparer.Ordinal)
             : [];
         return _enemyTypes.TryGetValue(stored, out var index) ? Name(DataNames.EnemyType(index), stored) : stored;

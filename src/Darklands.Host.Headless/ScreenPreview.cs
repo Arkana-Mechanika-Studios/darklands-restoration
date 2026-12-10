@@ -12,7 +12,7 @@ internal static class ScreenPreview
 {
     public static void Run(IHost host, GameFiles files, string screen, uint seed, Action<GameUi>? packs = null)
     {
-        var world = WorldData.Load(files);
+        var world = GameData.For(files).World;
         var ui = new GameUi(host, new GameAssets(files));
         // a translation pack (the screen's words and names) and a font pack
         packs?.Invoke(ui);

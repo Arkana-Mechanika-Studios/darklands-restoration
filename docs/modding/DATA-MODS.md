@@ -3,7 +3,8 @@
 For writers. A data mod adds to what the game does: a new **card** (a scene with a picture, a text and choices), or a
 different card in place of one of the game's. Unlike a picture or sound pack, a data mod changes the game itself, so a game
 played with one is *modded* and no longer plays as the 1992 game would. This page is a short, friendly introduction.
-The full reference, with every key and rule, is [MODS.md](../MODS.md).
+The full reference, with every key and rule, is [MODS.md](../MODS.md). The game's records (items, cities, places, formulae, saints,
+enemies), with every field a later mod will change, are listed in [RECORDS.md](RECORDS.md).
 
 ## Safe by design
 

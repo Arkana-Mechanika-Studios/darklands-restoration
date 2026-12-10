@@ -24,7 +24,7 @@ public static class SaveHypothesis
     {
         ArgumentNullException.ThrowIfNull(savePath);
         var folder = new SaveFolder(Path.GetDirectoryName(Path.GetFullPath(savePath))!);
-        var world = WorldData.Load(new GameFiles(gameFolder));
+        var world = Darklands.Content.GameData.For(new GameFiles(gameFolder)).World;
         var state = folder.Load(Path.GetFileName(savePath), world).State;
         return From(state, Path.GetFileName(savePath).ToUpperInvariant());
     }

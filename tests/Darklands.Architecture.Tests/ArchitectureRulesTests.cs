@@ -154,6 +154,36 @@ public sealed class ArchitectureRulesTests
     }
 
     /// <summary>
+    /// The game's records are read in one place, the data layer (Darklands.Content.GameData, release 1.3 step 1): no other type of the
+    /// program decodes the record files (items and names, cities, places, descriptions, saints' texts, formulae, enemies). Every
+    /// reader takes them from the layer, so a mod's change laid over the records there (release 1.3) reaches all of them, and a
+    /// reader that decoded a file itself would quietly keep the original's values.
+    /// </summary>
+    [Fact]
+    public void OnlyTheDataLayerDecodesTheRecords()
+    {
+        var breaks = Owners(Dependencies.Products, use => RecordDecoders.Contains(use.Target.FullName ?? "")
+            && use.Owner.FullName != use.Target.FullName);
+        Check(breaks, ["Darklands.Content.GameData"], "readers that decode a record file themselves", KnownRecordDecoders);
+    }
+
+    /// <summary>The decoders of the files that hold the game's records.</summary>
+    private static readonly HashSet<string> RecordDecoders =
+    [
+        "Darklands.Content.Formats.World.DarklandListDecoder", "Darklands.Content.Formats.World.DarklandCitiesDecoder",
+        "Darklands.Content.Formats.World.DarklandLocationsDecoder", "Darklands.Content.Formats.World.DarklandDescriptionsDecoder",
+        "Darklands.Content.Formats.World.SaintsDecoder", "Darklands.Content.Formats.World.AlchemyDecoder",
+        "Darklands.Content.Formats.Battles.EnemyCatalogueDecoder",
+    ];
+
+    /// <summary>The places that decode a record file outside the data layer, and why.</summary>
+    private static readonly Dictionary<string, string> KnownRecordDecoders = new()
+    {
+        ["Darklands.Content.Formats.Text.Strings.OriginalTextExtractor"] =
+            "the translators' template is the game's own text as the player's files hold it, never the records a mod changed",
+    };
+
+    /// <summary>
     /// The rules are deterministic and do no I/O (ARCHITECTURE.md "Principles"): no file system, no console, no environment variable, no
     /// wall clock, no System.Random in the model, the card scripts and the simulation. A tester's trace or the oracle's feed is a
     /// plain hook the hosts set (Darklands.Presentation TesterHooks.Apply, given the host's environment reader). Time and chance come in through IRandomSource and the
