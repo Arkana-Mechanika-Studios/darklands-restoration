@@ -49,22 +49,45 @@ cards:
 * a card with one of the game's numbers **replaces** that card, and only if it says `"overrides": true`. The game's own
   card stays available to it as `"next": "original"`.
 
-A card has `pages`, run one after another until one leads to another card. A page is one of four kinds:
+A card has `pages`, run one after another until one leads to another card. A page is one of five kinds:
 
 ```json
 { "id": "start", "text": "Some text.", "next": "more" }
 { "id": "ask", "text": "A question?", "options": [ ... ] }
 { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
 { "id": "back", "ifPreviousCard": [2, 366], "next": "original", "otherwise": "roll" }
+{ "id": "light", "if": { "has": "item:58" }, "next": "lit", "otherwise": "dark" }
 ```
 
 * a **text** page shows text over the picture, and goes on to `next`;
 * an **options** page shows text with choices, each leading somewhere;
 * a **chance** page has no text: `next` with that chance in 100, else `otherwise`;
-* an **ifPreviousCard** page has no text: `next` if the card shown before was one of the numbers, else `otherwise`.
+* an **ifPreviousCard** page has no text: `next` if the card shown before was one of the numbers, else `otherwise`;
+* an **if** page has no text: `next` if its test holds (money, an item carried, a saint known), else `otherwise`.
 
 An option is `{ "text": "...", "if": { "groschen": 1 }, "do": { "groschen": -1 }, "next": "gift" }`: a line the player picks, an
-optional money condition (`if`), what choosing it does (`do`: money, or `hours` that pass), and where it leads.
+optional condition (`if`: money, or a test of items and saints, which leaves the line out when it fails), what choosing it
+does (`do`: money, `hours` that pass, or an item or saint action), and where it leads.
+
+## Items and saints
+
+A card can give, take and test the game's own items and saints, by their numbers in the game's lists: `item:58` (0 to
+199) and `saint:22` (0 to 135). The Workshop's Records page lists them all with their numbers; its Check names each one
+your mod uses. The names never go into your mod: they are the game's words, in the player's language.
+
+```json
+{ "text": "...drop a groschen into the bowl.", "if": { "groschen": 1 },
+  "do": { "groschen": -1, "giveItem": "item:58" }, "next": "gift", "ifNoRoom": "no-room" }
+{ "text": "...light a candle.", "if": { "has": "item:58", "who": "anyone" }, "do": { "takeItem": "item:58", "from": "anyone" }, "next": "light" }
+{ "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" }
+{ "id": "saint", "text": "...", "do": { "teachSaint": "saint:22" }, "next": 2 }
+```
+
+The actions are `giveItem` (with `count`, `quality`, `to`), `takeItem` (`count`, `from`), `loseItems`, `keepItems`
+(`percent`) and `teachSaint` (`to`); the tests are `has` (with `count`, `quality`), `knows` and `not`, for `who`. Each runs
+the game's own rule, so your candle is the game's candle. When a pack is full the item goes to the next member with room;
+when nobody has room it is not given and `ifNoRoom` leads on. After a gift the text can name it: `$ItemName`. The full
+tables are in [MODS.md](../MODS.md#items-and-saints).
 
 A new card needs two more things: `savesAs`, the game's own card that a saved game names in your card's place (so
 the original game can still load the save), and usually a `picture` (a number or name from `src/Darklands.Cards/PictureNames.cs`;
@@ -124,6 +147,12 @@ Printable ASCII and line breaks (`\n` in JSON). Names such as `$PlaceName`, `$Mo
 the game's own cards (the list is `src/Darklands.Cards/TextVariables.cs`); a `$` always starts a name, so a plain `$` cannot be
 shown. Keep texts short enough to fit the card window, as the game's own cards are. A card's `name` is 1 to 12 characters,
 without spaces, and not one of the game's.
+
+**Translating your mod.** Every page text and option line has a key made from your mod's id, the card and the page's
+`id` (`mod-my-mod-card-366-start`, `mod-my-mod-card-366-start-option-1`). The Workshop's **Copy keys** (Records page)
+copies them all with your English words, ready to paste into `text/<language>/cards.ftl` in your mod and translate; a
+language pack may translate them too, and wins where both do. Without a language pack your own words show.
+[MODS.md](../MODS.md#translating-a-mod) has the details.
 
 ## Music for a card
 
@@ -226,8 +255,8 @@ A game once played with a mod stays marked, even after the mod is gone.
 
 ## What a data mod cannot do yet
 
-Data cards cannot yet start battles, give or take items, test skills, change reputation or set events. A mod cannot yet
-add new items or cities, or change places, formulae, saints or enemies (only look at them on the Records page). A mod's own
+Data cards cannot yet start battles, test skills, change reputation or set events, and give or take only the game's own
+items. A mod cannot yet add new items or cities, or change places, formulae, saints or enemies (only look at them on the Records page). A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:
 [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md). The program does not load compiled code from mod folders.

@@ -292,11 +292,11 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R037+0x3B58` (1462:3B58, draft)  
   divergence: the shield picture is the party panel's (loaded on demand).  
   recommendation: **justify** (checked against the original) - party-leave (R037 3b58) frees the slot's shield picture handle; the C# party panel loads shield pictures on demand from Character.ShieldLetter, so no game state differs (presentation resource handling only).
-- **D-18a7b4** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:78` `DataCard.Run`  
+- **D-18a7b4** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:127` `DataCard.Run`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod's card (docs/MODS.md, CardRegistry); the game's table holds none, Classic never runs one.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3, docs/MODS.md): a data card runs only when a mod registered it in CardRegistry; Classic registers none, so no game of the game's own cards reaches it. Tests: ModCardTests.
-- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:132` `DataCard.Run`  
+- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:185` `DataCard.Run`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card whose pages lead round in a circle (chance pages only) is ended here.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3): the guard of a mod's data card whose branch pages lead round in a circle; never reached by the game's own cards. Tests: ModCardTests.
@@ -561,11 +561,11 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R031+0x4A04` (18E7:01B4, draft)  
   divergence: (-2) the original returns party[5].nitems (a byte after the records); here the last member's count.  
   deterministic: **no** (checked against the original); action: **document** - give-item-record-form(-2) loops the five records and after the loop reads [bx-632Dh] with bx=5<<7, i.e. party[5].nitems = DS:9F53 = combatants[5]+0x7E (the first enemy's item count in the battle table; party records are combatants+0x14): battle leftovers, not modelled. No caller uses the result for -2 (give-one-item-form/give-several-items(-2,..) in R047/s053 discard AX), so it is unobservable; keep.
-- **D-4d44dd** `undefined-memory` - `src/Darklands.Core/Rules/Inventory.cs:305` `Inventory.RemoveStack`  
+- **D-4d44dd** `undefined-memory` - `src/Darklands.Core/Rules/Inventory.cs:317` `Inventory.RemoveStack`  
   original: `R031+0x4EB8` (18E7:0668, draft)  
   divergence: (-2) with nobody carrying the code the original returns the uninitialised r; here -1.  
   deterministic: **no** (checked against the original); action: **document** - r is assigned only when some present member carries the code; otherwise AX = the stale stack slot of the frame. The callers with who=-2 (R047 seg 1852 with 40h, R107 seg 1838 with [E896]) ignore the result, so it is unobservable. Keep -1.
-- **D-b8a875** `undefined-memory` - `src/Darklands.Core/Rules/Inventory.cs:458` `Inventory.Equipped`  
+- **D-b8a875** `undefined-memory` - `src/Darklands.Core/Rules/Inventory.cs:470` `Inventory.Equipped`  
   original: `R031+0x5D06` (18E7:14B6, draft)  
   divergence: slot-item does not resolve -1 (party[-1] is the bytes before the records); here -1 is the leader.  
   deterministic: **n/a** (checked against the original); action: **document** - slot-item (14b6, vector thunk 09C0:1E9B) reads party[who] fields directly (record base 9C69+who*0x80); with -1 it would read DS:9BE9.., a mix of 22-byte menu-item records (from DS:9BE5, stride 0x16) and combatants[-1], i.e. unmodelled UI/battle state. All callers found (R031 seg 1462 literal slots with a member in [bp+8], R029 loops over di, R044/s053/s077/s082/s101 si/ax member variables) pass concrete members; no literal -1 push (the ax-passing sites were not traced to the end). Keep the leader mapping.

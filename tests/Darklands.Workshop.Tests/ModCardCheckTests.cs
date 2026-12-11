@@ -1,0 +1,143 @@
+using Avalonia.Headless;
+using Darklands.Content;
+using Darklands.Simulation.Mods;
+using Darklands.Workshop.RecordsPage;
+
+namespace Darklands.Workshop.Tests;
+
+/// <summary>
+/// The Workshop's look at a mod's items, saints and texts (release 1.3, V1): Check names each item and saint from the player's
+/// files and notes a take nothing guards and a translation's missing or unused keys; Copy keys gives the English template. With
+/// DARKLANDS_WORKSHOP_RECORDS_SHOTS set, a picture of the Records page after Check and Copy keys is saved there.
+/// </summary>
+[Collection(WorkshopWindowTests.Collection)]
+public sealed class ModCardCheckTests
+{
+    // a copy of the repository's example mod (docs/mods/wayside-shrine), found from the tests' folder up
+    private static string CopyExampleMod(string into)
+    {
+        var at = new DirectoryInfo(AppContext.BaseDirectory);
+        while (at is not null && !Directory.Exists(Path.Combine(at.FullName, "docs", "mods", "wayside-shrine")))
+        {
+            at = at.Parent;
+        }
+        var from = Path.Combine(at!.FullName, "docs", "mods", "wayside-shrine");
+        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(into, Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+        return into;
+    }
+
+    [Fact]
+    public void TheExampleHasNoNotesAndItsTemplateHoldsEveryText()
+    {
+        var root = Directory.CreateTempSubdirectory("dl-modcards").FullName;
+        try
+        {
+            var folder = CopyExampleMod(Path.Combine(root, "wayside-shrine"));
+            var mod = ModFolder.From(ModFolders.Read(folder));
+            Assert.Empty(mod.Problems);
+            Assert.Empty(ModCardCheck.Notes(mod, "wayside-shrine", folder));
+            var template = ModCardCheck.KeyTemplate(mod);
+            Assert.Contains("\nmod-wayside-shrine-card-366-shrine =\n    A stone's throw from the gate of $PlaceName", template, StringComparison.Ordinal);
+            Assert.Contains("\nmod-wayside-shrine-card-366-shrine-option-3 =\n    ...light a candle at the shrine.", template, StringComparison.Ordinal);
+            Assert.Contains("gives you a gift for the road: $ItemName.", template, StringComparison.Ordinal);
+            Assert.Contains("# card 366, page \"no-room\"", template, StringComparison.Ordinal);
+            // ten texts: six pages and the shrine's four option lines
+            Assert.Equal(10, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ATranslationsMissingAndUnusedKeysAndAnUnguardedTakeAreNotes()
+    {
+        var root = Directory.CreateTempSubdirectory("dl-modcards").FullName;
+        try
+        {
+            var folder = Path.Combine(root, "test-mod");
+            Directory.CreateDirectory(Path.Combine(folder, "text", "qps"));
+            File.WriteAllText(Path.Combine(folder, ModFolder.ManifestName), """
+                { "cards": [ { "number": 366, "savesAs": 2, "name": "$Test00", "pages": [
+                    { "id": "p", "text": "Hello", "options": [ { "text": "take", "do": { "takeItem": "item:58" }, "next": 2 }, { "text": "go", "next": 2 } ] },
+                    { "id": "two words", "text": "x", "next": 2 } ] } ] }
+                """);
+            File.WriteAllText(Path.Combine(folder, "text", "qps", "cards.ftl"), "mod-test-mod-card-366-p = [Hello]\nmod-test-mod-card-366-gone = [old]\n");
+            var mod = ModFolder.From(ModFolders.Read(folder));
+            Assert.Empty(mod.Problems);
+            var notes = ModCardCheck.Notes(mod, "test-mod", folder).Select(n => n.ToString()).ToList();
+            Assert.Contains(notes, n => n.Contains("card 366, page \"p\", option 1: takes item:58 but no \"has\"", StringComparison.Ordinal));
+            Assert.Contains(notes, n => n.Contains("page \"two words\"", StringComparison.Ordinal) && n.Contains("cannot be translated", StringComparison.Ordinal));
+            Assert.Contains(notes, n => n.StartsWith("text/qps: 2 text(s) not translated", StringComparison.Ordinal)
+                && n.Contains("mod-test-mod-card-366-p-option-1", StringComparison.Ordinal));
+            Assert.Contains(notes, n => n.StartsWith("text/qps: 1 key(s) no page of the mod has", StringComparison.Ordinal)
+                && n.Contains("mod-test-mod-card-366-gone", StringComparison.Ordinal));
+            // the page whose id cannot be a key is left out of the template
+            Assert.DoesNotContain("two words", ModCardCheck.KeyTemplate(mod), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task CheckNamesTheItemsAndSaintsAndCopyKeysGivesTheTemplate()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var shots = Environment.GetEnvironmentVariable("DARKLANDS_WORKSHOP_RECORDS_SHOTS");
+        var root = Directory.CreateTempSubdirectory("dl-modcards").FullName;
+        try
+        {
+            var folder = CopyExampleMod(Path.Combine(root, "wayside-shrine"));
+            await WorkshopWindowTests.Session.Value.Dispatch(() =>
+            {
+                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 940 };
+                window.Show();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                window.OpenMod(folder);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Empty(window.RunCheck());
+                // the ids with their names from the player's files (only shown: the mod holds the numbers)
+                var item = GameData.For(files).World.Items.Items[58].Name;
+                var saint = GameData.For(files).World.Items.Saints[22].FullName;
+                Assert.Contains(window.Status, l => l.Contains($"option 1: gives item:58 ({item}) to leader", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains($"option 3: asks whether anyone has item:58 ({item})", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains($"page \"saint\": teaches saint:22 ({saint}) to leader", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("page \"light\": the opposite: asks whether leader knows saint:22", StringComparison.Ordinal));
+                // the only note is the picture's advised size (the user's painting, 1586x992): none of the cards'
+                Assert.DoesNotContain(window.Status, l => l.StartsWith("Note: mod.json", StringComparison.Ordinal) || l.StartsWith("Note: text/", StringComparison.Ordinal));
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                if (shots is { Length: > 0 })
+                {
+                    Directory.CreateDirectory(shots);
+                    window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-5-mod-items-check.png"));
+                }
+                var template = window.CopyKeys().GetAwaiter().GetResult();
+                Assert.NotNull(template);
+                Assert.Contains("mod-wayside-shrine-card-366-saint =", template, StringComparison.Ordinal);
+                Assert.DoesNotContain(item, template, StringComparison.Ordinal);
+                Assert.Contains(window.Status, l => l.StartsWith("Copied 10 text key(s) in English", StringComparison.Ordinal));
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                if (shots is { Length: > 0 })
+                {
+                    window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-6-mod-copy-keys.png"));
+                }
+                window.Close();
+            }, CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+}

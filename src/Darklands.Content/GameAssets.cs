@@ -119,6 +119,13 @@ public sealed record MessageFile(string Name, IReadOnlyList<MessageBlock> Blocks
 {
     /// <summary>The file's bytes as text-bank-read reads them into text-bank-file (DS:A895).</summary>
     public byte[] Bytes { get; init; } = [];
+
+    /// <summary>
+    /// A mod card's text keys, one list per block: the page's text, then each option line (<c>mod:&lt;id&gt;/card-366-shrine</c>,
+    /// <c>…-option-1</c>: docs/modding/SPEC-DRAFT.md §7.2). Null for the game's files, whose blocks are translated as <c>msg:$NAME#n</c>.
+    /// </summary>
+    // Not in the original: the 1.3 mods' own text keys.
+    public IReadOnlyList<IReadOnlyList<string>>? TextKeys { get; init; }
 }
 
 /// <summary>

@@ -194,6 +194,18 @@ internal sealed class RecordsProject
     public (IReadOnlyList<RecordFinding> Problems, IReadOnlyList<RecordFinding> Notes) CheckMedia() => MediaPage.ModMedia.Read(Folder).Check();
 
     /// <summary>
+    /// The notes of the mod's cards (ModCardCheck): a take no <c>has</c> guards, a page that cannot be translated, a translation's
+    /// missing or unused keys. They do not stop the mod or its packing.
+    /// </summary>
+    public IReadOnlyList<RecordFinding> CardNotes() => ModCardCheck.Notes(ModFolder.From(ModFolders.Read(Folder)), Id, Folder);
+
+    /// <summary>What the mod's cards give, take, test and teach, with the names from the player's files (shown only).</summary>
+    public IReadOnlyList<string> CardUses() => ModCardCheck.Uses(ModFolder.From(ModFolders.Read(Folder)), Game);
+
+    /// <summary>The English template of the mod's text keys, to paste into a translation's .ftl file (Copy keys).</summary>
+    public string TextKeyTemplate() => ModCardCheck.KeyTemplate(ModFolder.From(ModFolders.Read(Folder)));
+
+    /// <summary>
     /// The changes in words, one line each: with the game's values ("item:20 value: 100 → 150") for the page, which reads them from
     /// the player's files; without them ("item:20 value: 150") for the README a packed mod carries, which never holds a game value.
     /// </summary>

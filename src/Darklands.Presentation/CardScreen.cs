@@ -261,12 +261,27 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         {
             return null;
         }
-        var key = System.FormattableString.Invariant($"msg:{card}#{block}");
-        if (!pack.Localizer.IsTranslated(key))
+        string key;
+        string translation;
+        if (_messages?.Name == card && _messages.TextKeys is { } modKeys)
         {
-            return null;
+            // a mod's card: its page's and option lines' own keys (ModTranslations)
+            if (block >= modKeys.Count || ModBlock(pack, modKeys[block], original) is not { } modText)
+            {
+                return null;
+            }
+            key = modKeys[block][0];
+            translation = modText;
         }
-        var translation = pack.Localizer.Get(key);
+        else
+        {
+            key = System.FormattableString.Invariant($"msg:{card}#{block}");
+            if (!pack.Localizer.IsTranslated(key))
+            {
+                return null;
+            }
+            translation = pack.Localizer.Get(key);
+        }
         var problem = Content.Formats.Text.CardTextForm.Check(translation, original, pack.Variables);
         if (problem is null && (ui.CardText.PackFont is not null || !Darklands.Core.TextCodes.FitsBytes(translation)))
         {
@@ -276,9 +291,53 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         var bytes = problem is null ? Content.Formats.Text.CardTextForm.ToBytes(translation, out problem) : null;
         if (bytes is null && _reported.Add(key))
         {
-            ui.LanguageReport?.Invoke($"language pack: {key}: {problem}; the original text is shown");
+            ui.LanguageReport?.Invoke(_messages?.TextKeys is null ? $"language pack: {key}: {problem}; the original text is shown"
+                : $"mod text: {key}: {problem}; the mod's own text is shown");
         }
         return bytes;
+    }
+
+    /// <summary>
+    /// A mod card's block in the pack's language, in the written form of a card text: the page's translation, then each option line's
+    /// (a line not translated keeps the mod's own words), put together as the mod's block is (CardTextForm.Check then holds it to the
+    /// same option lines and $Names). Null when the page's text is not translated: the whole block stays the mod's.
+    /// </summary>
+    // Not in the original: the 1.3 mods' own texts (docs/MODS.md "Translating a mod").
+    private string? ModBlock(Darklands.Localization.LanguagePack pack, IReadOnlyList<string> keys, byte[] original)
+    {
+        if (ui.ModTexts.Get(pack, keys[0]) is not { } page)
+        {
+            return null;
+        }
+        // the mod's own option lines, as ModFolder joins them: a line break, the option marker, the line
+        var lines = SplitOptionLines(original);
+        var written = new System.Text.StringBuilder(page.Trim());
+        for (var i = 1; i < keys.Count && i < lines.Count; i++)
+        {
+            written.Append(OptionJoint).Append(ui.ModTexts.Get(pack, keys[i])?.Trim() ?? Content.Formats.Text.CardTextForm.ToWritten(lines[i]));
+        }
+        return written.ToString();
+    }
+
+    /// <summary>The written form of what joins a mod's option line to the text before it (a line break, then the option marker 0x15).</summary>
+    private static readonly string OptionJoint = Content.Formats.Text.CardTextForm.ToWritten([0x0A, 0x15]);
+
+    /// <summary>A mod block's parts: the page's text, then each option line (split at each line break followed by the marker 0x15).</summary>
+    private static List<byte[]> SplitOptionLines(byte[] block)
+    {
+        var parts = new List<byte[]>();
+        var start = 0;
+        for (var i = 0; i + 1 < block.Length; i++)
+        {
+            if (block[i] == 0x0A && block[i + 1] == 0x15)
+            {
+                parts.Add(block[start..i]);
+                start = i + 2;
+                i++;
+            }
+        }
+        parts.Add(block[start..]);
+        return parts;
     }
 
     private readonly HashSet<string> _reported = new(StringComparer.Ordinal);

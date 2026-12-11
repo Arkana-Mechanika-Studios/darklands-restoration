@@ -236,6 +236,18 @@ public static class Inventory
         return own.Stacks;
     }
 
+    /// <summary>
+    /// Whether member <paramref name="member"/>'s pack takes <paramref name="stack"/> (<see cref="AddStack"/>): it joins an equal stack
+    /// (code, type and quality, at most 255 together), or the pack holds fewer than 64 stacks.
+    /// </summary>
+    // Not in the original: the game's cards give without asking (a 65th stack is lost, see AddStack). A mod's giveItem asks first
+    //   and gives the item to another member with room (docs/MODS.md "Items and saints").
+    public static bool HasRoom(GameState s, int member, ItemStack stack)
+    {
+        var pack = Pack(s, member);
+        return pack.FindIndex(st => Joins(st, stack)) >= 0 || pack.Stacks < MaxStacks;
+    }
+
     private static bool Joins(ItemStack st, ItemStack add) =>
         st.Code == add.Code && st.Type == add.Type && st.Quality == add.Quality && st.Count + add.Count <= MaxCount;
 

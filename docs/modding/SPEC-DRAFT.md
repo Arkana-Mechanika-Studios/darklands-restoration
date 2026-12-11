@@ -229,10 +229,10 @@ Spec 1 adds only the folders (`pictures/`, `sound/`) and keeps the rules.
   `docs/LOCALISATION.md` describes the files, the keys and the check.
 - **Fonts** are three slots **[now]**: a bitmap font (a PNG and its glyph table), a TrueType font, or a pixel font on a
   grid (for Chinese, Japanese and Korean: `"layout": {"line": …}`). Decorated capitals are pictures in `capitals/`.
-- **A mod's own text** [v1]: it may stay inline in its cards (as today); its first language is `languages[0]` (default
-  `en`). Every inline text has a **derived key**: `mod-<id>-card-<number>-<page id>` for a page, `…-option-<n>` for an
-  option. A translation of a mod is then a `text/<locale>/*.ftl` file with those keys, in the same mod or in a separate
-  cosmetic mod.
+- **A mod's own text** [now, 1.3 V1]: it may stay inline in its cards (as today); its first language is `languages[0]`
+  (default `en`). Every inline text has a **derived key**: `mod-<id>-card-<number>-<page id>` for a page, `…-option-<n>`
+  for an option. A translation of a mod is then a `text/<locale>/*.ftl` file with those keys, in the same mod or in a
+  language pack (which wins where both have a key; decided 2026-12-11). The Workshop's Copy keys gives the template.
 - **Characters**: a card text may use only the characters its font has. With the game's own font that is printable
   ASCII **[now]**; a font slot with more characters allows more. The checker says which are missing.
 

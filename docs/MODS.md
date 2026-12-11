@@ -150,19 +150,22 @@ a game shows its card again and its music starts again. The music works with or 
 
 ### Pages
 
-A card runs its pages one after another until one leads to another card. A page is one of four kinds:
+A card runs its pages one after another until one leads to another card. A page is one of five kinds:
 
 ```json
 { "id": "start", "text": "Some text.", "next": "more" }
 { "id": "ask", "text": "A question?", "options": [ ... ] }
 { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
 { "id": "back", "ifPreviousCard": [2, 366], "next": "original", "otherwise": "roll" }
+{ "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" }
 ```
 
 * **Text**: shown over the picture; the player reads it and continues to `next`.
 * **Options**: the text with option lines under it; each option leads somewhere (below).
 * **Chance**: no text; `next` with that chance in 100, else `otherwise`. It uses the game's random numbers.
 * **ifPreviousCard**: no text; `next` when the card shown before this one is one of the numbers, else `otherwise`.
+* **if**: no text and no `do`; `next` when the `if` holds (money, items, saints: [Conditions](#conditions-if)), else
+  `otherwise`.
 
 `id` names a page for `next` (default `page1`, `page2` ...). A text page may also set its place on the picture:
 `x`, `y` (pixels from the card window's corner, default 10, 10) and `width` (default 232).
@@ -174,10 +177,12 @@ A card runs its pages one after another until one leads to another card. A page 
 ```
 
 * `text`: the option line.
-* `if` (optional): money the party must have (`florins`, `groschen`, `pfennigs`); without it the line is shown but
-  cannot be chosen. At least one option of a page has no `if`.
+* `if` (optional): what the party must have ([Conditions](#conditions-if)). Without the money the line is shown but
+  cannot be chosen; when an item or saint test fails the line is left out. At least one option of a page has no `if`.
 * `do` (optional): what choosing it does. A text page can have a `do` too.
 * `next`: where it leads.
+* `ifNoRoom` (optional, with a `giveItem`): where it leads instead when an item it gives found no member with room
+  ([Items and saints](#items-and-saints)). A text page with a `giveItem` in its `do` may have one too.
 
 ### Effects (`do`)
 
@@ -186,6 +191,14 @@ A card runs its pages one after another until one leads to another card. A page 
 | `florins`, `groschen`, `pfennigs` | money the party gets (negative: pays; never below nothing). 1 florin = 20 groschen, 1 groschen = 12 pfennigs |
 | `hours` | hours that pass (up to 168), with everything the game does as time passes |
 | `sound` | a sound of the mod's own, `"mod:<id>/sound/<file>.ogg"` (`.ogg` or `.wav`), played once when the page shows or the option is chosen (below) |
+| `giveItem`, `takeItem`, `loseItems`, `keepItems`, `teachSaint` | an item or saint action ([Items and saints](#items-and-saints)); one in a `do` object |
+
+A `do` object is done in this order: the money, the hours, then its item or saint action. For more than one action, or
+another order, `do` may be a list of such objects (up to 20), done one after another, with one `sound` in all:
+
+```json
+"do": [ { "takeItem": "item:58" }, { "hours": 1 }, { "teachSaint": "saint:22" } ]
+```
 
 A `sound` plays once, over the game's music and sounds (it does not stop them), when *Sound effects* are on in the game's
 options. It needs no sound pack. A file that is not there or is larger than 200 MB is said in the log and nothing plays;
@@ -200,6 +213,49 @@ a sound may be at most 30 minutes long (the Workshop's check says so). The repla
 | `"original"` | the game's own card this card overrides, as if the mod were not there (overrides only) |
 | `"previous"` | the card shown before this one |
 
+### Items and saints
+
+A card gives, takes and tests the game's own items and saints by their ids: `item:<number>`, the item's number in the
+game's list (`item:0` to `item:199`), and `saint:<number>` (`saint:0` to `saint:135`). The names are not written in the
+mod: they are the game's text, in the player's language. The Workshop's Records page lists every item and saint with
+its number, and its Check names each id a mod uses, from your own game files. Each action runs the game's own rule for
+it, under the rules preset being played, so a mod's candle is the game's candle and its Fixed fixes (an item given to the
+whole party once, the chance of keeping each stack) apply as to the game's own cards.
+
+| in `do` | example | |
+|---|---|---|
+| `giveItem` | `{ "giveItem": "item:58", "count": 2, "quality": 30, "to": "leader" }` | gives `count` (1 to 255, default 1) in one stack, of `quality` (1 to 99, default the item's own) |
+| `takeItem` | `{ "takeItem": "item:58", "count": 1, "from": "anyone" }` | takes up to `count` (default 1); what is not carried is not taken and the card goes on |
+| `loseItems` | `{ "loseItems": "leader" }` | the game's "things lost": heavy stacks always, light ones by Agility and Stealth; `"party"` also empties the purse, as in the game |
+| `keepItems` | `{ "keepItems": "party", "percent": 50 }` | each stack is kept with that chance in 100 (the others are lost) |
+| `teachSaint` | `{ "teachSaint": "saint:22", "to": "leader" }` | the member learns the saint (one known already: nothing) |
+
+**Who.** `to`, `from` and the value of `loseItems` and `keepItems` name the member: `"leader"` (the default),
+`"party"` (each present member: give, lose, keep, teach), `"anyone"` (take: from the first present member who has
+one), or a member's number 1 to 5 in the party's order (a member who is not there gets and loses nothing).
+
+**A full pack.** A pack holds 64 stacks. When the member's pack has no room for the item (64 stacks and none it joins),
+the item goes to the next present member with room, in the party's order. When nobody has room it is not given, and the
+option's (or the page's) `ifNoRoom` leads on instead of `next`; without one the card goes on as written. (The game's own
+cards lose such an item without a word; a mod's never does.)
+
+**$ItemName.** After a `giveItem`, a `takeItem` or a `has`, the text may say `$ItemName`: the item's name in the
+player's language. A saint has no such name: write it in the mod's own words.
+
+### Conditions (`if`)
+
+An option's `if` and an `if` page ask what the party has. Every key in one `if` must hold:
+
+| key | example | holds when |
+|---|---|---|
+| `florins`, `groschen`, `pfennigs` | `{ "groschen": 1 }` | the party has that much money (an option is then shown greyed without it) |
+| `has` | `{ "has": "item:58" }` | the member carries one (a potion's known formula does not count) |
+| `count` | `{ "has": "item:58", "count": 3 }` | ... at least that many, all stacks together |
+| `quality` | `{ "has": "item:58", "quality": 30 }` | ... the best of them at least that quality |
+| `knows` | `{ "knows": "saint:22" }` | the member knows the saint |
+| `not` | `{ "not": { "knows": "saint:22" } }` | the opposite of one test (`has` or `knows`) |
+| `who` | `{ "has": "item:58", "who": "anyone" }` | whose: `"leader"` (default), `"anyone"` (one present member has them all), or a member's number 1 to 5 |
+
 ### Texts
 
 Printable ASCII and line breaks (`\n` in JSON). The game's text names work as in its own cards: `$PlaceName` (the town
@@ -207,12 +263,37 @@ or place), `$Money1`, `$ChosenOneName`, `$he` / `$his` and the others of `src/Da
 always starts a name, so a plain `$` cannot be shown. The first letter of a text gets the game's drop capital. Keep
 texts short enough to fit the card window: a few lines as in the game's own cards.
 
+### Translating a mod
+
+Every text of a mod's card has a key, made from the mod's id, the card's number and the page's `id`: a page's text
+`mod-<id>-card-<number>-<page id>` and each of its option lines `…-option-<n>` (from 1), as in
+`mod-wayside-shrine-card-366-shrine` and `mod-wayside-shrine-card-366-shrine-option-2`. Keys follow the pages' ids, so
+moving pages about keeps them; give a page with text an id of letters, digits, `-` and `_` (an id with a space cannot be
+translated). The text written in `mod.json` stays the mod's own words.
+
+A translation is a [Fluent](LOCALISATION.md) file with those keys, in the written form of a card text
+(`<br>` a line break), in either of two places:
+
+* the mod's own folder: `text/<language>/*.ftl` (`text/de/cards.ftl`), shipped with the mod;
+* a [language pack](LOCALISATION.md): any of its `.ftl` files. Where both translate a key, the language pack wins, so a
+  translator can correct a mod.
+
+They are read for the language pack in use; without one the mod's own words show. A page's translation keeps the mod's
+option lines and `$Names` (the same check as for the game's own card texts); one that does not, or that uses a letter
+the fonts lack, is not used: the mod's own text shows and the log says so once. An option line not translated keeps the
+mod's own words. The Workshop's Records page has **Copy keys**: it copies every text of the mod as such a file, in
+English, ready to paste into `text/<language>/cards.ftl` and translate; its Check lists, for each language folder of the
+mod, the texts not yet translated and the keys no page has any more. Translations are only shown: they are not in saved
+games.
+
 ## When a mod is not played
 
 A mod is played whole or not at all. Any problem leaves the whole mod out, with a line naming the mod and the field, and
 the game starts without it:
 
 * a value of the wrong type (`"number": "400"` instead of `400`, `"hours": "1"`), JSON that cannot be read;
+* an item or saint id outside the game's lists (`"item:200"`, `"saint:136"`), a `count` of 0 or above 255, a `quality` of 0
+  or above 99, a `who` that does not fit the action, an unknown key in a `do` or an `if`;
 * a page that leads nowhere, a missing `next`, a character the game's font lacks;
 * a card the rules above refuse (a new card without `savesAs`, a game number without `"overrides": true` ...);
 * a `music` that is not a text, names a file outside the mod's folder, or is not `.ogg`, `.wav` or `.mid` (a file that is simply
@@ -235,9 +316,12 @@ guide. Sometimes, before a city's gate by day, an old pilgrim keeps a shrine by 
 
 **1. A new card.** Card 366 shows the mod's own picture of the shrine by the road (`pictures/shrine.png`, 1586x992,
 painted for this guide, art: Arkana Mechanika Studios; the city gate's picture, 4, if it cannot be shown), a
-text and three options: give a groschen (only with a groschen in the purse), pray an hour (the shrine's bell rings,
-`sound/bell.wav`, made by `tools/samples/wayside_shrine_bell.py`), or walk on. Each leads to a short text, then to card 2,
-the gate. A game saved on this card names card 2 in its saved game (`"savesAs": 2`).
+text and four options: give a groschen (only with a groschen in the purse; the pilgrim gives a candle in return, the
+game's `item:58`, named by `$ItemName`), pray an hour (the shrine's bell rings, `sound/bell.wav`, made by
+`tools/samples/wayside_shrine_bell.py`), light a candle (shown only while someone in the party carries one: it is
+taken, and the leader learns St. Christopher, `saint:22`, patron of travellers, the first time; after that it is an
+hour's vigil), or walk on. Each leads to a short text, then to card 2, the gate. A game saved on this card names card 2
+in its saved game (`"savesAs": 2`).
 
 ```json
 {
@@ -251,12 +335,19 @@ the gate. A game saved on this card names card 2 in its saved game (`"savesAs": 
       "id": "shrine",
       "text": "A stone's throw from the gate of $PlaceName stands a weathered wooden shrine ... \nWhat will you do?",
       "options": [
-        { "text": "...drop a groschen into the pilgrim's bowl.", "if": { "groschen": 1 }, "do": { "groschen": -1 }, "next": "gift" },
+        { "text": "...drop a groschen into the pilgrim's bowl.", "if": { "groschen": 1 },
+          "do": { "groschen": -1, "giveItem": "item:58" }, "next": "gift", "ifNoRoom": "no-room" },
         { "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" }, "next": "prayer" },
+        { "text": "...light a candle at the shrine.", "if": { "has": "item:58", "who": "anyone" },
+          "do": { "takeItem": "item:58", "from": "anyone" }, "next": "light" },
         { "text": "...nod back and walk on to the gate.", "next": 2 }
       ]
     },
-    { "id": "gift", "text": "The coin rings in the bowl ...", "next": 2 },
+    { "id": "gift", "text": "The coin rings in the bowl ... a gift for the road: $ItemName ...", "next": 2 },
+    { "id": "no-room", "text": "... your packs are full to the brim ...", "next": 2 },
+    { "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" },
+    { "id": "saint", "text": "You set the candle before the little carved figure ...", "do": { "teachSaint": "saint:22" }, "next": 2 },
+    { "id": "vigil", "text": "... keep a short vigil while it burns down ...", "do": { "hours": 1 }, "next": 2 },
     { "id": "prayer", "text": "You kneel on the worn stones ...", "next": 2 }
   ]
 }
@@ -308,6 +399,10 @@ A saved game stays in the original format, so the original game (and this progra
 
 Without mods, and for a game never played with one, no companion file is written: the saves are the same as before.
 
+A mod's items and saints need nothing new in a saved game: an item given is a stack in the member's pack and a saint
+learned is the member's bit, as the game's own cards leave them, so the original game loads them. Without the mod, a
+candle given stays a candle.
+
 A stack of an item in a pack keeps copies of the item's type and weight in the `.SAV`. Loaded with a mod that changes
 them, the stacks of those items take the mod's values (the console says how many); loaded without it, they keep the values
 saved. The other items' stacks are never touched.
@@ -330,6 +425,6 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 ## Not yet
 
-Data cards cannot yet start battles, give or take items, test skills, change reputation or set events; a mod checker
-and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
+Data cards cannot yet start battles, test skills, change reputation or set events, and give or take only the game's
+own items (a mod's own items come later); a mod checker and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
 figures and animations of a mod's own come later.

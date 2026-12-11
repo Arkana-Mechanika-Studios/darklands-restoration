@@ -21,17 +21,60 @@ public abstract record CardTarget
     public sealed record Previous : CardTarget;
 }
 
-/// <summary>What a page or an option changes: money (pfennigs; negative pays) and hours passing; and a sound it plays.</summary>
+/// <summary>
+/// What a page or an option changes: money (pfennigs; negative pays) and hours passing, then its item and saint actions in order
+/// (<see cref="Actions"/>); and a sound it plays.
+/// </summary>
+/// <remarks>
+/// A <c>do</c> object gives the money, the hours and at most one item or saint action, done in that order; a <c>do</c> list gives
+/// everything as <see cref="Actions"/>, done in the list's order (docs/MODS.md "do").
+/// </remarks>
 public sealed record CardEffects(int Pfennigs = 0, int Hours = 0)
 {
     public static readonly CardEffects None = new();
 
     /// <summary>A sound file of the mod played when the page shows or the option is chosen (null: none). Only heard: it changes nothing.</summary>
     public string? Sound { get; init; }
+
+    /// <summary>What is done after the money and the hours, in order (items, saints; and a do list's money and hours).</summary>
+    public IReadOnlyList<CardAction> Actions { get; init; } = [];
+
+    /// <summary>Whether it gives an item (an <c>ifNoRoom</c> needs one).</summary>
+    public bool GivesItem => Actions.Any(a => a is CardAction.GiveItem);
 }
 
-/// <summary>An option line of a page: its text, the money the party must have to choose it, what it does and where it leads.</summary>
-public sealed record DataOption(string Text, int RequiresPfennigs, CardEffects Effects, CardTarget Next);
+/// <summary>
+/// What an option or a page's <c>if</c> asks: money the party must have (pfennigs, 0: none) and tests that must all hold.
+/// </summary>
+public sealed record CardCondition(int Pfennigs, IReadOnlyList<CardTest> Tests)
+{
+    public static readonly CardCondition None = new(0, []);
+
+    /// <summary>Asks nothing.</summary>
+    public bool IsNone => Pfennigs <= 0 && Tests.Count == 0;
+
+    /// <summary>The party has the money.</summary>
+    public bool HasMoney(CardContext c) => Pfennigs <= 0 || c.State.Party.Purse.TotalPfennigs >= Pfennigs;
+
+    /// <summary>Every test holds (each is asked, in order: a <c>has</c> names the item for <c>$ItemName</c>).</summary>
+    public bool TestsHold(CardContext c) => Tests.Aggregate(true, (all, t) => t.Holds(c) && all);
+
+    /// <summary>The money and every test.</summary>
+    public bool Holds(CardContext c) => TestsHold(c) && HasMoney(c);
+}
+
+/// <summary>
+/// An option line of a page: its text, the money the party must have to choose it, what it does and where it leads. An option whose
+/// tests do not hold (<see cref="Condition"/>) is left out; one the party lacks the money for is shown but cannot be chosen.
+/// </summary>
+public sealed record DataOption(string Text, int RequiresPfennigs, CardEffects Effects, CardTarget Next)
+{
+    /// <summary>The option's whole <c>if</c>: its money (<see cref="RequiresPfennigs"/>) and its tests.</summary>
+    public CardCondition Condition { get; init; } = new(RequiresPfennigs, []);
+
+    /// <summary>Where it leads instead when an item it gives found no member with room (null: <see cref="Next"/> all the same).</summary>
+    public CardTarget? IfNoRoom { get; init; }
+}
 
 /// <summary>
 /// A page of a data card: a branch (no text: by chance, or by the card shown before), a text the player reads, or a text with
@@ -42,6 +85,12 @@ public sealed record DataOption(string Text, int RequiresPfennigs, CardEffects E
 public sealed record DataPage(string Id, int Block, int? Chance, IReadOnlyList<DataOption> Options, CardEffects Effects, CardTarget? Next, CardTarget? Otherwise)
 {
     public IReadOnlyList<int>? PreviousCards { get; init; }
+
+    /// <summary>A branch on an <c>if</c> (items, saints, money): <see cref="Next"/> when it holds, else <see cref="Otherwise"/>.</summary>
+    public CardCondition? If { get; init; }
+
+    /// <summary>A text page's way on when an item it gives found no member with room (null: <see cref="Next"/> all the same).</summary>
+    public CardTarget? IfNoRoom { get; init; }
 }
 
 /// <summary>
@@ -83,6 +132,10 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
             {
                 next = before.Contains(c.State.PreviousCard) ? page.Next! : page.Otherwise!;
             }
+            else if (page.If is { } condition)
+            {
+                next = condition.Holds(c) ? page.Next! : page.Otherwise!;
+            }
             else if (page.Chance is { } chance)
             {
                 next = c.Random(100) < chance ? page.Next! : page.Otherwise!;
@@ -97,14 +150,15 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                 PlaySound(c, page.Effects);
                 if (page.Options.Count > 0)
                 {
+                    // an option whose tests fail is left out; one the party lacks the money for is shown, greyed (as before 1.3)
                     var states = page.Options
-                        .Select(o => o.RequiresPfennigs <= 0 || c.State.Party.Purse.TotalPfennigs >= o.RequiresPfennigs ? OptionState.Enabled : OptionState.Shown)
+                        .Select(o => !o.Condition.TestsHold(c) ? OptionState.Hidden : o.Condition.HasMoney(c) ? OptionState.Enabled : OptionState.Shown)
                         .ToList();
                     var chosen = page.Options[Math.Clamp(c.Screen.Choose(page.Block, states), 0, page.Options.Count - 1)];
                     PlaySound(c, chosen.Effects);
-                    Apply(c, page.Effects);
-                    Apply(c, chosen.Effects);
-                    next = chosen.Next;
+                    var given = Apply(c, page.Effects);
+                    given &= Apply(c, chosen.Effects);
+                    next = !given && (chosen.IfNoRoom ?? page.IfNoRoom) is { } noRoom ? noRoom : chosen.Next;
                 }
                 else
                 {
@@ -112,8 +166,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                     {
                         c.Screen.Text(page.Block);
                     }
-                    Apply(c, page.Effects);
-                    next = page.Next!;
+                    next = !Apply(c, page.Effects) && page.IfNoRoom is { } noRoom ? noRoom : page.Next!;
                 }
             }
             switch (next)
@@ -144,27 +197,19 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
         }
     }
 
-    private static void Apply(CardContext c, CardEffects effects)
+    /// <summary>
+    /// Does what a page or an option does: the money, the hours, then its actions in order. False when an item it gives found no
+    /// member with room (every other action is still done).
+    /// </summary>
+    private static bool Apply(CardContext c, CardEffects effects)
     {
-        if (effects.Pfennigs > 0)
+        new CardAction.Money(effects.Pfennigs).Apply(c);
+        new CardAction.Hours(effects.Hours).Apply(c);
+        var all = true;
+        foreach (var action in effects.Actions)
         {
-            c.State.Party.Purse = c.State.Party.Purse.Add(Amount(effects.Pfennigs));
+            all &= action.Apply(c);
         }
-        else if (effects.Pfennigs < 0)
-        {
-            var cost = Amount(-effects.Pfennigs);
-            c.State.Party.Purse = c.State.Party.Purse >= cost ? c.State.Party.Purse.Subtract(cost) : Money.Zero;
-        }
-        if (effects.Hours > 0)
-        {
-            c.PassHours(effects.Hours);
-        }
-    }
-
-    /// <summary>A sum of pfennigs as florins, groschen and pfennigs (ModFolder keeps it within 1,000 florins).</summary>
-    private static Money Amount(int pfennigs)
-    {
-        const int perFlorin = Money.GroschenPerFlorin * Money.PfennigsPerGroschen;
-        return Money.From(pfennigs / perFlorin, pfennigs % perFlorin / Money.PfennigsPerGroschen, pfennigs % Money.PfennigsPerGroschen);
+        return all;
     }
 }

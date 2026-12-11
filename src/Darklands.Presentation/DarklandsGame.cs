@@ -120,6 +120,8 @@ public sealed class DarklandsGame
             }
             _cards = new CardDispatcher(value.Cards);
             // the mods' own card pictures (only seen: they change nothing the game decides and are not saved)
+            // the mods' own translations of their card texts, read for the language pack in use
+            _ui.ModTexts = ModTranslations.Of(value, line => Log?.Invoke(line));
             _ui.ModPictures = new Graphics.ModPictures(value.Pictures, line => Log?.Invoke(line),
                 () => _ui.Assets.PictureExists(Graphics.ModPictures.SharedColorsPicture) ? _ui.Assets.Picture(Graphics.ModPictures.SharedColorsPicture).Palette : null);
             GameData.Use(_files, value.Records, line => Log?.Invoke(line));

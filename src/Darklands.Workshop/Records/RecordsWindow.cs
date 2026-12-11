@@ -29,6 +29,7 @@ internal sealed class RecordsWindow : Window
     private readonly Button _save = WorkshopTheme.Outline(new TextBlock { Text = "Save" });
     private readonly Button _check = WorkshopTheme.Outline(new TextBlock { Text = "Check" });
     private readonly Button _pack = WorkshopTheme.Primary(new TextBlock { Text = "Pack…" });
+    private readonly Button _copyKeys = WorkshopTheme.Outline(new TextBlock { Text = "Copy keys" });
     private readonly ListBox _kinds = new() { Background = Brushes.Transparent };
     private readonly ListBox _records = new() { Background = Brushes.Transparent };
     private readonly TextBox _search = new() { Watermark = "Search this kind (a name or a number)", Margin = new Thickness(0, 0, 0, 8) };
@@ -116,9 +117,11 @@ internal sealed class RecordsWindow : Window
         _save.Click += (_, _) => Save();
         _check.Click += (_, _) => RunCheck();
         _pack.Click += (_, _) => PackBeside();
+        _copyKeys.Click += async (_, _) => await CopyKeys();
+        ToolTip.SetTip(_copyKeys, "Copies the mod's card texts as a Fluent file in English, to paste into text/<language>/cards.ftl and translate");
         ToolTip.SetTip(_check, "Checks the mod as the game will when it starts with it");
         ToolTip.SetTip(_pack, "Saves, checks, and packs the mod into <id>-<version>.zip beside its folder, ready to share");
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { newMod, openMod, _save, _check, _pack, beta } };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { newMod, openMod, _save, _check, _copyKeys, _pack, beta } };
         var bar = new DockPanel { Height = 52, Margin = new Thickness(14, 0) };
         DockPanel.SetDock(brand, Dock.Left);
         DockPanel.SetDock(actions, Dock.Right);
@@ -355,7 +358,7 @@ internal sealed class RecordsWindow : Window
     // the toolbar's mod buttons and the mod's name, as the mod stands
     private void ModButtons()
     {
-        _save.IsEnabled = _check.IsEnabled = _pack.IsEnabled = Project is not null;
+        _save.IsEnabled = _check.IsEnabled = _pack.IsEnabled = _copyKeys.IsEnabled = Project is not null;
         if (Project is { } project)
         {
             var (name, version, _) = project.About;
@@ -611,8 +614,28 @@ internal sealed class RecordsWindow : Window
             lines.AddRange(media.Select(f => (f.ToString(), WorkshopTheme.Bad)));
         }
         lines.AddRange(notes.Select(f => ("Note: " + f, WorkshopTheme.Warn)));
+        // the cards' items and saints, named from the player's files, and their notes (a take nothing guards, a translation's keys)
+        lines.AddRange(project.CardNotes().Select(f => ("Note: " + f, WorkshopTheme.Warn)));
+        lines.AddRange(project.CardUses().Select(u => ("  " + u, WorkshopTheme.Muted)));
         Say(lines);
         return [.. findings, .. media];
+    }
+
+    /// <summary>Puts the English template of the mod's text keys on the clipboard (the tests and Copy keys); returns it (null: no mod).</summary>
+    internal async Task<string?> CopyKeys()
+    {
+        if (Project is not { } project)
+        {
+            return null;
+        }
+        var template = project.TextKeyTemplate();
+        if (Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(template);
+        }
+        var count = template.Split('\n').Count(l => l.Contains(" =", StringComparison.Ordinal) && !l.StartsWith('#'));
+        Say([($"Copied {count} text key(s) in English: paste them into {project.Id}/text/<language>/cards.ftl and translate the words after each \"=\".", WorkshopTheme.Ok)]);
+        return template;
     }
 
     /// <summary>Packs the mod into a zip in <paramref name="into"/> (the tests and Pack…). Returns the zip, or null when the check refused it.</summary>

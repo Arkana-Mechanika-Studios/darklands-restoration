@@ -192,11 +192,14 @@ public sealed class ModCardTests
         Assert.Null(shrine.PictureFile.SmallPath);
         Assert.False(shrine.PictureFile.LightText);
         Assert.EndsWith("bell.wav", shrine.Pages[0].Options[1].Effects.Sound);
-        Assert.Equal(3, shrine.Texts.Blocks.Count);
+        // six pages with text (shrine, gift, no-room, saint, vigil, prayer) and one "if" page (light)
+        Assert.Equal(6, shrine.Texts.Blocks.Count);
+        Assert.Equal(6, shrine.Texts.TextKeys!.Count);
+        Assert.Equal("mod:wayside-shrine/card-366-shrine-option-3", shrine.Texts.TextKeys[0][3]);
         var first = shrine.Texts.Blocks[0];
         Assert.Equal((ModFolder.DefaultX, ModFolder.DefaultY, ModFolder.DefaultWidth), (first.X, first.Y, first.Width));
-        // three option lines, each a line of its own starting with the plain option marker 0x15
-        Assert.Equal(3, first.Text.Count(b => b == 0x15));
+        // four option lines, each a line of its own starting with the plain option marker 0x15
+        Assert.Equal(4, first.Text.Count(b => b == 0x15));
         Assert.All(Enumerable.Range(0, first.Text.Length).Where(i => first.Text[i] == 0x15), i => Assert.Equal((byte)'\n', first.Text[i - 1]));
         Assert.DoesNotContain(first.Text, b => b is < 0x20 and not (byte)'\n' and not 0x15 || b > 0x7E);
 
@@ -539,9 +542,47 @@ public sealed class ModCardTests
         var purse = state.Party.Purse;
         var (next, screen) = RunCard(set.Cards.Find(366)!, state, option: 1);
         Assert.Equal(2, next);
-        Assert.Contains("text 2", screen.Log);
+        Assert.Contains("text 5", screen.Log);
         Assert.Equal(purse, state.Party.Purse);
         Assert.Equal((hour + 1) % 24, state.Date.Hour);
+    }
+
+    [Fact]
+    public void TheGroschenBuysACandleWhichTeachesTheLeaderStChristopherOnce()
+    {
+        Assert.True(CardHarness.Available, "the game files (DARKLANDS_DIR) are needed for the example's run");
+        var set = LoadMods(ExampleMod());
+        var shrine = set.Cards.Find(366)!;
+        var state = CardHarness.NewGame();
+        state.Data = CardHarness.World!;
+        foreach (var member in state.Party.Slots)
+        {
+            Array.Clear(member.Saints.Bytes);
+        }
+        var leader = state.Party.LeaderIndex;
+        const int candle = 58, christopher = 22;
+        int Candles() => Core.Rules.Inventory.PartyTotal(state, candle);
+        var before = Candles();
+        state.Party.Purse = Core.Economy.Money.From(0, 2, 0);
+        // the groschen: a candle for the party, named in the gift's text by $ItemName
+        var (next, screen) = RunCard(shrine, state, option: 0);
+        Assert.Equal(2, next);
+        Assert.Equal(["show $Shrin00 mod:wayside-shrine/pictures/shrine.png", "menu 0", "text 1"], screen.Log);
+        Assert.Equal(before + 1, Candles());
+        // lighting it: the candle is taken and the leader learns the saint
+        (next, screen) = RunCard(shrine, state, option: 2);
+        Assert.Equal(OptionState.Enabled, screen.FirstOptions![2]);
+        Assert.Equal(2, next);
+        Assert.Equal("text 3", screen.Log[^1]);
+        Assert.Equal(before, Candles());
+        Assert.True(Core.Rules.Saints.Knows(state, leader, christopher));
+        // a second candle: only the hour's vigil
+        RunCard(shrine, state, option: 0);
+        var hour = state.Date.Hour;
+        (_, screen) = RunCard(shrine, state, option: 2);
+        Assert.Equal("text 4", screen.Log[^1]);
+        Assert.Equal((hour + 1) % 24, state.Date.Hour);
+        Assert.Equal(before, Candles());
     }
 
     [Fact]
@@ -555,7 +596,8 @@ public sealed class ModCardTests
         var state = CardHarness.NewGame();
         state.Party.Purse = Core.Economy.Money.Zero;
         var (next, screen) = RunCard(set.Cards.Find(366)!, state, option: 0);
-        Assert.Equal([OptionState.Shown, OptionState.Enabled, OptionState.Enabled], screen.LastOptions);
+        // the gift greyed without money; the candle left out while nobody carries one
+        Assert.Equal([OptionState.Shown, OptionState.Enabled, OptionState.Hidden, OptionState.Enabled], screen.LastOptions);
         Assert.Equal(Core.Economy.Money.Zero, state.Party.Purse);
         Assert.NotEqual("text 1", screen.Log[^1]);
         Assert.Equal(2, next);

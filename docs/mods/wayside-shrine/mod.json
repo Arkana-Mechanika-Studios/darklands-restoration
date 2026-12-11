@@ -30,15 +30,49 @@
           "id": "shrine",
           "text": "A stone's throw from the gate of $PlaceName stands a weathered wooden shrine, its little roof green with moss. An old pilgrim sits beside it, a wooden bowl at his feet, and nods to you as you come near.\nWhat will you do?",
           "options": [
-            { "text": "...drop a groschen into the pilgrim's bowl.", "if": { "groschen": 1 }, "do": { "groschen": -1 }, "next": "gift" },
+            // a groschen buys the party a candle, a game item (item:58); with every pack full, "ifNoRoom" leads to "no-room"
+            {
+              "text": "...drop a groschen into the pilgrim's bowl.",
+              "if": { "groschen": 1 },
+              "do": { "groschen": -1, "giveItem": "item:58" },
+              "next": "gift",
+              "ifNoRoom": "no-room"
+            },
             // the shrine's little bell rings as the party kneels (sound/bell.wav, the mod's own)
             { "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" }, "next": "prayer" },
+            // only shown while someone in the party carries a candle: lighting it takes it
+            {
+              "text": "...light a candle at the shrine.",
+              "if": { "has": "item:58", "who": "anyone" },
+              "do": { "takeItem": "item:58", "from": "anyone" },
+              "next": "light"
+            },
             { "text": "...nod back and walk on to the gate.", "next": 2 }
           ]
         },
         {
+          // $ItemName names the item given just before, in the player's language
           "id": "gift",
-          "text": "The coin rings in the bowl. The old man smiles a gap-toothed smile. \"May the road be kind to you, friends, and the gatekeepers kinder still.\" You leave him humming a hymn to himself.",
+          "text": "The coin rings in the bowl. The old man smiles a gap-toothed smile and gives you a gift for the road: $ItemName. \"May the road be kind to you, friends, and the gatekeepers kinder still.\" You leave him humming a hymn to himself.",
+          "next": 2
+        },
+        {
+          "id": "no-room",
+          "text": "The coin rings in the bowl. The old man holds out a gift for the road, but your packs are full to the brim, and he puts it back in his bag with a shrug.",
+          "next": 2
+        },
+        // the leader learns St. Christopher (saint:22), patron of travellers, once; after that the candle is an hour's vigil
+        { "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" },
+        {
+          "id": "saint",
+          "text": "You set the candle before the little carved figure in the shrine and light it. \"Saint Christopher,\" says the pilgrim, \"who carried the Child across the river. Call on him when the road is long.\" You will remember the name.",
+          "do": { "teachSaint": "saint:22" },
+          "next": 2
+        },
+        {
+          "id": "vigil",
+          "text": "You set the candle before the little carved figure and keep a short vigil while it burns down. The pilgrim prays with you.",
+          "do": { "hours": 1 },
           "next": 2
         },
         {

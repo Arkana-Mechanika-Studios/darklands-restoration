@@ -190,9 +190,13 @@ public sealed class ModSet
         new(definition.Number, definition.Name, definition.Picture, definition.Pages, definition.Texts,
             definition.Overrides ? registry.OriginalOf(definition.Number) : null);
 
+    /// <summary>Everywhere a page leads: its options' ways on, its own next and otherwise, and the ways on when an item finds no room.</summary>
+    public static IEnumerable<CardTarget> Targets(DataPage page) =>
+        page.Options.SelectMany(o => new[] { o.Next, o.IfNoRoom }).Concat([page.Next, page.Otherwise, page.IfNoRoom]).OfType<CardTarget>();
+
     /// <summary>The card numbers a card's pages lead to.</summary>
     private static IEnumerable<int> Links(IEnumerable<DataPage> pages) =>
-        pages.SelectMany(p => p.Options.Select(o => o.Next).Concat(new[] { p.Next, p.Otherwise }.OfType<CardTarget>()))
+        pages.SelectMany(Targets)
             .OfType<CardTarget.Card>()
             .Select(c => c.Number)
             .Distinct();

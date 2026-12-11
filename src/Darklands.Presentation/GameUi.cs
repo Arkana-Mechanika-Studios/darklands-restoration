@@ -139,6 +139,10 @@ public sealed class GameUi
     // Not in the original: a mod's own pictures.
     public Graphics.ModPictures ModPictures { get; set; } = Graphics.ModPictures.None;
 
+    /// <summary>The played mods' own translations of their card texts (docs/MODS.md "Translating a mod"); none without mods. DarklandsGame sets it with the mods.</summary>
+    // Not in the original: the 1.3 mods' own texts.
+    public ModTranslations ModTexts { get; set; } = ModTranslations.None;
+
     /// <summary>A text of the game in the words the screens show (today the original's, from the player's EXE).</summary>
     public string Words(Darklands.Core.GameText text)
     {
