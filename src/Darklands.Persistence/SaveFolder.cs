@@ -212,7 +212,7 @@ public sealed class SaveFolder(string path)
         var companion = FindIgnoringCase(folder, ModdedSaves.CompanionOf(name));
         if (ModdedSaves.ModsUsed(state).Count > 0)
         {
-            File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active));
+            File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, Mods?.Records));
         }
         else if (companion is not null)
         {

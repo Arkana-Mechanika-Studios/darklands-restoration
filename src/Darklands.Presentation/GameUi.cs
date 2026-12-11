@@ -222,10 +222,9 @@ public sealed class GameUi
         {
             return saved;
         }
-        _world ??= GameData.For(Assets.Files).World;
-        for (var i = 0; i < _world.LocationRecords.Locations.Count; i++)
+        for (var i = 0; i < World.LocationRecords.Locations.Count; i++)
         {
-            if (_world.FileLocationName(i) == saved)
+            if (World.FileLocationName(i) == saved)
             {
                 return Name(DataNames.Location(i), saved);
             }
@@ -260,11 +259,11 @@ public sealed class GameUi
         {
             return place.Name;
         }
-        _world ??= GameData.For(Assets.Files).World;
-        return Name(DataNames.Location(place.Index), place.Name, _world.FileLocationName(place.Index));
+        return Name(DataNames.Location(place.Index), place.Name, World.FileLocationName(place.Index));
     }
 
-    private WorldData? _world;
+    // the data layer's world (the mods' changes included), taken from the layer each time: a host installs the mods after the start
+    private WorldData World => GameData.For(Assets.Files).World;
 
     /// <summary>
     /// An enemy kind's name as the battle shows it (<paramref name="stored"/>: the battle's own copy, kept in a battle save): translated

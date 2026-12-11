@@ -1,0 +1,8 @@
+// The example data mod of docs/modding/DATA-MODS.md: no new cards, only some of the game's records changed.
+// Play with it: DarklandsRP --mod dearer-roads (or "mods": ["dearer-roads"] in the settings file).
+// The format of the records files is provisional (release 1.3, beta): it may still change before the mod format is final.
+{
+  "name": "Dearer roads",
+  "version": "1.0",
+  "description": "Travelling gear, beasts of burden and a traveller's sword cost more, and one city's merchant and tinker keep better wares."
+}

@@ -107,10 +107,11 @@ public sealed class ModFolder
                 problems.AddRange(reader.Problems);
             }
         }
-        else
+        else if (root.TryGetProperty("cards", out _))
         {
-            problems.Add($"{id}: {ManifestName} has no \"cards\" list");
+            problems.Add($"{id}: \"cards\" in {ManifestName} must be a list");
         }
+        // no "cards" list: a mod of the records only (its records folder, read by ModSet), or one with nothing to play
         return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems);
     }
 

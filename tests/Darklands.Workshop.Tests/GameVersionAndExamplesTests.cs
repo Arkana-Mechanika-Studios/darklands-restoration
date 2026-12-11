@@ -101,6 +101,7 @@ public sealed class GameVersionAndExamplesTests
         Assert.True(File.Exists(Path.Combine(examples, "example-audio-pack", "audio.json")));
         Assert.True(File.Exists(Path.Combine(examples, "example-audio-pack", "music", "travel-2.ogg")));
         Assert.True(File.Exists(Path.Combine(examples, "example-mod-wayside-shrine", "mod.json")));
+        Assert.True(File.Exists(Path.Combine(examples, "example-mod-dearer-roads", "records", "items.json")));
         Assert.True(Directory.Exists(Path.Combine(examples, "sample-languages", "sample-fr")));
         // the game's project ships the HD fonts and the languages README in packs, and no example (a player's 1.0 copies stay: the
         //   release deletes nothing)

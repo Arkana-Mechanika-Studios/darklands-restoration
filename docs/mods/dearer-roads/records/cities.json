@@ -1,0 +1,5 @@
+// Fields this mod sets on the game's cities, by record (docs/modding/RECORDS.md). Provisional format.
+// A shop's quality is the quality of the wares it stocks (0: the city has no such shop).
+{
+  "city:5": { "shopMerchant": 40, "shopTinker": 38 }
+}

@@ -1,0 +1,284 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Darklands.Content;
+using Darklands.Content.Records;
+using Darklands.Simulation.Mods;
+
+namespace Darklands.Workshop.RecordsPage;
+
+/// <summary>
+/// A mod being made on the Records page (release 1.3 step 2, beta): its folder, its mod.json, and the record fields it sets. The
+/// page edits the values here; <see cref="Save"/> writes them into the mod's records/items.json and records/cities.json, in the
+/// form the game reads (RecordPatchFiles). It never writes into the game folder and never copies a game file into the mod.
+/// </summary>
+// Not in the original: the Workshop's Records page.
+internal sealed class RecordsProject
+{
+    // the fields the mod sets: (kind, record, field) → value
+    private readonly Dictionary<(string Kind, int Index, string Field), long> _values = [];
+
+    private RecordsProject(string folder, GameData game)
+    {
+        Folder = folder;
+        Game = game.Original;
+    }
+
+    /// <summary>The mod's folder (its name is the mod's id).</summary>
+    public string Folder { get; }
+
+    /// <summary>The mod's id: its folder's name.</summary>
+    public string Id => Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder));
+
+    /// <summary>The game's records without mods: the values a field goes back to.</summary>
+    public GameData Game { get; }
+
+    /// <summary>The mod's name and version as its mod.json says them (the id when it has no name).</summary>
+    public (string Name, string Version, string Description) About
+    {
+        get
+        {
+            var mod = ModFolder.From(ModFolders.Read(Folder));
+            return (mod.Source.Name, mod.Source.Version, mod.Description);
+        }
+    }
+
+    /// <summary>Changes not written to the mod's files yet.</summary>
+    public bool Dirty { get; private set; }
+
+    /// <summary>What the mod's record files held when they were opened and could not be read (they are kept until saved over).</summary>
+    public IReadOnlyList<RecordFinding> OpenFindings { get; private set; } = [];
+
+    /// <summary>Opens a mod folder (one with a mod.json): the fields its record files set (those the check accepts).</summary>
+    public static RecordsProject Open(string folder, GameData game)
+    {
+        var project = new RecordsProject(Path.GetFullPath(folder), game);
+        var (patches, findings) = RecordPatchFiles.Read(project.Folder, project.Game);
+        foreach (var patch in patches)
+        {
+            project._values[(patch.Kind, patch.Index, patch.Field)] = patch.Value;
+        }
+        project.OpenFindings = findings;
+        return project;
+    }
+
+    /// <summary>
+    /// Makes a new mod in <paramref name="folder"/> (made if missing; it must not hold a mod.json yet): a mod.json with its name,
+    /// version 1.0 and a description to fill in. The folder's name is the mod's id.
+    /// </summary>
+    public static RecordsProject Create(string folder, string name, GameData game)
+    {
+        Directory.CreateDirectory(folder);
+        var manifest = Path.Combine(folder, ModFolders.ManifestName);
+        if (File.Exists(manifest))
+        {
+            throw new IOException($"{folder} already holds a mod: open it instead");
+        }
+        var json = new JsonObject
+        {
+            ["name"] = name,
+            ["version"] = "1.0",
+            ["description"] = "What the mod changes, in a sentence.",
+        };
+        File.WriteAllText(manifest, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        return Open(folder, game);
+    }
+
+    /// <summary>The value the mod gives a field, or null when it leaves the game's.</summary>
+    public long? Value(RecordKind kind, int index, RecordField field) =>
+        _values.TryGetValue((kind.Word, index, field.Name), out var value) ? value : null;
+
+    /// <summary>The game's own value of a field (read from the player's files).</summary>
+    public long GameValue(RecordKind kind, int index, RecordField field) => kind.Read(Game, index, field);
+
+    /// <summary>
+    /// Sets a field to <paramref name="value"/>, or back to the game's value (null, or the game's own value: the mod then leaves
+    /// the field out). A value out of the field's range is refused with the reason.
+    /// </summary>
+    public string? Set(RecordKind kind, int index, RecordField field, long? value)
+    {
+        var spot = field.Spot ?? throw new InvalidOperationException($"{field.Name} cannot be changed by a mod");
+        if (value is { } v && (v < spot.Min || v > spot.Max))
+        {
+            return $"{field.Label} must be from {spot.Show(spot.Min)} to {spot.Show(spot.Max)}";
+        }
+        var key = (kind.Word, index, field.Name);
+        var before = _values.TryGetValue(key, out var old) ? old : (long?)null;
+        if (value is null || value == GameValue(kind, index, field))
+        {
+            _values.Remove(key);
+        }
+        else
+        {
+            _values[key] = value.Value;
+        }
+        var after = _values.TryGetValue(key, out var now) ? now : (long?)null;
+        Dirty |= before != after;
+        return null;
+    }
+
+    /// <summary>True when the mod sets any field of the record.</summary>
+    public bool Changes(RecordKind kind, int index) => _values.Keys.Any(k => k.Kind == kind.Word && k.Index == index);
+
+    /// <summary>
+    /// A bulk change (design note, question 4): each record's field becomes its game value changed by <paramref name="percent"/>
+    /// (rounded to a whole number, kept within the field's range). The file gets the resulting values, one per record. Returns
+    /// how many records it changed.
+    /// </summary>
+    public int ChangeBy(RecordKind kind, IEnumerable<int> records, RecordField field, double percent)
+    {
+        var spot = field.Spot!;
+        var changed = 0;
+        foreach (var index in records)
+        {
+            var game = GameValue(kind, index, field);
+            var value = Math.Clamp((long)Math.Round(game * (1 + percent / 100), MidpointRounding.AwayFromZero), spot.Min, spot.Max);
+            var before = Value(kind, index, field);
+            Set(kind, index, field, value);
+            changed += Value(kind, index, field) != before ? 1 : 0;
+        }
+        return changed;
+    }
+
+    /// <summary>The changes as patches, in kind, record and field order.</summary>
+    public IReadOnlyList<RecordPatch> Patches => [.. _values.Select(v => new RecordPatch(v.Key.Kind, v.Key.Index, v.Key.Field, v.Value))
+        .OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Index).ThenBy(p => p.Field, StringComparer.Ordinal)];
+
+    /// <summary>Writes the changes into the mod's record files (one per kind; a kind it no longer changes gets an empty file if it had one).</summary>
+    public void Save()
+    {
+        foreach (var kind in RecordPatchFiles.PatchableKinds)
+        {
+            RecordPatchFiles.Write(Folder, kind, Patches);
+        }
+        Dirty = false;
+        OpenFindings = [];
+    }
+
+    /// <summary>True when the mod's record files on disk read back as exactly the fields the page holds (and read without a finding).</summary>
+    public bool SavedFilesMatch()
+    {
+        var (patches, findings) = RecordPatchFiles.Read(Folder, Game);
+        return findings.Count == 0 && patches.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Index).ThenBy(p => p.Field, StringComparer.Ordinal)
+            .SequenceEqual(Patches);
+    }
+
+    /// <summary>
+    /// The game's own check of the mod as it is on disk (save first): its mod.json, its id (a kind word is reserved, as are the
+    /// words of the record ids) and its record files, as the game reads them when it starts with the mod. Empty: the game plays it.
+    /// </summary>
+    public IReadOnlyList<RecordFinding> Check()
+    {
+        var findings = new List<RecordFinding>();
+        var mod = ModFolder.From(ModFolders.Read(Folder));
+        findings.AddRange(mod.Problems.Select(p => new RecordFinding(ModFolders.ManifestName, "", p.StartsWith(Id + ": ", StringComparison.Ordinal) ? p[(Id.Length + 2)..] : p)));
+        if (RecordCatalogue.Kind(Id) is not null)
+        {
+            findings.Add(new RecordFinding(ModFolders.ManifestName, "", $"the folder's name \"{Id}\" is a kind of record, which no mod may take as its id; rename the folder"));
+        }
+        findings.AddRange(RecordPatchFiles.Read(Folder, Game).Findings);
+        if (findings.Count == 0 && mod.Cards.Count == 0 && _values.Count == 0)
+        {
+            findings.Add(new RecordFinding(ModFolders.ManifestName, "", "the mod has no cards and changes no record: the game would not play it"));
+        }
+        return findings;
+    }
+
+    /// <summary>
+    /// The changes in words, one line each: with the game's values ("item:20 value: 100 → 150") for the page, which reads them from
+    /// the player's files; without them ("item:20 value: 150") for the README a packed mod carries, which never holds a game value.
+    /// </summary>
+    public IReadOnlyList<string> ChangeList(bool withGameValues = true)
+    {
+        var lines = new List<string>();
+        foreach (var patch in Patches)
+        {
+            var kind = RecordCatalogue.Kind(patch.Kind)!;
+            var field = kind.Field(patch.Field)!;
+            var spot = field.Spot!;
+            lines.Add(withGameValues ? $"{patch.Id} {field.Name}: {spot.Show(GameValue(kind, patch.Index, field))} → {spot.Show(patch.Value)}"
+                : $"{patch.Id} {field.Name}: {spot.Show(patch.Value)}");
+        }
+        return lines;
+    }
+
+    /// <summary>
+    /// Packs the mod (spec §12): saves it, runs the check, and writes <c>&lt;id&gt;-&lt;version&gt;.zip</c> into <paramref name="into"/> with
+    /// one top folder <c>&lt;id&gt;/</c>, every file of the mod's folder, a README.txt (the mod's description and its changes; the mod's
+    /// own README.txt when it has one) and CONTENTS.sha256 (the SHA-256 of every other file). Refused, with the findings, when the
+    /// check finds anything. The zip holds only the mod's own work: the numbers the mod sets, never a game file, name or value.
+    /// </summary>
+    public (string? Zip, IReadOnlyList<RecordFinding> Findings) Pack(string into)
+    {
+        Save();
+        var findings = Check();
+        if (findings.Count > 0)
+        {
+            return (null, findings);
+        }
+        var (name, version, description) = About;
+        var zip = Path.Combine(into, $"{Id}-{(version.Length > 0 ? version : "1.0")}.zip");
+        Directory.CreateDirectory(into);
+        var files = Directory.EnumerateFiles(Folder, "*", SearchOption.AllDirectories)
+            .Select(f => (Full: f, Name: Path.GetRelativePath(Folder, f).Replace('\\', '/')))
+            .Where(f => f.Name is not "CONTENTS.sha256" && !string.Equals(Path.GetFullPath(f.Full), Path.GetFullPath(zip), StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => f.Name, StringComparer.Ordinal)
+            .ToList();
+        var entries = files.Select(f => (f.Name, Bytes: File.ReadAllBytes(f.Full))).ToList();
+        if (!entries.Any(e => string.Equals(e.Name, "README.txt", StringComparison.OrdinalIgnoreCase)))
+        {
+            entries.Add(("README.txt", Encoding.UTF8.GetBytes(Readme(name, version, description))));
+        }
+        var contents = new StringBuilder();
+        foreach (var (entry, bytes) in entries.OrderBy(e => e.Name, StringComparer.Ordinal))
+        {
+            contents.Append(Convert.ToHexStringLower(SHA256.HashData(bytes))).Append("  ").Append(Id).Append('/').Append(entry).Append('\n');
+        }
+        entries.Add(("CONTENTS.sha256", Encoding.UTF8.GetBytes(contents.ToString())));
+        var temporary = zip + ".tmp";
+        using (var archive = ZipFile.Open(temporary, ZipArchiveMode.Create))
+        {
+            foreach (var (entry, bytes) in entries)
+            {
+                using var stream = archive.CreateEntry($"{Id}/{entry}", CompressionLevel.Optimal).Open();
+                stream.Write(bytes);
+            }
+        }
+        File.Move(temporary, zip, overwrite: true);
+        return (zip, []);
+    }
+
+    // the README a packed mod carries when it has none of its own
+    private string Readme(string name, string version, string description)
+    {
+        var text = new StringBuilder();
+        text.Append(name).Append(version.Length > 0 ? " " + version : "").Append('\n').Append('\n');
+        text.Append(description).Append('\n').Append('\n');
+        text.Append("A mod for the Darklands Restoration. Put the folder ").Append(Id).Append(" in a mods folder next to the program and start the game with --mod ")
+            .Append(Id).Append(" (docs/modding/DATA-MODS.md).\n");
+        var changes = ChangeList(withGameValues: false);
+        if (changes.Count > 0)
+        {
+            text.Append('\n').Append("The fields it sets (docs/modding/RECORDS.md names them):\n");
+            foreach (var line in changes)
+            {
+                text.Append("  ").Append(line).Append('\n');
+            }
+        }
+        return text.ToString();
+    }
+
+    /// <summary>The value a field's text box holds: a whole number, or 0x… for bits; null when it is neither.</summary>
+    public static long? Parse(string text)
+    {
+        text = text.Trim();
+        if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            return long.TryParse(text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var bits) ? bits : null;
+        }
+        return long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : null;
+    }
+}

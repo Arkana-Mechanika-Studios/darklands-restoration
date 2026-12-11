@@ -103,9 +103,11 @@ public sealed class DarklandsGame
 
     /// <summary>
     /// The mods this game runs with (docs/MODS.md); default none: the game's own cards only (Classic). Setting it registers
-    /// the mods' card texts and makes the dispatcher run the registry's cards.
+    /// the mods' card texts, makes the dispatcher run the registry's cards, and installs the mods' changes to the game's records
+    /// as the data layer every reader takes them from (GameData.Use; mods that change no record leave the files' records).
     /// </summary>
     // DIVERGENCE: no original: mod cards (a registry beside the game's card table, CardRegistry) and their saves' companion files (ModdedSaves).
+    // DIVERGENCE: no original: a mod's changes to the items and cities are laid over the records the game reads (GameData.Use); without one, the records are the files'.
     public ModSet Mods
     {
         get => _mods;
@@ -117,15 +119,24 @@ public sealed class DarklandsGame
                 _ui.Assets.AddMessages(texts);
             }
             _cards = new CardDispatcher(value.Cards);
+            GameData.Use(_files, value.Records, line => Log?.Invoke(line));
+            // the world is taken from the layer again: the mods' items and cities
+            _worldData = null;
         }
     }
 
     /// <summary>Where the game's own notes go (the mods' lines, a companion file it could not use); a host passes its console.</summary>
     public Action<string>? Log { get; set; }
 
-    /// <summary>What the save folder needs of the mods: none (null) without a mod card, so Classic saves as before.</summary>
-    private SaveMods? SaveMods => _mods.Cards.HasModCards
-        ? new SaveMods { Active = _mods.Marks, SavedCardOf = n => _mods.Cards.ModCards.TryGetValue(n, out var r) ? r.SavesAs : null, HasCard = _mods.Cards.Contains }
+    /// <summary>What the save folder needs of the mods: none (null) without a mod card or record change, so Classic saves as before.</summary>
+    private SaveMods? SaveMods => _mods.Modded
+        ? new SaveMods
+        {
+            Active = _mods.Marks,
+            SavedCardOf = n => _mods.Cards.ModCards.TryGetValue(n, out var r) ? r.SavesAs : null,
+            HasCard = _mods.Cards.Contains,
+            Records = [.. _mods.Records.Select(r => (r.ModId, r.Kinds))],
+        }
         : null;
 
     /// <summary>The card numbers a saved game's header takes for the mods' new cards (the headless host's state writer), null without mods.</summary>
@@ -573,6 +584,12 @@ public sealed class DarklandsGame
             return null;
         }
         var loaded = Saves.Load(name, World, running);
+        // DIVERGENCE: no original: in a game played with mods that change an item's type or weight, the party's packs take the changed
+        //   type and weight of those items when it loads (ModdedSaves.RefreshItemCopies); without such a mod nothing changes.
+        if (GameData.For(_files).ItemCopiesChanged is { Count: > 0 } changed && ModdedSaves.RefreshItemCopies(loaded.State, changed) is > 0 and var refreshed)
+        {
+            Log?.Invoke($"{name}: {refreshed} pack stack(s) took the type and weight the mods give their items");
+        }
         var box = new MessageBox(_ui);
         box.Show(HotKeys.DifficultyText(_ui, loaded.State.Difficulty));
         var shown = box.Open(_ui.Words("exe:DS:479E"));

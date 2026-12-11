@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Darklands.Content;
 using Darklands.Content.Records;
 using static Darklands.Workshop.CardsPage.CardsUi;
@@ -9,15 +10,25 @@ using static Darklands.Workshop.CardsPage.CardsUi;
 namespace Darklands.Workshop.RecordsPage;
 
 /// <summary>
-/// The Workshop's Records page (release 1.3 step 1, beta), a window of its own: every kind of the game's records (items, cities,
-/// places, formulae, saints, enemy types and templates) as the data layer serves them, with each field's readable name, label,
-/// range and when a change to it would take effect. The values are read from the player's own game folder, never shipped. It
-/// only reads: a later step of 1.3 lets a mod change the records here. Opened from the "…" menu (Records…) or with <c>--records</c>.
+/// The Workshop's Records page (release 1.3, beta), a window of its own: every kind of the game's records (items, cities, places,
+/// formulae, saints, enemy types and templates) as the data layer serves them, with each field's readable name, label, range and
+/// when a change to it takes effect. The values are read from the player's own game folder, never shipped. With a mod open
+/// (New mod… / Open mod…), the items' and cities' fields a mod may change are edited here (one at a time, or many records at once
+/// by a percentage), checked as the game checks them, tried in the real game (a city's shops, arriving in a city) and packed
+/// into a zip to share. Opened from the "…" menu (Records…) or with <c>--records</c>.
 /// </summary>
 // Not in the original: the Workshop's Records page.
 internal sealed class RecordsWindow : Window
 {
     private readonly GameData _data;
+    private readonly string _gameFolder;
+    private readonly CheckBox _onlyChanged = new() { Content = "Only what the mod changes", IsVisible = false, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TextBlock _modLabel = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Foreground = B(WorkshopTheme.Muted), Text = "no mod open: the game's records, read only" };
+    private readonly StackPanel _status = new() { Spacing = 2 };
+    private readonly Border _statusBar;
+    private readonly Button _save = WorkshopTheme.Outline(new TextBlock { Text = "Save" });
+    private readonly Button _check = WorkshopTheme.Outline(new TextBlock { Text = "Check" });
+    private readonly Button _pack = WorkshopTheme.Primary(new TextBlock { Text = "Pack…" });
     private readonly ListBox _kinds = new() { Background = Brushes.Transparent };
     private readonly ListBox _records = new() { Background = Brushes.Transparent };
     private readonly TextBox _search = new() { Watermark = "Search this kind (a name or a number)", Margin = new Thickness(0, 0, 0, 8) };
@@ -29,7 +40,9 @@ internal sealed class RecordsWindow : Window
 
     public RecordsWindow(string gameFolder)
     {
+        _gameFolder = gameFolder;
         _data = GameData.For(new GameFiles(gameFolder));
+        _statusBar = new Border { Background = B(WorkshopTheme.Surface), Padding = new Thickness(14, 8), IsVisible = false, Child = _status };
         FontFamily = WorkshopTheme.UiFont;
         FontSize = 13;
         Title = "Darklands Workshop · Records";
@@ -41,6 +54,12 @@ internal sealed class RecordsWindow : Window
         Content = Build();
         ShowKind(_kind);
     }
+
+    /// <summary>The mod being made, or null (the page only reads).</summary>
+    internal RecordsProject? Project { get; private set; }
+
+    /// <summary>The lines the status strip shows (the tests).</summary>
+    internal IReadOnlyList<string> Status => [.. _status.Children.OfType<TextBlock>().Select(t => t.Text ?? "")];
 
     /// <summary>The kind shown (the tests).</summary>
     internal RecordKind Kind => _kind;
@@ -86,16 +105,28 @@ internal sealed class RecordsWindow : Window
                 new TextBlock { Text = "the game's records, read from your game folder", FontSize = 12.5, Foreground = B(WorkshopTheme.Faint), VerticalAlignment = VerticalAlignment.Center },
             },
         };
-        // the page is beta even in a release of the Workshop (its fields and names may still change before mods can use them)
-        var beta = Badge("Beta · read only", WorkshopTheme.Accent, strong: true);
-        ToolTip.SetTip(beta, "A first look at the records a mod will change. Nothing here can be edited yet, and the field names may still change.");
+        // the page is beta even in a release of the Workshop (the format of a mod's record files may still change)
+        var beta = Badge("Beta", WorkshopTheme.Accent, strong: true);
+        ToolTip.SetTip(beta, "The items' and cities' fields can be changed by a mod. The format of the mod's files is provisional: it may change before the mod format is final.");
+        beta.VerticalAlignment = VerticalAlignment.Center;
+        var newMod = WorkshopTheme.Ghost(new TextBlock { Text = "New mod…" }, "Make a new mod in an empty folder (its name is the mod's id)");
+        var openMod = WorkshopTheme.Ghost(new TextBlock { Text = "Open mod…" }, "Open a mod folder (one with a mod.json)");
+        newMod.Click += async (_, _) => await PickFolder(create: true);
+        openMod.Click += async (_, _) => await PickFolder(create: false);
+        _save.Click += (_, _) => Save();
+        _check.Click += (_, _) => RunCheck();
+        _pack.Click += (_, _) => PackBeside();
+        ToolTip.SetTip(_check, "Checks the mod as the game will when it starts with it");
+        ToolTip.SetTip(_pack, "Saves, checks, and packs the mod into <id>-<version>.zip beside its folder, ready to share");
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { newMod, openMod, _save, _check, _pack, beta } };
         var bar = new DockPanel { Height = 52, Margin = new Thickness(14, 0) };
         DockPanel.SetDock(brand, Dock.Left);
-        DockPanel.SetDock(beta, Dock.Right);
-        beta.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(actions, Dock.Right);
+        _modLabel.Margin = new Thickness(18, 0, 0, 0);
         bar.Children.Add(brand);
-        bar.Children.Add(beta);
-        bar.Children.Add(new Panel());
+        bar.Children.Add(actions);
+        bar.Children.Add(_modLabel);
+        ModButtons();
 
         // the kinds, with their counts
         foreach (var kind in RecordCatalogue.Kinds)
@@ -129,9 +160,10 @@ internal sealed class RecordsWindow : Window
             }
         };
         _records.SelectionChanged += (_, _) => ShowSelected();
+        _onlyChanged.IsCheckedChanged += (_, _) => List();
 
         var left = Column(new DockPanel { Children = { Top(Words("Kinds", 12, WorkshopTheme.Faint)), _kinds } }, WorkshopTheme.Side);
-        var middle = Column(new DockPanel { Children = { Top(_search), _records } }, WorkshopTheme.Bg);
+        var middle = Column(new DockPanel { Children = { Top(_search), Top(_onlyChanged), _records } }, WorkshopTheme.Bg);
         var right = new ScrollViewer { Content = _detail, Padding = new Thickness(18, 14) };
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("220,320,*") };
@@ -145,8 +177,10 @@ internal sealed class RecordsWindow : Window
         DockPanel.SetDock(bar, Dock.Top);
         var line = new Border { Height = 1, Background = B(WorkshopTheme.Line) };
         DockPanel.SetDock(line, Dock.Top);
+        DockPanel.SetDock(_statusBar, Dock.Top);
         root.Children.Add(bar);
         root.Children.Add(line);
+        root.Children.Add(_statusBar);
         root.Children.Add(grid);
         return root;
     }
@@ -158,6 +192,11 @@ internal sealed class RecordsWindow : Window
         _listedFor = words;
         Listed = words.Length == 0 ? _rows : [.. _rows.Where(r => r.Title.Contains(words, StringComparison.OrdinalIgnoreCase)
             || r.Id.Equals(words, StringComparison.OrdinalIgnoreCase) || r.Index.ToString(System.Globalization.CultureInfo.InvariantCulture) == words)];
+        if (Project is { } project && _onlyChanged.IsChecked == true)
+        {
+            Listed = [.. Listed.Where(r => project.Changes(_kind, r.Index))];
+        }
+        _marks.Clear();
         _records.Items.Clear();
         foreach (var row in Listed)
         {
@@ -167,6 +206,7 @@ internal sealed class RecordsWindow : Window
                 {
                     Children =
                     {
+                        Right(Mark(row.Index)),
                         Left(new TextBlock { Text = row.Index.ToString(System.Globalization.CultureInfo.InvariantCulture), Width = 40, FontFamily = Mono, FontSize = 11.5, Foreground = B(WorkshopTheme.Faint), VerticalAlignment = VerticalAlignment.Center }),
                         Words(row.Title.Length > 0 ? row.Title : "(no name)", 12.5, row.Title.Length > 0 ? null : WorkshopTheme.Faint, wrap: false),
                     },
@@ -209,7 +249,7 @@ internal sealed class RecordsWindow : Window
             {
                 ToolTip.SetTip(name, field.Note);
             }
-            var value = new StackPanel { Children = { Words(row.Values[f], 12.5) } };
+            var value = Project is not null && _kind.CanPatch && field.CanPatch ? Editor(row.Index, field) : new StackPanel { Children = { Words(row.Values[f], 12.5) } };
             if (field.Note.Length > 0)
             {
                 value.Children.Add(Words(field.Note, 11, WorkshopTheme.Faint));
@@ -239,7 +279,354 @@ internal sealed class RecordsWindow : Window
                 Panel(_kind.Title, fields, $"{_kind.Fields.Count} fields"),
             },
         };
+        if (Project is not null && _kind.CanPatch && _detail.Content is StackPanel page)
+        {
+            page.Children.Add(ManyPanel());
+            page.Children.Add(TryPanel(row.Index));
+        }
     }
+
+    // ---- the mod being made ----
+
+    // the changed mark of each listed record (a dot when the mod sets any of its fields)
+    private readonly Dictionary<int, TextBlock> _marks = [];
+
+    private TextBlock Mark(int index)
+    {
+        var mark = new TextBlock { FontSize = 12, Foreground = B(WorkshopTheme.Accent), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+        _marks[index] = mark;
+        Remark(index);
+        return mark;
+    }
+
+    private void Remark(int index)
+    {
+        if (_marks.TryGetValue(index, out var mark))
+        {
+            mark.Text = Project is { } p && _kind.CanPatch && p.Changes(_kind, index) ? "●" : "";
+        }
+    }
+
+    /// <summary>Opens a mod folder (one with a mod.json) to edit its records (the tests and Open mod…).</summary>
+    internal void OpenMod(string folder) => Use(RecordsProject.Open(folder, _data));
+
+    /// <summary>Makes a new mod in an empty or new folder, named after the folder (the tests and New mod…).</summary>
+    internal void NewMod(string folder) => Use(RecordsProject.Create(folder, Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), _data));
+
+    private void Use(RecordsProject project)
+    {
+        Project = project;
+        _onlyChanged.IsVisible = true;
+        ModButtons();
+        Say(project.OpenFindings.Count == 0 ? [($"Opened {project.Folder}: {project.Patches.Count} field(s) changed.", WorkshopTheme.Muted)]
+            : [($"Opened {project.Folder}. Some of its record files could not be read; saving writes what the page shows:", WorkshopTheme.Warn),
+                .. project.OpenFindings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
+        ShowKind(_kind.CanPatch ? _kind : RecordCatalogue.Kind("item")!);
+    }
+
+    private async Task PickFolder(bool create)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
+        {
+            Title = create ? "An empty folder for the new mod (its name is the mod's id)" : "A mod folder (one with a mod.json)",
+            AllowMultiple = false,
+        });
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder)
+        {
+            return;
+        }
+        try
+        {
+            if (create && !File.Exists(Path.Combine(folder, ModFolders.ManifestName)))
+            {
+                NewMod(folder);
+            }
+            else
+            {
+                OpenMod(folder);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Say([(e.Message, WorkshopTheme.Bad)]);
+        }
+    }
+
+    // the toolbar's mod buttons and the mod's name, as the mod stands
+    private void ModButtons()
+    {
+        _save.IsEnabled = _check.IsEnabled = _pack.IsEnabled = Project is not null;
+        if (Project is { } project)
+        {
+            var (name, version, _) = project.About;
+            _modLabel.Text = $"mod: {name} {version} ({project.Id}){(project.Dirty ? " · not saved" : "")}";
+            _modLabel.Foreground = B(project.Dirty ? WorkshopTheme.Warn : WorkshopTheme.Text);
+        }
+    }
+
+    // shows lines in the status strip under the toolbar
+    private void Say(IEnumerable<(string Text, Color Colour)> lines)
+    {
+        _status.Children.Clear();
+        foreach (var (text, colour) in lines)
+        {
+            _status.Children.Add(Words(text, 12, colour));
+        }
+        _statusBar.IsVisible = _status.Children.Count > 0;
+    }
+
+    /// <summary>
+    /// Sets a field of the record shown to the value typed (a whole number, 0x… for bits; empty: back to the game's value) and shows
+    /// the record again. Returns why it was refused, or null (the tests).
+    /// </summary>
+    internal string? SetField(string name, string text)
+    {
+        var refused = Set(name, text);
+        ShowSelected();
+        return refused;
+    }
+
+    // sets a field of the record shown (the field's box keeps its own controls up to date)
+    private string? Set(string name, string text)
+    {
+        if (Project is not { } project || Shown is not { } row || _kind.Field(name) is not { CanPatch: true } field)
+        {
+            return "no mod open, or the field cannot be changed";
+        }
+        long? value = text.Trim().Length == 0 ? null : RecordsProject.Parse(text);
+        var refused = text.Trim().Length > 0 && value is null ? $"{field.Label} must be a whole number{(field.Spot!.Bits ? " (or 0x… for bits)" : "")}"
+            : project.Set(_kind, row.Index, field, value);
+        Changed(row.Index);
+        return refused;
+    }
+
+    // a field the mod may change: the mod's value in a box (the game's when the mod leaves it), the game's below, a way back
+    private StackPanel Editor(int index, RecordField field)
+    {
+        var project = Project!;
+        var spot = field.Spot!;
+        var game = project.GameValue(_kind, index, field);
+        var mod = project.Value(_kind, index, field);
+        var box = new TextBox
+        {
+            Text = spot.Show(mod ?? game),
+            Width = 130,
+            FontFamily = Mono,
+            FontSize = 12.5,
+            Padding = new Thickness(6, 3),
+            BorderBrush = B(mod is null ? WorkshopTheme.Line2 : WorkshopTheme.Accent),
+            Foreground = B(mod is null ? WorkshopTheme.Text : WorkshopTheme.Accent),
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        ToolTip.SetTip(box, $"Type a value from {spot.Show(spot.Min)} to {spot.Show(spot.Max)} and press Enter; empty: the game's value");
+        var back = WorkshopTheme.Ghost(new TextBlock { Text = "↺ game's value", FontSize = 11.5 }, $"Back to the game's value, {spot.Show(game)}");
+        back.IsVisible = mod is not null;
+        back.Padding = new Thickness(6, 2);
+        var why = Words(mod is null ? "" : $"the game's: {spot.Show(game)}", 11, WorkshopTheme.Faint);
+        void Apply()
+        {
+            if (box.Text == spot.Show(project.Value(_kind, index, field) ?? game))
+            {
+                return;
+            }
+            if (Set(field.Name, box.Text ?? "") is { } refused)
+            {
+                why.Text = refused;
+                why.Foreground = B(WorkshopTheme.Bad);
+                return;
+            }
+            var now = project.Value(_kind, index, field);
+            box.Text = spot.Show(now ?? game);
+            box.BorderBrush = B(now is null ? WorkshopTheme.Line2 : WorkshopTheme.Accent);
+            box.Foreground = B(now is null ? WorkshopTheme.Text : WorkshopTheme.Accent);
+            back.IsVisible = now is not null;
+            why.Text = now is null ? "" : $"the game's: {spot.Show(game)}";
+            why.Foreground = B(WorkshopTheme.Faint);
+        }
+        box.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter)
+            {
+                Apply();
+                e.Handled = true;
+            }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        box.LostFocus += (_, _) => Apply();
+        back.Click += (_, _) =>
+        {
+            box.Text = "";
+            Apply();
+        };
+        return new StackPanel { Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { box, back } }, why } };
+    }
+
+    // after a change: the record's mark, the toolbar
+    private void Changed(int index)
+    {
+        Remark(index);
+        ModButtons();
+    }
+
+    /// <summary>
+    /// Changes one field of every listed record by a percentage of the game's value (design note, question 4): each record gets its
+    /// resulting value, rounded and kept within the field's range. Returns how many records it changed (the tests and the panel).
+    /// </summary>
+    internal int ChangeMany(string name, double percent)
+    {
+        if (Project is not { } project || _kind.Field(name) is not { CanPatch: true } field)
+        {
+            return 0;
+        }
+        var changed = project.ChangeBy(_kind, Listed.Select(r => r.Index), field, percent);
+        Say([($"{field.Label}: {changed} of the {Listed.Count} listed record(s) changed by {percent.ToString("+0.##;-0.##", System.Globalization.CultureInfo.InvariantCulture)}% of the game's value.", WorkshopTheme.Ok)]);
+        ModButtons();
+        ShowSelected();
+        foreach (var index in _marks.Keys)
+        {
+            Remark(index);
+        }
+        return changed;
+    }
+
+    // many records at once: a field, a percentage, applied to the records listed (the search and the filter choose them)
+    private Control ManyPanel()
+    {
+        var fields = _kind.Fields.Where(f => f.CanPatch && !f.Spot!.Bits).ToList();
+        var field = new ComboBox { ItemsSource = fields.Select(f => f.Label).ToList(), SelectedIndex = Math.Max(0, fields.FindIndex(f => f.Name == "value")), MinWidth = 170 };
+        var percent = new TextBox { Text = "+10", Width = 70, FontFamily = Mono, Padding = new Thickness(6, 3) };
+        var apply = WorkshopTheme.Outline(new TextBlock { Text = $"Apply to the {Listed.Count} listed" });
+        apply.Click += (_, _) =>
+        {
+            if (!double.TryParse((percent.Text ?? "").Trim().TrimEnd('%'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var p) || field.SelectedIndex < 0)
+            {
+                Say([("The change must be a percentage, like +10 or -25.", WorkshopTheme.Bad)]);
+                return;
+            }
+            ChangeMany(fields[field.SelectedIndex].Name, p);
+        };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { field, Words("by", 12.5), percent, Words("%", 12.5), apply } };
+        foreach (var c in row.Children.OfType<TextBlock>())
+        {
+            c.VerticalAlignment = VerticalAlignment.Center;
+        }
+        var body = new StackPanel { Spacing = 6, Children = { Words("Each listed record gets the game's value changed by the percentage, rounded; the mod's file holds the resulting values.", 11.5, WorkshopTheme.Muted), row } };
+        return Panel("Change many", body);
+    }
+
+    // try the mod in the game: a city's shop, or arriving in it (the city shown, or chosen for an item)
+    private Control TryPanel(int index)
+    {
+        var cities = RecordCatalogue.Kind("city")!.Rows(_data);
+        var city = new ComboBox { ItemsSource = cities.Select(c => $"{c.Index} {c.Title}").ToList(), SelectedIndex = _kind.Word == "city" ? index : 0, MinWidth = 170, IsEnabled = _kind.Word != "city" };
+        var shop = new ComboBox { ItemsSource = RecordsTry.Shops.Select(s => s.Words).ToList(), SelectedIndex = 1, MinWidth = 220 };
+        var visit = WorkshopTheme.Outline(new TextBlock { Text = "Visit the shop" });
+        var arrive = WorkshopTheme.Outline(new TextBlock { Text = "Arrive in the city" });
+        visit.Click += (_, _) => TryShop(city.SelectedIndex, shop.SelectedIndex);
+        arrive.Click += (_, _) => TryArrive(city.SelectedIndex);
+        var body = new StackPanel
+        {
+            Spacing = 6,
+            Children =
+            {
+                Words("Starts the game with the mod (saved first) at a city's shop by day, or arriving in the city. Its saved games go to the Workshop's own folder.", 11.5, WorkshopTheme.Muted),
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { city, shop, visit, arrive } },
+            },
+        };
+        return Panel("Try in the game", body);
+    }
+
+    /// <summary>Saves the mod, checks it, and starts the game at one of a city's shops (the tests and Try). Returns what happened.</summary>
+    internal string TryShop(int city, int shop) => Try(() => RecordsTry.Shop(city, RecordsTry.Shops[shop], Project!.Id));
+
+    /// <summary>Saves the mod, checks it, and starts the game arriving in a city (the tests and Try). Returns what happened.</summary>
+    internal string TryArrive(int city) => Try(() => RecordsTry.Arrive(city, _data, Project!.Id));
+
+    private string Try(Func<Darklands.Simulation.GameScenario> scenario)
+    {
+        if (Project is not { } project)
+        {
+            return "";
+        }
+        Save();
+        if (RunCheck().Count > 0)
+        {
+            return "The check found mistakes: the game would not play the mod.";
+        }
+        var said = RecordsTry.Start(scenario(), project.Folder, _gameFolder);
+        Say([(said, said.StartsWith("The game starts", StringComparison.Ordinal) ? WorkshopTheme.Ok : WorkshopTheme.Bad)]);
+        return said;
+    }
+
+    /// <summary>Writes the mod's record files (the tests and Save).</summary>
+    internal void Save()
+    {
+        if (Project is not { } project)
+        {
+            return;
+        }
+        try
+        {
+            project.Save();
+            Say([($"Saved: {project.Patches.Count} field(s) in {Path.Combine(project.Folder, RecordPatchFiles.Folder)}.", WorkshopTheme.Muted)]);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Say([("Not saved: " + e.Message, WorkshopTheme.Bad)]);
+        }
+        ModButtons();
+    }
+
+    /// <summary>
+    /// The game's check of the mod's files as saved on disk (what the game reads), shown in the status strip (the tests and Check).
+    /// When those files no longer hold what the page shows (changes not saved yet, or the files edited outside the Workshop), the
+    /// strip says so first, so a finding is never mistaken for the value in a box. Empty: the game plays the files as saved.
+    /// </summary>
+    internal IReadOnlyList<RecordFinding> RunCheck()
+    {
+        if (Project is not { } project)
+        {
+            return [];
+        }
+        var findings = project.Check();
+        var lines = new List<(string, Color)>();
+        if (project.Dirty)
+        {
+            lines.Add(("The page has changes not saved yet: the check is of the files as last saved (Save, then Check).", WorkshopTheme.Warn));
+        }
+        else if (!project.SavedFilesMatch())
+        {
+            lines.Add(("The mod's files were changed outside the Workshop and no longer hold what the page shows: the check is of the files. "
+                + "Open mod… reads them again; Save writes the page's values over them.", WorkshopTheme.Warn));
+        }
+        lines.AddRange(findings.Count == 0 ? [($"The check of the files as saved found nothing: the game plays the mod.", WorkshopTheme.Ok)]
+            : [($"The check of the files as saved found {findings.Count} mistake(s): the game would not play the mod.", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
+        Say(lines);
+        return findings;
+    }
+
+    /// <summary>Packs the mod into a zip in <paramref name="into"/> (the tests and Pack…). Returns the zip, or null when the check refused it.</summary>
+    internal string? PackTo(string into)
+    {
+        if (Project is not { } project)
+        {
+            return null;
+        }
+        var (zip, findings) = project.Pack(into);
+        Say(zip is not null ? [($"Packed: {zip}", WorkshopTheme.Ok), .. project.ChangeList().Select(l => ("  " + l, WorkshopTheme.Muted))]
+            : [($"Not packed: the check found {findings.Count} mistake(s).", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
+        ModButtons();
+        return zip;
+    }
+
+    // Pack…: the zip goes beside the mod's folder
+    private void PackBeside()
+    {
+        if (Project is { } project)
+        {
+            PackTo(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(project.Folder))!);
+        }
+    }
+
 
     /// <summary>When a change to a field takes effect, in words (docs/modding/RECORDS.md uses the same words).</summary>
     internal static string EffectWords(FieldEffect effect) => effect switch

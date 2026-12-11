@@ -21,6 +21,9 @@ public sealed class SaveMods
 
     /// <summary>True when a card of that number can run now (a mod's new card read back from a companion file).</summary>
     public Func<int, bool> HasCard { get; init; } = number => number <= OriginalSaves.LastOriginalCard;
+
+    /// <summary>The kinds of record each loaded mod changes ("item", "city"), by mod id: the companion file records them.</summary>
+    public IReadOnlyList<(string Mod, IReadOnlyList<string> Kinds)> Records { get; init; } = [];
 }
 
 /// <summary>What a saved game's companion file changed while it loaded, and what it could not do.</summary>
@@ -33,7 +36,8 @@ public sealed record ModdedLoad(IReadOnlyList<ModMark> MissingMods, string? Prob
 
 /// <summary>
 /// The companion file of a saved game with mods (SAVES\DKSAVEn.MODS.JSON beside DKSAVEn.SAV): which mods the game was saved
-/// with and played with, and the card numbers above 365 the .SAV could not hold. The .SAV itself stays in the original format and
+/// with and played with, the card numbers above 365 the .SAV could not hold, and the kinds of record each mod changes (what was
+/// different in the game when it was saved; the records themselves are the mod's, read again when the game is loaded with it). The .SAV itself stays in the original format and
 /// names only the game's cards, so the original game (and the restoration without the mod) loads it. A game without mods writes
 /// none: its rules are in the .SAV (<see cref="RulesRecord"/>).
 /// </summary>
@@ -88,7 +92,9 @@ public static class ModdedSaves
     /// <summary>The companion file's text for a game just saved as <paramref name="sav"/> under <paramref name="savName"/>.</summary>
     /// <param name="cards">The game's real card numbers (<see cref="CardsOf"/>), those above 365 included.</param>
     /// <param name="active">The mods loaded now.</param>
-    public static string Write(GameState state, byte[] sav, string savName, int[] cards, IReadOnlyList<ModMark> active)
+    /// <param name="records">The kinds of record each loaded mod changes (a mod that changes none is not listed).</param>
+    public static string Write(GameState state, byte[] sav, string savName, int[] cards, IReadOnlyList<ModMark> active,
+        IReadOnlyList<(string Mod, IReadOnlyList<string> Kinds)>? records = null)
     {
         var header = SaveFile.Parse(sav).Header;
         var saved = new JsonObject();
@@ -112,6 +118,16 @@ public static class ModdedSaves
             ["cards"] = real,
             ["savedAs"] = saved,
         };
+        // the kinds of record the mods change, by mod (only when one does: a card mod's companion file stays as before)
+        if (records is { Count: > 0 })
+        {
+            var changed = new JsonObject();
+            foreach (var (mod, kinds) in records)
+            {
+                changed[mod] = new JsonArray(kinds.Select(k => (JsonNode)JsonValue.Create(k)!).ToArray());
+            }
+            file["records"] = changed;
+        }
         return file.ToJsonString(IndentedJson);
     }
 
@@ -176,6 +192,36 @@ public static class ModdedSaves
         {
             return new ModdedLoad([], $"the companion file cannot be read ({e.Message}); the game loads as a plain saved game");
         }
+    }
+
+    /// <summary>
+    /// In a game played with mods that change items' type or weight (<paramref name="changed"/>: those items), the copies of the type
+    /// and weight its members' pack stacks hold are refreshed from the items as the game knows them now (<see cref="GameState.Data"/>,
+    /// the data layer with the mods), so the item behaves as the mod says (design note, question 5). Other items' copies, and every
+    /// copy in a game without such a mod, stay as the .SAV holds them. Returns the number of stacks refreshed.
+    /// </summary>
+    // New code (no original): the divergence is registered where the game calls it, DarklandsGame.LoadSavedGame.
+    public static int RefreshItemCopies(GameState state, IReadOnlySet<int> changed)
+    {
+        var refreshed = 0;
+        if (changed.Count == 0)
+        {
+            return 0;
+        }
+        foreach (var member in state.Party.Slots)
+        {
+            var pack = member.Pack;
+            for (var i = 0; i < pack.Count; i++)
+            {
+                var stack = pack[i];
+                if (changed.Contains(stack.Code) && state.Item(stack.Code) is { } item && (stack.Type != item.Type || stack.Weight != item.Weight))
+                {
+                    pack[i] = stack with { Type = item.Type, Weight = item.Weight };
+                    refreshed++;
+                }
+            }
+        }
+        return refreshed;
     }
 
     /// <summary>

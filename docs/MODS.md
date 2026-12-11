@@ -11,6 +11,11 @@ reference the restoration is checked against.
 A mod is data: one `mod.json` file in a folder of its own, with texts, choices and a few effects. Reading a mod never
 runs anything from its folder, so a mod cannot harm your computer or your saved games.
 
+A mod may also change fields of the game's items and cities, with `records/items.json` and `records/cities.json` in its
+folder (release 1.3, beta; the format is provisional): see [modding/RECORDS.md](modding/RECORDS.md#changing-records-with-a-mod)
+for the rules and [modding/DATA-MODS.md](modding/DATA-MODS.md#changing-the-games-items-and-cities) for an introduction. A mod
+of records only needs no `cards`.
+
 ## Playing with a mod
 
 Name the mod when the game starts:
@@ -63,7 +68,9 @@ Comments (`//`, `/* */`) and trailing commas are allowed.
 }
 ```
 
-`name` and `version` are shown in the log and recorded with modded saves; the mod's id is its folder's name.
+`name` and `version` are shown in the log and recorded with modded saves; the mod's id is its folder's name, which may not
+be one of the kinds of record (`item`, `city`, `place`, `formula`, `saint`, `enemy`, `enemy-template`). `cards` may be left
+out by a mod that only changes records.
 
 ### A card
 
@@ -156,7 +163,10 @@ the game starts without it:
 * a card `name` that is one of the game's message files (also the game's spare texts that no card uses) or another mod's
   card name;
 * a link to a card number that no card of the game and no played mod defines (a mod that leads to another mod's card is
-  played only with that mod, and only when that mod is played).
+  played only with that mod, and only when that mod is played);
+* a mistake in its `records` files (an unknown file or field, a value out of range, a record the game does not have:
+  [modding/RECORDS.md](modding/RECORDS.md#changing-records-with-a-mod));
+* no cards and no record changes: nothing to play.
 
 So a game with mods never reaches a card number that nothing defines.
 
@@ -224,7 +234,7 @@ A saved game stays in the original format, so the original game (and this progra
 * No card number above 365 goes into a `.SAV`. Where the game stands on a new card (or remembers one), the `.SAV` holds
   the card's `savesAs` instead (any other number above 365, which a played mod cannot reach, as the map, 12).
 * Beside it, `DKSAVE<n>.MODS.JSON` (the companion file) records the mods loaded when it was saved, every mod the game was
-  ever played with, and the real card numbers. It carries the SHA-256 of its `.SAV`: if the `.SAV` was replaced since
+  ever played with, the real card numbers, and the kinds of record each mod changes (`"records"`). It carries the SHA-256 of its `.SAV`: if the `.SAV` was replaced since
   (deleted and saved again by the original game), the file is ignored. Deleting a save in the load screen deletes it too.
 * Loaded **with** its mods, the game goes on where it was, on the mod's card.
 * Loaded **without** them, a message names the missing mods and the game goes on from the cards the `.SAV` names (for the
@@ -236,6 +246,10 @@ A saved game stays in the original format, so the original game (and this progra
   companion file that belongs to its `.SAV` marks it.
 
 Without mods, and for a game never played with one, no companion file is written: the saves are the same as before.
+
+A stack of an item in a pack keeps copies of the item's type and weight in the `.SAV`. Loaded with a mod that changes
+them, the stacks of those items take the mod's values (the console says how many); loaded without it, they keep the values
+saved. The other items' stacks are never touched.
 
 ## Cards in C#
 

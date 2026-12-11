@@ -1,0 +1,12 @@
+// Fields this mod sets on the game's items, by record (docs/modding/RECORDS.md). Provisional format.
+// Each value is the one the item gets; the other fields keep the game's values.
+{
+  "item:3": { "value": 240 },
+  "item:5": { "value": 150 },
+  "item:57": { "value": 18 },
+  "item:59": { "value": 55 },
+  "item:61": { "value": 64 },
+  "item:69": { "value": 520 },
+  "item:70": { "value": 420 },
+  "item:71": { "value": 260, "rarity": 4 }
+}

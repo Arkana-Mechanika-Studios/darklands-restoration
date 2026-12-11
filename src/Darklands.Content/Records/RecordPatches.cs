@@ -1,0 +1,300 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace Darklands.Content.Records;
+
+/// <summary>One field of one record set to a value by a mod (the only operation of a mod's record files: "set a field").</summary>
+/// <param name="Kind">The kind's word ("item").</param>
+/// <param name="Index">The record's number in the game's file.</param>
+/// <param name="Field">The field's readable name ("value").</param>
+/// <param name="Value">The value the field takes.</param>
+public sealed record RecordPatch(string Kind, int Index, string Field, long Value)
+{
+    /// <summary>The record's id ("item:42").</summary>
+    public string Id => $"{Kind}:{Index}";
+
+    public override string ToString() => $"{Id} {Field} = {Value.ToString(CultureInfo.InvariantCulture)}";
+}
+
+/// <summary>A problem the check found in a mod's record files: the file, where in it (a record and field, or empty), and what is wrong, in words.</summary>
+public sealed record RecordFinding(string File, string Where, string Message)
+{
+    public override string ToString() => Where.Length > 0 ? $"{File}: {Where}: {Message}" : $"{File}: {Message}";
+}
+
+/// <summary>The record changes of one played mod, in its load order (its marks for the saved game: id, name, version).</summary>
+public sealed record ModRecords(string ModId, string ModName, string ModVersion, IReadOnlyList<RecordPatch> Patches)
+{
+    /// <summary>The kinds the mod changes, in the catalogue's order ("item", "city"): what a saved game's companion file records.</summary>
+    public IReadOnlyList<string> Kinds => [.. RecordCatalogue.Kinds.Select(k => k.Word).Where(w => Patches.Any(p => p.Kind == w))];
+}
+
+/// <summary>
+/// A mod's record files (docs/modding/RECORDS.md, docs/modding/DATA-MODS.md "Changing the game's records"): <c>records/items.json</c>
+/// and <c>records/cities.json</c> in the mod's folder. Each holds one object per record it changes, named by the record's id, with
+/// the fields it sets:
+/// <code>{ "item:42": { "value": 120, "weight": 3 }, "item:43": { "rarity": 5 } }</code>
+/// The format is provisional until the mod spec's review closes (design note, question 10). Comments and trailing commas are
+/// allowed, as in mod.json.
+/// </summary>
+public static class RecordPatchFiles
+{
+    /// <summary>The folder of a mod that holds its record files.</summary>
+    public const string Folder = "records";
+
+    private static readonly JsonDocumentOptions Options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+    /// <summary>The kinds a mod may change in this version, with their files.</summary>
+    public static IEnumerable<RecordKind> PatchableKinds => RecordCatalogue.Kinds.Where(k => k.CanPatch);
+
+    /// <summary>The path of a kind's file in a mod's folder.</summary>
+    public static string PathOf(string modFolder, RecordKind kind) => Path.Combine(modFolder, Folder, kind.File!.PatchFile);
+
+    /// <summary>The name a finding gives a kind's file ("records/items.json").</summary>
+    private static string Shown(string file) => Folder + "/" + file;
+
+    /// <summary>
+    /// Reads and checks a mod's record files against the game's records (<paramref name="game"/>: the layer without mods): every
+    /// change that is sound, and a finding for every problem. A mod with any finding is not played (it is played whole or not at
+    /// all), so the caller decides what to do with the patches. No records folder: nothing, and no finding. Never throws for a bad
+    /// file.
+    /// </summary>
+    public static (IReadOnlyList<RecordPatch> Patches, IReadOnlyList<RecordFinding> Findings) Read(string modFolder, GameData game)
+    {
+        var patches = new List<RecordPatch>();
+        var findings = new List<RecordFinding>();
+        var folder = Path.Combine(modFolder, Folder);
+        if (!Directory.Exists(folder))
+        {
+            return (patches, findings);
+        }
+        var known = PatchableKinds.ToDictionary(k => k.File!.PatchFile, StringComparer.OrdinalIgnoreCase);
+        foreach (var path in Directory.EnumerateFiles(folder).Order(StringComparer.Ordinal))
+        {
+            var name = Path.GetFileName(path);
+            if (!known.TryGetValue(name, out var kind))
+            {
+                findings.Add(new RecordFinding(Shown(name), "",
+                    $"no kind of record is changed by this file in this version (the record files are {string.Join(" and ", known.Keys)})"));
+                continue;
+            }
+            string text;
+            try
+            {
+                text = File.ReadAllText(path);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                findings.Add(new RecordFinding(Shown(name), "", "cannot be read: " + e.Message));
+                continue;
+            }
+            ReadKind(Shown(name), text, kind, game, patches, findings);
+        }
+        return (patches, findings);
+    }
+
+    /// <summary>Reads one kind's file: its records and fields, each checked (the id exists, the field may be changed, the value is in range).</summary>
+    internal static void ReadKind(string file, string text, RecordKind kind, GameData game, List<RecordPatch> patches, List<RecordFinding> findings)
+    {
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(text, Options);
+        }
+        catch (JsonException e)
+        {
+            findings.Add(new RecordFinding(file, "", "is not readable JSON: " + e.Message));
+            return;
+        }
+        using (document)
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                findings.Add(new RecordFinding(file, "", "must be an object: { \"" + kind.Word + ":0\": { … }, … }"));
+                return;
+            }
+            var count = kind.File!.Count(game.FileBytes(kind.File.GameFile));
+            var seen = new HashSet<int>();
+            foreach (var record in document.RootElement.EnumerateObject())
+            {
+                if (RecordIndex(record.Name, kind, count, file, findings) is not { } index)
+                {
+                    continue;
+                }
+                if (!seen.Add(index))
+                {
+                    findings.Add(new RecordFinding(file, record.Name, "is named twice in this file; name each record once, with all the fields it sets"));
+                    continue;
+                }
+                if (record.Value.ValueKind != JsonValueKind.Object)
+                {
+                    findings.Add(new RecordFinding(file, record.Name, "must be an object of the fields it sets: { \"value\": 120 }"));
+                    continue;
+                }
+                foreach (var field in record.Value.EnumerateObject())
+                {
+                    if (FieldValue(kind, field, out var problem) is { } value)
+                    {
+                        patches.Add(new RecordPatch(kind.Word, index, field.Name, value));
+                    }
+                    else
+                    {
+                        findings.Add(new RecordFinding(file, $"{record.Name} {field.Name}", problem!));
+                    }
+                }
+            }
+        }
+    }
+
+    // the record a key names ("item:42"), or null with a finding: another kind, a new record (a later step of 1.3), a number out of range
+    private static int? RecordIndex(string key, RecordKind kind, int count, string file, List<RecordFinding> findings)
+    {
+        var colon = key.IndexOf(':', StringComparison.Ordinal);
+        var word = colon < 0 ? "" : key[..colon];
+        var number = colon < 0 ? "" : key[(colon + 1)..];
+        if (word != kind.Word)
+        {
+            var other = RecordCatalogue.Kind(word);
+            findings.Add(new RecordFinding(file, key, other is null
+                ? colon < 0 ? $"is not a record id; an id is the kind and the number, as \"{kind.Word}:42\""
+                    : $"a new record (an id of the mod's own) cannot be added yet: this version changes the game's records only, as \"{kind.Word}:42\""
+                : other.CanPatch ? $"is not {Article(kind.Title)}; it belongs in {Shown(other.File!.PatchFile)}"
+                : $"is not {Article(kind.Title)}; a mod cannot change {other.Title.ToLowerInvariant()} in this version"));
+            return null;
+        }
+        if (!int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || number.Length > 1 && number[0] == '0')
+        {
+            findings.Add(new RecordFinding(file, key, $"the number after \"{kind.Word}:\" must be a record number, as \"{kind.Word}:42\""));
+            return null;
+        }
+        if (index >= count)
+        {
+            findings.Add(new RecordFinding(file, key, $"the game has no such record: its {kind.Title.ToLowerInvariant()} are numbered 0 to {count - 1}"));
+            return null;
+        }
+        return index;
+    }
+
+    private static string Article(string title) => "one of the " + title.ToLowerInvariant();
+
+    // a field's value, or null with the problem: no such field, a field no mod may change, a value of the wrong type or out of range
+    private static long? FieldValue(RecordKind kind, JsonProperty field, out string? problem)
+    {
+        problem = null;
+        if (kind.Field(field.Name) is not { } known)
+        {
+            problem = $"the {kind.Title.ToLowerInvariant()} have no field \"{field.Name}\" (the fields are listed in docs/modding/RECORDS.md)";
+            return null;
+        }
+        if (known.Spot is not { } spot)
+        {
+            problem = known.Effect switch
+            {
+                FieldEffect.Text => "is words: a language pack changes it, not a data mod",
+                FieldEffect.Unknown => "what the game does with this field is not known yet, so no mod may change it",
+                _ => "cannot be changed by a mod in this version",
+            };
+            return null;
+        }
+        long value;
+        if (field.Value.ValueKind == JsonValueKind.Number && field.Value.TryGetInt64(out var number))
+        {
+            value = number;
+        }
+        else if (field.Value.ValueKind == JsonValueKind.String && field.Value.GetString() is { } hex
+            && hex.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            && long.TryParse(hex[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var bits))
+        {
+            value = bits;
+        }
+        else
+        {
+            problem = spot.Bits ? "must be a whole number, or bits written as \"0x…\"" : "must be a whole number";
+            return null;
+        }
+        if (value < spot.Min || value > spot.Max)
+        {
+            problem = $"is {value.ToString(CultureInfo.InvariantCulture)}; it must be from {spot.Show(spot.Min)} to {spot.Show(spot.Max)}";
+            return null;
+        }
+        return value;
+    }
+
+    /// <summary>
+    /// Writes a kind's changes into the mod's file for it, in record order and the catalogue's field order, so the file reads the
+    /// same way each time. No change of that kind: an existing file is emptied ({}), and none is made.
+    /// </summary>
+    public static void Write(string modFolder, RecordKind kind, IEnumerable<RecordPatch> patches)
+    {
+        var path = PathOf(modFolder, kind);
+        var mine = patches.Where(p => p.Kind == kind.Word).ToList();
+        if (mine.Count == 0 && !File.Exists(path))
+        {
+            return;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, Text(kind, mine));
+    }
+
+    /// <summary>A kind's file as <see cref="Write"/> writes it.</summary>
+    public static string Text(RecordKind kind, IEnumerable<RecordPatch> patches)
+    {
+        var order = kind.Fields.Select((f, i) => (f.Name, i)).ToDictionary(x => x.Name, x => x.i);
+        var text = new StringBuilder();
+        text.Append("// ").Append(kind.Title).Append(" this mod changes: \"").Append(kind.Word)
+            .Append(":<number>\": { \"<field>\": <value> } (docs/modding/RECORDS.md). The format is provisional.\n{");
+        var records = patches.GroupBy(p => p.Index).OrderBy(g => g.Key).ToList();
+        for (var r = 0; r < records.Count; r++)
+        {
+            var fields = records[r].OrderBy(p => order[p.Field]).ToList();
+            text.Append(r == 0 ? "\n" : ",\n").Append("  \"").Append(kind.Word).Append(':').Append(records[r].Key.ToString(CultureInfo.InvariantCulture)).Append("\": { ");
+            text.Append(string.Join(", ", fields.Select(p =>
+            {
+                var spot = kind.Field(p.Field)!.Spot!;
+                return $"\"{p.Field}\": {(spot.Bits ? "\"" + spot.Show(p.Value) + "\"" : spot.Show(p.Value))}";
+            })));
+            text.Append(" }");
+        }
+        return text.Append(records.Count > 0 ? "\n}\n" : "}\n").ToString();
+    }
+}
+
+/// <summary>How the played mods' changes are laid over the game's records (the data layer, <see cref="GameData"/>).</summary>
+public static class RecordPatchLayers
+{
+    /// <summary>
+    /// The value each changed field takes when the mods are laid in load order: a later mod's value wins. Until the spec-1 loader,
+    /// two mods setting the same field are not a conflict: the later wins, with a line in the log (design note, question 10), as
+    /// cards do today. Different fields of one record from two mods both apply.
+    /// </summary>
+    public static IReadOnlyList<RecordPatch> Resolve(IReadOnlyList<ModRecords> mods, Action<string>? log = null)
+    {
+        var final = new Dictionary<(string, int, string), (RecordPatch Patch, string Mod)>();
+        foreach (var mod in mods)
+        {
+            foreach (var patch in mod.Patches)
+            {
+                var key = (patch.Kind, patch.Index, patch.Field);
+                if (final.TryGetValue(key, out var earlier) && earlier.Mod != mod.ModId)
+                {
+                    log?.Invoke($"{patch.Id} {patch.Field}: mod {mod.ModId} sets {patch.Value.ToString(CultureInfo.InvariantCulture)} over mod {earlier.Mod}'s "
+                        + $"{earlier.Patch.Value.ToString(CultureInfo.InvariantCulture)} (the later mod wins)");
+                }
+                final[key] = (patch, mod.ModId);
+            }
+        }
+        return [.. final.Values.Select(v => v.Patch)];
+    }
+
+    /// <summary>A copy of a game file with the changes of its kind written into its records (the file itself is never written).</summary>
+    public static byte[] Apply(byte[] file, RecordKind kind, IEnumerable<RecordPatch> patches)
+    {
+        var copy = (byte[])file.Clone();
+        foreach (var patch in patches.Where(p => p.Kind == kind.Word))
+        {
+            kind.Field(patch.Field)!.Spot!.Write(copy.AsSpan(kind.File!.Start(patch.Index), kind.File.RecordSize), patch.Value);
+        }
+        return copy;
+    }
+}

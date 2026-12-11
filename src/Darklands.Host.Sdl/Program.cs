@@ -486,7 +486,8 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
                 Console.Error.WriteLine($"mod {mod}: no folder with a mod.json found (as given, or in a mods folder next to the program, in the game folder or next to it)");
             }
         }
-        game.Mods = Darklands.Simulation.Mods.ModSet.Load(modFolders.Select(ModFolders.Read), Console.Error.WriteLine, game.Ui.Assets.IsGameMessageFile);
+        game.Mods = Darklands.Simulation.Mods.ModSet.Load(modFolders.Select(ModFolders.Read), Console.Error.WriteLine, game.Ui.Assets.IsGameMessageFile,
+            Darklands.Content.GameData.For(files));
         // the played mods' cards that name music (a pack's own music for the same card wins)
         if (soundPack is not null && game.Mods.Music.Any())
         {

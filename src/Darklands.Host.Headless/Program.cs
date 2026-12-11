@@ -170,7 +170,8 @@ if (steps.FirstOrDefault(s => s.StartsWith("replay:", StringComparison.Ordinal))
     {
         var folders = names.Select(n => Darklands.Content.ModFolders.Find(n, resolved.GameFolder!, Environment.CurrentDirectory)).ToList();
         return folders.Any(f => f is null) ? null
-            : Darklands.Simulation.Mods.ModSet.Load(folders.Select(f => Darklands.Content.ModFolders.Read(f!)), Console.Error.WriteLine, n => true);
+            : Darklands.Simulation.Mods.ModSet.Load(folders.Select(f => Darklands.Content.ModFolders.Read(f!)), Console.Error.WriteLine, n => true,
+                GameData.For(new GameFiles(resolved.GameFolder!)));
     }
     // the developer console's commands in the recording run on the game commands (the SDL host's own ones are its options: noted apart)
     Action<string> ReplayConsole(DarklandsGame replayed)
@@ -592,7 +593,8 @@ if (modSteps.Count > 0)
             Console.Error.WriteLine($"mod {step[4..]}: no folder with a mod.json found (as given, or in a mods folder next to the program or the game)");
         }
     }
-    game.Mods = Darklands.Simulation.Mods.ModSet.Load(modFolders.Select(Darklands.Content.ModFolders.Read), Console.Error.WriteLine, game.Ui.Assets.IsGameMessageFile);
+    game.Mods = Darklands.Simulation.Mods.ModSet.Load(modFolders.Select(Darklands.Content.ModFolders.Read), Console.Error.WriteLine, game.Ui.Assets.IsGameMessageFile,
+        GameData.For(game.Ui.Assets.Files));
     // the played mods' cards that name music (a pack's own music for the same card wins); rendered before the run, as the pack's files
     if (ScriptedHost.ReplacementSound is { } soundPack && game.Mods.Music.Any())
     {

@@ -1,0 +1,93 @@
+using System.Diagnostics;
+using Darklands.Content;
+using Darklands.Simulation;
+
+namespace Darklands.Workshop.RecordsPage;
+
+/// <summary>
+/// The Records page's Try (release 1.3 step 2): ready scenarios that show what a mod changes in the real game, started with the mod.
+/// A city's shops (its prices, what it stocks at its qualities) and arriving in a city. Each is a scenario file
+/// (<see cref="GameScenario"/>) the game opens at, as "Play this card" does on the Cards page, plus <c>--mod</c> with the mod's folder.
+/// </summary>
+// Not in the original: the Workshop's Records page.
+internal static class RecordsTry
+{
+    /// <summary>A city shop the game opens from a card: its number in the city record's shop table, the card of its quarter by day, its name.</summary>
+    /// <remarks>Each card's first line visits the shop (the guild cards' "Visit the shop", the soldiers' street's arms outfitter).</remarks>
+    public static readonly IReadOnlyList<(int Shop, int Card, string Words)> Shops =
+    [
+        (0, 0x4B, "the blacksmith"),
+        (1, 0x4D, "the merchant (the arms outfitter)"),
+        (2, 0x4F, "the swordsmith"),
+        (3, 0x51, "the armorer"),
+        (5, 0x55, "the bowyer"),
+        (6, 0x57, "the tinker (the artificers)"),
+    ];
+
+    /// <summary>The scenario of a visit to one of a city's shops, by day: the quarter's card, its first line taken (the shop opens).</summary>
+    public static GameScenario Shop(int city, (int Shop, int Card, string Words) shop, string mod) => new()
+    {
+        Title = $"{shop.Words} of city {city}, with the mod {mod}",
+        Card = shop.Card,
+        Place = city,
+        Hour = 12,
+        Steps = [0],
+        Watch = true,
+        PauseMilliseconds = 600,
+        Notes = ["Started by the Workshop's Records page (Try): the shop as the mod makes it."],
+    };
+
+    /// <summary>The scenario of arriving in a city: its arrival card, by day.</summary>
+    public static GameScenario Arrive(int city, GameData game, string mod) => new()
+    {
+        Title = $"arriving in city {city}, with the mod {mod}",
+        Card = game.World.CreateLocations()[city].ArrivalCard,
+        Place = city,
+        Hour = 12,
+        Notes = ["Started by the Workshop's Records page (Try): the city as the mod makes it."],
+    };
+
+    /// <summary>The folder the Try scenarios and their saved games are kept in (the Workshop's own, never the game folder).</summary>
+    public static string Folder => Path.Combine(WorkshopSettings.Folder, "try");
+
+    /// <summary>The tests' stand-in for starting the game (null: the game is started).</summary>
+    internal static Func<ProcessStartInfo, bool>? StartProcessForTests { get; set; }
+
+    /// <summary>
+    /// Starts the game beside the Workshop at <paramref name="scenario"/> with the mod in <paramref name="modFolder"/> (its saves in the
+    /// Try folder, so the player's own saved games are untouched). Returns what happened, in words.
+    /// </summary>
+    public static string Start(GameScenario scenario, string modFolder, string? gameFolder)
+    {
+        var program = WorkshopApp.GameProgram;
+        if (StartProcessForTests is null && !File.Exists(program))
+        {
+            return $"The game's program is not beside the Workshop ({program}).";
+        }
+        if (StartProcessForTests is null && WorkshopApp.OlderGame() is { } older)
+        {
+            return older;
+        }
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(Folder, "saves"));
+            var file = Path.Combine(Folder, $"try-{scenario.Card:X2}-{scenario.Place ?? 0}.json");
+            File.WriteAllText(file, scenario.ToJson());
+            var start = new ProcessStartInfo(program) { UseShellExecute = false };
+            foreach (var argument in Arguments(file, modFolder, gameFolder))
+            {
+                start.ArgumentList.Add(argument);
+            }
+            var started = StartProcessForTests is { } stand ? stand(start) : Process.Start(start) is not null;
+            return started ? $"The game starts: {scenario.Title}." : "The game could not be started.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            return "The game could not be started: " + e.Message;
+        }
+    }
+
+    /// <summary>The game's command line for a Try: the scenario, the Try folder's saves, the mod, the game folder.</summary>
+    public static IReadOnlyList<string> Arguments(string scenarioFile, string modFolder, string? gameFolder) =>
+        ["--scenario", scenarioFile, "--saves", Path.Combine(Folder, "saves"), "--mod", modFolder, .. gameFolder is null ? Array.Empty<string>() : [gameFolder]];
+}

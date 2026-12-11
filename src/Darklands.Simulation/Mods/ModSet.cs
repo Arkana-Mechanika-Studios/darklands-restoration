@@ -1,16 +1,19 @@
 using Darklands.Cards;
 using Darklands.Content;
+using Darklands.Content.Records;
 
 namespace Darklands.Simulation.Mods;
 
 /// <summary>
 /// The mods a game runs with: each mod.json read (<see cref="ModFolder"/>), checked whole, its cards registered in a
-/// <see cref="CardRegistry"/> in the order given, and their texts ready for the card screen. No mod: the registry holds the
-/// game's cards only (Classic).
+/// <see cref="CardRegistry"/> in the order given, and their texts ready for the card screen; its changes to the game's records
+/// (its records folder, docs/modding/RECORDS.md) read and checked, ready for the data layer (<see cref="Records"/>). No mod: the
+/// registry holds the game's cards only and no record changes (Classic).
 /// </summary>
 /// <remarks>
 /// A mod is played whole or not at all: any problem in it (a card that cannot be read, a card the registry refuses, a text name
-/// another card or the game's files already use, a link to a card no script and no played mod defines) leaves the whole mod
+/// another card or the game's files already use, a link to a card no script and no played mod defines, a record change the check
+/// refuses) leaves the whole mod
 /// out, with a line that says why. Leaving one out can break another mod that leads to its cards, so the check repeats until
 /// every played mod is sound. A game with mods therefore never reaches a card number that nothing defines.
 /// </remarks>
@@ -20,6 +23,7 @@ public sealed class ModSet
     private readonly List<ModFolder> _played = [];
     private readonly List<MessageFile> _texts = [];
     private readonly List<string> _log = [];
+    private readonly List<ModRecords> _records = [];
 
     /// <summary>The cards: the game's and the played mods'.</summary>
     public CardRegistry Cards { get; }
@@ -33,6 +37,9 @@ public sealed class ModSet
     /// <summary>The message files of the registered data cards (the card screen finds a card's texts by its name).</summary>
     public IReadOnlyList<MessageFile> Texts => _texts;
 
+    /// <summary>The played mods' changes to the game's records, in load order (none: the records as the files hold them).</summary>
+    public IReadOnlyList<ModRecords> Records => _records;
+
     /// <summary>Every problem and registration line, in order (a host writes them to its console).</summary>
     public IReadOnlyList<string> Log => _log;
 
@@ -45,9 +52,11 @@ public sealed class ModSet
     /// Reads the mods in order (their manifests as Content's ModFolders.Read gives them), leaves out every mod with a problem
     /// and registers the cards of the others (a later mod wins a number an earlier one took). <paramref name="isGameMessageFile"/>
     /// tells whether the game's files hold a message file of that name (a mod card's texts may not take one); <paramref name="log"/>
-    /// receives each line as it is written.
+    /// receives each line as it is written. <paramref name="game"/> is the game's data layer the mods' record changes are checked
+    /// against (its records without mods); without it a mod's records folder is not read.
     /// </summary>
-    public static ModSet Load(IEnumerable<ModManifest> manifests, Action<string>? log = null, Func<string, bool>? isGameMessageFile = null)
+    public static ModSet Load(IEnumerable<ModManifest> manifests, Action<string>? log = null, Func<string, bool>? isGameMessageFile = null,
+        GameData? game = null)
     {
         var set = new ModSet(new CardRegistry());
         void Write(string line)
@@ -56,24 +65,36 @@ public sealed class ModSet
             log?.Invoke(line);
         }
         var candidates = new List<ModFolder>();
+        // each mod's checked record changes (none for a mod without a records folder)
+        var changes = new Dictionary<ModFolder, IReadOnlyList<RecordPatch>>();
         foreach (var manifest in manifests)
         {
             var mod = ModFolder.From(manifest);
             set._mods.Add(mod);
-            if (mod.Problems.Count > 0)
+            var (patches, findings) = game is not null && mod.Problems.Count == 0
+                ? RecordPatchFiles.Read(mod.Folder, game.Original)
+                : ([], []);
+            var problems = mod.Problems.Concat(findings.Select(f => $"{mod.Source.Id}: {f}")).ToList();
+            // the kinds' words are reserved: a mod named "item" would make "item:42" mean two things (mod spec §5)
+            if (RecordCatalogue.Kind(mod.Source.Id) is not null)
             {
-                foreach (var problem in mod.Problems)
+                problems.Add($"{mod.Source.Id}: \"{mod.Source.Id}\" is a kind of record, which no mod may take as its id; rename the folder");
+            }
+            if (problems.Count > 0)
+            {
+                foreach (var problem in problems)
                 {
                     Write(problem);
                 }
-                Write($"{mod.Source} is not played: {mod.Problems.Count} problem(s) above");
+                Write($"{mod.Source} is not played: {problems.Count} problem(s) above");
                 continue;
             }
-            if (mod.Cards.Count == 0)
+            if (mod.Cards.Count == 0 && patches.Count == 0)
             {
-                Write($"{mod.Source} has no cards: nothing to play");
+                Write($"{mod.Source} has no cards and changes no record: nothing to play");
                 continue;
             }
+            changes[mod] = patches;
             candidates.Add(mod);
         }
         // the check, repeated until the mods kept are sound together (leaving one out can break another's links)
@@ -153,6 +174,13 @@ public sealed class ModSet
                 set.Cards.Register(Card(definition, set.Cards), mod.Source, definition.Overrides, definition.SavesAs);
                 set._texts.Add(definition.Texts);
             }
+            if (changes[mod] is { Count: > 0 } patches)
+            {
+                var records = new ModRecords(mod.Source.Id, mod.Source.Name, mod.Source.Version, patches);
+                set._records.Add(records);
+                Write($"{mod.Source} changes " + string.Join(", ", records.Kinds.Select(kind =>
+                    $"{patches.Where(p => p.Kind == kind).Select(p => p.Index).Distinct().Count()} {RecordCatalogue.Kind(kind)!.Title.ToLowerInvariant()}")));
+            }
             set._played.Add(mod);
         }
         return set;
@@ -173,6 +201,9 @@ public sealed class ModSet
     public IEnumerable<(int Card, string Path)> Music =>
         _played.SelectMany(m => m.Cards.Where(c => c.MusicPath is not null).Select(c => (c.Number, c.MusicPath!)));
 
-    /// <summary>The played mods' marks for a saved game (id, name, version), one per mod with a registered card.</summary>
-    public IReadOnlyList<Core.ModMark> Marks => Cards.Mods.Select(m => new Core.ModMark(m.Id, m.Name, m.Version)).ToList();
+    /// <summary>The played mods' marks for a saved game (id, name, version), one per played mod (its cards, its record changes or both), in load order.</summary>
+    public IReadOnlyList<Core.ModMark> Marks => _played.Select(m => new Core.ModMark(m.Source.Id, m.Source.Name, m.Source.Version)).ToList();
+
+    /// <summary>The played mods change something the saved game must record (a card or a record): its companion file is written.</summary>
+    public bool Modded => Cards.HasModCards || _records.Count > 0;
 }

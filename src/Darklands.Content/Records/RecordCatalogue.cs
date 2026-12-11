@@ -5,7 +5,7 @@ using Darklands.Core.World;
 
 namespace Darklands.Content.Records;
 
-/// <summary>When a change to a field takes effect, as a mod will be able to make it (release 1.3; nothing changes a field yet).</summary>
+/// <summary>When a change to a field takes effect, as a mod makes it (release 1.3: the items' and cities' fields first).</summary>
 public enum FieldEffect
 {
     /// <summary>At once, also in a game already running (the record is read again on every load).</summary>
@@ -17,7 +17,7 @@ public enum FieldEffect
     /// <summary>For new games only: a saved game holds its own copy of the record (the 414 places).</summary>
     NewGamesOnly,
 
-    /// <summary>At once; a saved game's packs hold a copy of it, to be refreshed from the data layer on load in a modded game (release 1.3).</summary>
+    /// <summary>At once; a saved game's packs hold a copy of it, refreshed from the data layer on load in a game played with the mod.</summary>
     SavedCopy,
 
     /// <summary>Words: changed by a language pack, not by a data mod.</summary>
@@ -32,7 +32,59 @@ public enum FieldEffect
 /// <param name="Label">The field's label in the Workshop ("Mystic number").</param>
 /// <param name="Range">The values the file's field can hold, in words ("0 to 255").</param>
 /// <param name="Note">What the game does with it, when that helps a modder (empty if the label says enough).</param>
-public sealed record RecordField(string Name, string Label, string Range, FieldEffect Effect, string Note = "");
+/// <param name="Spot">Where the field is in its record's bytes, for a field a mod may change; null: no mod may change it (yet).</param>
+public sealed record RecordField(string Name, string Label, string Range, FieldEffect Effect, string Note = "", RecordSpot? Spot = null)
+{
+    /// <summary>A mod may change the field.</summary>
+    public bool CanPatch => Spot is not null;
+}
+
+/// <summary>
+/// Where a field a mod may change sits in its record, and the values it takes: <paramref name="Size"/> bytes (1, 2 or 4, low
+/// byte first) at <paramref name="Offset"/> from the record's start, from <paramref name="Min"/> to <paramref name="Max"/>.
+/// </summary>
+/// <param name="Bits">The field is a set of bits (shown and written as 0x… in a mod's file; a plain number is read too).</param>
+public sealed record RecordSpot(int Offset, int Size, long Min, long Max, bool Bits = false)
+{
+    /// <summary>The field's value in a record's bytes (a signed field read as signed).</summary>
+    public long Read(ReadOnlySpan<byte> record)
+    {
+        long raw = 0;
+        for (var b = Size - 1; b >= 0; b--)
+        {
+            raw = raw << 8 | record[Offset + b];
+        }
+        // a field whose range goes below 0 holds a signed number
+        return Min < 0 && raw >= 1L << (8 * Size - 1) ? raw - (1L << (8 * Size)) : raw;
+    }
+
+    /// <summary>Writes <paramref name="value"/> (already checked to be in range) into a record's bytes, low byte first.</summary>
+    public void Write(Span<byte> record, long value)
+    {
+        for (var b = 0; b < Size; b++)
+        {
+            record[Offset + b] = (byte)(value >> (8 * b));
+        }
+    }
+
+    /// <summary>A value as a mod's file and the Workshop show it: a number, or 0x… for a set of bits.</summary>
+    public string Show(long value) => Bits ? "0x" + value.ToString("X" + (2 * Size), System.Globalization.CultureInfo.InvariantCulture)
+        : value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+
+/// <summary>
+/// The game file whose records a kind's patches change, and the mod file that holds them: the file's records start after
+/// <paramref name="HeaderSize"/> bytes, <paramref name="RecordSize"/> bytes each.
+/// </summary>
+/// <param name="PatchFile">The mod's file for the kind, in its records folder ("items.json").</param>
+public sealed record RecordFile(string GameFile, string PatchFile, int HeaderSize, int RecordSize)
+{
+    /// <summary>Where record <paramref name="index"/> starts in the game file.</summary>
+    public int Start(int index) => HeaderSize + index * RecordSize;
+
+    /// <summary>How many records the file holds: both files of the kinds a mod changes (DARKLAND.LST, .CTY) start with their count byte.</summary>
+    public int Count(byte[] file) => file[0];
+}
 
 /// <summary>One record as the Workshop shows it: its id, its title and one value per field of its kind, as text.</summary>
 /// <param name="Id">The record's id in a mod's files: kind word and number ("item:42").</param>
@@ -43,8 +95,10 @@ public sealed class RecordKind
 {
     private readonly Func<GameData, IReadOnlyList<RecordRow>> _rows;
 
-    internal RecordKind(string word, string title, string source, string inTheSave, IReadOnlyList<RecordField> fields, Func<GameData, IReadOnlyList<RecordRow>> rows)
+    internal RecordKind(string word, string title, string source, string inTheSave, IReadOnlyList<RecordField> fields, Func<GameData, IReadOnlyList<RecordRow>> rows,
+        RecordFile? file)
     {
+        File = file;
         Word = word;
         Title = title;
         Source = source;
@@ -69,12 +123,25 @@ public sealed class RecordKind
 
     /// <summary>Every record of this kind in <paramref name="data"/>, with its values (read from the player's files, never shipped).</summary>
     public IReadOnlyList<RecordRow> Rows(GameData data) => _rows(data);
+
+    /// <summary>The game file a mod's patches of this kind change, and the mod's file for them; null: a mod cannot change this kind yet.</summary>
+    public RecordFile? File { get; }
+
+    /// <summary>A mod may change some fields of this kind.</summary>
+    public bool CanPatch => File is not null;
+
+    /// <summary>The field of that name, or null.</summary>
+    public RecordField? Field(string name) => Fields.FirstOrDefault(f => f.Name == name);
+
+    /// <summary>The value of a field a mod may change, in record <paramref name="index"/> of <paramref name="data"/> (the layer's bytes: a mod's value if it has one).</summary>
+    public long Read(GameData data, int index, RecordField field) =>
+        field.Spot!.Read(data.FileBytes(File!.GameFile).AsSpan(File.Start(index), File.RecordSize));
 }
 
 /// <summary>
 /// The record catalogue: every kind of the game's records with its fields, as the data layer serves them. It is the modding API of
 /// the records (docs/modding/RECORDS.md lists the same kinds and fields; a test keeps the two together) and what the Workshop's
-/// Records page shows. Release 1.3 step 1: it only reads; later steps let a mod change the fields it marks as changeable.
+/// Records page shows. Release 1.3: a mod changes the fields that have a <see cref="RecordSpot"/> (the items' and cities' first).
 /// </summary>
 public static class RecordCatalogue
 {
@@ -96,8 +163,8 @@ public static class RecordCatalogue
 
     private sealed record Column<T>(RecordField Field, Func<T, object?> Value);
 
-    private static Column<T> C<T>(string name, string label, string range, FieldEffect effect, Func<T, object?> value, string note = "") =>
-        new(new RecordField(name, label, range, effect, note), value);
+    private static Column<T> C<T>(string name, string label, string range, FieldEffect effect, Func<T, object?> value, string note = "", RecordSpot? spot = null) =>
+        new(new RecordField(name, label, range, effect, note, spot), value);
 
     /// <summary>One column per entry of a list field, named after the entries ("attributeStrength").</summary>
     private static IEnumerable<Column<T>> Each<T, TValue>(string prefix, string labelPrefix, IReadOnlyList<string> entries, string range, FieldEffect effect,
@@ -106,12 +173,18 @@ public static class RecordCatalogue
 
     /// <summary>Builds a kind from its records and columns: each record's values are its columns' values, as text.</summary>
     private static RecordKind Kind<T>(string word, string title, string source, string inTheSave, Func<GameData, IEnumerable<T>> records,
-        Func<T, int> index, Func<T, string> name, IEnumerable<Column<T>> columns)
+        Func<T, int> index, Func<T, string> name, IEnumerable<Column<T>> columns, RecordFile? file = null)
     {
         var all = columns.ToList();
         return new RecordKind(word, title, source, inTheSave, [.. all.Select(c => c.Field)],
-            data => [.. records(data).Select(r => new RecordRow(index(r), $"{word}:{index(r)}", name(r), [.. all.Select(c => Show(c.Value(r)))]))]);
+            data => [.. records(data).Select(r => new RecordRow(index(r), $"{word}:{index(r)}", name(r), [.. all.Select(c => Show(c.Value(r)))]))], file);
     }
+
+    // where a field sits in its record, for the fields a mod may change (the decoders' offsets: DarklandListDecoder, DarklandCitiesDecoder)
+    private static RecordSpot ByteAt(int offset) => new(offset, 1, 0, 255);
+    private static RecordSpot SignedByteAt(int offset) => new(offset, 1, -128, 127);
+    private static RecordSpot WordAt(int offset) => new(offset, 2, 0, 65535);
+    private static RecordSpot SignedWordAt(int offset) => new(offset, 2, -32768, 32767);
 
     private static string Show(object? value) => value switch
     {
@@ -139,18 +212,20 @@ public static class RecordCatalogue
             C<Formats.World.DarklandItemDefinition>("name", "Name", "20 letters", FieldEffect.Text, i => i.Name),
             C<Formats.World.DarklandItemDefinition>("shortName", "Short name", "10 letters", FieldEffect.Text, i => i.ShortName),
             C<Formats.World.DarklandItemDefinition>("type", "Type", Word, FieldEffect.SavedCopy, i => i.Type,
-                "equipment and the combat tables compare types"),
+                "equipment and the combat tables compare types", WordAt(Formats.World.DarklandListDecoder.ItemTypeOffset)),
             C<Formats.World.DarklandItemDefinition>("kinds", "Kind bits", "32 bits", FieldEffect.RunningGame,
-                i => Hex((uint)(i.Flags[0] | i.Flags[1] << 8 | i.Flags[2] << 16) | (uint)i.Flags[3] << 24, 8), "what the item is: weapon kinds, armour, potion, mount …"),
+                i => Hex((uint)(i.Flags[0] | i.Flags[1] << 8 | i.Flags[2] << 16) | (uint)i.Flags[3] << 24, 8), "what the item is: weapon kinds, armour, potion, mount …",
+                new RecordSpot(Formats.World.DarklandListDecoder.ItemFlagsOffset, 4, 0, uint.MaxValue, Bits: true)),
             C<Formats.World.DarklandItemDefinition>("tradeBits", "Trade bits", Byte, FieldEffect.RunningGame, i => i.Flags.Count > 4 ? Hex(i.Flags[4], 2) : "",
-                "0x80: shops neither sell nor buy it"),
-            C<Formats.World.DarklandItemDefinition>("weight", "Weight", Byte, FieldEffect.SavedCopy, i => i.Weight),
-            C<Formats.World.DarklandItemDefinition>("quality", "Quality", Byte, FieldEffect.RunningGame, i => i.Quality, "the default quality"),
-            C<Formats.World.DarklandItemDefinition>("rarity", "Rarity", Byte, FieldEffect.RunningGame, i => i.Rarity, "how rarely shops stock it"),
-            C<Formats.World.DarklandItemDefinition>("value", "Value", SignedWord, FieldEffect.RunningGame, i => (short)i.Value, "the base price"),
+                "0x80: shops neither sell nor buy it",
+                new RecordSpot(Formats.World.DarklandListDecoder.ItemFlagsOffset + 4, 1, 0, 255, Bits: true)),
+            C<Formats.World.DarklandItemDefinition>("weight", "Weight", Byte, FieldEffect.SavedCopy, i => i.Weight, spot: ByteAt(Formats.World.DarklandListDecoder.ItemWeightOffset)),
+            C<Formats.World.DarklandItemDefinition>("quality", "Quality", Byte, FieldEffect.RunningGame, i => i.Quality, "the default quality", ByteAt(Formats.World.DarklandListDecoder.ItemQualityOffset)),
+            C<Formats.World.DarklandItemDefinition>("rarity", "Rarity", Byte, FieldEffect.RunningGame, i => i.Rarity, "how rarely shops stock it", ByteAt(Formats.World.DarklandListDecoder.ItemRarityOffset)),
+            C<Formats.World.DarklandItemDefinition>("value", "Value", SignedWord, FieldEffect.RunningGame, i => (short)i.Value, "the base price", SignedWordAt(Formats.World.DarklandListDecoder.ItemValueOffset)),
             C<Formats.World.DarklandItemDefinition>("unnamed1", "Unnamed word 1", Word, FieldEffect.Unknown, i => i.Unknown1),
             C<Formats.World.DarklandItemDefinition>("unnamed2", "Unnamed word 2", Word, FieldEffect.Unknown, i => i.Unknown2),
-        ]);
+        ], new RecordFile("DARKLAND.LST", "items.json", Formats.World.DarklandListDecoder.HeaderSize, Formats.World.DarklandListDecoder.ItemRecordSize));
 
     private static readonly (CityShop Shop, string Name)[] Shops =
     [
@@ -169,18 +244,24 @@ public static class RecordCatalogue
             C<(Formats.World.DarklandCity City, string Description)>("description", "Description", "text", FieldEffect.Text, c => c.Description),
             C<(Formats.World.DarklandCity City, string Description)>("leaderName", "Leader", "text", FieldEffect.Text, c => c.City.LeaderName),
             C<(Formats.World.DarklandCity City, string Description)>("rulerName", "Ruler", "text", FieldEffect.Text, c => c.City.RulerName),
-            C<(Formats.World.DarklandCity City, string Description)>("size", "Size", Word, FieldEffect.RunningGame, c => c.City.Data.Size),
-            C<(Formats.World.DarklandCity City, string Description)>("cityType", "City type", Word, FieldEffect.RunningGame, c => c.City.Data.CityType),
-            C<(Formats.World.DarklandCity City, string Description)>("contents", "Buildings", "16 bits", FieldEffect.RunningGame, c => Hex(c.City.Data.Contents, 4),
-                "which buildings the city has (town hall, fortress, cathedral …)"),
-            C<(Formats.World.DarklandCity City, string Description)>("entryX", "Entry, column", Word, FieldEffect.RunningGame, c => c.City.Data.EntryX),
-            C<(Formats.World.DarklandCity City, string Description)>("entryY", "Entry, row", Word, FieldEffect.RunningGame, c => c.City.Data.EntryY),
-            C<(Formats.World.DarklandCity City, string Description)>("exitX", "Exit, column", Word, FieldEffect.RunningGame, c => c.City.Data.ExitX),
-            C<(Formats.World.DarklandCity City, string Description)>("exitY", "Exit, row", Word, FieldEffect.RunningGame, c => c.City.Data.ExitY),
+            C<(Formats.World.DarklandCity City, string Description)>("size", "Size", Word, FieldEffect.RunningGame, c => c.City.Data.Size, spot: WordAt(CityData + 0x00)),
+            C<(Formats.World.DarklandCity City, string Description)>("cityType", "City type", Word, FieldEffect.RunningGame, c => c.City.Data.CityType, spot: WordAt(CityData + 0x18)),
+            C<(Formats.World.DarklandCity City, string Description)>("contents", "Buildings", "16 bits", FieldEffect.RunningGame,
+                c => Hex(c.City.RawBytes[CityContents] | c.City.RawBytes[CityContents + 1] << 8, 4),
+                "which buildings the city has (town hall, fortress, cathedral …)", new RecordSpot(CityContents, 2, 0, 65535, Bits: true)),
+            C<(Formats.World.DarklandCity City, string Description)>("entryX", "Entry, column", Word, FieldEffect.RunningGame, c => c.City.Data.EntryX, spot: WordAt(CityData + 0x02)),
+            C<(Formats.World.DarklandCity City, string Description)>("entryY", "Entry, row", Word, FieldEffect.RunningGame, c => c.City.Data.EntryY, spot: WordAt(CityData + 0x04)),
+            C<(Formats.World.DarklandCity City, string Description)>("exitX", "Exit, column", Word, FieldEffect.RunningGame, c => c.City.Data.ExitX, spot: WordAt(CityData + 0x06)),
+            C<(Formats.World.DarklandCity City, string Description)>("exitY", "Exit, row", Word, FieldEffect.RunningGame, c => c.City.Data.ExitY, spot: WordAt(CityData + 0x08)),
             C<(Formats.World.DarklandCity City, string Description)>("docks", "Dock destinations", "four city numbers", FieldEffect.RunningGame,
                 c => string.Join(", ", c.City.Data.DockDestinations)),
         }.Concat(Shops.Select(s => C<(Formats.World.DarklandCity City, string Description)>("shop" + s.Name, $"Shop quality: {Spaced(s.Name)}",
-            SignedByte, FieldEffect.RunningGame, c => (sbyte)c.City.RawBytes[(int)s.Shop], "0: no such shop"))));
+            SignedByte, FieldEffect.RunningGame, c => (sbyte)c.City.RawBytes[(int)s.Shop], "0: no such shop", SignedByteAt((int)s.Shop)))),
+        new RecordFile("DARKLAND.CTY", "cities.json", Formats.World.DarklandCitiesDecoder.RecordsOffset, Formats.World.DarklandCitiesDecoder.CityRecordSize));
+
+    // the city record's data block (size, entry and exit, docks, type) and its buildings word, as the rules read them (CityRecord.Contents)
+    private const int CityData = 0x40;
+    private const int CityContents = 0x5E;
 
     private static RecordKind Places() => Kind<Location>("place", "Places", "DARKLAND.LOC",
         "All 414 places in full: a saved game never reads the file again, so a change reaches new games only.",

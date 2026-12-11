@@ -5,9 +5,9 @@ enemy. This page lists every kind of record and every field in it, under the nam
 Workshop shows on its **Records** page (the "…" menu, *Records… (beta)*, or start the Workshop with `--records`), where you can
 look at the game's own values, read from your game folder.
 
-**Nothing can be changed yet.** Release 1.3 adds mods that change records; this page and the Records page come first, so
-that the names can be checked before anyone writes a mod with them. Until then the names may still change, and the
-Records page is marked *Beta*.
+**A mod can change the items and the cities** (release 1.3, beta): see [Changing records with a mod](#changing-records-with-a-mod)
+below. The other kinds can only be looked at so far. The format of a mod's record files is **provisional**: it may still
+change before the mod format is final, and the Records page is marked *Beta*.
 
 ## How a record is named
 
@@ -21,18 +21,52 @@ Some records are read again whenever the game needs them; others are copied into
 to a field does not always reach a game already being played. Each field below says which:
 
 * **at once**: the game reads the field again every time, so a change reaches a game already being played;
-* **at once; packs keep a copy**: as above, but a stack of the item in a pack keeps its own copy of the field; in a modded
-  game the copy will be refreshed when the game loads;
+* **at once; packs keep a copy**: as above, but a stack of the item in a pack keeps its own copy of the field; in a game
+  played with a mod that changes the field, the packs take the mod's value when the game loads;
 * **next battle**: a battle already in progress, saved or not, keeps the enemies it started with;
 * **new games only**: a saved game holds its own copy of all the places, so a change reaches only games started with the mod;
 * **words: a language pack**: names and descriptions are words, changed by a language pack (see
   [TRANSLATING.md](../TRANSLATING.md)), never by a data mod;
 * **not known yet**: the field is shown, but what the game does with it is not known yet, so no mod may change it until it is.
 
+## Changing records with a mod
+
+A mod changes records with one file per kind in a folder `records` of its own folder: `records/items.json` for the items,
+`records/cities.json` for the cities. Each file names records by their id and, for each, the fields the mod sets and the
+value each one gets:
+
+```json
+// comments are allowed, as in mod.json
+{
+  "item:59": { "value": 55 },
+  "item:71": { "value": 260, "rarity": 4 },
+  "city:5": { "shopMerchant": 40 }
+}
+```
+
+(`city:5` belongs in `records/cities.json`, not with the items; it is shown here only to show the form.)
+
+* **Setting a field is the only change.** The value written is the value the field gets: a mod that makes every sword a
+  quarter dearer writes each sword's new value, not "+25%". (The Workshop's *Change many* does the sum and writes the
+  values.) Fields a mod does not name keep the game's values.
+* **Values are whole numbers** in the field's range (the tables below). Bit fields (`kinds`, `tradeBits`, `contents`) may
+  also be written `"0x…"`.
+* **Not every field can be changed**: words are a language pack's; a field marked *not known yet* is refused until it is
+  understood; a city's `docks` cannot be changed in this version.
+* **No new records yet.** An id must be one of the game's own records; a mod cannot add an item or a city.
+* **Two mods setting the same field**: the mod loaded later wins, and the game's log says which mod's value was replaced.
+* **The check.** When the game starts with a mod, it checks the files first. A mistake (an unknown field, a value out of
+  range, an id the game does not have, a city in the items' file …) is written in the log, with the file and the record,
+  and the whole mod is left out: a game is never played with half a mod. The Workshop's *Check* gives the same messages.
+
+The changes are made in memory when the game starts: your game files are never written. Without a mod that changes
+records, the game reads its files exactly as before.
+
 ## Items
 
 From `DARKLAND.LST`. A saved game keeps, for each stack in a pack, the item's number and copies of its type and weight;
-shops' stock and some events also hold item numbers.
+shops' stock and some events also hold item numbers. A mod may change every field here but the words and the unnamed words
+(`records/items.json`).
 
 | Name | Field | Range | A change takes effect |
 |------|-------|-------|-----------------------|
@@ -51,7 +85,8 @@ shops' stock and some events also hold item numbers.
 ## Cities
 
 From `DARKLAND.CTY`, with each city's description from `DARKLAND.DSC`. A saved game keeps only the number of the city the
-party is in, and reads the city again whenever it loads.
+party is in, and reads the city again whenever it loads. A mod may change every field here but the words and `docks`
+(`records/cities.json`). A shop's quality is the quality of the wares it stocks; it also sets their prices.
 
 | Name | Field | Range | A change takes effect |
 |------|-------|-------|-----------------------|
