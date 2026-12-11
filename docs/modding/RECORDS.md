@@ -103,15 +103,15 @@ party is in, and reads the city again whenever it loads. A mod may change every 
 | `exitX` | Exit, column | 0 to 65535 | at once |
 | `exitY` | Exit, row | 0 to 65535 | at once |
 | `docks` | Dock destinations | four city numbers | at once |
-| `shopBlacksmith` | Shop quality: blacksmith (0: no such shop) | -128 to 127 | at once |
-| `shopMerchant` | Shop quality: merchant | -128 to 127 | at once |
-| `shopSwordsmith` | Shop quality: swordsmith | -128 to 127 | at once |
-| `shopArmorer` | Shop quality: armorer | -128 to 127 | at once |
-| `shopGunsmith` | Shop quality: gunsmith | -128 to 127 | at once |
-| `shopBowyer` | Shop quality: bowyer | -128 to 127 | at once |
-| `shopTinker` | Shop quality: tinker | -128 to 127 | at once |
-| `shopJeweler` | Shop quality: jeweler | -128 to 127 | at once |
-| `shopClothier` | Shop quality: clothier | -128 to 127 | at once |
+| `shopBlacksmith` | Shop quality: blacksmith (0: no such shop) | 0 to 127 | at once |
+| `shopMerchant` | Shop quality: merchant | 0 to 127 | at once |
+| `shopSwordsmith` | Shop quality: swordsmith | 0 to 127 | at once |
+| `shopArmorer` | Shop quality: armorer | 0 to 127 | at once |
+| `shopGunsmith` | Shop quality: gunsmith | 0 to 127 | at once |
+| `shopBowyer` | Shop quality: bowyer | 0 to 127 | at once |
+| `shopTinker` | Shop quality: tinker | 0 to 127 | at once |
+| `shopJeweler` | Shop quality: jeweler | 0 to 127 | at once |
+| `shopClothier` | Shop quality: clothier | 0 to 127 | at once |
 
 ## Places
 
@@ -163,7 +163,7 @@ does is written in the program's code, not in a record.
 | `maxFavor` | Most Divine Favor | 0 to 255 | at once |
 | `minVirtue` | Least Virtue | 0 to 255 | at once |
 | `baseChance` | Base chance | 0 to 100 | at once |
-| `use` | Prayed for: 1 the praying member, 2 the whole party; one saint has 3, not yet known | 1, 2 or 3 | at once |
+| `use` | Member chosen: a set of bits saying where the player picks the member a saint is prayed for. 1: when praying from the character sheet; 2: also when a card's saint pop-up asks (otherwise the leader). In the game's files St. Charity (20) has 3, every other saint 1; none has 2 | 1, 2 or 3 | at once |
 
 ## Enemy types
 

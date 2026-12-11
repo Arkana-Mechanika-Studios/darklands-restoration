@@ -160,6 +160,12 @@ The first time, the Workshop builds the card database from your own game folder.
 again only when the Workshop or the game's files change. It holds your game's texts, so it stays on your computer and is
 never sent anywhere. The technical details are in [CARD-MAP.md](CARD-MAP.md).
 
+A card's code file opens when you click its name. The Workshop carries its own copy of the card files, unpacked into its
+data folder (AppData\Roaming on Windows), and that is the copy it opens. If you work on the game's code in your own clone
+or fork, start the Workshop with `--sources` and that folder (the one with `Darklands.slnx` and `src` in it), for example
+`DarklandsWorkshop.exe --sources C:\path\to\darklands-restoration`. The Cards page is then built from your code, and the
+links open your files. A Workshop built from your clone finds it by itself.
+
 ## Export, import and Copy for AI
 
 * **… › Export texts…** writes texts to a file for another tool: JSON, a spreadsheet (CSV) or XLIFF (for CAT tools and

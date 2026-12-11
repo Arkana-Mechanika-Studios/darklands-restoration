@@ -16,7 +16,8 @@ namespace Darklands.Workshop;
 /// <summary>
 /// The Workshop's start page (W-0 polish, the approved design): the project's banner (its emblem, the launcher's painting and
 /// wordmark, the version, its links), then the translation packs found on this computer with their progress, the last one opened
-/// first, and the actions: filter, open another folder, new pack. With no game folder or no pack, it says what to do.
+/// first, and the actions: filter, open another folder, new pack; under them the samples, and the Tools (the Cards and Records
+/// pages). With no game folder or no pack, it says what to do.
 /// </summary>
 // Not in the original: the 1.1 Workshop.
 internal sealed class StartPage
@@ -55,6 +56,15 @@ internal sealed class StartPage
 
     /// <summary>Starts a pack from a sample (its folder): a copy in the game's packs/languages, under a name asked, opened.</summary>
     public Action<string>? StartFromSample { get; init; }
+
+    /// <summary>Opens the Cards page (the Tools section; also in the menu).</summary>
+    public Action? OpenCards { get; init; }
+
+    /// <summary>Opens the Records page (the Tools section; also in the menu).</summary>
+    public Action? OpenRecords { get; init; }
+
+    /// <summary>The Tools section's Open buttons, by tool ("Cards", "Records"), for the tests.</summary>
+    internal Dictionary<string, Button> ToolButtons { get; } = [];
 
     public StartPage(IReadOnlyList<PackSummary> packs, int total, string? game, string? last)
     {
@@ -118,6 +128,10 @@ internal sealed class StartPage
         if (Samples.Count > 0)
         {
             body.Children.Add(SamplesSection());
+        }
+        if (OpenCards is not null || OpenRecords is not null)
+        {
+            body.Children.Add(ToolsSection());
         }
         var page = new DockPanel();
         var banner = Banner();
@@ -513,6 +527,85 @@ internal sealed class StartPage
         ToolTip.SetTip(start, "Your own pack, starting as a copy of this sample in the game's packs\\languages folder (you name it); the sample stays as it is");
         Grid.SetColumn(start, 3);
         row.Children.Add(start);
+        return row;
+    }
+
+    // the Workshop's other tools, each a window of its own beside the editor (the same as the menu's Cards… and Records…); they read
+    //   the player's own game, so without one their buttons are off
+    private Control ToolsSection()
+    {
+        var section = new StackPanel { Margin = new Thickness(0, 28, 0, 0) };
+        section.Children.Add(new TextBlock { Text = "Tools", FontSize = 15, FontWeight = FontWeight.SemiBold });
+        section.Children.Add(new TextBlock
+        {
+            Text = "For mod makers: see how the game's cards lead to one another, or change its items and cities.",
+            FontSize = 12,
+            Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 2, 0, 12),
+        });
+        var rows = new StackPanel();
+        var tools = new List<(string Name, string Icon, string Text, Action? Open, bool Beta)>
+        {
+            ("Cards", "list", "The game's cards as a map: which card leads to which, what each one asks and changes.", OpenCards, false),
+            ("Records", "braces", "Change the game's items and cities for a mod: prices, weights, shops. Check it as the game would, "
+                + "try it in the game at a city's shop, and pack it to share.", OpenRecords, true),
+        };
+        tools.RemoveAll(t => t.Open is null);
+        for (var k = 0; k < tools.Count; k++)
+        {
+            var row = ToolRow(tools[k].Name, tools[k].Icon, tools[k].Text, tools[k].Open!, tools[k].Beta);
+            rows.Children.Add(k < tools.Count - 1 ? Lined(row) : row);
+        }
+        section.Children.Add(new Border
+        {
+            BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Background = WorkshopTheme.Brush(WorkshopTheme.Side),
+            ClipToBounds = true,
+            Child = rows,
+        });
+        return section;
+    }
+
+    // one tool: its icon, its name (with a beta badge), a sentence on what it does, and its Open button
+    private Control ToolRow(string name, string icon, string text, Action open, bool beta)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12, Margin = new Thickness(16, 12) };
+        row.Children.Add(new Border
+        {
+            Width = 28,
+            Height = 28,
+            CornerRadius = new CornerRadius(7),
+            Background = WorkshopTheme.Brush(WorkshopTheme.Raised),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = WorkshopIcons.Make(icon, 15, WorkshopTheme.Brush(WorkshopTheme.Muted)),
+        });
+        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeight.SemiBold } } };
+        if (beta)
+        {
+            title.Children.Add(WorkshopTheme.BetaBadge());
+        }
+        var words = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                title,
+                new TextBlock { Text = text, FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) },
+            },
+        };
+        Grid.SetColumn(words, 1);
+        row.Children.Add(words);
+        var button = WorkshopTheme.Outline(WorkshopTheme.IconText("arrow-right", "Open " + name, 13));
+        button.IsEnabled = _game is not null;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        button.Click += (_, _) => open();
+        ToolTip.SetTip(button, _game is null ? "Choose the game folder first: this tool reads your own game" : $"The {name} page, in a window of its own");
+        Grid.SetColumn(button, 2);
+        row.Children.Add(button);
+        ToolButtons[name] = button;
         return row;
     }
 

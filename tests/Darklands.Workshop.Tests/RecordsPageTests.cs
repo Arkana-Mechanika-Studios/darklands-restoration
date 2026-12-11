@@ -127,7 +127,9 @@ public sealed class RecordsPageTests
                 window.ShowKind(cities);
                 window.ShowRecord(3);
                 Assert.Null(window.SetField("shopBlacksmith", "30"));
-                Assert.Null(window.SetField("shopMerchant", "-5"));
+                // a mod is held to 0..127 for a shop's quality: a negative one is refused, the top of the range is taken
+                Assert.Equal("Shop quality: Merchant must be from 0 to 127", window.SetField("shopMerchant", "-5"));
+                Assert.Null(window.SetField("shopMerchant", "127"));
                 Shot("records-5-city-edited");
 
                 // saved, the game's check passes; a mistake made in the file by hand is shown with its place
@@ -138,7 +140,7 @@ public sealed class RecordsPageTests
                 var good = File.ReadAllText(cityFile);
                 File.WriteAllText(cityFile, good.Replace("\"shopBlacksmith\": 30", "\"shopBlacksmith\": 300", StringComparison.Ordinal));
                 var findings = window.RunCheck();
-                Assert.Equal("records/cities.json: city:3 shopBlacksmith: is 300; it must be from -128 to 127", Assert.Single(findings).ToString());
+                Assert.Equal("records/cities.json: city:3 shopBlacksmith: is 300; it must be from 0 to 127", Assert.Single(findings).ToString());
                 Assert.Contains(window.Status, l => l.Contains("is 300", StringComparison.Ordinal));
                 // the strip says first that the files no longer hold what the page shows (its box still says 30)
                 Assert.StartsWith("The mod's files were changed outside the Workshop", window.Status[0], StringComparison.Ordinal);

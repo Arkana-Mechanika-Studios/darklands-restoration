@@ -268,14 +268,21 @@ internal sealed class WorkshopWindow : Window
             OpenFolder = () => _ = OpenPack(),
             ChooseGame = () => _ = ChooseGame(),
             Link = address => _ = Launcher.LaunchUriAsync(new Uri(address)),
+            OpenCards = OpenCards,
+            OpenRecords = OpenRecords,
         };
         _startPacks = packs;
+        _startPage = page;
         _status.Text = packs.Count == 0 ? "No pack found yet."
             : $"{packs.Count} pack{(packs.Count == 1 ? "" : "s")} · looking in the program's packs folder, the game's packs folder and the folders you opened";
         return page.Build();
     }
 
     private IReadOnlyList<PackSummary> _startPacks = [];
+    private StartPage? _startPage;
+
+    /// <summary>The start page last built (the tests: its Tools buttons).</summary>
+    internal StartPage? StartPageForTests => _startPage;
 
     /// <summary>The packs the start page lists (the tests).</summary>
     internal IReadOnlyList<PackSummary> StartPacksForTests => _startPacks;

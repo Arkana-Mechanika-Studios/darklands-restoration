@@ -44,7 +44,9 @@ public sealed record RecordField(string Name, string Label, string Range, FieldE
 /// byte first) at <paramref name="Offset"/> from the record's start, from <paramref name="Min"/> to <paramref name="Max"/>.
 /// </summary>
 /// <param name="Bits">The field is a set of bits (shown and written as 0x… in a mod's file; a plain number is read too).</param>
-public sealed record RecordSpot(int Offset, int Size, long Min, long Max, bool Bits = false)
+/// <param name="Signed">The game reads the field as a signed number. Its range may still be narrower than the bytes allow: a
+/// shop quality is a signed byte, but a mod may only set it from 0 to 127.</param>
+public sealed record RecordSpot(int Offset, int Size, long Min, long Max, bool Bits = false, bool Signed = false)
 {
     /// <summary>The field's value in a record's bytes (a signed field read as signed).</summary>
     public long Read(ReadOnlySpan<byte> record)
@@ -54,8 +56,8 @@ public sealed record RecordSpot(int Offset, int Size, long Min, long Max, bool B
         {
             raw = raw << 8 | record[Offset + b];
         }
-        // a field whose range goes below 0 holds a signed number
-        return Min < 0 && raw >= 1L << (8 * Size - 1) ? raw - (1L << (8 * Size)) : raw;
+        // a signed field with its top bit set is below 0
+        return Signed && raw >= 1L << (8 * Size - 1) ? raw - (1L << (8 * Size)) : raw;
     }
 
     /// <summary>Writes <paramref name="value"/> (already checked to be in range) into a record's bytes, low byte first.</summary>
@@ -182,9 +184,14 @@ public static class RecordCatalogue
 
     // where a field sits in its record, for the fields a mod may change (the decoders' offsets: DarklandListDecoder, DarklandCitiesDecoder)
     private static RecordSpot ByteAt(int offset) => new(offset, 1, 0, 255);
-    private static RecordSpot SignedByteAt(int offset) => new(offset, 1, -128, 127);
     private static RecordSpot WordAt(int offset) => new(offset, 2, 0, 65535);
-    private static RecordSpot SignedWordAt(int offset) => new(offset, 2, -32768, 32767);
+    private static RecordSpot SignedWordAt(int offset) => new(offset, 2, -32768, 32767, Signed: true);
+
+    // A shop's quality is a signed byte in DARKLAND.CTY, but the game's own cities hold only 0 (no such shop) to 53. A negative
+    // quality has no meaning the documents give, so a mod is held to 0..127 (the user's decision, 1.3 step 2); the game's own
+    // bytes are still read as signed, so an odd value in a player's file shows as the game reads it.
+    private const string ShopQualityRange = "0 to 127";
+    private static RecordSpot ShopQualityAt(int offset) => new(offset, 1, 0, 127, Signed: true);
 
     private static string Show(object? value) => value switch
     {
@@ -256,7 +263,7 @@ public static class RecordCatalogue
             C<(Formats.World.DarklandCity City, string Description)>("docks", "Dock destinations", "four city numbers", FieldEffect.RunningGame,
                 c => string.Join(", ", c.City.Data.DockDestinations)),
         }.Concat(Shops.Select(s => C<(Formats.World.DarklandCity City, string Description)>("shop" + s.Name, $"Shop quality: {Spaced(s.Name)}",
-            SignedByte, FieldEffect.RunningGame, c => (sbyte)c.City.RawBytes[(int)s.Shop], "0: no such shop", SignedByteAt((int)s.Shop)))),
+            ShopQualityRange, FieldEffect.RunningGame, c => (sbyte)c.City.RawBytes[(int)s.Shop], "0: no such shop", ShopQualityAt((int)s.Shop)))),
         new RecordFile("DARKLAND.CTY", "cities.json", Formats.World.DarklandCitiesDecoder.RecordsOffset, Formats.World.DarklandCitiesDecoder.CityRecordSize));
 
     // the city record's data block (size, entry and exit, docks, type) and its buildings word, as the rules read them (CityRecord.Contents)
@@ -311,8 +318,10 @@ public static class RecordCatalogue
             C<(int Index, SaintInfo Info, string Name, string Description)>("maxFavor", "Most Divine Favor", Byte, FieldEffect.RunningGame, s => s.Info.MaxFavor),
             C<(int Index, SaintInfo Info, string Name, string Description)>("minVirtue", "Least Virtue", Byte, FieldEffect.RunningGame, s => s.Info.MinVirtue),
             C<(int Index, SaintInfo Info, string Name, string Description)>("baseChance", "Base chance", "0 to 100", FieldEffect.RunningGame, s => s.Info.BaseChance),
-            C<(int Index, SaintInfo Info, string Name, string Description)>("use", "Prayed for", "1, 2 or 3", FieldEffect.RunningGame,
-                s => (int)s.Info.Use switch { 1 => "self", 2 => "party", var u => u.ToString(CultureInfo.InvariantCulture) }, "1 the praying member, 2 the whole party; one saint has 3, not yet known"),
+            // a bit mask (SaintUse; read only by SaintPrayer): where the player may choose the member the saint is prayed for
+            C<(int Index, SaintInfo Info, string Name, string Description)>("use", "Member chosen", "1, 2 or 3", FieldEffect.RunningGame,
+                s => (int)s.Info.Use switch { 1 => "sheet", 2 => "card", 3 => "sheet and card", var u => u.ToString(CultureInfo.InvariantCulture) },
+                "bits: 1 from the character sheet, 2 from a card's saint pop-up; St. Charity alone has 3, every other saint 1"),
         ]);
 
     private static RecordKind EnemyTypes() => Kind<EnemyType>("enemy", "Enemy types", "DARKLAND.ENM",

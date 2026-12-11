@@ -104,7 +104,8 @@ public sealed class RecordPatchTests
     [InlineData("items.json", """{ "item:3": { "weight": 256 } }""", "item:3 weight: is 256; it must be from 0 to 255")]
     [InlineData("items.json", """{ "item:3": { "weight": "4" } }""", "item:3 weight: must be a whole number")]
     [InlineData("items.json", """{ "item:3": { "weight": 1 }, "item:3": { "value": 1 } }""", "item:3: is named twice in this file")]
-    [InlineData("cities.json", """{ "city:3": { "shopBlacksmith": -129 } }""", "city:3 shopBlacksmith: is -129; it must be from -128 to 127")]
+    [InlineData("cities.json", """{ "city:3": { "shopBlacksmith": -1 } }""", "city:3 shopBlacksmith: is -1; it must be from 0 to 127")]
+    [InlineData("cities.json", """{ "city:3": { "shopBlacksmith": 128 } }""", "city:3 shopBlacksmith: is 128; it must be from 0 to 127")]
     [InlineData("cities.json", """{ "city:3": { "docks": 1 } }""", "city:3 docks: cannot be changed by a mod in this version")]
     [InlineData("enemies.json", """{ }""", "records/enemies.json: no kind of record is changed by this file in this version")]
     [InlineData("items.json", """[ 1 ]""", "records/items.json: must be an object")]
@@ -118,6 +119,28 @@ public sealed class RecordPatchTests
         // any finding leaves the whole mod out (ModSet), so what was read beside it is never played
         var (_, findings) = RecordPatchFiles.Read(Mod("checked", (file, text)), GameData.For(files));
         Assert.Contains(findings, f => f.ToString().Contains(expected, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A shop's quality is a signed byte, but a mod is held to 0..127 (the game's own cities hold 0 to 53, and a negative quality
+    /// means nothing the documents give): 127 is played, -1 is refused (the case above).
+    /// </summary>
+    [Fact]
+    public void AShopQualityOf127IsPlayed()
+    {
+        if (GameFolder.Files is not { } shared)
+        {
+            return;
+        }
+        var files = new GameFiles(shared.Root);
+        var game = GameData.For(files);
+        var layer = GameData.With(files, [Records(Mod("best-shops", ("cities.json", """{ "city:3": { "shopBlacksmith": 127 } }""")), game)]);
+        Assert.Equal(127, layer.World.LoadCity(3).Shop(CityShop.Blacksmith));
+        var cities = RecordCatalogue.Kind("city")!;
+        var field = cities.Field("shopBlacksmith")!;
+        Assert.Equal((0, 127), (field.Spot!.Min, field.Spot.Max));
+        Assert.Equal("0 to 127", field.Range);
+        Assert.Equal(127, cities.Read(layer, 3, field));
     }
 
     [Fact]
