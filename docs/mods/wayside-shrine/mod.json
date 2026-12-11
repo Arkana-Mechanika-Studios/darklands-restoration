@@ -18,17 +18,21 @@
     },
     {
       // A new card. A game saved here names card 2 (the gate) in its .SAV, so the original game can load it.
+      // Its picture is the mod's own (pictures/shrine.png, 1586x992, art: Arkana Mechanika Studios): the game
+      // makes its 320x200 picture from it. Without the file, the card shows the game's picture 4 (a city gate) instead.
       "number": 366,
       "name": "$Shrin00",
       "savesAs": 2,
-      "picture": 4,
+      "picture": "mod:wayside-shrine/pictures/shrine.png",
+      "pictureFallback": 4,
       "pages": [
         {
           "id": "shrine",
           "text": "A stone's throw from the gate of $PlaceName stands a weathered wooden shrine, its little roof green with moss. An old pilgrim sits beside it, a wooden bowl at his feet, and nods to you as you come near.\nWhat will you do?",
           "options": [
             { "text": "...drop a groschen into the pilgrim's bowl.", "if": { "groschen": 1 }, "do": { "groschen": -1 }, "next": "gift" },
-            { "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1 }, "next": "prayer" },
+            // the shrine's little bell rings as the party kneels (sound/bell.wav, the mod's own)
+            { "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" }, "next": "prayer" },
             { "text": "...nod back and walk on to the gate.", "next": 2 }
           ]
         },

@@ -93,6 +93,15 @@ internal sealed class WorkshopWindow : Window
         {
             Opened += (_, _) => OpenRecords();
         }
+        // the Pictures and Sounds pages at the start (--pictures, --sounds)
+        if (args.Contains(PicturesFlag))
+        {
+            Opened += (_, _) => OpenPictures();
+        }
+        if (args.Contains(SoundsFlag))
+        {
+            Opened += (_, _) => OpenSounds();
+        }
         Closing += (_, e) =>
         {
             if (_editor?.Dirty == true)
@@ -270,6 +279,8 @@ internal sealed class WorkshopWindow : Window
             Link = address => _ = Launcher.LaunchUriAsync(new Uri(address)),
             OpenCards = OpenCards,
             OpenRecords = OpenRecords,
+            OpenPictures = OpenPictures,
+            OpenSounds = OpenSounds,
         };
         _startPacks = packs;
         _startPage = page;
@@ -338,6 +349,8 @@ internal sealed class WorkshopWindow : Window
         menu.Items.Add(Item("Game folder…", "gamepad", () => _ = ChooseGame()));
         menu.Items.Add(Item("Cards…", "list", OpenCards, _game is not null));
         menu.Items.Add(Item("Records… (beta)", "list", OpenRecords, _game is not null));
+        menu.Items.Add(Item("Pictures… (beta)", "image", OpenPictures, _game is not null));
+        menu.Items.Add(Item("Sounds… (beta)", "music", OpenSounds, _game is not null));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Translator's guide", "book", () => _ = Launcher.LaunchUriAsync(new Uri(ProjectLinks.TranslatorGuide))));
         menu.Items.Add(Item("Report a problem…", "alert", ReportProblem));
@@ -391,6 +404,37 @@ internal sealed class WorkshopWindow : Window
 
     /// <summary>The Records window (tests).</summary>
     internal RecordsPage.RecordsWindow? RecordsForTests => _records;
+
+    /// <summary>The Workshop's flags that open the Pictures and the Sounds page at the start.</summary>
+    internal const string PicturesFlag = "--pictures", SoundsFlag = "--sounds";
+
+    private MediaPage.MediaWindow? _pictures;
+    private MediaPage.MediaWindow? _sounds;
+
+    // the Pictures and Sounds pages (a mod's own pictures and sounds, beta), each a window of its own beside the editor
+    private void OpenPictures() => OpenMedia(ref _pictures, MediaPage.MediaKind.Pictures);
+
+    private void OpenSounds() => OpenMedia(ref _sounds, MediaPage.MediaKind.Sounds);
+
+    private void OpenMedia(ref MediaPage.MediaWindow? window, MediaPage.MediaKind kind)
+    {
+        if (_game is null)
+        {
+            return;
+        }
+        if (window is { IsVisible: true })
+        {
+            window.Activate();
+            return;
+        }
+        window = new MediaPage.MediaWindow(_game, kind);
+        window.Show();
+    }
+
+    /// <summary>The Pictures and Sounds windows (tests).</summary>
+    internal MediaPage.MediaWindow? PicturesForTests => _pictures;
+
+    internal MediaPage.MediaWindow? SoundsForTests => _sounds;
 
     // a problem report (WorkshopReport): the zip beside the program, its folder and the issue form opened; nothing is sent
     private void ReportProblem()

@@ -74,7 +74,9 @@ letter case:
 * `COMMONSP.IMG#12.png`: image 12 of a bank;
 * `F01C.CAT/F01WKSW.IMC#3.5.png`: a frame of a battle animation (frame, facing);
 * `BC/CAVE.FLC@1A40.png`: a battlefield sprite (member and offset);
-* `dropcap_D.png`: a drop capital of the card text.
+* `dropcap_D.png`: a drop capital of the card text;
+* `mod_wayside-shrine_pictures_shrine.png`: a mod's own card picture, `mod:wayside-shrine/pictures/shrine.png` (since
+  1.3, [MODS.md](MODS.md#pictures-picture-of-the-mods-own)); the pack's file wins over the mod's own large picture.
 
 To find the names on a screen, take a shot with the headless host and any pack (an empty folder is enough):
 

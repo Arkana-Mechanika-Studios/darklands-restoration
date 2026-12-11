@@ -625,7 +625,7 @@ public sealed partial class CardScreen
         Func<int, string> entryName = saints
             ? k => translated ? ui.Name(Content.DataNames.SaintShort(k), OptionPopupText.SaintName(c, k)) : OptionPopupText.SaintName(c, k)
             : k => translated ? ui.ItemName(k, c.World.ItemName(k)) : c.World.ItemName(k);
-        var text = OptionPopupText.Build(c.OpenPopup(saints), entryName, ui.CardWindowText, _pictureName.StartsWith('x'), translated);
+        var text = OptionPopupText.Build(c.OpenPopup(saints), entryName, ui.CardWindowText, _darkPicture, translated);
         var layout = new CardTextLayout(ui.Text);
         var w = text.Width;
         // C: measured on text-bank-buffer with the bytes after its zero: when the last listed member's last slot is empty (a hidden line at

@@ -40,7 +40,29 @@ public sealed class CardRenderer(GameFiles files)
     }
 
     /// <summary>The card window with <paramref name="picture"/> and block <paramref name="block"/> of <paramref name="file"/> (null: none).</summary>
-    public ArgbImage Card(string picture, string file, int? block)
+    public ArgbImage Card(string picture, string file, int? block) =>
+        Card(HasPicture(picture) ? _assets.Picture(picture) : null,
+            block is not null && file.Length > 0 && _assets.IsGameMessageFile(file) ? _assets.Messages(file) : null, block,
+            // the text's colour: white on a picture whose name starts with 'x', else black (card-run, DS:EE59)
+            picture.StartsWith('x') ? Palette.White : Palette.Black);
+
+    /// <summary>
+    /// The card window as a mod card shows it (docs/MODS.md "Pictures"): <paramref name="picture"/> (the 320x200 picture the game makes
+    /// from the mod's file, ModPictures) and block <paramref name="block"/> of the card's own texts, black or, with
+    /// <paramref name="lightText"/>, white.
+    /// </summary>
+    public ArgbImage ModCard(Content.Formats.Graphics.Pic picture, MessageFile? texts, int? block, bool lightText) =>
+        Card(picture, texts, block, lightText ? Palette.White : Palette.Black);
+
+    /// <summary>The whole 320x200 screen with a picture alone (the party column's place included), in the game's colours.</summary>
+    public ArgbImage Screen320(Content.Formats.Graphics.Pic picture)
+    {
+        var canvas = StartupCanvas();
+        canvas.DrawPicture(picture);
+        return Crop(canvas.Screen, 0, 0, Screen.Width, Screen.Height);
+    }
+
+    private static Canvas StartupCanvas()
     {
         var canvas = new Canvas(new Screen());
         for (var i = 0; i < Palette.StartupColors.Count; i++)
@@ -48,31 +70,31 @@ public sealed class CardRenderer(GameFiles files)
             canvas.SetColor(i, Palette.StartupColors[i]);
         }
         canvas.SetColor(Palette.Blank, new Content.Formats.Graphics.Rgb24(0x20, 0x1A, 0x14));
-        if (HasPicture(picture))
+        return canvas;
+    }
+
+    private ArgbImage Card(Content.Formats.Graphics.Pic? picture, MessageFile? messages, int? block, byte color)
+    {
+        var canvas = StartupCanvas();
+        if (picture is not null)
         {
-            canvas.DrawPicture(_assets.Picture(picture));
+            canvas.DrawPicture(picture);
         }
         else
         {
             canvas.Fill(0, 0, Screen.Width, Screen.Height, Palette.Blank);
         }
         Frame(canvas);
-        if (block is int n && file.Length > 0 && _assets.IsGameMessageFile(file))
+        if (block is int n && messages is not null && n >= 0 && n < messages.Blocks.Count)
         {
-            var messages = _assets.Messages(file);
-            if (n >= 0 && n < messages.Blocks.Count)
+            var b = messages.Blocks[n];
+            new CardTextLayout(Painter()).Draw(canvas, b.Text, CardScreen.WindowX + b.X + 5, b.Y + 5, b.Width - 10, new CardTextLayout.Settings
             {
-                var b = messages.Blocks[n];
-                // the text's colour: white on a picture whose name starts with 'x', else black (card-run, DS:EE59)
-                var color = picture.StartsWith('x') ? Palette.White : Palette.Black;
-                new CardTextLayout(Painter()).Draw(canvas, b.Text, CardScreen.WindowX + b.X + 5, b.Y + 5, b.Width - 10, new CardTextLayout.Settings
-                {
-                    Conditions = Enumerable.Repeat(true, 32).ToList(),
-                    Color = color,
-                    OptionColor = color,
-                    DropCap = letter => DropCaps.Get(_assets, letter),
-                });
-            }
+                Conditions = Enumerable.Repeat(true, 32).ToList(),
+                Color = color,
+                OptionColor = color,
+                DropCap = letter => DropCaps.Get(_assets, letter),
+            });
         }
         return Crop(canvas.Screen, CardScreen.WindowX, 0, Width, Height);
     }

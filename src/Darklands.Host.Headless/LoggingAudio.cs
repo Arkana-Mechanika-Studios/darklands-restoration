@@ -50,4 +50,7 @@ internal sealed class LoggingAudio(IAudio inner, Action<string> write) : IAudio
 
     // a read-only notice for a sound pack: not a driver call, so it is not logged
     public void CardShown(int card) => inner.CardShown(card);
+
+    // a mod card's sound: read-only like CardShown, not a driver call, so it is not logged
+    public void PlayModSound(string path) => inner.PlayModSound(path);
 }

@@ -8,6 +8,9 @@ public enum AudioKind
 
     /// <summary>A card shown (the number is the card's; -1 for a card without music): a pack's music per card, not a driver's number.</summary>
     Card,
+
+    /// <summary>A mod card's sound played once (the number is its place in AudioPack.AddModSounds): not a driver's number.</summary>
+    ModSound,
 }
 
 /// <summary>One piece of music or battle effect, by a stable name a pack can use.</summary>

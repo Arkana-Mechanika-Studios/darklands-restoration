@@ -63,6 +63,12 @@ internal sealed class StartPage
     /// <summary>Opens the Records page (the Tools section; also in the menu).</summary>
     public Action? OpenRecords { get; init; }
 
+    /// <summary>Opens the Pictures page (the Tools section; also in the menu).</summary>
+    public Action? OpenPictures { get; init; }
+
+    /// <summary>Opens the Sounds page (the Tools section; also in the menu).</summary>
+    public Action? OpenSounds { get; init; }
+
     /// <summary>The Tools section's Open buttons, by tool ("Cards", "Records"), for the tests.</summary>
     internal Dictionary<string, Button> ToolButtons { get; } = [];
 
@@ -129,7 +135,7 @@ internal sealed class StartPage
         {
             body.Children.Add(SamplesSection());
         }
-        if (OpenCards is not null || OpenRecords is not null)
+        if (OpenCards is not null || OpenRecords is not null || OpenPictures is not null || OpenSounds is not null)
         {
             body.Children.Add(ToolsSection());
         }
@@ -538,7 +544,7 @@ internal sealed class StartPage
         section.Children.Add(new TextBlock { Text = "Tools", FontSize = 15, FontWeight = FontWeight.SemiBold });
         section.Children.Add(new TextBlock
         {
-            Text = "For mod makers: see how the game's cards lead to one another, or change its items and cities.",
+            Text = "For mod makers: see how the game's cards lead to one another, change its items and cities, or give a mod's cards pictures and sounds of their own.",
             FontSize = 12,
             Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted),
             TextWrapping = TextWrapping.Wrap,
@@ -550,6 +556,10 @@ internal sealed class StartPage
             ("Cards", "list", "The game's cards as a map: which card leads to which, what each one asks and changes.", OpenCards, false),
             ("Records", "braces", "Change the game's items and cities for a mod: prices, weights, shops. Check it as the game would, "
                 + "try it in the game at a city's shop, and pack it to share.", OpenRecords, true),
+            ("Pictures", "image", "A mod's own pictures for its cards: see each as the game will draw it, at 320x200 in the game's colours and "
+                + "as large as you made it. Check them and pack the mod.", OpenPictures, true),
+            ("Sounds", "music", "A mod's own music and sounds for its cards: where the cards play them, how long they are, the line a card "
+                + "needs. Check them and pack the mod.", OpenSounds, true),
         };
         tools.RemoveAll(t => t.Open is null);
         for (var k = 0; k < tools.Count; k++)

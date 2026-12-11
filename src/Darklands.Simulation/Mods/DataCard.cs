@@ -21,10 +21,13 @@ public abstract record CardTarget
     public sealed record Previous : CardTarget;
 }
 
-/// <summary>What a page or an option changes: money (pfennigs; negative pays) and hours passing.</summary>
+/// <summary>What a page or an option changes: money (pfennigs; negative pays) and hours passing; and a sound it plays.</summary>
 public sealed record CardEffects(int Pfennigs = 0, int Hours = 0)
 {
     public static readonly CardEffects None = new();
+
+    /// <summary>A sound file of the mod played when the page shows or the option is chosen (null: none). Only heard: it changes nothing.</summary>
+    public string? Sound { get; init; }
 }
 
 /// <summary>An option line of a page: its text, the money the party must have to choose it, what it does and where it leads.</summary>
@@ -91,12 +94,14 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                     c.Screen.Show(name, picture);
                     shown = true;
                 }
+                PlaySound(c, page.Effects);
                 if (page.Options.Count > 0)
                 {
                     var states = page.Options
                         .Select(o => o.RequiresPfennigs <= 0 || c.State.Party.Purse.TotalPfennigs >= o.RequiresPfennigs ? OptionState.Enabled : OptionState.Shown)
                         .ToList();
                     var chosen = page.Options[Math.Clamp(c.Screen.Choose(page.Block, states), 0, page.Options.Count - 1)];
+                    PlaySound(c, chosen.Effects);
                     Apply(c, page.Effects);
                     Apply(c, chosen.Effects);
                     next = chosen.Next;
@@ -127,6 +132,16 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
         // DIVERGENCE: no original: a mod card whose pages lead round in a circle (chance pages only) is ended here.
         c.Screen.Tell(GameText.Of(GameTextIds.ModCardGoesRound, ("name", name)));
         return c.State.PreviousCard;
+    }
+
+    /// <summary>The mod's sound of a page or an option, if it names one (a host without sound, or without the file, plays nothing).</summary>
+    // DIVERGENCE: no original: a mod's own sound (docs/MODS.md "sound"); nothing of the game's state changes and no random number is drawn.
+    private static void PlaySound(CardContext c, CardEffects effects)
+    {
+        if (effects.Sound is { } sound)
+        {
+            c.PlayFileSound(sound);
+        }
     }
 
     private static void Apply(CardContext c, CardEffects effects)

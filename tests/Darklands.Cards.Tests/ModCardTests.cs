@@ -185,7 +185,13 @@ public sealed class ModCardTests
         var shrine = mod.Cards[1];
         Assert.False(shrine.Overrides);
         Assert.Equal(2, shrine.SavesAs);
-        Assert.Equal("aproch1", shrine.Picture);
+        // the shrine's own picture (1.3), with the city gate's as its fallback, and its bell on the prayer option
+        Assert.Equal("mod:wayside-shrine/pictures/shrine.png", shrine.Picture);
+        Assert.Equal("aproch1", shrine.PictureFile!.Fallback);
+        Assert.True(File.Exists(shrine.PictureFile.Path));
+        Assert.Null(shrine.PictureFile.SmallPath);
+        Assert.False(shrine.PictureFile.LightText);
+        Assert.EndsWith("bell.wav", shrine.Pages[0].Options[1].Effects.Sound);
         Assert.Equal(3, shrine.Texts.Blocks.Count);
         var first = shrine.Texts.Blocks[0];
         Assert.Equal((ModFolder.DefaultX, ModFolder.DefaultY, ModFolder.DefaultWidth), (first.X, first.Y, first.Width));
@@ -366,6 +372,71 @@ public sealed class ModCardTests
         Assert.False(assets.IsGameMessageFile("$Shrin00"));
     }
 
+    /// <summary>
+    /// A card's own picture (1.3): "picture" names a PNG of the mod (mod:&lt;id&gt;/&lt;path&gt;), with a fallback of the game's
+    /// pictures, an optional hand-made 320x200 picture and white text; the set lists the played mods' pictures by name. A page or
+    /// option plays a sound of the mod once with "do": { "sound" }, and the set lists the sounds.
+    /// </summary>
+    [Fact]
+    public void ACardMayShowAPictureOfTheModAndPlayItsSounds()
+    {
+        var folder = ModWith("""{ "cards": [] }""", "mod-media");
+        var json = """
+            { "cards": [ { "number": 366, "savesAs": 2, "picture": "mod:mod-media/pictures/road.png", "pictureFallback": 4,
+                "smallPicture": "mod:mod-media/pictures/road-small.png", "lightText": true,
+                "pages": [ { "text": "x", "do": { "sound": "mod:mod-media/sound/bell.wav" },
+                             "options": [ { "text": "a", "do": { "sound": "mod:mod-media/sound/horn.ogg" }, "next": 2 } ] } ] },
+              { "number": 367, "savesAs": 2, "name": "$ModPic1", "picture": "MOD:mod-media/pictures/road.png", "pictureFallback": 4,
+                "smallPicture": "mod:mod-media/pictures/road-small.png", "lightText": true, "pages": [ { "text": "y", "next": 2 } ] } ] }
+            """;
+        File.WriteAllText(Path.Combine(folder, ModFolder.ManifestName), json);
+        var mod = ModFolder.Parse(folder, "mod-media", json);
+        Assert.Empty(mod.Problems);
+        var picture = mod.Cards[0].PictureFile!;
+        Assert.Equal("mod:mod-media/pictures/road.png", picture.Name);
+        Assert.Equal(Path.Combine(folder, "pictures", "road.png"), picture.Path);
+        Assert.Equal(Path.Combine(folder, "pictures", "road-small.png"), picture.SmallPath);
+        Assert.Equal("aproch1", picture.Fallback);
+        Assert.True(picture.LightText);
+        Assert.Equal(Path.Combine(folder, "sound", "bell.wav"), mod.Cards[0].Pages[0].Effects.Sound);
+        Assert.Equal(Path.Combine(folder, "sound", "horn.ogg"), mod.Cards[0].Pages[0].Options[0].Effects.Sound);
+        var set = LoadMods(folder);
+        Assert.Equal(["mod:mod-media/pictures/road.png"], set.Pictures.Keys);
+        Assert.True(set.Pictures.ContainsKey("MOD:MOD-MEDIA/pictures/ROAD.png"));
+        Assert.Equal([Path.Combine(folder, "sound", "bell.wav"), Path.Combine(folder, "sound", "horn.ogg")], set.Sounds);
+    }
+
+    [Theory]
+    [InlineData(""" "picture": "mod:other-mod/pictures/x.png" """, "this mod's id")]
+    [InlineData(""" "picture": "mod:mod-media/../x.png" """, "outside the mod's folder")]
+    [InlineData(""" "picture": "mod:mod-media/pictures/x.jpg" """, "must be a .png file")]
+    [InlineData(""" "picture": 4, "pictureFallback": 5 """, "go with a picture of the mod")]
+    [InlineData(""" "picture": "mod:mod-media/x.png", "pictureFallback": "mod:mod-media/y.png" """, "one of the game's pictures")]
+    [InlineData(""" "picture": "mod:mod-media/x.png", "smallPicture": 3 """, "must name a picture of the mod")]
+    [InlineData(""" "picture": "mod:mod-media/x.png", "lightText": "yes" """, "true or false")]
+    [InlineData(""" "picture": 4, "pages": [ { "text": "x", "do": { "sound": "mod:mod-media/x.mid" }, "next": 2 } ], "z": 0 """, "must be a .ogg or .wav file")]
+    public void AWrongPictureOrSoundIsAProblemAndTheModIsNotPlayed(string fields, string problem)
+    {
+        var folder = ModWith("""{ "cards": [] }""", "mod-media");
+        var pages = fields.Contains("\"pages\"") ? "" : """, "pages": [ { "text": "x", "next": 2 } ]""";
+        var json = $$"""{ "cards": [ { "number": 366, "savesAs": 2, {{fields.Replace(", \"z\": 0", "")}}{{pages}} } ] }""";
+        var mod = ModFolder.Parse(folder, "mod-media", json);
+        Assert.Empty(mod.Cards);
+        Assert.Contains(mod.Problems, p => p.Contains(problem));
+    }
+
+    /// <summary>Two cards that show the same picture of the mod give it the same details (the game makes one small picture of it).</summary>
+    [Fact]
+    public void TwoCardsShowingOnePictureGiveTheSameDetails()
+    {
+        var folder = ModWith("""{ "cards": [] }""", "mod-media");
+        var mod = ModFolder.Parse(folder, "mod-media", """
+            { "cards": [ { "number": 366, "savesAs": 2, "picture": "mod:mod-media/a.png", "lightText": true, "pages": [ { "text": "x", "next": 2 } ] },
+              { "number": 367, "savesAs": 2, "name": "$ModPic1", "picture": "mod:mod-media/a.png", "pages": [ { "text": "y", "next": 2 } ] } ] }
+            """);
+        Assert.Contains(mod.Problems, p => p.Contains("give it the same"));
+    }
+
     private const string MusicCard = """{ "number": 366, "savesAs": 2, "music": "MUSIC", "pages": [ { "text": "x", "next": 2 } ] }""";
 
     [Fact]
@@ -451,7 +522,7 @@ public sealed class ModCardTests
         var purse = state.Party.Purse;
         var (next, screen) = RunCard(set.Cards.Find(366)!, state, option: 0);
         Assert.Equal(2, next);
-        Assert.Equal(["show $Shrin00 aproch1", "menu 0", "text 1"], screen.Log);
+        Assert.Equal(["show $Shrin00 mod:wayside-shrine/pictures/shrine.png", "menu 0", "text 1"], screen.Log);
         Assert.Equal(purse.TotalPfennigs - 12, state.Party.Purse.TotalPfennigs);
     }
 

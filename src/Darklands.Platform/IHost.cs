@@ -149,6 +149,15 @@ public interface IAudio
     void CardShown(int card)
     {
     }
+
+    /// <summary>
+    /// Plays a sound file of a mod's card once (docs/MODS.md "sound"). Read-only like <see cref="CardShown"/>: the drivers never see
+    /// it and no game state changes; only a sound pack's mixer plays it.
+    /// </summary>
+    // New code (a mod's own sound, not part of the game): the original has no such call; the default does nothing
+    void PlayModSound(string path)
+    {
+    }
 }
 
 /// <summary>Real time.</summary>

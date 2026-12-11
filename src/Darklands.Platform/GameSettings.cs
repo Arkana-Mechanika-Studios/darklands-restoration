@@ -33,6 +33,9 @@ public sealed class GameSettings
     /// <summary>true: the CRT filter's picture slightly curved, as a tube's (null/false: flat).</summary>
     public bool? CrtCurvature { get; set; }
 
+    /// <summary>How a mod's own card pictures are shown: one of <see cref="ModPictureModes.Names"/> (null: full).</summary>
+    public string? ModPictures { get; set; }
+
     /// <summary>One of <see cref="SoundCards"/>.</summary>
     public string? SoundCard { get; set; }
 

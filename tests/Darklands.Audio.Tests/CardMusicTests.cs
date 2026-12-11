@@ -150,6 +150,31 @@ public sealed class CardMusicTests : IDisposable
         Assert.Equal(1, mixer.Replaced);
     }
 
+    /// <summary>
+    /// A mod card's sound (1.3, "do": { "sound" }) plays once over the game's sound, which is not muted; one that was not added
+    /// (missing, too large) plays nothing, and the pack says why.
+    /// </summary>
+    [Fact]
+    public async Task AModsSoundPlaysOnceOverTheGamesSoundWithoutMutingIt()
+    {
+        var bell = Wav("bell.wav", 3000, 0.25f);
+        var (mixer, pack, _) = Mixer("""{ }""");
+        Assert.Empty(pack.AddModSounds([bell, bell]));
+        Assert.Contains("not found", Assert.Single(pack.AddModSounds([Path.Combine(_folder, "gone.wav")])), StringComparison.Ordinal);
+        Assert.Equal(0, pack.ModSoundIndex(bell));
+        Assert.Equal(-1, pack.ModSoundIndex(Path.Combine(_folder, "gone.wav")));
+        await pack.PreloadAsync(Rate, false);
+        mixer.RequestModSound(0, bell);
+        var playing = Block(mixer, 2000);
+        Assert.False(mixer.SourceMuted);
+        Assert.All(playing, s => Assert.Equal(Game + Quarter, s));
+        // after its 3000 frames, the game's sound alone
+        Block(mixer, 2000);
+        Assert.All(Block(mixer), s => Assert.Equal(Game, s));
+        mixer.RequestModSound(0, Path.Combine(_folder, "gone.wav"));
+        Assert.All(Block(mixer), s => Assert.Equal(Game, s));
+    }
+
     [Fact]
     public void ACardWithoutMusicLeavesTheGameAlone()
     {

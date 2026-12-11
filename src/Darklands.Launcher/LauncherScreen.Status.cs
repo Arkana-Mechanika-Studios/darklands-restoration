@@ -172,12 +172,15 @@ internal sealed partial class LauncherScreen
                 ? "Comfort: a clearer load list; walking on with a double tap on the map; the wheel in menus and lists; card menus by ↑/↓ and 1–9 anywhere."
                 : "Classic: the 1992 interface. Comfort adds a clearer load list, walking on, the wheel in menus and card menus by ↑/↓ and 1–9.",
             Item.Rules => RulesHint(_model.RulesPreset) + "For new games only: a saved game keeps the rules it was started with.",
+            Item.ModPictures => ModPictureModes.Parse(_model.ModPictures) == ModPictureMode.Matched
+                ? "Matched: a mod's own card pictures as the 320x200 picture the game makes from them, in the game's colours. ←/→ or Enter: Full."
+                : "Full: a mod's own card pictures as large as they were made. ←/→ or Enter: Matched (the 320x200 picture in the game's colours). The game plays the same.",
             Item.Save => "Writes the changes to the settings file and closes.",
             Item.Play => "Writes the changes to the settings file and starts the game.",
             Item.Discord => "Opens the project's Discord in your browser.",
             Item.Notes => "Opens the release notes of this version in your browser.",
             Item.TabGeneral => "The game folder, the display, the sound card and the packs. Ctrl+Tab: the other tab.",
-            Item.TabAdvanced => "The Roland ROMs, the SoundFont for the packs' MIDI music, the start-up, the interface, the rules of new games, the mouse wheel and the card menu keys. Ctrl+Tab: the other tab.",
+            Item.TabAdvanced => "The Roland ROMs, the SoundFont for the packs' MIDI music, the start-up, the interface, the rules of new games, how mods' pictures show, the mouse wheel and the card menu keys. Ctrl+Tab: the other tab.",
             Item.Minimise => "Minimises the window.",
             Item.Close => "Closes the launcher (as Esc): the changes are written to the settings file.",
             _ => "",

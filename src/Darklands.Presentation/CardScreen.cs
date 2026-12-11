@@ -47,6 +47,12 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     private SavedScreen? _picture;
     private string _pictureName = "";
 
+    /// <summary>
+    /// Whether the picture shown is a dark one, with white text: the game's pictures whose names start with x, and a mod's picture
+    /// with "lightText". Such a picture fades toward dark and its option lines are white (GreyThePicture, FadePalette).
+    /// </summary>
+    private bool _darkPicture;
+
     /// <summary>card-title (DS:E3D4): the card the last <see cref="Show"/> or <see cref="NameTheCard"/> named; <see cref="_messages"/> may still be another card's.</summary>
     private string _cardName = "";
 
@@ -137,8 +143,25 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     {
         LoadTheNamedTexts();
         _pictureName = picture;
-        _textColor = picture.StartsWith('x') ? Palette.White : Palette.Black;
-        if (picture.Length > 0 && ui.Assets.PictureExists(picture))
+        // DIVERGENCE: no original: a mod card's own picture (docs/MODS.md "Pictures"), drawn as the 320x200 picture the game makes from
+        //   it (ModPictures); its text is black unless the card says "lightText". A picture that cannot be shown gives the card's
+        //   fallback, one of the game's pictures. Classic never names one.
+        Content.Formats.Graphics.Pic? modPicture = null;
+        if (Simulation.Mods.ModFileNames.IsModName(picture))
+        {
+            modPicture = ui.ModPictures.Picture(picture);
+            if (modPicture is null)
+            {
+                picture = ui.ModPictures.Find(picture)?.Fallback ?? "";
+            }
+        }
+        _darkPicture = modPicture is not null ? ui.ModPictures.Find(_pictureName)?.LightText == true : picture.StartsWith('x');
+        _textColor = _darkPicture ? Palette.White : Palette.Black;
+        if (modPicture is not null)
+        {
+            _canvas.DrawPicture(modPicture);
+        }
+        else if (picture.Length > 0 && ui.Assets.PictureExists(picture))
         {
             _canvas.DrawPicture(ui.Assets.Picture(picture));
         }
@@ -807,7 +830,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         foreach (var area in areas)
         {
             _canvas.Recolor(WindowX + block.X + 5, area.Y, block.Width - 10, area.Height, Palette.Grey,
-                _pictureName.StartsWith('x') ? Palette.White : Palette.Black);
+                _darkPicture ? Palette.White : Palette.Black);
         }
         _optionX = WindowX + block.X + 5;
         _optionWidth = block.Width - 10;
@@ -887,7 +910,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
             dac[3 * i + 1] = (byte)(((palette[i] >> 8) & 0xFF) >> 2);
             dac[3 * i + 2] = (byte)((palette[i] & 0xFF) >> 2);
         }
-        var uploads = PaletteRamp(dac, Palette.Grey, 100, _pictureName.StartsWith('x') ? 0x1F : 0xFF, 70, 3, FadeMeasure);
+        var uploads = PaletteRamp(dac, Palette.Grey, 100, _darkPicture ? 0x1F : 0xFF, 70, 3, FadeMeasure);
         for (var k = animate ? 0 : uploads.Count - 2; k < uploads.Count; k++)
         {
             var first = k % 2 == 0 ? 0x20 : 0xA0;

@@ -188,6 +188,12 @@ internal sealed class RecordsProject
     }
 
     /// <summary>
+    /// The check of the mod's own pictures and sounds (docs/MODS.md "Pictures", "sound"; the Pictures and Sounds pages): problems,
+    /// which stop packing (the game would play the mod, but show a card's fallback picture or play nothing), and notes, which do not.
+    /// </summary>
+    public (IReadOnlyList<RecordFinding> Problems, IReadOnlyList<RecordFinding> Notes) CheckMedia() => MediaPage.ModMedia.Read(Folder).Check();
+
+    /// <summary>
     /// The changes in words, one line each: with the game's values ("item:20 value: 100 → 150") for the page, which reads them from
     /// the player's files; without them ("item:20 value: 150") for the README a packed mod carries, which never holds a game value.
     /// </summary>
@@ -209,12 +215,13 @@ internal sealed class RecordsProject
     /// Packs the mod (spec §12): saves it, runs the check, and writes <c>&lt;id&gt;-&lt;version&gt;.zip</c> into <paramref name="into"/> with
     /// one top folder <c>&lt;id&gt;/</c>, every file of the mod's folder, a README.txt (the mod's description and its changes; the mod's
     /// own README.txt when it has one) and CONTENTS.sha256 (the SHA-256 of every other file). Refused, with the findings, when the
-    /// check finds anything. The zip holds only the mod's own work: the numbers the mod sets, never a game file, name or value.
+    /// check finds anything (also a picture or sound of the mod that cannot be used). The zip holds only the mod's own work: the numbers the mod sets, never a game file, name or value.
     /// </summary>
     public (string? Zip, IReadOnlyList<RecordFinding> Findings) Pack(string into)
     {
         Save();
-        var findings = Check();
+        // the game's check, then the media's: a picture or sound a card names must be usable before the mod is shared
+        var findings = Check().Concat(CheckMedia().Problems).ToList();
         if (findings.Count > 0)
         {
             return (null, findings);

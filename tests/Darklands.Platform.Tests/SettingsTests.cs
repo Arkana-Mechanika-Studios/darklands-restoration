@@ -249,6 +249,26 @@ public class SettingsPrecedenceTests
     private static string? NoEnvironment(string name) => null;
 
     /// <summary>
+    /// How a mod's own card pictures are shown (1.3, display.modPictures): Full by default, Matched from the file or --mod-pictures
+    /// (which wins); an unknown word in the file is a problem and keeps Full, one on the command line is refused.
+    /// </summary>
+    [Fact]
+    public void ModPicturesAreFullByDefaultAndMatchedFromTheFileOrTheCommandLine()
+    {
+        Assert.Equal(ModPictureMode.Full, ResolvedSettings.Resolve(new CommandLineOptions(), NoEnvironment, new GameSettings()).ModPictures);
+        var load = SettingsFile.Parse("""{ "display": { "modPictures": "matched" } }""");
+        Assert.Empty(load.Problems);
+        Assert.Equal("matched", load.Settings.ModPictures);
+        Assert.Equal(ModPictureMode.Matched, ResolvedSettings.Resolve(new CommandLineOptions(), NoEnvironment, load.Settings).ModPictures);
+        Assert.Equal(ModPictureMode.Full, ResolvedSettings.Resolve(new CommandLineOptions { ModPictures = "full" }, NoEnvironment, load.Settings).ModPictures);
+        var wrong = SettingsFile.Parse("""{ "display": { "modPictures": "sharp" } }""");
+        Assert.Contains(wrong.Problems, p => p.Contains("modPictures", StringComparison.Ordinal));
+        Assert.Equal(ModPictureMode.Full, ResolvedSettings.Resolve(new CommandLineOptions(), NoEnvironment, wrong.Settings).ModPictures);
+        Assert.Throws<ArgumentException>(() => ResolvedSettings.Resolve(new CommandLineOptions { ModPictures = "sharp" }, NoEnvironment, new GameSettings()));
+        Assert.Equal("Matched", ModPictureModes.Label(ModPictureMode.Matched));
+    }
+
+    /// <summary>
     /// The mouse wheel is part of the Comfort interface (1.2): on with Comfort (the default) and off with Classic; the older key
     /// input.mouseWheel (false) and --no-mouse-wheel are still read and turn it off.
     /// </summary>

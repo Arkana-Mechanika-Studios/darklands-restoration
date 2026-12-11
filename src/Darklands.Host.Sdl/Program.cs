@@ -96,6 +96,7 @@ var soundCheck = arguments.Remove("--sound-test");
 // a pack's fonts' pictures are read with the program's PNG reader (font packs, docs/LOCALISATION.md)
 Darklands.Presentation.FontPack.ReadImage = Darklands.Rendering.PngCodec.ReadAlpha;
 Darklands.Presentation.Graphics.PackCapitals.ReadImage = path => { var image = Darklands.Rendering.PngCodec.Read(path); return (image.Width, image.Height, image.Argb); };
+Darklands.Presentation.Graphics.ModPictures.ReadImage = path => { var image = Darklands.Rendering.PngCodec.Read(path); return (image.Width, image.Height, image.Argb); };
 Darklands.Presentation.FontPack.LoadScalable = json => (Darklands.Rendering.TtfFont.Load(json, out var why), why);
 // the translators' commands (docs/LOCALISATION.md): they write or check, then stop
 var translatorTemplate = Option("--translator-template");
@@ -146,6 +147,7 @@ var cli = new CommandLineOptions
     HdPack = Option("--hd-pack"),
     CleanDrawing = arguments.Remove("--clean-drawing"),
     Filter = Option("--filter"),
+    ModPictures = Option("--mod-pictures"),
     NoConsole = arguments.Remove("--no-console"),
     NoMouseWheel = arguments.Remove("--no-mouse-wheel"),
     NoCardMenuKeys = arguments.Remove("--no-card-menu-keys"),
@@ -438,13 +440,6 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
         if (game.Ui.PackFonts.Values.Any(f => f is Darklands.Platform.IScalableFont))
         {
             host.Renderer ??= new HdRenderer(HdPack.Empty);
-            // a screenshot is the composed picture at 4x (the frame's 320x200 alone would show the 1x glyphs)
-            var shots = new HdRenderer(host.Renderer.Pack);
-            game.Ui.ScreenshotWriter = (screen, path) =>
-            {
-                var output = new Darklands.Platform.DisplayRectangle(0, 0, 4 * Darklands.Platform.Screen.Width, 4 * Darklands.Platform.Screen.Height);
-                PngCodec.Write(FrameCompositor.Compose(shots.Render(screen, output), output.Width, output.Height), path);
-            };
         }
     }
     if (audioTrace is not null)
@@ -457,7 +452,8 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     {
         Directory.CreateDirectory(reports.Locations.Session);
         var picture = Path.Combine(reports.Locations.Session, "last-frame.png");
-        game.Ui.SaveScreenshot(picture);
+        // the game's own 320x200 frame, whatever the window draws over it (the 1.3 graphics choice G4)
+        game.Ui.SaveFrame(picture);
         return picture;
     };
     host.ReportRequested = () =>
@@ -493,6 +489,38 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
         {
             soundPack.AddModMusic(game.Mods.Music).ToList().ForEach(Console.Error.WriteLine);
         }
+        // the sounds the mods' pages and options play (docs/MODS.md "sound")
+        if (soundPack is not null && game.Mods.Sounds.Count > 0)
+        {
+            soundPack.AddModSounds(game.Mods.Sounds).ToList().ForEach(Console.Error.WriteLine);
+        }
+        // the mods' own card pictures as large as they were made (display.modPictures "full", the default): a layer of the window's
+        //   picture under the picture pack's, drawn over the 320x200 picture the game makes from the same file (docs/MODS.md "Pictures")
+        if (settings.ModPictures == Darklands.Platform.ModPictureMode.Full && game.Ui.ModPictures.All.Count > 0)
+        {
+            var pack = (host.Renderer?.Pack ?? HdPack.Empty).WithLayer(game.Ui.ModPictures.All.Values.Select(p => (p.Name, p.Path)));
+            _ = pack.PreloadAsync();
+            host.Renderer = new HdRenderer(pack);
+        }
+    }
+    // F12 (the 1.3 graphics choice G4): the large picture the window shows whenever something on the screen is high resolution (a
+    //   picture pack's or a mod's picture, a font pack's TrueType letters), at 4x; else the game's 320x200 frame
+    if (host.Renderer is { } windowRenderer)
+    {
+        var shots = new HdRenderer(windowRenderer.Pack);
+        game.Ui.ScreenshotWriter = (screen, path) =>
+        {
+            var output = new Darklands.Platform.DisplayRectangle(0, 0, 4 * Darklands.Platform.Screen.Width, 4 * Darklands.Platform.Screen.Height);
+            var frame = shots.Render(screen, output);
+            if (frame.Items.Count > 1)
+            {
+                PngCodec.Write(FrameCompositor.Compose(frame, output.Width, output.Height), path);
+            }
+            else
+            {
+                game.Ui.SaveFrame(path);
+            }
+        };
     }
     using var console = settings.ConsoleEnabled ? CreateConsole(game, settings, version, reports, recording.ConsoleCommand) : null;
     host.Console = console;
@@ -819,6 +847,9 @@ sealed file class TracedCalls(IAudio audio, IGameTimer timer, TextWriter trace) 
 
     // a read-only notice for a sound pack: not a driver call, so it is not traced
     public void CardShown(int card) => audio.CardShown(card);
+
+    // a mod card's sound: read-only like CardShown, not a driver call, so it is not traced
+    public void PlayModSound(string path) => audio.PlayModSound(path);
 }
 
 /// <summary>Whether the game got as far as running (a failure before is a failed start, shown on the launcher).</summary>

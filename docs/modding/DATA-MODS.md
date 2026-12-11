@@ -128,8 +128,45 @@ without spaces, and not one of the game's.
 ## Music for a card
 
 A card may name a sound file of your own (`.ogg`, `.wav` or `.mid`, inside the mod's folder):
-`"music": "sound/signpost.ogg"`. It plays while the card is shown, in place of the game's piece. The rules for music per card
-(and the ten cards that silence music) are in [AUDIO.md](AUDIO.md#music-per-card). A `.mid` needs a SoundFont, which you supply.
+`"music": "mod:my-mod/sound/signpost.ogg"` (or, as before 1.3, `"music": "sound/signpost.ogg"`). It plays while the card is
+shown, in place of the game's piece. The rules for music per card (and the ten cards that silence music) are in
+[AUDIO.md](AUDIO.md#music-per-card). A `.mid` needs a SoundFont, which you supply.
+
+## Pictures and sounds of your own
+
+*Beta, release 1.3: the format may still change before the mod format is final.*
+
+A card may show a picture you made and play a sound you made. Put them in the mod's folder (say `pictures/` and
+`sound/`) and name them `mod:<the mod's id>/<path>`, the id being the folder's name:
+
+```json
+{
+  "number": 366, "savesAs": 2, "name": "$Signpo1",
+  "picture": "mod:my-mod/pictures/signpost.png",
+  "pictureFallback": 4,
+  "pages": [ { "text": "...", "do": { "sound": "mod:my-mod/sound/creak.ogg" }, "next": 2 } ]
+}
+```
+
+* **The picture** is a PNG, best 1280x800 (four times the game's 320x200; up to 2560x1600). The party's column covers its
+  left 240 pixels (60 of 320) in the game. The game makes the 320x200 picture in its 256 colours from it, the one it
+  fades and greys and the one the replay and plain screenshots see; players with *Mod pictures: Full* (the default)
+  see your PNG itself over it, sharp. Or draw the 320x200 version yourself (`"smallPicture"`). The card's text is black;
+  `"lightText": true` makes it white over a dark picture. `"pictureFallback"` is the game's picture shown if your file
+  cannot be (missing, too large, not a PNG).
+* **A sound** (`.ogg` or `.wav`, in a page's or an option's `"do"`) plays once, over the game's music and sounds, when the
+  page shows or the option is chosen; at most 30 minutes and 200 MB.
+
+Every detail: [MODS.md](../MODS.md#pictures-picture-of-the-mods-own).
+
+**In the Workshop.** The Pictures and Sounds pages (the "…" menu or the start page's Tools, *Pictures… (beta)* and
+*Sounds… (beta)*): *Open mod…*, then each picture is shown as the game will draw it, the card window with the text of a
+card that shows it, the 320x200 picture the game makes and your large one; each sound with its length and where the cards
+play it, and *Play* opens it in your system's player. *Import…* copies a file into the mod's `pictures` or `sound` folder;
+*Copy* gives the line a card needs in `mod.json` (the page does not write `mod.json`, so your comments stay as they are).
+*Check* finds what the game could not use (a missing file, a picture too large or interlaced, a hand-made picture that is not
+320x200, a sound too long) and notes what is only advice (proportions far from 16:10, a file no card uses); *Pack…* refuses
+a mod with such a problem, as the Records page's does.
 
 ## Changing the game's items and cities
 
@@ -172,7 +209,7 @@ loaded later wins, and the console says so.
 **In the Workshop.** The Records page (the "…" menu, *Records… (beta)*) edits these files for you: *New mod…* or *Open
 mod…*, then pick an item or a city and type the new values (*↺ game's value* takes one back). *Change many* changes one field
 of every record listed (a search narrows the list) by a percentage and writes the resulting values. *Check* gives the game's
-own messages; *Try in the game* starts the game with the mod at one of a city's shops, or arriving in the city; *Pack…*
+own messages, and the check of the mod's own pictures and sounds (above); *Try in the game* starts the game with the mod at one of a city's shops, or arriving in the city; *Pack…*
 checks the mod and makes `<id>-<version>.zip` beside its folder, ready to share: one folder inside, a `README.txt` and a
 `CONTENTS.sha256` with each file's checksum. The values the page shows are read from your game folder; a packed mod holds
 only the numbers it sets.
@@ -190,7 +227,8 @@ A game once played with a mod stays marked, even after the mod is gone.
 ## What a data mod cannot do yet
 
 Data cards cannot yet start battles, give or take items, test skills, change reputation or set events. A mod cannot yet
-add new items or cities, or change places, formulae, saints or enemies (only look at them on the Records page). A checker for mods
+add new items or cities, or change places, formulae, saints or enemies (only look at them on the Records page). A mod's own
+pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:
 [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md). The program does not load compiled code from mod folders.
 

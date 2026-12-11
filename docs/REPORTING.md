@@ -26,7 +26,7 @@ https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/new/cho
 | `report.txt` | version, commit, system, .NET, screen and sound settings, packs and mods (and the Workshop version that wrote the language pack), the game program's version and SHA-256, why the report was made (crash or you), the error with its stack, your words, the list of files and what was left out |
 | `logs\` | the log of this run and of the one before (everything the program printed, and the console's lines) |
 | `settings\darklands.settings.json` | your settings file |
-| `screenshot.png` | the last frame, when there is one |
+| `screenshot.png` | the last frame, when there is one: always the game's own 320x200 picture, whatever a picture pack, a font pack or a mod's large picture drew over it in the window |
 | `recording\recording.dlrec` | the input recording of this run (below): what you did since the program started, so that it can be played again |
 | `saves\last-used\` | the saved game you last loaded or saved (`DKSAVEn.SAV`, `.BSV`, `.MODS.JSON`), as it is now |
 | `saves\at-load\` | a copy of that saved game as it was when you loaded it: the state before the problem |

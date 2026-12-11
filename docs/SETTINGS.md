@@ -48,6 +48,7 @@ not meant for players.
 | `display.cleanDrawing` | false | `--clean-drawing` | false = the screens are drawn as in the 1992 game, including its drawing oddities; true = the cleaner drawing of 0.9.5 (the game plays the same) |
 | `display.filter` | `"sharp"` | `--filter <name>` | how the 320x200 picture is drawn on a larger window: `sharp`, `even`, `soft`, `softcrt`, `hq`, `crt` or `crtplus` (below); only the window's picture changes (SDL host) |
 | `display.crtCurvature` | false | | true: the CRT filters' picture (`crt`, `softcrt`, `crtplus`) slightly curved, as a tube's (below) |
+| `display.modPictures` | `"full"` | `--mod-pictures full\|matched` | how a mod's own card pictures are shown (below; [MODS.md](MODS.md#pictures-picture-of-the-mods-own)): `full`, the mod's picture itself, sharp at the window's size; `matched`, the 320x200 picture in the game's colours the game makes from it, as the game's own cards look; the launcher's Advanced tab has its row ("Mod pictures: Full / Matched"); not part of the original: the game plays the same either way |
 | `sound.card` | `"config"` | `--sound`, `--no-audio` (= `none`) | `config` (the card of CONFIG.DRK, as the original), `adlib`, `sb`, `sbpro2`, `mt32`, `cm32l`, `speaker` (not emulated: silent), `none` |
 | `sound.mt32Roms` | `MT32_ROMS` next to the program | `--mt32-roms`; `DARKLANDS_MT32_ROMS` | MT-32 / CM-32L ROMs; without them the OPL3 FM drivers play instead, with a warning |
 | `sound.audioPack` | none | `--audio-pack <folder>`; `DARKLANDS_AUDIO_PACK` | a folder of replacement music and battle effects (an audio pack, [PACKS.md](PACKS.md)); not part of the original, the game plays the same |
@@ -121,6 +122,16 @@ darker), `soft` and `hq` as `even`, `softcrt` and `crtplus` as `crt`, and the lo
 used ("Picture filters: shaders on SDL's gpu renderer (vulkan)"). Every filter has a reference drawn on the CPU
 (`PictureFilterReference`), and the shader is tested against it on Direct3D 12 and on Vulkan.
 
+### `display.modPictures`
+
+A mod may give its cards pictures of its own, PNG files of any size ([MODS.md](MODS.md#pictures-picture-of-the-mods-own)).
+The game always makes a 320x200 picture in its 256 colours from such a file: that one is faded and greyed as the game's
+own, and the replay, problem reports and the frames of the headless host see it. With `full` (the default; "Mod
+pictures: Full" on the launcher's Advanced tab) the mod's file itself is drawn over it at the window's resolution, as a
+picture pack's pictures are; with `matched` only the 320x200 picture shows, in the look of the game's own cards. A
+picture pack that replaces the mod's picture by its name wins in both. Without a mod nothing changes. It takes effect at
+the next start.
+
 ### `sound.audioPack`
 
 A folder of `.ogg` or `.wav` files named after the game's pieces of music and battle effects (`travel-1.ogg`,
@@ -192,7 +203,7 @@ the audio pack (both: None, the packs in a `packs` folder, or a folder browsed f
 the sound card and the Roland ROM folder (MT-32 and/or CM-32L; with a sound test: ten seconds of the game's music through the drivers the game
 will use) and the start-up screen and opening animation. Its settings are on two tabs: **General** (the game folder, the
 display, the sound card with its sound test, the packs) and **Advanced** (the Roland ROM folder, the SoundFont, the
-start-up); a click on a tab or Ctrl+Tab opens the other, and Tab or the arrows go on from one tab's rows into the other's.
+start-up, the Interface switch, the rules, and "Mod pictures: Full / Matched", how a mod's own card pictures are shown); a click on a tab or Ctrl+Tab opens the other, and Tab or the arrows go on from one tab's rows into the other's.
 Its window has no title bar: the painting fills it, a drag on the painting (or on the panels' bare parchment) moves it, its
 edges resize it, and its own buttons at the top-right corner minimise and close it (Alt+F4 and Esc close it too; no
 minimise button when the window fills the screen, as in the Steam Deck's Game Mode). The game's window, after Play, has

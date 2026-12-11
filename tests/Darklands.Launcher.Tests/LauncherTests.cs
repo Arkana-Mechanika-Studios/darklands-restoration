@@ -185,8 +185,8 @@ public sealed class LauncherTests
     {
         var links = new List<string>();
         var tests = new List<string?>();
-        // Play, Discord (open it), then back up past Play, Save, the rules, the Interface switch, Opening animation, start-up screen, fonts, language pack, SoundFont, ROMs, audio pack to the sound test
-        Run(Context(links: links, tests: tests), Tab, Enter, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Enter, Enter, Enter);
+        // Play, Discord (open it), then back up past Play, Save, Mod pictures, the rules, the Interface switch, Opening animation, start-up screen, fonts, language pack, SoundFont, ROMs, audio pack to the sound test
+        Run(Context(links: links, tests: tests), Tab, Enter, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Enter, Enter, Enter);
         Assert.Equal([LauncherScreen.DiscordLink], links);
         Assert.Equal(["config", "stop", "config"], tests);
     }
@@ -194,23 +194,41 @@ public sealed class LauncherTests
     [Fact]
     public void TheInterfaceSwitchIsComfortByDefaultAndWritesClassic()
     {
-        // up from Play: Save, the rules, then the Interface switch (Comfort: the file has no interface.mode)
-        var kept = Run(Context(), Up, Up, Up, Right, Right);
+        // up from Play: Save, Mod pictures, the rules, then the Interface switch (Comfort: the file has no interface.mode)
+        var kept = Run(Context(), Up, Up, Up, Up, Right, Right);
         Assert.False(kept.Changes.ContainsKey("interface.mode"));
         Assert.Equal("comfort", kept.Settings.InterfaceMode);
-        var classic = Run(Context(), Up, Up, Up, Enter);
+        var classic = Run(Context(), Up, Up, Up, Up, Enter);
         Assert.Equal("classic", (string?)classic.Changes["interface.mode"]);
         Assert.Equal("classic", classic.Settings.InterfaceMode);
+    }
+
+    /// <summary>
+    /// The Mod pictures row (1.3, Advanced, just above Save): Full by default, one step gives Matched, written as display.modPictures;
+    /// a file that says matched starts the row there, and nothing is changed until the row is.
+    /// </summary>
+    [Fact]
+    public void TheModPicturesRowIsFullByDefaultAndWritesMatched()
+    {
+        var kept = Run(Context(), Up, Up, Right, Right);
+        Assert.False(kept.Changes.ContainsKey("display.modPictures"));
+        Assert.Equal("full", kept.Settings.ModPictures ?? "full");
+        var matched = Run(Context(), Up, Up, Enter);
+        Assert.Equal("matched", (string?)matched.Changes["display.modPictures"]);
+        Assert.Equal("matched", matched.Settings.ModPictures);
+        var file = Run(Context(new GameSettings { GameFolder = Game, ModPictures = "matched" }));
+        Assert.False(file.Changes.ContainsKey("display.modPictures"));
+        Assert.Equal("matched", file.Settings.ModPictures);
     }
 
     [Fact]
     public void TheRulesPresetIsFixedByDefaultAndWritesOriginal()
     {
-        // up from Play: Save, then the rules (Fixed: the file has no rules.preset); three steps go round the three presets
-        var kept = Run(Context(), Up, Up, Right, Right, Right);
+        // up from Play: Save, Mod pictures, then the rules (Fixed: the file has no rules.preset); three steps go round the three presets
+        var kept = Run(Context(), Up, Up, Up, Right, Right, Right);
         Assert.False(kept.Changes.ContainsKey("rules.preset"));
         Assert.Equal("fixed", kept.Settings.RulesPreset);
-        var original = Run(Context(), Up, Up, Left);
+        var original = Run(Context(), Up, Up, Up, Left);
         Assert.Equal("original", (string?)original.Changes["rules.preset"]);
         Assert.Equal("original", original.Settings.RulesPreset);
     }
@@ -222,11 +240,11 @@ public sealed class LauncherTests
     [Fact]
     public void TheRulesRowGoesRoundOriginalFixedAndRestored()
     {
-        var restored = Run(Context(), Up, Up, Enter);
+        var restored = Run(Context(), Up, Up, Up, Enter);
         Assert.Equal("restored", (string?)restored.Changes["rules.preset"]);
         Assert.Equal("restored", restored.Settings.RulesPreset);
-        Assert.Equal("restored", Run(Context(), Up, Up, Right).Settings.RulesPreset);
-        Assert.Equal("original", Run(Context(), Up, Up, Right, Right).Settings.RulesPreset);
+        Assert.Equal("restored", Run(Context(), Up, Up, Up, Right).Settings.RulesPreset);
+        Assert.Equal("original", Run(Context(), Up, Up, Up, Right, Right).Settings.RulesPreset);
         // a file that says restored starts the row there, and nothing is changed until the row is
         var kept = Run(Context(new GameSettings { GameFolder = Game, RulesPreset = "restored" }));
         Assert.False(kept.Changes.ContainsKey("rules.preset"));
@@ -242,7 +260,7 @@ public sealed class LauncherTests
     {
         Assert.DoesNotContain(Enum.GetNames<LauncherScreen.Item>(), n => n is "MouseWheel" or "CardMenuKeys");
         var file = new GameSettings { GameFolder = Game, MouseWheel = false, CardMenuKeys = false };
-        var classic = Run(Context(settings: file), Up, Up, Up, Enter);
+        var classic = Run(Context(settings: file), Up, Up, Up, Up, Enter);
         Assert.Equal("classic", (string?)classic.Changes["interface.mode"]);
         Assert.DoesNotContain(classic.Changes.Keys, k => k.StartsWith("input.", StringComparison.Ordinal));
         Assert.Equal(false, classic.Settings.MouseWheel);
@@ -658,6 +676,11 @@ public sealed class LauncherTests
         LauncherInput[] interfaceRow = [new KeyPressed(LauncherKey.Tab, Control: true), .. Enumerable.Repeat<LauncherInput>(Tab, 6)];
         Shot("advanced-interface-1280x720", guide, 1280, 720, interfaceRow);
         Shot("advanced-interface-960x540", guide, 960, 540, interfaceRow);
+        // the Mod pictures row (1.3, below the rules) chosen with the keyboard, its hint, at the largest and the smallest size, and on Matched
+        LauncherInput[] modPicturesRow = [new KeyPressed(LauncherKey.Tab, Control: true), .. Enumerable.Repeat<LauncherInput>(Tab, 8)];
+        Shot("advanced-mod-pictures-1280x720", guide, 1280, 720, modPicturesRow);
+        Shot("advanced-mod-pictures-960x540", guide, 960, 540, modPicturesRow);
+        Shot("advanced-mod-pictures-matched-1280x720", guide, 1280, 720, [.. modPicturesRow, Right]);
         // the Advanced tab with the keyboard on the ROM folder and on the SoundFont: their tooltips clear of the other rows and headings
         Shot("advanced-roms-tooltip-1280x720", guide, 1280, 720, new KeyPressed(LauncherKey.Tab, Control: true));
         Shot("advanced-soundfont-tooltip-1280x720", guide, 1280, 720, new KeyPressed(LauncherKey.Tab, Control: true), Tab);

@@ -65,6 +65,13 @@ public sealed class PackAudio(IAudio inner, IGameTimer? timer, PackMixer mixer) 
         mixer.Request(When(), AudioKind.Card, card);
     }
 
+    /// <summary>A mod card's sound (IAudio.PlayModSound): noted for the mixer like <see cref="CardShown"/>; the drivers never see it.</summary>
+    public void PlayModSound(string path)
+    {
+        inner.PlayModSound(path);
+        mixer.RequestModSound(When(), path);
+    }
+
     /// <summary>The tick the drivers carry a request out at (their RequestTick: the ticks heard plus the output's latency).</summary>
     private long When() => timer?.RequestTick ?? long.MinValue;
 }

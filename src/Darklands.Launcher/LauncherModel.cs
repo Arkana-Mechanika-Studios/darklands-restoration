@@ -37,6 +37,19 @@ internal sealed class LauncherModel
         Filter = Filters[((i + step) % Filters.Count + Filters.Count) % Filters.Count].Value;
     }
 
+    /// <summary>How a mod's own card pictures are shown: "full" or "matched" (display.modPictures, <see cref="ModPictureModes"/>).</summary>
+    public string ModPictures { get; set; } = ModPictureModes.Name(ModPictureMode.Full);
+
+    /// <summary>The label of the way mod pictures are shown.</summary>
+    public string ModPicturesLabel => ModPictureModes.Label(ModPictureModes.Parse(ModPictures) ?? ModPictureMode.Full);
+
+    /// <summary>The other way of showing mod pictures (two ways: either step changes it).</summary>
+    public void StepModPictures() =>
+        ModPictures = ModPictureModes.Name(ModPictureModes.Parse(ModPictures) == ModPictureMode.Matched ? ModPictureMode.Full : ModPictureMode.Matched);
+
+    /// <summary>The way of showing mod pictures as the settings file had it (a change is written).</summary>
+    private readonly string _initialModPictures;
+
     private static readonly double[] WindowScaleFactors = [1, 1.5, 2, 2.5, 3, 4];
 
     private readonly LauncherContext _context;
@@ -56,6 +69,8 @@ internal sealed class LauncherModel
         WindowIndex = Windows.IndexOf(CurrentWindow(s));
         Fullscreen = s.Fullscreen ?? false;
         Filter = PictureFilters.Name(PictureFilters.Parse(s.Filter) ?? PictureFilter.Sharp);
+        ModPictures = ModPictureModes.Name(ModPictureModes.Parse(s.ModPictures) ?? ModPictureMode.Full);
+        _initialModPictures = ModPictures;
         HdPack = string.IsNullOrWhiteSpace(s.HdPack) ? null : s.HdPack;
         SoundCard = SoundCards.Any(c => c.Value == s.SoundCard) ? s.SoundCard! : "config";
         Mt32Roms = string.IsNullOrWhiteSpace(s.Mt32Roms) ? null : s.Mt32Roms;
@@ -399,6 +414,10 @@ internal sealed class LauncherModel
         {
             changes["display.filter"] = Filter;
         }
+        if (ModPictures != _initialModPictures)
+        {
+            changes["display.modPictures"] = ModPictures;
+        }
         if (HdPack != _initial.HdPack)
         {
             changes[PackSettingKeys.HdPack] = HdPack?.Replace('\\', '/') ?? "";
@@ -458,6 +477,7 @@ internal sealed class LauncherModel
         s.Resolution = exact ? null : $"{window.Width}x{window.Height}";
         s.Fullscreen = Fullscreen;
         s.Filter = Filter;
+        s.ModPictures = ModPictures;
         s.HdPack = HdPack;
         s.SoundCard = SoundCard;
         s.Mt32Roms = Mt32Roms;

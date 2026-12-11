@@ -33,6 +33,9 @@ public sealed class PackMixer : IPcmSource
     private readonly Lock _requestLock = new();
     private readonly Lock _renderLock = new();
     private readonly List<Voice> _effects = new();
+
+    /// <summary>The mod cards' sounds playing (docs/MODS.md "sound"): heard over the game's sound, which they never mute.</summary>
+    private readonly List<Voice> _modSounds = new();
     private readonly List<Voice> _fading = new();
     private float[] _mix = [];
     private Voice? _music;
@@ -68,6 +71,15 @@ public sealed class PackMixer : IPcmSource
     public int Replaced { get; private set; }
 
     /// <summary>Notes a request the drivers carry out at <paramref name="tick"/> (music: the towns-and-map driver, effect: the battle driver).</summary>
+    /// <summary>A mod card's sound file to play once at a tick (IAudio.PlayModSound); a file the pack was not given plays nothing.</summary>
+    public void RequestModSound(long tick, string path)
+    {
+        if (_pack.ModSoundIndex(path) is var index and >= 0)
+        {
+            Request(tick, AudioKind.ModSound, index);
+        }
+    }
+
     public void Request(long tick, AudioKind kind, int number)
     {
         lock (_requestLock)
@@ -135,6 +147,15 @@ public sealed class PackMixer : IPcmSource
         if (kind == AudioKind.Card)
         {
             CarryCard(number);
+            return;
+        }
+        if (kind == AudioKind.ModSound)
+        {
+            // a mod card's sound, once, over whatever plays (not a battle effect: the towns-and-map music goes on)
+            if (_pack.ModSound(number) is { } path)
+            {
+                _modSounds.Add(new Voice(_pack.ClipAsync(path, SampleRate), false, 1f));
+            }
             return;
         }
         if (kind == AudioKind.Effect)
@@ -268,6 +289,7 @@ public sealed class PackMixer : IPcmSource
     {
         var frames = output.Length / 2;
         _effects.RemoveAll(v => v.Finished);
+        _modSounds.RemoveAll(v => v.Finished);
         _fading.RemoveAll(v => v.Finished || v.Gain <= 0);
         // the game's sound is muted while a replacement owns it (a file that could not be read owns nothing)
         var muted = (_musicOwned && !((_card ?? _music)?.Failed ?? false)) || _effects.Exists(v => !v.Failed);
@@ -289,6 +311,10 @@ public sealed class PackMixer : IPcmSource
                 voice.AddTo(mix);
             }
             foreach (var voice in _fading)
+            {
+                voice.AddTo(mix);
+            }
+            foreach (var voice in _modSounds)
             {
                 voice.AddTo(mix);
             }

@@ -80,13 +80,66 @@ out by a mod that only changes records.
 | `overrides` | `true`: replaces the game's card of that number |
 | `savesAs` | **new cards only, required**: the game's card a saved game names in this card's place (below) |
 | `name` | the card's text name, 1 to 12 characters without spaces (`"$Shrin00"`), not one of the game's; default `$Mod<number>` |
-| `picture` | a card picture: its number (the list in `src/Darklands.Cards/PictureNames.cs`, e.g. 4 is `aproch1`, a city gate) or its name; default: none (an override takes the picture of the card it replaces) |
-| `music` | a sound file of the mod (`.ogg`, `.wav` or `.mid`, relative to the mod's folder) that plays while the card is shown, in place of the game's piece (below) |
+| `picture` | a card picture: one of the game's by its number (the list in `src/Darklands.Cards/PictureNames.cs`, e.g. 4 is `aproch1`, a city gate) or its name, or a picture of the mod's own, `"mod:<id>/pictures/<file>.png"` (below); default: none (an override takes the picture of the card it replaces) |
+| `pictureFallback` | with a picture of the mod's own: the game's picture (number or name) shown if the file cannot be used; default: none |
+| `smallPicture` | with a picture of the mod's own: a hand-made 320x200 version of it, `"mod:<id>/pictures/<file>.png"` (below) |
+| `lightText` | with a picture of the mod's own: `true` writes the card's text in white, for a dark picture; default `false` (black) |
+| `music` | a sound file of the mod (`.ogg`, `.wav` or `.mid`), `"mod:<id>/sound/<file>.ogg"` or a path relative to the mod's folder, that plays while the card is shown, in place of the game's piece (below) |
 | `pages` | the card's pages, the first one first |
+
+### The mod's own files (`mod:` names)
+
+Since 1.3 a mod names its own pictures and sounds as `mod:<id>/<path>`: the mod's id (its folder's name), then the
+file's path inside the folder with `/`, e.g. `"mod:wayside-shrine/pictures/shrine.png"`. A name only reaches a file inside
+the folder of the mod that writes it: another mod's id, `..`, a drive or a path from the root is a problem, and the mod
+is not played. The id is the folder's name, so a mod copied under another name (the Workshop's
+`example-mod-wayside-shrine`) must be named back (`mods/wayside-shrine`) for its `mod:` names to work. The files are only
+read (shown or played), never run. Nothing of them goes into saved games: a game saved on a card with a mod's picture or
+sound names only the card, as it always did.
+
+### Pictures (`picture` of the mod's own)
+
+A card may show a picture of the mod's own, a PNG file in the mod's folder:
+
+```json
+"picture": "mod:wayside-shrine/pictures/shrine.png",
+"pictureFallback": 4
+```
+
+* **Size.** Any size up to 2560x1600. The advised size is **1280x800**, four times the game's 320x200 screen; other
+  proportions than 16:10 are stretched to it. A PNG must not be interlaced.
+* **The left of the picture is covered.** The game draws the party's column over the left 60 of 320 pixels (240 of
+  1280) on every card; put nothing there that matters.
+* **The game makes the small picture itself.** The game's screen is 320x200 in 256 colours. From the PNG the game makes
+  that picture: shrunk to 320x200 (each pixel the average of those under it), then given 96 colours of its own, as
+  the game's own card pictures have (palette entries 160 to 255, repeated in 32 to 127 as theirs are, so that the card's
+  options appear when the picture fades; the other entries keep the colours all the game's card pictures share: the
+  text, the card's frame, the drop capitals, the party's column), each pixel the nearest of them, with no dithering. A
+  picture of many colours loses fine shading there; the large picture keeps it. The game fades and greys this picture as it does its own. It is the same on every machine,
+  and it is what the replay, the plain game's screenshots (F12 without a picture pack or a mod's large picture) and
+  problem reports see.
+* **Or by hand.** `"smallPicture": "mod:<id>/pictures/<file>.png"` names a hand-made version, exactly 320x200: the game
+  takes it in place of the one it makes (its colours still go to the 96 entries of the palette). One of another size is
+  said in the log and the game makes its own.
+* **The large picture.** With the player setting *Mod pictures: Full* (`display.modPictures` `"full"`, the default,
+  [SETTINGS.md](SETTINGS.md)) the PNG itself is drawn over the small one, sharp at any window size, as a
+  [picture pack](PACKS.md#picture-packs)'s pictures are; with *Matched* the card shows the small picture, as the game's own cards are.
+  A picture pack may replace a mod's picture too, by its name (its file named `mod_<id>_pictures_<file>.png`, the name
+  in capitals with `:` and `/` as `_`, as the pack's names are kept).
+* **The text.** The card's text is written in black over the picture; `"lightText": true` writes it in white, for a dark
+  picture, and the picture fades toward dark when the options come, as the game's dark pictures do. Keep the part under the text (the top of the card window) plain enough to read.
+* **When it cannot be shown.** A file that is not there, is not a PNG, is interlaced or is larger than 2560x1600 is
+  said once in the log, and the card shows `pictureFallback` (one of the game's pictures), or no picture without one.
+  The mod is still played.
+* Two cards that show the same picture give it the same `pictureFallback`, `smallPicture` and `lightText`.
+
+The Workshop's Pictures page (beta) shows each picture of a mod as the game will draw it, imports new ones and checks
+them ([modding/DATA-MODS.md](modding/DATA-MODS.md#pictures-and-sounds-of-your-own)).
 
 ### Music (`music`)
 
-A card may name a piece of music of the mod's own: `"music": "sound/shrine.ogg"`. It plays while the card is shown, in
+A card may name a piece of music of the mod's own: `"music": "mod:wayside-shrine/sound/shrine.ogg"` (or, as before 1.3,
+a path relative to the mod's folder: `"music": "sound/shrine.ogg"`). It plays while the card is shown, in
 place of the game's piece, under the rules of [PACKS.md](PACKS.md#music-per-card): it starts when the card shows, the
 next card with the same file keeps it playing, a card without music brings the game's piece back, a battle ends it,
 music off in the game's options means none, and Alt-P holds it. A `.mid` file is played through the SoundFont
@@ -132,6 +185,11 @@ A card runs its pages one after another until one leads to another card. A page 
 |---|---|
 | `florins`, `groschen`, `pfennigs` | money the party gets (negative: pays; never below nothing). 1 florin = 20 groschen, 1 groschen = 12 pfennigs |
 | `hours` | hours that pass (up to 168), with everything the game does as time passes |
+| `sound` | a sound of the mod's own, `"mod:<id>/sound/<file>.ogg"` (`.ogg` or `.wav`), played once when the page shows or the option is chosen (below) |
+
+A `sound` plays once, over the game's music and sounds (it does not stop them), when *Sound effects* are on in the game's
+options. It needs no sound pack. A file that is not there or is larger than 200 MB is said in the log and nothing plays;
+a sound may be at most 30 minutes long (the Workshop's check says so). The replay and saved games do not see it.
 
 ### Where a page leads (`next`, `otherwise`)
 
@@ -175,23 +233,26 @@ So a game with mods never reaches a card number that nothing defines.
 `docs/mods/wayside-shrine/mod.json` (in a release: the Workshop's `Workshop/examples/example-mod-wayside-shrine`) adds one small encounter, written for this
 guide. Sometimes, before a city's gate by day, an old pilgrim keeps a shrine by the road.
 
-**1. A new card.** Card 366 shows the gate's picture (4), a text and three options: give a groschen (only with a
-groschen in the purse), pray an hour, or walk on. Each leads to a short text, then to card 2, the gate. A game saved
-on this card names card 2 in its saved game (`"savesAs": 2`).
+**1. A new card.** Card 366 shows the mod's own picture of the shrine by the road (`pictures/shrine.png`, 1586x992,
+painted for this guide, art: Arkana Mechanika Studios; the city gate's picture, 4, if it cannot be shown), a
+text and three options: give a groschen (only with a groschen in the purse), pray an hour (the shrine's bell rings,
+`sound/bell.wav`, made by `tools/samples/wayside_shrine_bell.py`), or walk on. Each leads to a short text, then to card 2,
+the gate. A game saved on this card names card 2 in its saved game (`"savesAs": 2`).
 
 ```json
 {
   "number": 366,
   "name": "$Shrin00",
   "savesAs": 2,
-  "picture": 4,
+  "picture": "mod:wayside-shrine/pictures/shrine.png",
+  "pictureFallback": 4,
   "pages": [
     {
       "id": "shrine",
       "text": "A stone's throw from the gate of $PlaceName stands a weathered wooden shrine ... \nWhat will you do?",
       "options": [
         { "text": "...drop a groschen into the pilgrim's bowl.", "if": { "groschen": 1 }, "do": { "groschen": -1 }, "next": "gift" },
-        { "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1 }, "next": "prayer" },
+        { "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" }, "next": "prayer" },
         { "text": "...nod back and walk on to the gate.", "next": 2 }
       ]
     },
@@ -270,4 +331,5 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 ## Not yet
 
 Data cards cannot yet start battles, give or take items, test skills, change reputation or set events; a mod checker
-and a launcher row for mods are planned after 1.0.
+and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
+figures and animations of a mod's own come later.

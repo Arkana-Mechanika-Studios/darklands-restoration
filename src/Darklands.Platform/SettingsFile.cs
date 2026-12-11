@@ -242,6 +242,19 @@ public static class SettingsFile
                     }
                     break;
                 case "crtCurvature": settings.CrtCurvature = Boolean(key, property.Value) ?? settings.CrtCurvature; break;
+                case "modPictures":
+                    if (Text(key, property.Value) is { } modPictures && !string.IsNullOrWhiteSpace(modPictures))
+                    {
+                        if (ModPictureModes.Parse(modPictures) is { } known)
+                        {
+                            settings.ModPictures = ModPictureModes.Name(known);
+                        }
+                        else
+                        {
+                            problems.Add($"\"{key}\" must be one of {string.Join(", ", ModPictureModes.Names)} (not \"{modPictures}\"); ignored");
+                        }
+                    }
+                    break;
                 default: Unknown(key); break;
             }
         }
@@ -574,7 +587,11 @@ public static class SettingsFile
             // Command line: --filter <name>.
             "filter": "sharp",
             // true: the CRT filters' picture slightly curved, as a tube's (where the graphics card draws the filters with shaders).
-            "crtCurvature": false
+            "crtCurvature": false,
+            // How a mod's own card pictures are shown: "full" (the mod's picture as large as it was made) or "matched" (the 320x200
+            // picture the game makes from it, in the game's colours, as the game's own pictures). Only the picture changes; the
+            // game, its replays and its problem reports are the same. Command line: --mod-pictures <full|matched>.
+            "modPictures": "full"
           },
 
           "sound": {

@@ -29,11 +29,12 @@ public sealed class StartToolsTests
             var start = window.StartPageForTests;
             Assert.NotNull(start);
 
-            // both tools are on the page, with the words that say what they do
+            // the four tools are on the page (Pictures and Sounds since 1.3), with the words that say what they do
             var words = string.Join("\n", window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
             Assert.Contains("Tools", words, StringComparison.Ordinal);
             Assert.Contains("Change the game's items and cities for a mod", words, StringComparison.Ordinal);
-            Assert.Equal(["Cards", "Records"], start.ToolButtons.Keys.Order(StringComparer.Ordinal));
+            Assert.Contains("A mod's own pictures for its cards", words, StringComparison.Ordinal);
+            Assert.Equal(["Cards", "Pictures", "Records", "Sounds"], start.ToolButtons.Keys.Order(StringComparer.Ordinal));
             Assert.All(start.ToolButtons.Values, b => Assert.True(b.IsEnabled));
 
             // the section scrolled into view, the start page as the player sees it
@@ -57,6 +58,15 @@ public sealed class StartToolsTests
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Same(records, window.RecordsForTests);
             records.Close();
+
+            // Open Pictures and Open Sounds: each page in a window of its own
+            start.ToolButtons["Pictures"].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            start.ToolButtons["Sounds"].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(window.PicturesForTests?.IsVisible);
+            Assert.True(window.SoundsForTests?.IsVisible);
+            window.PicturesForTests!.Close();
+            window.SoundsForTests!.Close();
             window.Close();
         }, CancellationToken.None);
     }

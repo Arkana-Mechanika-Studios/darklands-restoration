@@ -119,6 +119,9 @@ public sealed class DarklandsGame
                 _ui.Assets.AddMessages(texts);
             }
             _cards = new CardDispatcher(value.Cards);
+            // the mods' own card pictures (only seen: they change nothing the game decides and are not saved)
+            _ui.ModPictures = new Graphics.ModPictures(value.Pictures, line => Log?.Invoke(line),
+                () => _ui.Assets.PictureExists(Graphics.ModPictures.SharedColorsPicture) ? _ui.Assets.Picture(Graphics.ModPictures.SharedColorsPicture).Palette : null);
             GameData.Use(_files, value.Records, line => Log?.Invoke(line));
             // the world is taken from the layer again: the mods' items and cities
             _worldData = null;
@@ -1052,6 +1055,8 @@ public sealed class DarklandsGame
         context.Music = tune => _ui.PlayMusic(tune);
         // orig: sound-start root 047C:078A: straight to the towns-and-map driver, whatever the music option says.
         context.SoundPlayer = number => _ui.Audio.PlayMusic(number);
+        // DIVERGENCE: no original: a mod card's own sound (docs/MODS.md "sound"); only heard
+        context.FileSoundPlayer = _ui.PlayModSound;
         // orig: music-start(5) R043+0x09AE: the AX of driver command 5 (or of the stop with music off), which $Shell00 keeps in DS:9C3D
         context.MusicPlaying = _ui.MusicPlaying;
         context.SavedMusic = _ui.SavedMusic;

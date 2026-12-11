@@ -38,6 +38,7 @@ public sealed class AudioPack
     private readonly Lock _gate = new();
     private readonly Dictionary<int, CardMusic> _cards;
     private readonly Dictionary<int, CardMusic> _modCards = [];
+    private readonly List<string> _modSounds = [];
     private readonly string? _programFolder;
     private Lazy<SoundFontBank?>? _soundFont;
 
@@ -115,6 +116,58 @@ public sealed class AudioPack
             _problems.AddRange(added);
         }
         return added;
+    }
+
+    /// <summary>The largest sound file a mod may play (mod spec D10: 200 MB; 30 minutes is checked by the Workshop).</summary>
+    public const long MaxModSoundBytes = 200L * 1024 * 1024;
+
+    /// <summary>
+    /// Adds the sounds of mod cards (docs/MODS.md: "sound" in a page's or an option's "do"), each a .ogg or .wav file played once.
+    /// Returns what could not be used (a file that is not there or is too large), also kept in <see cref="Problems"/>.
+    /// </summary>
+    public IReadOnlyList<string> AddModSounds(IEnumerable<string> sounds)
+    {
+        var added = new List<string>();
+        lock (_gate)
+        {
+            foreach (var path in sounds)
+            {
+                if (!File.Exists(path))
+                {
+                    added.Add($"Audio pack: a mod's sound ({path}) not found; nothing plays for it");
+                    continue;
+                }
+                if (new FileInfo(path).Length > MaxModSoundBytes)
+                {
+                    added.Add($"Audio pack: a mod's sound ({path}) is larger than 200 MB; nothing plays for it");
+                    continue;
+                }
+                if (!_modSounds.Contains(path, StringComparer.OrdinalIgnoreCase))
+                {
+                    _modSounds.Add(path);
+                }
+            }
+            _problems.AddRange(added);
+        }
+        return added;
+    }
+
+    /// <summary>The number the mixer knows a mod's sound by (its place in <see cref="AddModSounds"/>), -1 when it was not added.</summary>
+    public int ModSoundIndex(string path)
+    {
+        lock (_gate)
+        {
+            return _modSounds.FindIndex(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    /// <summary>The file of a mod's sound by its number, null for none.</summary>
+    public string? ModSound(int index)
+    {
+        lock (_gate)
+        {
+            return index >= 0 && index < _modSounds.Count ? _modSounds[index] : null;
+        }
     }
 
     /// <summary>The SoundFont that plays the .mid cues (pack.json "soundfont", else the one chosen, else the default folder); null: none found.</summary>
@@ -452,8 +505,16 @@ public sealed class AudioPack
     /// rendered the first time its cue is needed, unless <paramref name="includeMidi"/> (scripted runs, which must mix the same samples).
     /// </summary>
     public Task PreloadAsync(int sampleRate, bool includeMidi = false) =>
-        Task.WhenAll(_replacements.Values.Select(r => r.Path).Concat(CardMusics.Select(m => m.Path)).Distinct()
+        Task.WhenAll(_replacements.Values.Select(r => r.Path).Concat(CardMusics.Select(m => m.Path)).Concat(ModSounds()).Distinct()
             .Where(p => includeMidi || !IsMidi(p)).Select(p => ClipAsync(p, sampleRate)));
+
+    private List<string> ModSounds()
+    {
+        lock (_gate)
+        {
+            return [.. _modSounds];
+        }
+    }
 
     private AudioClip? Decode(string path, int sampleRate)
     {

@@ -6,7 +6,11 @@ using Darklands.Content;
 namespace Darklands.Simulation.Mods;
 
 /// <summary>One card of a mod.json, read and checked, not yet registered.</summary>
-public sealed record DataCardDefinition(int Number, string Name, bool Overrides, int? SavesAs, string Picture, IReadOnlyList<DataPage> Pages, MessageFile Texts, string? MusicPath = null);
+public sealed record DataCardDefinition(int Number, string Name, bool Overrides, int? SavesAs, string Picture, IReadOnlyList<DataPage> Pages, MessageFile Texts, string? MusicPath = null)
+{
+    /// <summary>The mod's own picture when <see cref="Picture"/> names one (mod:&lt;id&gt;/&lt;file&gt;.png); null for a game picture.</summary>
+    public ModPicture? PictureFile { get; init; }
+}
 
 /// <summary>
 /// A mod: a folder with a mod.json that names it and describes its cards (docs/MODS.md). Reading it never runs anything
@@ -99,6 +103,12 @@ public sealed class ModFolder
                     {
                         problems.Add($"{id}: card {card.Number} has the name \"{card.Name}\" of card {same.Number}; every card of a mod needs its own name");
                     }
+                    else if (card.PictureFile is { } own
+                        && cards.FirstOrDefault(c => c.PictureFile is { } p && string.Equals(p.Name, own.Name, StringComparison.OrdinalIgnoreCase) && p != own) is { } differs)
+                    {
+                        // a picture is one thing on the screen: its fallback, hand-made version and text colour are the same wherever it shows
+                        problems.Add($"{id}: card {card.Number} shows {own.Name} with another pictureFallback, smallPicture or lightText than card {differs.Number}; give it the same");
+                    }
                     else
                     {
                         cards.Add(card);
@@ -178,7 +188,21 @@ public sealed class ModFolder
             } : overrides && number is >= 0 and <= CardRegistry.LastOriginalCard ? PictureNames.Of(CardTable.Find(number)?.Picture ?? -1) : "";
             if (picture is null)
             {
-                return Fail("\"picture\" must be a picture number or a picture name");
+                return Fail("\"picture\" must be a picture number, a picture name or a picture of the mod (mod:<id>/<file>.png)");
+            }
+            ModPicture? pictureFile = null;
+            if (ModFileNames.IsModName(picture))
+            {
+                if (ReadModPicture(card, picture) is not { } read)
+                {
+                    return null;
+                }
+                pictureFile = read;
+                picture = read.Name;
+            }
+            else if (card.TryGetProperty("pictureFallback", out _) || card.TryGetProperty("smallPicture", out _) || card.TryGetProperty("lightText", out _))
+            {
+                return Fail("\"pictureFallback\", \"smallPicture\" and \"lightText\" go with a picture of the mod (\"picture\": \"mod:<id>/<file>.png\")");
             }
             string? music = null;
             if (card.TryGetProperty("music", out var m))
@@ -187,17 +211,14 @@ public sealed class ModFolder
                 {
                     return Fail("\"music\" must name a sound file of the mod (.ogg, .wav or .mid)");
                 }
-                var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                var file = Path.GetFullPath(Path.Combine(folder, m.GetString()!));
-                if (!file.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                // mod:<id>/<path> (mod spec §5), or, as cards v0 wrote it, a path relative to the mod's folder
+                var named = m.GetString()!;
+                var musicName = ModFileNames.IsModName(named) ? named : ModFileNames.Prefix + mod + "/" + named;
+                if (ModFileNames.Resolve(folder, mod, musicName, ModFileNames.MusicExtensions, out var problem) is not { } file)
                 {
-                    return Fail($"\"music\" {m.GetString()} is outside the mod's folder");
+                    return Fail($"\"music\": {problem}");
                 }
-                if (Path.GetExtension(file).ToLowerInvariant() is not (".ogg" or ".wav" or ".mid" or ".midi"))
-                {
-                    return Fail("\"music\" must be a .ogg, .wav or .mid file");
-                }
-                music = file;
+                music = file.Path;
             }
             if (!card.TryGetProperty("pages", out var pageList) || pageList.ValueKind != JsonValueKind.Array || pageList.GetArrayLength() == 0)
             {
@@ -225,7 +246,58 @@ public sealed class ModFolder
                     return Fail($"a page leads to \"{to.Id}\", which is not a page of this card (nor original or previous)");
                 }
             }
-            return new DataCardDefinition(number, name, overrides, savesAs, picture, pages, new MessageFile(name, blocks), music);
+            return new DataCardDefinition(number, name, overrides, savesAs, picture, pages, new MessageFile(name, blocks), music) { PictureFile = pictureFile };
+        }
+
+        /// <summary>
+        /// A card's own picture (<c>"picture": "mod:&lt;id&gt;/&lt;file&gt;.png"</c>) with what may go with it: the game picture shown if the
+        /// file cannot be used (<c>"pictureFallback"</c>), a hand-made 320x200 version (<c>"smallPicture"</c>) and white text
+        /// (<c>"lightText"</c>). Only the names are checked here; the files are read when the card shows (docs/MODS.md "Pictures").
+        /// </summary>
+        private ModPicture? ReadModPicture(JsonElement card, string named)
+        {
+            if (ModFileNames.Resolve(folder, mod, named, ModFileNames.PictureExtensions, out var problem) is not { } file)
+            {
+                return Fail<ModPicture>($"\"picture\": {problem}");
+            }
+            var fallback = "";
+            if (card.TryGetProperty("pictureFallback", out var f))
+            {
+                var game = f.ValueKind switch
+                {
+                    JsonValueKind.Number when TryReadInt(f, out var number) => PictureNames.Of(number),
+                    JsonValueKind.String when !ModFileNames.IsModName(f.GetString()) => f.GetString(),
+                    _ => null,
+                };
+                if (string.IsNullOrEmpty(game))
+                {
+                    return Fail<ModPicture>("\"pictureFallback\" must be one of the game's pictures (a number or a name)");
+                }
+                fallback = game;
+            }
+            string? small = null;
+            if (card.TryGetProperty("smallPicture", out var s))
+            {
+                if (s.ValueKind != JsonValueKind.String)
+                {
+                    return Fail<ModPicture>("\"smallPicture\" must name a picture of the mod (mod:<id>/<file>.png)");
+                }
+                if (ModFileNames.Resolve(folder, mod, s.GetString()!, ModFileNames.PictureExtensions, out var smallProblem) is not { } smallFile)
+                {
+                    return Fail<ModPicture>($"\"smallPicture\": {smallProblem}");
+                }
+                small = smallFile.Path;
+            }
+            var light = false;
+            if (card.TryGetProperty("lightText", out var l))
+            {
+                if (l.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                {
+                    return Fail<ModPicture>("\"lightText\" must be true or false");
+                }
+                light = l.ValueKind == JsonValueKind.True;
+            }
+            return new ModPicture(file.Name, file.Path, small, fallback, light);
         }
 
         private static IEnumerable<CardTarget> Targets(DataPage page) =>
@@ -376,14 +448,28 @@ public sealed class ModFolder
             }
             foreach (var property in effects.EnumerateObject())
             {
-                if (property.Name is not ("florins" or "groschen" or "pfennigs" or "hours"))
+                if (property.Name is not ("florins" or "groschen" or "pfennigs" or "hours" or "sound"))
                 {
-                    return Fail<CardEffects>($"{where}: \"do\" knows florins, groschen, pfennigs and hours, not \"{property.Name}\"");
+                    return Fail<CardEffects>($"{where}: \"do\" knows florins, groschen, pfennigs, hours and sound, not \"{property.Name}\"");
                 }
             }
             var money = Pfennigs(effects, $"{where}, \"do\"");
             var hours = Whole(effects, "hours", 0, 0, MaxHours, where);
-            return money is null || hours is null ? null : new CardEffects(money.Value, hours.Value);
+            // a sound of the mod (mod:<id>/<file>.ogg or .wav), played as the page shows or the option is chosen; it changes nothing
+            string? sound = null;
+            if (effects.TryGetProperty("sound", out var s))
+            {
+                if (s.ValueKind != JsonValueKind.String)
+                {
+                    return Fail<CardEffects>($"{where}: \"sound\" must name a sound of the mod (mod:<id>/<file>.ogg or .wav)");
+                }
+                if (ModFileNames.Resolve(folder, mod, s.GetString()!, ModFileNames.SoundExtensions, out var problem) is not { } file)
+                {
+                    return Fail<CardEffects>($"{where}: \"sound\": {problem}");
+                }
+                sound = file.Path;
+            }
+            return money is null || hours is null ? null : new CardEffects(money.Value, hours.Value) { Sound = sound };
         }
 
         /// <summary>florins, groschen and pfennigs of an object as one sum of pfennigs (each may be negative).</summary>

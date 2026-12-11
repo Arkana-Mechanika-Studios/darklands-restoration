@@ -506,6 +506,8 @@ internal sealed partial class LauncherScreen
             var rulesLabel = interfaceEnd + v.Len(30);
             y = Select(y, "Rules", RulesPresetNames.Title(_model.RulesPreset), Item.Rules,
                 at: layout with { Label = rulesLabel, Select = rulesLabel + text.Measure("Rules") + v.Len(14), SelectEnd = layout.Right });
+            // how a mod's own card pictures show (display.modPictures, 1.3): one row of its own
+            y = Select(y, "Mod pictures", _model.ModPicturesLabel, Item.ModPictures);
         }
 
         // the panel's foot: Play at the right, the larger; Save and quit at the left, apart from it

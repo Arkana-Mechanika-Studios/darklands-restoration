@@ -22,6 +22,9 @@ public sealed class CommandLineOptions
     /// <summary>--filter: one of <see cref="PictureFilters.Names"/>.</summary>
     public string? Filter { get; set; }
 
+    /// <summary>--mod-pictures: one of <see cref="ModPictureModes.Names"/>.</summary>
+    public string? ModPictures { get; set; }
+
     public string? Sound { get; set; }
 
     public bool NoAudio { get; set; }
@@ -94,6 +97,7 @@ public sealed class CommandLineOptions
         By("display.hdPack", Given(HdPack), "--hd-pack");
         By("display.cleanDrawing", CleanDrawing, "--clean-drawing");
         By("display.filter", Given(Filter), "--filter");
+        By("display.modPictures", Given(ModPictures), "--mod-pictures");
         By("sound.card", NoAudio, "--no-audio");
         By("sound.card", Given(Sound), "--sound");
         By("sound.mt32Roms", Given(Mt32Roms), "--mt32-roms");
@@ -143,6 +147,9 @@ public sealed class ResolvedSettings
 
     /// <summary>The CRT filter's picture slightly curved (display.crtCurvature).</summary>
     public bool CrtCurvature { get; private init; }
+
+    /// <summary>How a mod's own card pictures are shown (display.modPictures; presentation only; default <see cref="ModPictureMode.Full"/>).</summary>
+    public ModPictureMode ModPictures { get; private init; }
 
     /// <summary>adlib, sb, sbpro2, mt32, cm32l or speaker; null: the game's own choice from CONFIG.DRK.</summary>
     public string? SoundChoice { get; private init; }
@@ -260,6 +267,13 @@ public sealed class ResolvedSettings
         {
             filter = fileFilter;
         }
+        // the command line's way of showing mod pictures must be a known one; the file's was checked as it was read
+        var modPictures = ModPictureModes.Parse(file.ModPictures) ?? ModPictureMode.Full;
+        if (Set(cli.ModPictures) is { } cliModPictures)
+        {
+            modPictures = ModPictureModes.Parse(cliModPictures)
+                ?? throw new ArgumentException($"unknown way of showing mod pictures \"{cliModPictures}\" ({string.Join(", ", ModPictureModes.Names)})");
+        }
         // the command line's rules preset must be a known one; the file's was checked as it was read (another value is left out there)
         var rules = file.RulesPreset ?? RulesPresetNames.Default;
         if (Set(cli.RulesPreset) is { } cliRules)
@@ -278,6 +292,7 @@ public sealed class ResolvedSettings
             CleanDrawing = cli.CleanDrawing || (file.CleanDrawing ?? false),
             Filter = filter,
             CrtCurvature = file.CrtCurvature ?? false,
+            ModPictures = modPictures,
             SoundChoice = sound is null or "config" or "none" ? null : sound,
             // no audio device at all: from --no-audio, from --sound none, or from sound.card none in the settings file (unless --sound names a card)
             NoAudio = cli.NoAudio || (cli.Sound is null && sound == "none") || cli.Sound == "none",

@@ -201,6 +201,22 @@ public sealed class ModSet
     public IEnumerable<(int Card, string Path)> Music =>
         _played.SelectMany(m => m.Cards.Where(c => c.MusicPath is not null).Select(c => (c.Number, c.MusicPath!)));
 
+    /// <summary>
+    /// The played mods' own card pictures by name (mod:&lt;id&gt;/&lt;file&gt;.png, any letter case): what the card screen draws for
+    /// them and the picture layer of the window (docs/MODS.md "Pictures"). Pictures are only seen: they are not in saved games.
+    /// </summary>
+    public IReadOnlyDictionary<string, ModPicture> Pictures =>
+        _played.SelectMany(m => m.Cards).Select(c => c.PictureFile).OfType<ModPicture>()
+            .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The sound files the played mods' pages and options play (docs/MODS.md "sound"), each once, in load order.</summary>
+    public IReadOnlyList<string> Sounds =>
+        _played.SelectMany(m => m.Cards).SelectMany(c => c.Pages)
+            .SelectMany(p => p.Options.Select(o => o.Effects).Prepend(p.Effects))
+            .Select(e => e.Sound).OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     /// <summary>The played mods' marks for a saved game (id, name, version), one per played mod (its cards, its record changes or both), in load order.</summary>
     public IReadOnlyList<Core.ModMark> Marks => _played.Select(m => new Core.ModMark(m.Source.Id, m.Source.Name, m.Source.Version)).ToList();
 

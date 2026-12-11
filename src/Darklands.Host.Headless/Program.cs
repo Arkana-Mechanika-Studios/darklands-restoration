@@ -265,6 +265,8 @@ if (hdPackStep is not null)
     ScriptedHost.HdRenderer = new HdRenderer(pack);
     ScriptedHost.HdScale = hdScaleStep is null ? 4 : int.Parse(hdScaleStep, System.Globalization.CultureInfo.InvariantCulture);
 }
+// a mod's own card pictures read with the program's PNG reader (docs/MODS.md "Pictures"; the game makes their 320x200 picture)
+Darklands.Presentation.Graphics.ModPictures.ReadImage = path => { var image = PngCodec.Read(path); return (image.Width, image.Height, image.Argb); };
 var audioPackStep = TakeStep("audiopack:") ?? resolved.AudioPack;
 var soundFontStep = TakeStep("soundfont:") ?? resolved.SoundFont;
 if (audioPackStep is null && steps.Any(s => s.StartsWith("mod:", StringComparison.Ordinal)))
@@ -599,7 +601,23 @@ if (modSteps.Count > 0)
     if (ScriptedHost.ReplacementSound is { } soundPack && game.Mods.Music.Any())
     {
         soundPack.AddModMusic(game.Mods.Music).ToList().ForEach(Console.Error.WriteLine);
-        soundPack.PreloadAsync(HeadlessSound.Rate, includeMidi: true).GetAwaiter().GetResult();
+    }
+    // the sounds the mods' pages and options play (docs/MODS.md "sound")
+    if (ScriptedHost.ReplacementSound is { } effectsPack && game.Mods.Sounds.Count > 0)
+    {
+        effectsPack.AddModSounds(game.Mods.Sounds).ToList().ForEach(Console.Error.WriteLine);
+    }
+    if (ScriptedHost.ReplacementSound is { } loadedPack && (game.Mods.Music.Any() || game.Mods.Sounds.Count > 0))
+    {
+        loadedPack.PreloadAsync(HeadlessSound.Rate, includeMidi: true).GetAwaiter().GetResult();
+    }
+    // the mods' own card pictures as large as they were made (display.modPictures "full", the default): the HD shots (shot:<name>
+    //   writes <name>.hd.png) lay them over the 320x200 picture the game makes, under a picture pack's
+    if (resolved.ModPictures == Darklands.Platform.ModPictureMode.Full && game.Ui.ModPictures.All.Count > 0)
+    {
+        ScriptedHost.HdRenderer = new HdRenderer((ScriptedHost.HdRenderer?.Pack ?? HdPack.Empty)
+            .WithLayer(game.Ui.ModPictures.All.Values.Select(p => (p.Name, p.Path))));
+        ScriptedHost.HdScale = hdScaleStep is null ? 4 : int.Parse(hdScaleStep, System.Globalization.CultureInfo.InvariantCulture);
     }
 }
 if (savesStep is not null)

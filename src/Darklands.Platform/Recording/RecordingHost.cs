@@ -212,6 +212,9 @@ public sealed class RecordingHost : IHost
         }
 
         public void CardShown(int card) => inner.CardShown(card);
+
+        // a mod card's sound: only heard, nothing comes back to the game, so nothing goes on the tape
+        public void PlayModSound(string path) => inner.PlayModSound(path);
     }
 }
 

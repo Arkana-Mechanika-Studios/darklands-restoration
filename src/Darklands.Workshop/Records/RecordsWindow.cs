@@ -548,7 +548,10 @@ internal sealed class RecordsWindow : Window
             return "";
         }
         Save();
-        if (RunCheck().Count > 0)
+        // the check is shown; only the game's own findings keep the game from playing the mod (a picture or sound that cannot be
+        //   used gives the card's fallback, and is the Pictures and Sounds pages' concern)
+        RunCheck();
+        if (project.Check().Count > 0)
         {
             return "The check found mistakes: the game would not play the mod.";
         }
@@ -600,8 +603,16 @@ internal sealed class RecordsWindow : Window
         }
         lines.AddRange(findings.Count == 0 ? [($"The check of the files as saved found nothing: the game plays the mod.", WorkshopTheme.Ok)]
             : [($"The check of the files as saved found {findings.Count} mistake(s): the game would not play the mod.", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
+        // the mod's own pictures and sounds (the Pictures and Sounds pages check them the same way)
+        var (media, notes) = project.CheckMedia();
+        if (media.Count > 0)
+        {
+            lines.Add(($"Its pictures and sounds: {media.Count} problem(s); the game shows a card's fallback picture or plays nothing for them, and Pack refuses them.", WorkshopTheme.Bad));
+            lines.AddRange(media.Select(f => (f.ToString(), WorkshopTheme.Bad)));
+        }
+        lines.AddRange(notes.Select(f => ("Note: " + f, WorkshopTheme.Warn)));
         Say(lines);
-        return findings;
+        return [.. findings, .. media];
     }
 
     /// <summary>Packs the mod into a zip in <paramref name="into"/> (the tests and Pack…). Returns the zip, or null when the check refused it.</summary>

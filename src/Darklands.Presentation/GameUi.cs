@@ -135,6 +135,10 @@ public sealed class GameUi
 
     public GameAssets Assets { get; }
 
+    /// <summary>The played mods' own card pictures (docs/MODS.md "Pictures"); none without mods. DarklandsGame sets it with the mods.</summary>
+    // Not in the original: a mod's own pictures.
+    public Graphics.ModPictures ModPictures { get; set; } = Graphics.ModPictures.None;
+
     /// <summary>A text of the game in the words the screens show (today the original's, from the player's EXE).</summary>
     public string Words(Darklands.Core.GameText text)
     {
@@ -857,6 +861,17 @@ public sealed class GameUi
     /// <summary>Notes that a card is about to be shown, for a sound pack's music per card; -1 when music is off. Read-only: the game never reads it back.</summary>
     // New code (replacement sound, not part of the game): no original code; IAudio.CardShown does nothing without a pack
     public void CardShown(int card) => Audio.CardShown(Options.Music ? card : -1);
+
+    /// <summary>Plays a mod card's sound file once (docs/MODS.md "sound"), unless sound effects are off (Alt-F). Read-only, like <see cref="CardShown"/>.</summary>
+    // New code (a mod's own sound, no original): IAudio.PlayModSound does nothing without a sound pack, and the drivers never see it
+    public void PlayModSound(string path)
+    {
+        if (Options.SoundEffects)
+        {
+            SoundLog?.Invoke($"mod sound {path}");
+            Audio.PlayModSound(path);
+        }
+    }
 
     /// <summary>music-start(5): the number of the piece playing (with music off the stop is played instead and its AX given).</summary>
     // orig: thunk 09C0:18F1 -> R043+0x09AE (1462:09AE) matched; its callers keep the AX the driver left (GameSounds.CurrentPiece)
@@ -1768,7 +1783,10 @@ public sealed class GameUi
         }
     }
 
-    /// <summary>Saves the current screen as a PNG file.</summary>
+    /// <summary>
+    /// Saves the current screen as a PNG file (F12): the large picture the player sees when the host draws one
+    /// (<see cref="ScreenshotWriter"/>), else the 320x200 frame.
+    /// </summary>
     public void SaveScreenshot(string? path = null)
     {
         path ??= Path.Combine(ScreenshotFolder ?? ".", $"darklands-{DateTime.Now:yyyyMMdd-HHmmss-fff}.png");
@@ -1777,12 +1795,19 @@ public sealed class GameUi
             write(_screen, path);
             return;
         }
-        PngWriter.Write(_screen, path);
+        SaveFrame(path);
     }
 
     /// <summary>
-    /// How a screenshot is written instead of the 320x200 frame (null: the frame): the host's composed picture, set when a font pack's
-    /// TrueType glyphs are drawn at the window's resolution (L-6b set 2).
+    /// Saves the game's own 320x200 frame as a PNG file, whatever the window draws over it: what a problem report keeps (the 1.3
+    /// graphics choice G4), as the replay sees it.
+    /// </summary>
+    public void SaveFrame(string path) => PngWriter.Write(_screen, path);
+
+    /// <summary>
+    /// How F12's screenshot is written instead of the 320x200 frame (null: the frame): the host's composed picture, set when the
+    /// window draws something of its own in high resolution (a font pack's TrueType glyphs, L-6b set 2; a picture pack; a mod's
+    /// pictures). The host writes the frame itself when nothing on the screen is high resolution (the 1.3 graphics choice G4).
     /// </summary>
     public Action<Screen, string>? ScreenshotWriter { get; set; }
 }

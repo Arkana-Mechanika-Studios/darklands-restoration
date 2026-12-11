@@ -137,6 +137,29 @@ public sealed class HdPack
         }
     }
 
+    /// <summary>
+    /// This pack with a layer of pictures under it (asset name and file): the large pictures of mods' cards (docs/MODS.md "Pictures",
+    /// the player setting display.modPictures "full"). The pack's own files win: a picture pack may replace a mod's picture by its
+    /// name too. The files are read when first asked for, as the pack's are. Without any, the pack itself.
+    /// </summary>
+    // New code (a mod's own pictures, no original): drawn over the 320x200 picture the game made from the same file.
+    public HdPack WithLayer(IEnumerable<(string Asset, string Path)> layer)
+    {
+        var files = new Dictionary<string, string>(_files, StringComparer.Ordinal);
+        foreach (var (asset, path) in layer)
+        {
+            files.TryAdd(Key(asset), path);
+        }
+        if (files.Count == _files.Count)
+        {
+            return this;
+        }
+        lock (_gate)
+        {
+            return new HdPack(Folder, files, [.. _problems]);
+        }
+    }
+
     /// <summary>Whether the asset has a replacement file (read or not).</summary>
     public bool Has(string assetName) => _files.ContainsKey(Key(assetName));
 

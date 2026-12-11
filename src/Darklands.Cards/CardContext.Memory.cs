@@ -194,6 +194,13 @@ public sealed partial class CardContext
     /// <summary>The direct sound player, supplied by the presentation.</summary>
     public Action<int>? SoundPlayer { get; set; }
 
+    /// <summary>Plays a sound file of a mod's card once (docs/MODS.md "sound"): only heard, nothing of the game changes.</summary>
+    // DIVERGENCE: no original: a mod card's own sound; the game's cards never call it.
+    public void PlayFileSound(string path) => FileSoundPlayer?.Invoke(path);
+
+    /// <summary>What plays a mod's sound file, supplied by the presentation (null: no sound).</summary>
+    public Action<string>? FileSoundPlayer { get; set; }
+
     // ---- things the original keeps in globals the game state does not model yet ---------
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Core.GameState, CardScriptMemory> MemoryOf = new();

@@ -114,7 +114,7 @@ And this program's own:
 
 | Keys | What |
 |---|---|
-| F12 | save a screenshot |
+| F12 | save a screenshot (the game's 320x200 picture; four times larger when a picture pack's or a mod's large picture, or a font pack's letters, are on the screen) |
 | F11 | a developer console over the game (`help` lists its commands: time, money, attributes, saints, items...) |
 | Ctrl-F12 | make a problem report (below) |
 | Ctrl-F11 | change how the picture is drawn on a large window: sharp or even pixels, a soft VGA-monitor look, smoothed pixel art, or CRT looks (`display.filter`, [SETTINGS.md](docs/SETTINGS.md)) |

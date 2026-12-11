@@ -37,6 +37,7 @@ internal static class CommandLineUsage
           --fullscreen               full screen
           --clean-drawing            the cleaner drawing of 0.9.5
           --filter <name>            how the picture is drawn: sharp (default), even, soft, softcrt, hq, crt, crtplus
+          --mod-pictures <how>       a mod's own card pictures: full (default, as large as made) or matched (320x200)
           --no-banner | --no-intro   skip the start-up screen | the opening animation
           --saves <folder>           where the saved games go
           --screenshots <folder>     where the screenshots go
