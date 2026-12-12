@@ -5,7 +5,7 @@ using Darklands.Platform;
 namespace Darklands.Workshop;
 
 /// <summary>
-/// What the Workshop remembers between runs (in the user's application data, <c>DarklandsWorkshop/settings.json</c>): the game folder
+/// What the Workshop remembers between runs (<c>settings.json</c> in its data folder, <see cref="WorkshopDataFolder"/>): the game folder
 /// and the packs opened lately. Never the game's files or a pack's texts.
 /// </summary>
 internal sealed class WorkshopSettings
@@ -17,8 +17,13 @@ internal sealed class WorkshopSettings
     /// <summary>The author a new pack takes (the last one given).</summary>
     public string? Author { get; set; }
 
-    /// <summary>The Workshop's own folder (its settings, and the test saves of the samples played from the start page).</summary>
-    public static string Folder { get; internal set; } = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DarklandsWorkshop");
+    /// <summary>
+    /// The Workshop's own data folder: its settings, the card database and its unpacked engine (<c>cards</c>), the scenarios, the
+    /// records' "try" folder and the test saves of the samples played from the start page. The program sets it as it starts
+    /// (<see cref="WorkshopDataFolder.Decide"/>: <c>workshop-data</c> next to the program, else the per-user folder); until then,
+    /// and in the tests that do not set it, the per-user folder.
+    /// </summary>
+    public static string Folder { get; internal set; } = WorkshopDataFolder.PerUser();
 
     private static string Path => System.IO.Path.Combine(Folder, "settings.json");
 

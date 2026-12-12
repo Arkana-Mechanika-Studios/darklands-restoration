@@ -22,6 +22,29 @@ only playing it waits.
 
 ![The start page](translating/1-start.png)
 
+### Where the Workshop keeps its things
+
+The Workshop is portable, as the game is. It keeps its own things in a `workshop-data` folder next to
+`DarklandsWorkshop`, so a Workshop copied onto a USB stick or another computer takes them along:
+
+* `settings.json`: the game folder, the packs opened lately and the author's name;
+* `cards`: the card database the Cards page builds from your game, and the Workshop's own copy of the card files;
+* `scenarios`: the scenarios you saved on the Cards page;
+* `try`: the test copies the Records page plays;
+* `sample-saves`: the saves of the samples played from the start page.
+
+Your packs are never in it: each lives in the folder you made it in.
+
+If the folder next to the Workshop cannot be written (for example under Program Files), the Workshop uses a folder of
+your own instead: `%LOCALAPPDATA%\DarklandsWorkshop` on Windows (AppData\Local), `~/.local/share/DarklandsWorkshop` on
+Linux. It checks this each time it starts, by writing and deleting a small test file.
+
+A Workshop older than 1.3 kept these things in `%APPDATA%\DarklandsWorkshop` (AppData\Roaming; on Linux
+`~/.config/DarklandsWorkshop`). The first time the new Workshop starts, it copies that folder into its own once, and
+leaves the old one where it was: you can delete it yourself when you no longer use the older Workshop.
+
+`--cards-db <folder>` still puts the card database in a folder of your choice.
+
 ## The samples
 
 The start page lists **Samples**: short excerpts of the opening (the city square and the church by day, and a few
@@ -161,7 +184,8 @@ again only when the Workshop or the game's files change. It holds your game's te
 never sent anywhere. The technical details are in [CARD-MAP.md](CARD-MAP.md).
 
 A card's code file opens when you click its name. The Workshop carries its own copy of the card files, unpacked into its
-data folder (AppData\Roaming on Windows), and that is the copy it opens. If you work on the game's code in your own clone
+data folder (`workshop-data\cards` next to the Workshop, see [Where the Workshop keeps its
+things](#where-the-workshop-keeps-its-things)), and that is the copy it opens. If you work on the game's code in your own clone
 or fork, start the Workshop with `--sources` and that folder (the one with `Darklands.slnx` and `src` in it), for example
 `DarklandsWorkshop.exe --sources C:\path\to\darklands-restoration`. The Cards page is then built from your code, and the
 links open your files. A Workshop built from your clone finds it by itself.

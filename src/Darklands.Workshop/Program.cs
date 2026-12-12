@@ -12,6 +12,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // portable, as the game is: workshop-data next to the program while it can be written, else the per-user folder; the
+        //   data of a Workshop before 1.3 (the roaming folder) is copied over once (WorkshopDataFolder)
+        WorkshopSettings.Folder = WorkshopDataFolder.Decide(log: line => System.Diagnostics.Trace.WriteLine(line)).Folder;
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

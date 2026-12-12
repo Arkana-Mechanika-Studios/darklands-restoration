@@ -299,7 +299,8 @@ in French, Spanish, Polish, Russian and Greek; the church's first text in Japane
 screen layouts (`interface/layout.json`). Each is named "… (sample)". The start page lists them under your packs, in that
 order, each with two buttons:
 * **Play**: the game, at the church (`card:$CITYC00#0`), straight from the shelf: nothing is written there, the test
-  saves go to the Workshop's own folder (`%APPDATA%\DarklandsWorkshop\sample-saves`); its own font draws its letters (a
+  saves go to the Workshop's own folder (`workshop-data\sample-saves` next to the Workshop, else
+  `%LOCALAPPDATA%\DarklandsWorkshop\sample-saves`; [TRANSLATING.md](TRANSLATING.md#where-the-workshop-keeps-its-things)); its own font draws its letters (a
   pack without one would play with the game's HD fonts, `--font-pack`);
 * **Start from this sample**: asks a name, copies the sample (its font files included) into the game's
   `packs/languages/<name>`, its name losing the "(sample)" mark, and opens the copy. A sample is never opened for
