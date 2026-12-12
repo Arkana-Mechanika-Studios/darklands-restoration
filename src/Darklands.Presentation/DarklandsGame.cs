@@ -141,6 +141,7 @@ public sealed class DarklandsGame
             SavedCardOf = n => _mods.Cards.ModCards.TryGetValue(n, out var r) ? r.SavesAs : null,
             HasCard = _mods.Cards.Contains,
             Records = [.. _mods.Records.Select(r => (r.ModId, r.Kinds))],
+            State = _mods.State,
         }
         : null;
 
@@ -615,14 +616,20 @@ public sealed class DarklandsGame
             (loaded.State.FuggerStanding, loaded.State.MediciStanding, loaded.State.HanseStanding) = (fugger, medici, hanse);
         }
         // DIVERGENCE: no original: a game saved with mods (its companion file, ModdedSaves) that are not loaded now goes on without
-        //   them, from the game's cards its .SAV names; the player is told which mods are missing.
+        //   them, from the game's cards its .SAV names; the player is told which mods are missing. Their own state (Core.ModStates)
+        //   is kept, unused, and written into every later save, for when they come back.
         if (loaded.Mods.Problem is { } problem)
         {
             Log?.Invoke($"{name}: {problem}");
         }
+        // a mod updated since the game was saved: its values whose declaration changed are dropped, one line each
+        foreach (var note in loaded.Mods.Notes)
+        {
+            Log?.Invoke($"{name}: {note}");
+        }
         if (loaded.Mods.MissingMods is { Count: > 0 } missing)
         {
-            Log?.Invoke($"{name} was saved with mods not loaded now ({string.Join(", ", missing)}): the game goes on without them");
+            Log?.Invoke($"{name} was saved with mods not loaded now ({string.Join(", ", missing)}): the game goes on without them; their state is kept for when they return");
             var one = missing.Count == 1;
             var lines = new List<string> { _ui.Words(one ? "id:rw.save.mods-missing.one" : "id:rw.save.mods-missing.many") };
             // at most three names (the notice has six boxes)

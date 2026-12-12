@@ -177,7 +177,9 @@ public sealed class ModCardTests
         Assert.Empty(mod.Problems);
         Assert.Equal("wayside-shrine", mod.Source.Id);
         Assert.Equal("The wayside shrine", mod.Source.Name);
-        Assert.Equal("1.0", mod.Source.Version);
+        Assert.Equal("1.1", mod.Source.Version);
+        // it remembers the visits and, per city, a blessing (1.3 V4)
+        Assert.Equal(["visits (a counter)", "blessed (a flag per place)"], mod.State.Select(v => v.ToString()));
         Assert.Equal([2, 366], mod.Cards.Select(c => c.Number));
         var gate = mod.Cards[0];
         Assert.True(gate.Overrides);
@@ -191,20 +193,21 @@ public sealed class ModCardTests
         Assert.True(File.Exists(shrine.PictureFile.Path));
         Assert.Null(shrine.PictureFile.SmallPath);
         Assert.False(shrine.PictureFile.LightText);
-        Assert.EndsWith("bell.wav", shrine.Pages[0].Options[1].Effects.Sound);
-        // seven pages with text (shrine, gift, no-room, saint, vigil, prayer, blessed) and one "if" page (light)
-        Assert.Equal(7, shrine.Texts.Blocks.Count);
-        Assert.Equal(7, shrine.Texts.TextKeys!.Count);
+        Assert.EndsWith("bell.wav", shrine.Pages[1].Options[1].Effects.Sound);
+        // nine pages with text (shrine, gift, no-room, saint, vigil, prayer, blessed, again, heard) and two "if" pages (visit, light)
+        Assert.Equal(9, shrine.Texts.Blocks.Count);
+        Assert.Equal(9, shrine.Texts.TextKeys!.Count);
         // the prayer is a Religion test by the member best at it (1.3 V2), practised by default
-        var prayer = shrine.Pages[0].Options[1].Test!;
+        var prayer = shrine.Pages[1].Options[1].Test!;
         Assert.Equal("Religion", prayer.Measure.ToString());
         Assert.Equal("best:Religion", prayer.Who.ToString());
         Assert.True(prayer.Practises);
         Assert.Equal("mod:wayside-shrine/card-366-shrine-option-3", shrine.Texts.TextKeys[0][3]);
+        Assert.Equal("mod:wayside-shrine/card-366-shrine-option-4", shrine.Texts.TextKeys[0][4]);
         var first = shrine.Texts.Blocks[0];
         Assert.Equal((ModFolder.DefaultX, ModFolder.DefaultY, ModFolder.DefaultWidth), (first.X, first.Y, first.Width));
-        // four option lines, each a line of its own starting with the plain option marker 0x15
-        Assert.Equal(4, first.Text.Count(b => b == 0x15));
+        // five option lines (the prayer twice: before and after a blessing), each a line of its own starting with the option marker 0x15
+        Assert.Equal(5, first.Text.Count(b => b == 0x15));
         Assert.All(Enumerable.Range(0, first.Text.Length).Where(i => first.Text[i] == 0x15), i => Assert.Equal((byte)'\n', first.Text[i - 1]));
         Assert.DoesNotContain(first.Text, b => b is < 0x20 and not (byte)'\n' and not 0x15 || b > 0x7E);
 
@@ -214,7 +217,7 @@ public sealed class ModCardTests
         Assert.IsType<DataCard>(set.Cards.Find(2));
         Assert.IsType<CityGate>(((DataCard)set.Cards.Find(2)!).OriginalCard);
         Assert.Equal(["$ShrGt00", "$Shrin00"], set.Texts.Select(t => t.Name));
-        Assert.Equal([new Core.ModMark("wayside-shrine", "The wayside shrine", "1.0")], set.Marks);
+        Assert.Equal([new Core.ModMark("wayside-shrine", "The wayside shrine", "1.1")], set.Marks);
         Assert.DoesNotContain(set.Log, l => l.Contains("refused") || l.Contains("left out") || l.Contains("no script"));
     }
 
@@ -573,6 +576,52 @@ public sealed class ModCardTests
     }
 
     [Fact]
+    public void ThePilgrimKnowsThePartyAgainAndABlessingAtACityHoldsThirtyDays()
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        var set = LoadMods(ExampleMod());
+        var shrine = set.Cards.Find(366)!;
+        var state = CardHarness.NewGame(location: 3);
+        state.Data = CardHarness.World!;
+        foreach (var member in state.Party.Slots)
+        {
+            member.Skills[(int)Core.Characters.Skill.Religion] = 20;
+        }
+        state.Locations[3].Reputation = 0;
+        var values = Core.ModStates.Of(state, "wayside-shrine");
+        int Now() => Core.ModStates.HourNumber(state.Date);
+        // the first visit: no greeting; a roll of 0 passes the test, and the city remembers the blessing
+        var (_, screen) = RunCard(shrine, state, option: 1, roll: 0);
+        Assert.DoesNotContain("text 7", screen.Log);
+        Assert.Contains("text 6", screen.Log);
+        Assert.Equal(1, values.Read("visits", null, Now()));
+        Assert.Equal(1, values.Read("blessed", 3, Now()));
+        var standing = state.Locations[3].Reputation;
+        // the second visit: the pilgrim knows the party; at the same city the prayer line is the one without a test, no second rise
+        (_, screen) = RunCard(shrine, state, option: 2, roll: 0);
+        Assert.Equal("text 7", screen.Log[1]);
+        Assert.Equal([OptionState.Shown, OptionState.Hidden, OptionState.Enabled, OptionState.Hidden, OptionState.Enabled], screen.LastOptions);
+        Assert.Equal("text 8", screen.Log[^1]);
+        Assert.Equal(standing, state.Locations[3].Reputation);
+        Assert.Equal(2, values.Read("visits", null, Now()));
+        // at another city it was not blessed: the test is there
+        state.CurrentLocation = 7;
+        (_, screen) = RunCard(shrine, state, option: 1, roll: 99);
+        Assert.Equal(OptionState.Enabled, screen.LastOptions[1]);
+        Assert.Contains("text 5", screen.Log);
+        // thirty days later at the first city: the blessing can be earned again
+        state.CurrentLocation = 3;
+        state.Date = state.Date.AddHours(30 * 24);
+        (_, screen) = RunCard(shrine, state, option: 1, roll: 0);
+        Assert.Equal(OptionState.Enabled, screen.LastOptions[1]);
+        Assert.Contains("text 6", screen.Log);
+        Assert.Equal(4, values.Read("visits", null, Now()));
+    }
+
+    [Fact]
     public void TheGroschenBuysACandleWhichTeachesTheLeaderStChristopherOnce()
     {
         Assert.True(CardHarness.Available, "the game files (DARKLANDS_DIR) are needed for the example's run");
@@ -595,8 +644,8 @@ public sealed class ModCardTests
         Assert.Equal(["show $Shrin00 mod:wayside-shrine/pictures/shrine.png", "menu 0", "text 1"], screen.Log);
         Assert.Equal(before + 1, Candles());
         // lighting it: the candle is taken and the leader learns the saint
-        (next, screen) = RunCard(shrine, state, option: 2);
-        Assert.Equal(OptionState.Enabled, screen.FirstOptions![2]);
+        (next, screen) = RunCard(shrine, state, option: 3);
+        Assert.Equal(OptionState.Enabled, screen.FirstOptions![3]);
         Assert.Equal(2, next);
         Assert.Equal("text 3", screen.Log[^1]);
         Assert.Equal(before, Candles());
@@ -604,7 +653,7 @@ public sealed class ModCardTests
         // a second candle: only the hour's vigil
         RunCard(shrine, state, option: 0);
         var hour = state.Date.Hour;
-        (_, screen) = RunCard(shrine, state, option: 2);
+        (_, screen) = RunCard(shrine, state, option: 3);
         Assert.Equal("text 4", screen.Log[^1]);
         Assert.Equal((hour + 1) % 24, state.Date.Hour);
         Assert.Equal(before, Candles());
@@ -621,8 +670,8 @@ public sealed class ModCardTests
         var state = CardHarness.NewGame();
         state.Party.Purse = Core.Economy.Money.Zero;
         var (next, screen) = RunCard(set.Cards.Find(366)!, state, option: 0);
-        // the gift greyed without money; the candle left out while nobody carries one
-        Assert.Equal([OptionState.Shown, OptionState.Enabled, OptionState.Hidden, OptionState.Enabled], screen.LastOptions);
+        // the gift greyed without money; the prayer after a blessing and the candle left out (not blessed, nobody carries one)
+        Assert.Equal([OptionState.Shown, OptionState.Enabled, OptionState.Hidden, OptionState.Hidden, OptionState.Enabled], screen.LastOptions);
         Assert.Equal(Core.Economy.Money.Zero, state.Party.Purse);
         Assert.NotEqual("text 1", screen.Log[^1]);
         Assert.Equal(2, next);
@@ -733,7 +782,7 @@ public sealed class ModCardTests
         Assert.Contains("wayside-shrine", json);
         // the game being played still stands on its mod card, and is marked modded
         Assert.Equal(366, state.CurrentCard);
-        Assert.Equal([new Core.ModMark("wayside-shrine", "The wayside shrine", "1.0")], ModdedSaves.ModsUsed(state));
+        Assert.Equal([new Core.ModMark("wayside-shrine", "The wayside shrine", "1.1")], ModdedSaves.ModsUsed(state));
 
         // with the mod: the mod's cards come back
         var withMod = folder.Load(name, CardHarness.World!);
@@ -748,7 +797,7 @@ public sealed class ModCardTests
         var classic = new SaveFolder(folder.Path).Load(name, CardHarness.World!);
         Assert.Equal(2, classic.State.CurrentCard);
         Assert.Equal(2, classic.State.SavedCard);
-        Assert.Equal(["The wayside shrine 1.0"], classic.Mods.MissingMods.Select(m => m.ToString()));
+        Assert.Equal(["The wayside shrine 1.1"], classic.Mods.MissingMods.Select(m => m.ToString()));
         Assert.Null(classic.Mods.Problem);
         // and the dispatcher of the game's cards runs on from there
         Assert.True(new CardDispatcher().HasScript(classic.State.CurrentCard));

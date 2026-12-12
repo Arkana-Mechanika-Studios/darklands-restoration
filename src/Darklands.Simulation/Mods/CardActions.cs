@@ -171,7 +171,7 @@ public sealed record CardPlace(int Index)
 /// rules whose −2 differs ("lose things" also empties the purse; "keep each" goes over the present members), which a mod's
 /// <c>party</c> asks for as the game's cards do.
 /// </remarks>
-public abstract record CardAction
+public abstract partial record CardAction
 {
     /// <summary>Does it. False when an item found no member with room (a page's or an option's <c>ifNoRoom</c> then leads on).</summary>
     public abstract bool Apply(CardContext c);

@@ -2,8 +2,14 @@
 // Play with it: DarklandsRP --mod wayside-shrine (or "mods": ["wayside-shrine"] in the settings file).
 {
   "name": "The wayside shrine",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Now and then an old pilgrim keeps a little shrine on the road before a city's gate.",
+  // what the mod remembers in a saved game (kept in the save's companion file, never in the .SAV): how often the party met the
+  // pilgrim, and, for each city, whether he blessed the party there in the last 30 days
+  "state": {
+    "visits": { "kind": "counter" },
+    "blessed": { "kind": "flag", "scope": "place" }
+  },
   "cards": [
     {
       // Runs in place of the game's card 2 (the city gate by day). Back from the shrine (or from the gate itself) it goes
@@ -26,9 +32,13 @@
       "picture": "mod:wayside-shrine/pictures/shrine.png",
       "pictureFallback": 4,
       "pages": [
+        // the pilgrim knows a party he has met before, at any gate
+        { "id": "visit", "if": "state.visits >= 1", "next": "again", "otherwise": "shrine" },
         {
           "id": "shrine",
           "text": "A stone's throw from the gate of $PlaceName stands a weathered wooden shrine, its little roof green with moss. An old pilgrim sits beside it, a wooden bowl at his feet, and nods to you as you come near.\nWhat will you do?",
+          // one more meeting with the pilgrim
+          "do": { "set": "visits", "to": "state.visits + 1" },
           "options": [
             // a groschen buys the party a candle, a game item (item:58); with every pack full, "ifNoRoom" leads to "no-room"
             {
@@ -40,12 +50,21 @@
             },
             // the shrine's little bell rings as the party kneels (sound/bell.wav, the mod's own); an hour passes, then a Religion
             // test by the member best at it (Shift over the line shows the chance), who practises the skill either way
+            // (only while the party has not been blessed at this city in the last 30 days)
             {
               "text": "...kneel at the shrine and pray a while.",
+              "if": { "not": { "state": "blessed" } },
               "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" },
               "test": { "skill": "Religion", "who": "best", "chance": "skill(chosen, Religion) + 15" },
               "next": "blessed",
               "otherwise": "prayer"
+            },
+            // blessed here not long ago: the same line, an hour's prayer, and no second blessing
+            {
+              "text": "...kneel at the shrine and pray a while.",
+              "if": { "state": "blessed" },
+              "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" },
+              "next": "heard"
             },
             // only shown while someone in the party carries a candle: lighting it takes it
             {
@@ -87,11 +106,22 @@
           "text": "You kneel on the worn stones while carts creak past on the road. When you rise, an hour later, the pilgrim is asleep in the sun and the line at the gate has hardly moved.",
           "next": 2
         },
-        // the blessing: the city's view of the party may rise by 1 to 3 (the game's own change of standing, here at $PlaceName)
+        // the blessing: the city's view of the party may rise by 1 to 3 (the game's own change of standing, here at $PlaceName),
+        // and the pilgrim remembers it at this city for 30 days
         {
           "id": "blessed",
           "text": "$ChosenOneName prays with the old pilgrim, and the words come easily. When you rise he lays a hand on $ChosenOneName's head and blesses the party in a loud voice. People in the line at the gate turn to look, and some cross themselves.",
-          "do": { "reputation": [1, 3] },
+          "do": [ { "reputation": [1, 3] }, { "set": "blessed", "to": true, "for": { "days": 30 } } ],
+          "next": 2
+        },
+        {
+          "id": "again",
+          "text": "The old pilgrim is sitting by his shrine again, this time before the gate of $PlaceName. He knows you at once and waves you over with his stick. \"Still on the road, friends? So am I.\"",
+          "next": "shrine"
+        },
+        {
+          "id": "heard",
+          "text": "You kneel beside the pilgrim for an hour. When you rise he smiles. \"The saints heard you not long ago, and they have good ears. Come back in a month and pray with me again.\"",
           "next": 2
         }
       ]

@@ -43,12 +43,42 @@ public sealed class ModCardCheckTests
             Assert.Empty(ModCardCheck.Notes(mod, "wayside-shrine", folder));
             var template = ModCardCheck.KeyTemplate(mod);
             Assert.Contains("\nmod-wayside-shrine-card-366-shrine =\n    A stone's throw from the gate of $PlaceName", template, StringComparison.Ordinal);
-            Assert.Contains("\nmod-wayside-shrine-card-366-shrine-option-3 =\n    ...light a candle at the shrine.", template, StringComparison.Ordinal);
+            Assert.Contains("\nmod-wayside-shrine-card-366-shrine-option-4 =\n    ...light a candle at the shrine.", template, StringComparison.Ordinal);
             Assert.Contains("gives you a gift for the road: $ItemName.", template, StringComparison.Ordinal);
             Assert.Contains("# card 366, page \"no-room\"", template, StringComparison.Ordinal);
-            // eleven texts: seven pages and the shrine's four option lines
-            Assert.Equal(11, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
+            // fourteen texts: nine pages and the shrine's five option lines
+            Assert.Equal(14, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
+            Assert.Contains("\nmod-wayside-shrine-card-366-again =\n    The old pilgrim is sitting by his shrine again", template, StringComparison.Ordinal);
             Assert.Contains("\nmod-wayside-shrine-card-366-blessed =\n    $ChosenOneName prays with the old pilgrim", template, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AValueDeclaredButNeverSetOrNeverReadIsANote()
+    {
+        var root = Directory.CreateTempSubdirectory("dl-modcards").FullName;
+        try
+        {
+            var folder = Path.Combine(root, "test-mod");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, ModFolder.ManifestName), """
+                { "state": { "unused": { "kind": "flag" }, "neverSet": { "kind": "counter" }, "neverRead": { "kind": "date" },
+                             "both": { "kind": "flag", "scope": "place" } },
+                  "cards": [ { "number": 366, "savesAs": 2, "name": "$Test00", "pages": [
+                    { "id": "p", "text": "Hello", "do": [ { "set": "neverRead", "to": "today" }, { "set": "both", "to": true, "for": { "days": 3 } } ],
+                      "options": [ { "text": "a", "if": "state.neverSet > 2 and state.both(city:7)", "next": 2 }, { "text": "b", "next": 2 } ] } ] } ] }
+                """);
+            var mod = ModFolder.From(ModFolders.Read(folder));
+            Assert.Empty(mod.Problems);
+            var notes = ModCardCheck.Notes(mod, "test-mod", folder).Select(n => n.ToString()).ToList();
+            Assert.Contains(notes, n => n.Contains("state \"unused\": is declared but no card sets or reads it", StringComparison.Ordinal));
+            Assert.Contains(notes, n => n.Contains("state \"neverSet\": is read but no card sets it: it is always 0", StringComparison.Ordinal));
+            Assert.Contains(notes, n => n.Contains("state \"neverRead\": is set but no card reads it", StringComparison.Ordinal));
+            Assert.DoesNotContain(notes, n => n.Contains("state \"both\"", StringComparison.Ordinal));
         }
         finally
         {
@@ -116,25 +146,32 @@ public sealed class ModCardCheckTests
                 var item = GameData.For(files).World.Items.Items[58].Name;
                 var saint = GameData.For(files).World.Items.Saints[22].FullName;
                 Assert.Contains(window.Status, l => l.Contains($"option 1: gives item:58 ({item}) to leader", StringComparison.Ordinal));
-                Assert.Contains(window.Status, l => l.Contains($"option 3: asks whether anyone has item:58 ({item})", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains($"option 4: asks whether anyone has item:58 ({item})", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains($"page \"saint\": teaches saint:22 ({saint}) to leader", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"light\": the opposite: asks whether leader knows saint:22", StringComparison.Ordinal));
                 // the blessing (1.3 V2 + V3): the prayer's Religion test and the standing it raises
                 Assert.Contains(window.Status, l => l.Contains("option 2: tests Religion (best:Religion), chance skill(chosen, Religion) + 15, practised", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"blessed\": standing +1 to +3 at here (the place shown; on the road the nearest city)", StringComparison.Ordinal));
+                // its state (1.3 V4): the values it declares, where cards set and read them
+                Assert.Contains(window.Status, l => l.Contains("state: visits (a counter)", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("state: blessed (a flag per place)", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("page \"visit\": asks \"state.visits >= 1\"", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("page \"shrine\": sets state.visits to state.visits + 1", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("option 2: the opposite: asks \"state.blessed\"", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("page \"blessed\": sets state.blessed to true at here (the place shown; on the road the nearest city) for 30 day(s)", StringComparison.Ordinal));
                 // the only note is the picture's advised size (the user's painting, 1586x992): none of the cards'
                 Assert.DoesNotContain(window.Status, l => l.StartsWith("Note: mod.json", StringComparison.Ordinal) || l.StartsWith("Note: text/", StringComparison.Ordinal));
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (shots is { Length: > 0 })
                 {
                     Directory.CreateDirectory(shots);
-                    window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-7-mod-skills-check.png"));
+                    window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-8-mod-state-check.png"));
                 }
                 var template = window.CopyKeys().GetAwaiter().GetResult();
                 Assert.NotNull(template);
                 Assert.Contains("mod-wayside-shrine-card-366-saint =", template, StringComparison.Ordinal);
                 Assert.DoesNotContain(item, template, StringComparison.Ordinal);
-                Assert.Contains(window.Status, l => l.StartsWith("Copied 11 text key(s) in English", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.StartsWith("Copied 14 text key(s) in English", StringComparison.Ordinal));
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (shots is { Length: > 0 })
                 {

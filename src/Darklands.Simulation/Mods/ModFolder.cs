@@ -41,13 +41,15 @@ public sealed class ModFolder
 
     private static readonly JsonDocumentOptions Options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    private ModFolder(string folder, CardSource source, string description, IReadOnlyList<DataCardDefinition> cards, IReadOnlyList<string> problems)
+    private ModFolder(string folder, CardSource source, string description, IReadOnlyList<DataCardDefinition> cards, IReadOnlyList<string> problems,
+        IReadOnlyList<StateValue>? state = null)
     {
         Folder = folder;
         Source = source;
         Description = description;
         Cards = cards;
         Problems = problems;
+        State = state ?? [];
     }
 
     public string Folder { get; }
@@ -62,6 +64,12 @@ public sealed class ModFolder
 
     /// <summary>What is wrong with the mod, one line each (any problem: the mod is not played, ModSet).</summary>
     public IReadOnlyList<string> Problems { get; }
+
+    /// <summary>The values the mod declares in its <c>state</c> (docs/MODS.md "Mod state"), in the order written.</summary>
+    public IReadOnlyList<StateValue> State { get; }
+
+    /// <summary>The most values one mod may declare.</summary>
+    public const int MaxStateValues = 64;
 
     /// <summary>A mod from its manifest as read from disk (Content's ModFolders.Read): parsed, or the read problem.</summary>
     public static ModFolder From(ModManifest manifest) =>
@@ -95,13 +103,14 @@ public sealed class ModFolder
         var name = Text(root, "name") ?? id;
         var version = Text(root, "version") ?? "";
         var description = Text(root, "description") ?? "";
+        var state = ReadState(root, id, problems);
         var cards = new List<DataCardDefinition>();
         if (root.TryGetProperty("cards", out var list) && list.ValueKind == JsonValueKind.Array)
         {
             var index = 0;
             foreach (var element in list.EnumerateArray())
             {
-                var reader = new CardReader(id, index++, folder);
+                var reader = new CardReader(id, index++, folder, state);
                 if (reader.Read(element) is { } card)
                 {
                     if (cards.Any(c => c.Number == card.Number))
@@ -131,7 +140,70 @@ public sealed class ModFolder
             problems.Add($"{id}: \"cards\" in {ManifestName} must be a list");
         }
         // no "cards" list: a mod of the records only (its records folder, read by ModSet), or one with nothing to play
-        return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems);
+        return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values]);
+    }
+
+    /// <summary>
+    /// The mod's <c>state</c>: an object of declared values, each <c>{ "kind": "flag" | "counter" | "date", "scope": "game" | "place" }</c>
+    /// (scope "game" when left out). A problem line for each one that cannot be used; the rest are kept, so the cards' own lines
+    /// name what they read.
+    /// </summary>
+    private static Dictionary<string, StateValue> ReadState(JsonElement root, string id, List<string> problems)
+    {
+        var state = new Dictionary<string, StateValue>(StringComparer.Ordinal);
+        if (!root.TryGetProperty("state", out var declared))
+        {
+            return state;
+        }
+        if (declared.ValueKind != JsonValueKind.Object)
+        {
+            problems.Add($"{id}: \"state\" in {ManifestName} must be an object, e.g. {{ \"visits\": {{ \"kind\": \"counter\" }} }}");
+            return state;
+        }
+        foreach (var value in declared.EnumerateObject())
+        {
+            var where = $"{id}: state \"{value.Name}\"";
+            if (!StateValue.IsName(value.Name))
+            {
+                problems.Add($"{where}: a name is a letter, then letters and digits, at most {StateValue.MaxNameLength}");
+                continue;
+            }
+            if (state.Keys.Any(k => string.Equals(k, value.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                problems.Add($"{where} is declared twice (names differ in more than capitals)");
+                continue;
+            }
+            if (state.Count == MaxStateValues)
+            {
+                problems.Add($"{id}: a mod declares at most {MaxStateValues} values");
+                break;
+            }
+            if (value.Value.ValueKind != JsonValueKind.Object || value.Value.EnumerateObject().Any(p => p.Name is not ("kind" or "scope")))
+            {
+                problems.Add($"{where} must be an object of \"kind\" and \"scope\", e.g. {{ \"kind\": \"flag\", \"scope\": \"place\" }}");
+                continue;
+            }
+            StateKind? kind = Text(value.Value, "kind") switch
+            {
+                "flag" => StateKind.Flag,
+                "counter" => StateKind.Counter,
+                "date" => StateKind.Date,
+                _ => null,
+            };
+            if (kind is null)
+            {
+                problems.Add($"{where}: \"kind\" must be \"flag\", \"counter\" or \"date\"");
+                continue;
+            }
+            var scope = value.Value.TryGetProperty("scope", out _) ? Text(value.Value, "scope") : "game";
+            if (scope is not ("game" or "place"))
+            {
+                problems.Add($"{where}: \"scope\" must be \"game\" (one value) or \"place\" (one value per city or place)");
+                continue;
+            }
+            state[value.Name] = new StateValue(id, value.Name, kind.Value, scope == "place");
+        }
+        return state;
     }
 
     /// <summary>A whole number of the JSON (false for a text "400", a fraction or a value too large).</summary>
@@ -145,7 +217,7 @@ public sealed class ModFolder
         e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     /// <summary>Reads one card, collecting its problems; a card with any problem is not returned.</summary>
-    private sealed class CardReader(string mod, int index, string folder)
+    private sealed class CardReader(string mod, int index, string folder, IReadOnlyDictionary<string, StateValue> state)
     {
         public List<string> Problems { get; } = [];
 
@@ -552,9 +624,9 @@ public sealed class ModFolder
             }
             foreach (var property in condition.EnumerateObject())
             {
-                if (!MoneyKeys.Contains(property.Name) && property.Name is not ("has" or "count" or "quality" or "knows" or "not" or "who"))
+                if (!MoneyKeys.Contains(property.Name) && property.Name is not ("has" or "count" or "quality" or "knows" or "state" or "at" or "not" or "who"))
                 {
-                    return Fail<CardCondition>($"{where} knows florins, groschen, pfennigs, has, count, quality, knows, not and who, not \"{property.Name}\"");
+                    return Fail<CardCondition>($"{where} knows florins, groschen, pfennigs, has, count, quality, knows, state, at, not and who, not \"{property.Name}\"");
                 }
             }
             var pfennigs = 0;
@@ -572,7 +644,7 @@ public sealed class ModFolder
             }
             if (pfennigs == 0 && tests.Count == 0)
             {
-                return Fail<CardCondition>($"{where} names the money the party must have ({{ \"groschen\": 1 }}) or a test (has, knows, not)");
+                return Fail<CardCondition>($"{where} names the money the party must have ({{ \"groschen\": 1 }}) or a test (has, knows, state, not)");
             }
             return new CardCondition(pfennigs, tests);
         }
@@ -616,15 +688,27 @@ public sealed class ModFolder
                 }
                 tests.Add(new CardTest.Knows(saint, who));
             }
+            if (holder.TryGetProperty("state", out var flag))
+            {
+                if (ReadStateTest(holder, flag, where) is not { } test)
+                {
+                    return null;
+                }
+                tests.Add(test);
+            }
+            else if (holder.TryGetProperty("at", out _))
+            {
+                return Fail<List<CardTest>>($"{where}: \"at\" goes with \"state\"");
+            }
             if (holder.TryGetProperty("not", out var not))
             {
                 if (!allowNot)
                 {
                     return Fail<List<CardTest>>($"{where}: a \"not\" holds one test, not another \"not\"");
                 }
-                if (not.ValueKind != JsonValueKind.Object || not.EnumerateObject().Any(p => p.Name is not ("has" or "count" or "quality" or "knows" or "who")))
+                if (not.ValueKind != JsonValueKind.Object || not.EnumerateObject().Any(p => p.Name is not ("has" or "count" or "quality" or "knows" or "state" or "at" or "who")))
                 {
-                    return Fail<List<CardTest>>($"{where}: \"not\" holds one test: has (with count, quality), knows, and who");
+                    return Fail<List<CardTest>>($"{where}: \"not\" holds one test: has (with count, quality), knows, state (with at), and who");
                 }
                 if (ReadTests(not, $"{where}, \"not\"", allowNot: false) is not { } inner)
                 {
@@ -632,7 +716,7 @@ public sealed class ModFolder
                 }
                 if (inner.Count != 1)
                 {
-                    return Fail<List<CardTest>>($"{where}: \"not\" holds one test (has or knows)");
+                    return Fail<List<CardTest>>($"{where}: \"not\" holds one test (has, knows or state)");
                 }
                 tests.Add(new CardTest.Not(inner[0]));
             }
@@ -641,6 +725,58 @@ public sealed class ModFolder
                 return Fail<List<CardTest>>($"{where}: \"who\" goes with a test (has, knows)");
             }
             return tests;
+        }
+
+        /// <summary>
+        /// <c>{ "state": "blessed" }</c> in an <c>if</c>: a declared flag holds (here, or at the place <c>at</c> names for a flag per
+        /// place). The same test as the expression <c>state.blessed</c>.
+        /// </summary>
+        private CardTest? ReadStateTest(JsonElement holder, JsonElement name, string where)
+        {
+            if (ReadStateName(name, $"{where}: \"state\"") is not { } value)
+            {
+                return null;
+            }
+            if (value.Kind != StateKind.Flag)
+            {
+                return Fail<CardTest>($"{where}: \"state\" tests a flag; \"{value.Name}\" is a {value.KindWord}: compare it in an expression, e.g. \"state.{value.Name} >= 2\"");
+            }
+            if (ReadStatePlace(holder, value, where, out var at) is false)
+            {
+                return null;
+            }
+            var text = at is null ? $"state.{value.Name}" : $"state.{value.Name}({at})";
+            var expression = CardExpression.Parse(text, condition: true, out _, state)!;
+            return new CardTest.Expression(expression);
+        }
+
+        /// <summary>A name the mod declared in its <c>state</c>.</summary>
+        private StateValue? ReadStateName(JsonElement name, string where)
+        {
+            if (name.ValueKind == JsonValueKind.String && state.TryGetValue(name.GetString()!, out var value))
+            {
+                return value;
+            }
+            return Fail<StateValue>(state.Count == 0
+                ? $"{where} names a value of the mod's \"state\", and the mod declares none"
+                : $"{where} must name a value the mod declares in its \"state\" ({string.Join(", ", state.Keys)})");
+        }
+
+        /// <summary>The <c>at</c> of a value per place (null: here); false, with a problem, when it cannot be used.</summary>
+        private bool ReadStatePlace(JsonElement holder, StateValue value, string where, out CardPlace? at)
+        {
+            at = null;
+            if (!holder.TryGetProperty("at", out var place))
+            {
+                return true;
+            }
+            if (!value.PerPlace)
+            {
+                Fail<CardPlace>($"{where}: \"{value.Name}\" is one value for the whole game: \"at\" goes with a value per place");
+                return false;
+            }
+            at = ReadPlace(place, $"{where}: \"at\"");
+            return at is not null;
         }
 
         /// <summary>
@@ -791,13 +927,17 @@ public sealed class ModFolder
         /// <summary>An expression in a string: a number (a chance) or a yes/no value (an <c>if</c>), checked now.</summary>
         private CardExpression? ReadExpression(JsonElement value, string where, bool asCondition)
         {
-            if (value.ValueKind != JsonValueKind.String)
+            return value.ValueKind == JsonValueKind.String
+                ? ReadExpressionText(value.GetString()!, where, asCondition)
+                : Fail<CardExpression>($"{where} must be an expression in quotes");
+        }
+
+        /// <summary>An expression's text (see <see cref="ReadExpression"/>), with the mod's declared state.</summary>
+        private CardExpression? ReadExpressionText(string text, string where, bool asCondition)
+        {
+            if (CardExpression.Parse(text, asCondition, out var problem, state) is not { } expression)
             {
-                return Fail<CardExpression>($"{where} must be an expression in quotes");
-            }
-            if (CardExpression.Parse(value.GetString()!, asCondition, out var problem) is not { } expression)
-            {
-                return Fail<CardExpression>($"{where}: \"{value.GetString()}\" {problem}");
+                return Fail<CardExpression>($"{where}: \"{text}\" {problem}");
             }
             if (expression.UsesChosen)
             {
@@ -835,6 +975,8 @@ public sealed class ModFolder
             ["until"] = [],
             ["reputation"] = ["at"],
             ["fame"] = [],
+            ["set"] = ["to", "at", "for"],
+            ["clear"] = ["at"],
         };
 
         /// <summary>The longest a card may pass in days.</summary>
@@ -1068,11 +1210,68 @@ public sealed class ModFolder
                     }
                     return new CardAction.Reputation(low, high, place);
                 }
+                case "set":
+                case "clear":
+                    return ReadStateAction(effects, value, key, where, at);
                 default:
                     return TryReadInt(value, out var size) && size is >= -4 and <= 5 and not 0
                         ? new CardAction.Fame(size)
                         : Fail<CardAction>($"{at} must be a prize size from 1 to 5 (3, 10, 25, 64 or 200 fame), or a cost from -1 to -4");
             }
+        }
+
+        /// <summary>
+        /// <c>set</c> (with <c>to</c>, and <c>at</c>, <c>for</c>) or <c>clear</c> (with <c>at</c>): a value the mod declared in its
+        /// <c>state</c>. <c>to</c> is true or false for a flag, a whole number for a counter or a date, or an expression of the same
+        /// kind ("state.visits + 1", "today"); <c>for</c> is <c>{ "days": N }</c> or <c>{ "hours": N }</c>, at most a year.
+        /// </summary>
+        private CardAction? ReadStateAction(JsonElement effects, JsonElement name, string key, string where, string at)
+        {
+            if (ReadStateName(name, at) is not { } value || ReadStatePlace(effects, value, where, out var place) is false)
+            {
+                return null;
+            }
+            if (key == "clear")
+            {
+                // "to" and "for" go with "set" only: the effect's keys were checked before (ActionKeys)
+                return new CardAction.ClearState(value, place);
+            }
+            if (!effects.TryGetProperty("to", out var to))
+            {
+                return Fail<CardAction>($"{where}: \"set\" needs \"to\", the new value");
+            }
+            var flag = value.Kind == StateKind.Flag;
+            var text = to.ValueKind switch
+            {
+                JsonValueKind.True when flag => "true",
+                JsonValueKind.False when flag => "false",
+                JsonValueKind.Number when !flag && TryReadInt(to, out var number) => number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                JsonValueKind.String => to.GetString(),
+                _ => null,
+            };
+            if (text is null)
+            {
+                return Fail<CardAction>(flag
+                    ? $"{where}: \"to\" of the flag \"{value.Name}\" must be true, false or an expression that says yes or no"
+                    : $"{where}: \"to\" of the {value.KindWord} \"{value.Name}\" must be a whole number or an expression that gives one");
+            }
+            if (ReadExpressionText(text, $"{where}: \"to\"", asCondition: flag) is not { } expression)
+            {
+                return null;
+            }
+            int? hours = null;
+            if (effects.TryGetProperty("for", out var time))
+            {
+                var days = time.ValueKind == JsonValueKind.Object && time.TryGetProperty("days", out var d) && TryReadInt(d, out var n) ? n * 24L : (long?)null;
+                var only = time.ValueKind == JsonValueKind.Object ? time.EnumerateObject().Count() : 0;
+                long? count = only == 1 ? days ?? (time.TryGetProperty("hours", out var h) && TryReadInt(h, out var m) ? m : null) : null;
+                if (count is not { } c || c < 1 || c > StateValue.MaxForHours)
+                {
+                    return Fail<CardAction>($"{where}: \"for\" must be {{ \"days\": N }} (1 to 365) or {{ \"hours\": N }} (1 to {StateValue.MaxForHours})");
+                }
+                hours = (int)c;
+            }
+            return new CardAction.SetState(value, expression, place, hours);
         }
 
         /// <summary>A place: <c>"here"</c>, <c>"city:N"</c> (0 to 91) or <c>"place:N"</c> (0 to 413).</summary>

@@ -64,13 +64,15 @@ Comments (`//`, `/* */`) and trailing commas are allowed.
   "name": "The wayside shrine",
   "version": "1.0",
   "description": "What the mod does, in a sentence.",
+  "state": { ... },
   "cards": [ ... ]
 }
 ```
 
 `name` and `version` are shown in the log and recorded with modded saves; the mod's id is its folder's name, which may not
 be one of the kinds of record (`item`, `city`, `place`, `formula`, `saint`, `enemy`, `enemy-template`). `cards` may be left
-out by a mod that only changes records.
+out by a mod that only changes records. `state` (optional) declares what the mod remembers in a game
+([Mod state](#mod-state)).
 
 ### A card
 
@@ -199,6 +201,7 @@ A card runs its pages one after another until one leads to another card. A page 
 | `giveItem`, `takeItem`, `loseItems`, `keepItems`, `teachSaint` | an item or saint action ([Items and saints](#items-and-saints)); one in a `do` object |
 | `addSkill`, `addAttribute`, `practice`, `injure`, `heal`, `days`, `until` | a change to the members or the time ([Skills, wounds and time](#skills-wounds-and-time)); one in a `do` object |
 | `reputation`, `fame` | the party's standing at a place or its fame ([Standing and fame](#standing-and-fame)); one in a `do` object |
+| `set`, `clear` | a value of the mod's own state ([Mod state](#mod-state)); one in a `do` object |
 
 A `do` object is done in this order: the money, the hours, then its one action. For more than one action, or
 another order, `do` may be a list of such objects (up to 20), done one after another, with one `sound` in all:
@@ -264,7 +267,8 @@ when it says no, the line is left out):
 | `count` | `{ "has": "item:58", "count": 3 }` | ... at least that many, all stacks together |
 | `quality` | `{ "has": "item:58", "quality": 30 }` | ... the best of them at least that quality |
 | `knows` | `{ "knows": "saint:22" }` | the member knows the saint |
-| `not` | `{ "not": { "knows": "saint:22" } }` | the opposite of one test (`has` or `knows`) |
+| `state` | `{ "state": "blessed" }`, `{ "state": "blessed", "at": "city:7" }` | a flag of the mod's state is yes (here, or at a place: [Mod state](#mod-state)) |
+| `not` | `{ "not": { "knows": "saint:22" } }` | the opposite of one test (`has`, `knows` or `state`) |
 | `who` | `{ "has": "item:58", "who": "anyone" }` | whose: `"leader"` (default), `"anyone"` (one present member has them all), a member's number 1 to 5, `"best:<skill>"`, `"worst:<skill>"` or `"chosen"` |
 
 ### Skill tests
@@ -316,10 +320,17 @@ and the world through the game's own rules, and changes nothing: it draws no ran
 | `size`, `fame`, `money` | the members present, the party's fame, the purse in pfennigs |
 | `hour`, `day`, `month`, `year`, `night`, `difficulty` | the time (`night`: yes or no), and the difficulty 0 (Basic) to 2 (Expert) |
 | `reputation`, `reputation(city:3)` | the party's standing here (on the road: the nearest city) or at a place, -99 to 99 |
+| `standingBand`, `standingBand(city:3)` | the game's band of that standing: 0 (51 or more) to 5 (-75 or less) |
+| `inCity`, `citySize`, `festival`, `hasBuilding(Cathedral)` | the party is in a city (yes or no); its size as the game's city record holds it (the Records page's Cities, Size), its festival is within 14 days, it has the building (`Fortress`, `Docks`, `Slums`, `Mint`, `TownHall`, `Barracks`, `University`, `Monastery`, `Cathedral`, `Pawnshop`); outside a city 0 or no |
+| `today` | the day, as a whole number that grows by 1 each day (for a date: `today - state.lastVisit >= 7`) |
+| `state.visits`, `state.blessed(city:7)` | a value of the mod's own state ([Mod state](#mod-state)) |
 | `min(a, b)`, `max(a, b)`, `clamp(low, high, v)`, `abs(v)` | the usual |
 
 A member `m` is `leader`, `chosen`, `member(1)` to `member(5)`, `best(Religion)` or `worst(Agility)`. In an expression
 `best(...)` and `worst(...)` only look: they do not make anyone the chosen member.
+
+The game's own place values are only read: an expression never changes them, and the game's own events and its flags
+of places are not offered (they hold the game's quests and story).
 
 ### Skills, wounds and time
 
@@ -352,6 +363,56 @@ or `"chosen"`.
   `fame` cost runs the same rule, so **under the Original preset the original's bug applies to it**, exactly as to the
   game's own cards; under Fixed and Restored (and most players play Fixed) the cost is simply taken off
   ([ORIGINAL_BUGS.md](faithfulness/ORIGINAL_BUGS.md), `FixFameCost`). The Workshop's Check notes every fame cost.
+
+### Mod state
+
+A mod can remember things in a game: how often the party came by, whether something happened at a city, the day of
+a visit. It declares each value once, at the top of `mod.json`:
+
+```json
+"state": {
+  "visits":    { "kind": "counter" },
+  "blessed":   { "kind": "flag", "scope": "place" },
+  "lastVisit": { "kind": "date" }
+}
+```
+
+| `kind` | holds | at first |
+|---|---|---|
+| `flag` | yes or no | no |
+| `counter` | a whole number, -999999 to 999999 | 0 |
+| `date` | a day, as `today` gives it | 0 (never) |
+
+`scope` is `"game"` (the default: one value for the whole game) or `"place"` (one value for each city or place). A name
+is a letter, then letters and digits (at most 32); a mod declares at most 64. Each mod's names are its own: two mods
+never share a value.
+
+| in `do` | example | |
+|---|---|---|
+| `set` | `{ "set": "visits", "to": "state.visits + 1" }`, `{ "set": "seen", "to": true }`, `{ "set": "lastVisit", "to": "today" }` | `to` is `true` or `false` for a flag, a whole number for a counter or a date, or an [expression](#expressions) of the same kind |
+| `set` ... `for` | `{ "set": "blessed", "to": true, "for": { "days": 30 } }` | the value is back at its default after that time (`"days"` 1 to 365, or `"hours"` 1 to 8760), without a card running |
+| `clear` | `{ "clear": "blessed" }` | back to the default now |
+| `at` | `{ "set": "blessed", "to": true, "at": "city:7" }` | for a value per place: where (default here; on the road the nearest city, as for `reputation`) |
+
+A card reads the values in an [expression](#expressions), `state.visits >= 2`, `state.blessed`, `state.blessed(city:7)`,
+`today - state.lastVisit >= 7`, or in an `if` object, `{ "state": "blessed" }`. A name the mod does not declare, a value
+of the wrong kind or a place for a value of the whole game is refused when the mod loads.
+
+**Where it is kept.** In the saved game's companion file, `DKSAVE<n>.MODS.JSON`, under the mod's id ([Saved
+games](#saved-games-of-a-modded-game)): never in the `.SAV`, and never in the game's own table of 300 events, which stays
+the game's. The original game, and this program without the mod, load the save as before.
+
+* **Without the mod.** A game loaded without the mod keeps the mod's state as it was, unused, and writes it again into
+  every later save: when the mod is back, so is its state.
+* **A new version of the mod.** A value is read back only when its name is still declared with the same kind and scope;
+  each one dropped is a line in the log (`wayside-shrine 1.2: "visits" is now a flag, not a counter; its saved value 2 is
+  dropped`). A name new in the update starts at its default.
+* **A save without its companion file** (deleted, or written by the original game since): every value is at its
+  default. The `.SAV` cannot tell that the file was ever there, so no message says so.
+* **A new game** starts with every value at its default.
+
+The Workshop's Check lists the declared values and every card that sets or reads them, and notes a value no card sets
+(always its default) or none reads.
 
 ### Texts
 
@@ -424,6 +485,11 @@ taken, and the leader learns St. Christopher, `saint:22`, patron of travellers, 
 hour's vigil), or walk on. Each leads to a short text, then to card 2, the gate. A game saved on this card names card 2
 in its saved game (`"savesAs": 2`).
 
+The pilgrim remembers the party ([Mod state](#mod-state)): the mod counts the meetings (`visits`, for the whole game),
+and from the second one on he greets the party first, at whichever gate. After a blessing, the city remembers it for 30
+days (`blessed`, a flag per place): until then the prayer there is an hour's prayer without a test, and he asks the party
+to come back in a month. Both are kept in the save's companion file.
+
 ```json
 {
   "number": 366,
@@ -432,14 +498,19 @@ in its saved game (`"savesAs": 2`).
   "picture": "mod:wayside-shrine/pictures/shrine.png",
   "pictureFallback": 4,
   "pages": [
+    { "id": "visit", "if": "state.visits >= 1", "next": "again", "otherwise": "shrine" },
     {
       "id": "shrine",
       "text": "A stone's throw from the gate of $PlaceName stands a weathered wooden shrine ... \nWhat will you do?",
+      "do": { "set": "visits", "to": "state.visits + 1" },
       "options": [
         { "text": "...drop a groschen into the pilgrim's bowl.", "if": { "groschen": 1 },
           "do": { "groschen": -1, "giveItem": "item:58" }, "next": "gift", "ifNoRoom": "no-room" },
-        { "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" },
+        { "text": "...kneel at the shrine and pray a while.", "if": { "not": { "state": "blessed" } },
+          "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" },
           "test": { "skill": "Religion", "who": "best", "chance": "skill(chosen, Religion) + 15" }, "next": "blessed", "otherwise": "prayer" },
+        { "text": "...kneel at the shrine and pray a while.", "if": { "state": "blessed" },
+          "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" }, "next": "heard" },
         { "text": "...light a candle at the shrine.", "if": { "has": "item:58", "who": "anyone" },
           "do": { "takeItem": "item:58", "from": "anyone" }, "next": "light" },
         { "text": "...nod back and walk on to the gate.", "next": 2 }
@@ -452,8 +523,19 @@ in its saved game (`"savesAs": 2`).
     { "id": "vigil", "text": "... keep a short vigil while it burns down ...", "do": { "hours": 1 }, "next": 2 },
     { "id": "prayer", "text": "You kneel on the worn stones ...", "next": 2 },
     { "id": "blessed", "text": "$ChosenOneName prays with the old pilgrim ... blesses the party in a loud voice ...",
-      "do": { "reputation": [1, 3] }, "next": 2 }
+      "do": [ { "reputation": [1, 3] }, { "set": "blessed", "to": true, "for": { "days": 30 } } ], "next": 2 },
+    { "id": "again", "text": "The old pilgrim is sitting by his shrine again ...", "next": "shrine" },
+    { "id": "heard", "text": "... \"The saints heard you not long ago ... Come back in a month and pray with me again.\"", "next": 2 }
   ]
+}
+```
+
+with, at the top of the file:
+
+```json
+"state": {
+  "visits": { "kind": "counter" },
+  "blessed": { "kind": "flag", "scope": "place" }
 }
 ```
 
@@ -490,11 +572,12 @@ A saved game stays in the original format, so the original game (and this progra
 * No card number above 365 goes into a `.SAV`. Where the game stands on a new card (or remembers one), the `.SAV` holds
   the card's `savesAs` instead (any other number above 365, which a played mod cannot reach, as the map, 12).
 * Beside it, `DKSAVE<n>.MODS.JSON` (the companion file) records the mods loaded when it was saved, every mod the game was
-  ever played with, the real card numbers, and the kinds of record each mod changes (`"records"`). It carries the SHA-256 of its `.SAV`: if the `.SAV` was replaced since
+  ever played with, the real card numbers, the kinds of record each mod changes (`"records"`), and each mod's own state
+  (`"state"`: its values that are not at their defaults, under the mod's id; [Mod state](#mod-state)). It carries the SHA-256 of its `.SAV`: if the `.SAV` was replaced since
   (deleted and saved again by the original game), the file is ignored. Deleting a save in the load screen deletes it too.
 * Loaded **with** its mods, the game goes on where it was, on the mod's card.
 * Loaded **without** them, a message names the missing mods and the game goes on from the cards the `.SAV` names (for the
-  example, the gate). Nothing breaks.
+  example, the gate). Nothing breaks. Their state is kept, unused, in every later save, for when they come back.
 * A game once played with a mod stays marked: its later saves get a companion file even after the mod is gone.
 * The load screen marks such a saved game with a `*` at the right end of its first line, when the screens are drawn clean
   (the Clean drawing setting, `display.cleanDrawing`, [SETTINGS.md](SETTINGS.md); off by default, whatever the rules preset).
@@ -531,6 +614,7 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 ## Not yet
 
-Data cards cannot yet start battles or set events, and give or take only the game's own items (a mod's own items come
+Data cards cannot yet start battles, start a card at a date or when time passes (timed events come with quests), or
+change the game's own events and place flags, and give or take only the game's own items (a mod's own items come
 later); expressions have no random numbers; a mod checker and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
 figures and animations of a mod's own come later.

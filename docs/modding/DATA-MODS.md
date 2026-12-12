@@ -115,6 +115,25 @@ rule under the rules preset being played. A fame cost under the **Original** pre
 program, as on the game's own cards: the fame becomes the cost minus the fame. Under Fixed and Restored the cost is just
 taken off; the Workshop's Check reminds you. The full tables are in [MODS.md](../MODS.md#skill-tests).
 
+## What a mod remembers
+
+A mod can keep its own values in a game: flags (yes or no), counters and dates, one for the whole game or one per city
+or place. It declares them at the top of `mod.json`, and its cards set and read them:
+
+```json
+"state": { "visits": { "kind": "counter" }, "blessed": { "kind": "flag", "scope": "place" } }
+
+{ "id": "visit", "if": "state.visits >= 1", "next": "again", "otherwise": "shrine" }
+{ "id": "shrine", "text": "...", "do": { "set": "visits", "to": "state.visits + 1" }, "options": [ ... ] }
+"do": { "set": "blessed", "to": true, "for": { "days": 30 } }
+```
+
+The values are kept in the saved game's companion file, never in the `.SAV` or in the game's own events. A game loaded
+without the mod keeps them, unused, in every later save, so they come back with the mod. A new version of the mod keeps
+every value whose name, kind and scope it still declares. An expression can also read a few of the game's own place
+values, without changing them: `inCity`, `citySize`, `festival`, `hasBuilding(Cathedral)`, `standingBand`. The full rules
+are in [MODS.md](../MODS.md#mod-state).
+
 A new card needs two more things: `savesAs`, the game's own card that a saved game names in your card's place (so
 the original game can still load the save), and usually a `picture` (a number or name from `src/Darklands.Cards/PictureNames.cs`;
 4 is a city gate).
@@ -275,14 +294,14 @@ that changes them, the packs take the mod's values when the game loads; loaded w
 ## Saved games
 
 A saved game stays in the original format. A new card is never written into the `.SAV`; its `savesAs` card is. Beside it,
-`DKSAVE<n>.MODS.JSON` records the mods, the real card numbers and which kinds of record each mod changes. Loaded with its mods, the game goes on where it was;
+`DKSAVE<n>.MODS.JSON` records the mods, the real card numbers, which kinds of record each mod changes and each mod's own state. Loaded with its mods, the game goes on where it was;
 loaded without them, a message names the missing mods and the game carries on from the card the `.SAV` names. Nothing breaks.
 A game once played with a mod stays marked, even after the mod is gone.
 
 ## What a data mod cannot do yet
 
-Data cards cannot yet start battles or set events, and give or take only the game's own
-items. A mod cannot yet add new items or cities, or change places, formulae, saints or enemies (only look at them on the Records page). A mod's own
+Data cards cannot yet start battles, start a card at a date or when time passes, or change the game's own events and
+place flags, and give or take only the game's own items. A mod cannot yet add new items or cities, or change places, formulae, saints or enemies (only look at them on the Records page). A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:
 [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md). The program does not load compiled code from mod folders.

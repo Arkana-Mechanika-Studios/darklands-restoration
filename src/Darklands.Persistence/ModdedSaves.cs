@@ -24,20 +24,29 @@ public sealed class SaveMods
 
     /// <summary>The kinds of record each loaded mod changes ("item", "city"), by mod id: the companion file records them.</summary>
     public IReadOnlyList<(string Mod, IReadOnlyList<string> Kinds)> Records { get; init; } = [];
+
+    /// <summary>The values each loaded mod declares in its <c>state</c>, by mod id (a mod that declares none is not listed).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>> State { get; init; } = new Dictionary<string, IReadOnlyList<ModStateDeclaration>>();
 }
 
 /// <summary>What a saved game's companion file changed while it loaded, and what it could not do.</summary>
 /// <param name="MissingMods">Mods the game was saved with that are not loaded now: it goes on without them, at the game's cards the save names.</param>
 /// <param name="Problem">Why the companion file was not used (unreadable, or it belongs to an earlier save of that name), else null.</param>
-public sealed record ModdedLoad(IReadOnlyList<ModMark> MissingMods, string? Problem)
+/// <param name="StateNotes">The mods' saved values that were dropped (a mod updated since: the name is no longer declared, or is now
+/// of another kind or scope), one line each for the log; empty when none.</param>
+public sealed record ModdedLoad(IReadOnlyList<ModMark> MissingMods, string? Problem, IReadOnlyList<string>? StateNotes = null)
 {
     public static readonly ModdedLoad None = new([], null);
+
+    /// <summary>The lines of <see cref="StateNotes"/> (none when null).</summary>
+    public IReadOnlyList<string> Notes => StateNotes ?? [];
 }
 
 /// <summary>
 /// The companion file of a saved game with mods (SAVES\DKSAVEn.MODS.JSON beside DKSAVEn.SAV): which mods the game was saved
-/// with and played with, the card numbers above 365 the .SAV could not hold, and the kinds of record each mod changes (what was
-/// different in the game when it was saved; the records themselves are the mod's, read again when the game is loaded with it). The .SAV itself stays in the original format and
+/// with and played with, the card numbers above 365 the .SAV could not hold, the kinds of record each mod changes (what was
+/// different in the game when it was saved; the records themselves are the mod's, read again when the game is loaded with it), and
+/// each mod's own state (<see cref="ModStates"/>: its flags, counters and dates, under its id). The .SAV itself stays in the original format and
 /// names only the game's cards, so the original game (and the restoration without the mod) loads it. A game without mods writes
 /// none: its rules are in the .SAV (<see cref="RulesRecord"/>).
 /// </summary>
@@ -93,8 +102,10 @@ public static class ModdedSaves
     /// <param name="cards">The game's real card numbers (<see cref="CardsOf"/>), those above 365 included.</param>
     /// <param name="active">The mods loaded now.</param>
     /// <param name="records">The kinds of record each loaded mod changes (a mod that changes none is not listed).</param>
+    /// <param name="declared">The values each loaded mod declares (<see cref="SaveMods.State"/>), written beside its state.</param>
     public static string Write(GameState state, byte[] sav, string savName, int[] cards, IReadOnlyList<ModMark> active,
-        IReadOnlyList<(string Mod, IReadOnlyList<string> Kinds)>? records = null)
+        IReadOnlyList<(string Mod, IReadOnlyList<string> Kinds)>? records = null,
+        IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>>? declared = null)
     {
         var header = SaveFile.Parse(sav).Header;
         var saved = new JsonObject();
@@ -128,7 +139,122 @@ public static class ModdedSaves
             }
             file["records"] = changed;
         }
+        // the mods' own state (only when a mod holds a value: a card mod without state writes the file as before)
+        if (StateToJson(state, active, declared) is { Count: > 0 } kept)
+        {
+            file["state"] = kept;
+        }
         return file.ToJsonString(IndentedJson);
+    }
+
+    /// <summary>
+    /// The <c>state</c> object: for each loaded mod holding a value, its version, the kind and scope of each value it declares,
+    /// the values that differ from their defaults (<c>game</c>; <c>places</c> by location number) and the hour each value set
+    /// "for" a time ends (<c>until</c>, <see cref="ModStates.HourNumber"/>); then the state of each mod not loaded now, as it was
+    /// read (the user's choice, 2026-12-12: it comes back with the mod).
+    /// </summary>
+    private static JsonObject StateToJson(GameState state, IReadOnlyList<ModMark> active,
+        IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>>? declared)
+    {
+        var all = new JsonObject();
+        var now = ModStates.HourNumber(state.Date);
+        foreach (var (mod, values) in ModStates.All(state))
+        {
+            values.DropExpired(now);
+            if (values.IsEmpty)
+            {
+                continue;
+            }
+            var version = active.FirstOrDefault(m => m.Id == mod)?.Version ?? values.Version;
+            var kinds = new JsonObject();
+            foreach (var d in declared?.GetValueOrDefault(mod) ?? [])
+            {
+                kinds[d.Name] = d.Word;
+            }
+            static JsonObject Values(IEnumerable<KeyValuePair<string, int>> pairs) =>
+                new(pairs.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value))));
+            var one = new JsonObject
+            {
+                ["version"] = version,
+                ["declared"] = kinds,
+                ["game"] = Values(values.Game),
+                ["places"] = new JsonObject(values.Places.Where(p => p.Value.Count > 0).OrderBy(p => p.Key)
+                    .Select(p => KeyValuePair.Create(p.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), (JsonNode?)Values(p.Value)))),
+                ["until"] = Values(values.Until),
+            };
+            all[mod] = one;
+        }
+        foreach (var (mod, json) in ModStates.Dormant(state))
+        {
+            if (!all.ContainsKey(mod) && active.All(m => m.Id != mod))
+            {
+                all[mod] = JsonNode.Parse(json);
+            }
+        }
+        return all;
+    }
+
+    /// <summary>
+    /// Reads one loaded mod's saved state into the game. A value is kept only when its name is still declared with the same kind
+    /// and scope (else one line in <paramref name="notes"/>); a flag is kept as 1, a counter within its limits.
+    /// </summary>
+    private static void StateFromJson(GameState state, string mod, JsonObject saved, IReadOnlyList<ModStateDeclaration> now, string version, List<string> notes)
+    {
+        var then = saved["declared"] as JsonObject ?? [];
+        var values = ModStates.Of(state, mod);
+        values.Version = version;
+        var hour = ModStates.HourNumber(state.Date);
+        var until = saved["until"] as JsonObject ?? [];
+        void Take(string name, int? place, JsonNode? node)
+        {
+            var declared = now.FirstOrDefault(d => d.Name == name);
+            var was = (string?)then[name];
+            if (node?.GetValueKind() != JsonValueKind.Number || !int.TryParse(node.ToJsonString(), System.Globalization.NumberStyles.AllowLeadingSign,
+                System.Globalization.CultureInfo.InvariantCulture, out var value))
+            {
+                notes.Add($"{mod} {version}: the saved value of \"{name}\" is not a whole number; it is dropped");
+                return;
+            }
+            if (declared is null)
+            {
+                notes.Add($"{mod} {version}: \"{name}\" is no longer declared; its saved value {value} is dropped");
+                return;
+            }
+            if (declared.PerPlace != place.HasValue || was is not null && was != declared.Word)
+            {
+                notes.Add($"{mod} {version}: \"{name}\" is now a {declared.Word}{(was is null ? "" : $", not a {was}")}; its saved value {value} is dropped");
+                return;
+            }
+            var end = until[ModState.Key(name, place)] is { } u && u.GetValueKind() == JsonValueKind.Number ? (int?)(int)u : null;
+            if (end is { } e && hour >= e)
+            {
+                return;
+            }
+            var kept = declared.Kind switch
+            {
+                "flag" => value != 0 ? 1 : 0,
+                "counter" => Math.Clamp(value, -ModState.MaxCounter, ModState.MaxCounter),
+                _ => Math.Max(0, value),
+            };
+            values.Write(name, place, kept, end);
+        }
+        foreach (var (name, node) in saved["game"] as JsonObject ?? [])
+        {
+            Take(name, null, node);
+        }
+        foreach (var (place, names) in saved["places"] as JsonObject ?? [])
+        {
+            if (!int.TryParse(place, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var location)
+                || location >= state.Locations.Count || names is not JsonObject list)
+            {
+                notes.Add($"{mod} {version}: the saved place \"{place}\" is not one of the game's places; its values are dropped");
+                continue;
+            }
+            foreach (var (name, node) in list)
+            {
+                Take(name, location, node);
+            }
+        }
     }
 
     /// <summary>
@@ -164,6 +290,23 @@ public static class ModdedSaves
             MarkUsed(state, MarksFromJson(file["playedWith"]).Concat(savedWith));
             var active = mods?.Active ?? [];
             var missing = savedWith.Where(m => active.All(a => a.Id != m.Id)).ToList();
+            // each mod's own state: read back for a loaded mod, kept untouched for one not loaded now (written again by every save)
+            var notes = new List<string>();
+            foreach (var (mod, saved) in file["state"] as JsonObject ?? [])
+            {
+                if (saved is not JsonObject one)
+                {
+                    continue;
+                }
+                if (active.FirstOrDefault(m => m.Id == mod) is { } loaded)
+                {
+                    StateFromJson(state, mod, one, mods!.State.GetValueOrDefault(mod) ?? [], loaded.Version, notes);
+                }
+                else
+                {
+                    ModStates.KeepDormant(state, mod, one.ToJsonString());
+                }
+            }
             if (file["cards"] is JsonObject cards)
             {
                 var hasCard = mods?.HasCard ?? (n => n <= OriginalSaves.LastOriginalCard);
@@ -186,7 +329,7 @@ public static class ModdedSaves
                     state.PreviousCard = previous;
                 }
             }
-            return new ModdedLoad(missing, null);
+            return new ModdedLoad(missing, null, notes);
         }
         catch (Exception e) when (e is InvalidOperationException or FormatException or JsonException or OverflowException)
         {

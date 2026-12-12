@@ -9,9 +9,10 @@ using Darklands.Simulation.Mods;
 namespace Darklands.Workshop.RecordsPage;
 
 /// <summary>
-/// The Workshop's look at a mod's cards beyond the game's own check (release 1.3, V1 to V3): what they give, take, test, teach and
-/// change, named from the player's files; notes that do not stop the mod (a take no <c>has</c> guards, a page id that cannot be
-/// translated, a translation's missing or unused keys, a fame loss under the Original preset, a chance that never changes); and the
+/// The Workshop's look at a mod's cards beyond the game's own check (release 1.3, V1 to V4): the state the mod declares, and what its
+/// cards give, take, test, teach, set and change, named from the player's files; notes that do not stop the mod (a take no
+/// <c>has</c> guards, a page id that cannot be translated, a translation's missing or unused keys, a fame loss under the Original
+/// preset, a chance that never changes, a declared value set but never read or read but never set); and the
 /// English template of the mod's text keys for a translator (docs/MODS.md "Translating a mod").
 /// </summary>
 /// <remarks>Not in the original: the Workshop's pages. It reads the mod's folder only; it never writes.</remarks>
@@ -57,9 +58,19 @@ internal static class ModCardCheck
             CardAction.Reputation standing => $"standing {Signed(standing.Low)} to {Signed(standing.High)} at {Place(standing.At)} (with chance 100 - |standing|)",
             CardAction.Fame { Size: > 0 } fame => $"fame: a prize of size {fame.Size}",
             CardAction.Fame fame => $"fame: a cost of size {-fame.Size}",
+            CardAction.SetState set => $"sets state.{set.Value.Name} to {set.To}{StateAt(set.Value, set.At)}{For(set.ForHours)}",
+            CardAction.ClearState clear => $"clears state.{clear.Value.Name}{StateAt(clear.Value, clear.At)}",
             _ => null,
         };
-        var lines = new List<string>();
+        string StateAt(StateValue value, CardPlace? at) => value.PerPlace ? $" at {Place(at ?? CardPlace.Here)}" : "";
+        static string For(int? hours) => hours switch
+        {
+            null => "",
+            { } h when h % 24 == 0 => $" for {h / 24} day(s)",
+            { } h => $" for {h} hour(s)",
+        };
+        // the declared state first, then each page's and option's tests and actions
+        var lines = mod.State.Select(v => $"state: {v}").ToList();
         foreach (var (where, effects, condition, skillTest) in Places(mod))
         {
             lines.AddRange(condition.Tests.Select(t => $"{where}: {Test(t)}"));
@@ -81,6 +92,30 @@ internal static class ModCardCheck
     public static IReadOnlyList<RecordFinding> Notes(ModFolder mod, string id, string folder)
     {
         var notes = new List<RecordFinding>();
+        // a declared value no card sets is always its default; one no card reads changes nothing the player sees
+        var set = Places(mod).SelectMany(p => p.Effects.Actions).Select(a => a switch
+        {
+            CardAction.SetState s => s.Value,
+            CardAction.ClearState c => c.Value,
+            _ => null,
+        }).OfType<StateValue>().ToHashSet();
+        var read = Expressions(mod).SelectMany(e => e.ReadsState).ToHashSet();
+        foreach (var value in mod.State)
+        {
+            var where = $"state \"{value.Name}\"";
+            if (!set.Contains(value) && !read.Contains(value))
+            {
+                notes.Add(new RecordFinding(ModFolders.ManifestName, where, "is declared but no card sets or reads it"));
+            }
+            else if (!set.Contains(value))
+            {
+                notes.Add(new RecordFinding(ModFolders.ManifestName, where, $"is read but no card sets it: it is always {(value.Kind == StateKind.Flag ? "no" : value.Kind == StateKind.Date ? "never (0)" : "0")}"));
+            }
+            else if (!read.Contains(value))
+            {
+                notes.Add(new RecordFinding(ModFolders.ManifestName, where, "is set but no card reads it (in an \"if\", a chance or a \"to\")"));
+            }
+        }
         foreach (var (where, effects, _, skillTest) in Places(mod))
         {
             if (effects.Actions.OfType<CardAction.Fame>().Any(f => f.Size < 0))
@@ -210,6 +245,32 @@ internal static class ModCardCheck
         }
         parts.Add(block[start..]);
         return parts;
+    }
+
+    /// <summary>Every expression of the mod's cards: in an <c>if</c>, a test's chance and a <c>set</c>'s <c>to</c>.</summary>
+    private static IEnumerable<CardExpression> Expressions(ModFolder mod)
+    {
+        static IEnumerable<CardExpression> Of(CardTest test) => test switch
+        {
+            CardTest.Expression e => [e.Condition],
+            CardTest.Not not => Of(not.Test),
+            _ => [],
+        };
+        foreach (var (_, effects, condition, test) in Places(mod))
+        {
+            foreach (var expression in condition.Tests.SelectMany(Of))
+            {
+                yield return expression;
+            }
+            foreach (var set in effects.Actions.OfType<CardAction.SetState>())
+            {
+                yield return set.To;
+            }
+            if (test?.Chance is { } chance)
+            {
+                yield return chance;
+            }
+        }
     }
 
     /// <summary>Every page and option of the mod's cards, with what it does and asks, and its skill test (null: none).</summary>

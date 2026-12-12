@@ -10,7 +10,8 @@ namespace Darklands.Simulation.Mods;
 /// A mod card's small expression (docs/MODS.md "Expressions"): whole numbers and yes/no values, <c>+ - * / %</c>, comparisons,
 /// <c>and or not</c>, and a fixed list of names that read the party and the world through the game's own rules
 /// (<see cref="MemberRules"/>, <see cref="PartyQueries"/>, <see cref="Inventory"/>, <see cref="Saints"/>, <see cref="LocationRules"/>).
-/// It is parsed and type-checked when the mod loads (<see cref="Parse"/>), so a card never meets a wrong name in play.
+/// It also reads the mod's own declared state (<c>state.name</c>, <see cref="StateValue"/>) and a few of the game's place values,
+/// read-only. It is parsed and type-checked when the mod loads (<see cref="Parse"/>), so a card never meets a wrong name in play.
 /// </summary>
 /// <remarks>
 /// New code (a mod card, no original). An expression has no loops, no assignment and no random numbers: evaluating it draws nothing
@@ -28,13 +29,17 @@ public sealed class CardExpression
 
     private readonly Node _root;
 
-    private CardExpression(string text, Node root, bool usesChosen, bool readsTheGame)
+    private CardExpression(string text, Node root, bool usesChosen, bool readsTheGame, IReadOnlyList<StateValue> readsState)
     {
         Text = text;
         _root = root;
         UsesChosen = usesChosen;
         IsConstant = !readsTheGame;
+        ReadsState = readsState;
     }
+
+    /// <summary>The mod's declared values it reads (<c>state.name</c>), each once: what the Workshop's Check lists as tested.</summary>
+    public IReadOnlyList<StateValue> ReadsState { get; }
 
     /// <summary>The expression as the mod wrote it.</summary>
     public string Text { get; }
@@ -63,7 +68,8 @@ public sealed class CardExpression
     /// Parses and type-checks <paramref name="text"/>, which must give a number (<paramref name="condition"/> false) or a yes/no
     /// value (true). Null with <paramref name="problem"/> (naming the column, from 1) when it cannot be used.
     /// </summary>
-    public static CardExpression? Parse(string text, bool condition, out string? problem)
+    /// <param name="state">The values the mod declared, by name (<c>state.name</c> reads them); null or empty: none.</param>
+    public static CardExpression? Parse(string text, bool condition, out string? problem, IReadOnlyDictionary<string, StateValue>? state = null)
     {
         problem = null;
         if (text.Length > MaxLength)
@@ -73,7 +79,7 @@ public sealed class CardExpression
         }
         try
         {
-            var parser = new Parser(text);
+            var parser = new Parser(text, state ?? new Dictionary<string, StateValue>());
             var root = parser.Whole();
             var wanted = condition ? ValueType.Bool : ValueType.Int;
             if (root.Type != wanted)
@@ -82,7 +88,7 @@ public sealed class CardExpression
                     ? "this must say yes or no, e.g. \"skill(leader, Religion) >= 30\""
                     : "this must give a number, e.g. \"skill(chosen, Religion) + 15\"");
             }
-            return new CardExpression(text, root, parser.UsesChosen, parser.ReadsTheGame);
+            return new CardExpression(text, root, parser.UsesChosen, parser.ReadsTheGame, parser.StateRead);
         }
         catch (ExpressionException e)
         {
@@ -171,7 +177,7 @@ public sealed class CardExpression
     /// A recursive-descent parser of the grammar in docs/MODS.md "Expressions" (or, and, not, a comparison, sums, products, a
     /// minus sign, then a number, a name, a call or brackets). Each part is checked for its type as it is read.
     /// </summary>
-    private sealed class Parser(string text)
+    private sealed class Parser(string text, IReadOnlyDictionary<string, StateValue> state)
     {
         private int _at;
         private int _nodes;
@@ -314,11 +320,56 @@ public sealed class CardExpression
                 return Count(new Constant(value));
             }
             var name = Name() ?? throw Error($"\"{text[_at]}\" is not expected here", column);
+            if (name == "state" && _at < text.Length && text[_at] == '.')
+            {
+                _at++;
+                return Count(StateValueRead(column));
+            }
             if (Symbol("("))
             {
                 return Count(Call(name, column));
             }
             return Count(NameValue(name, column));
+        }
+
+        // ---- the mod's own state ---------------------------------------------------------------------------------------------
+
+        private readonly List<StateValue> _stateRead = [];
+
+        /// <summary>The declared values read so far, each once.</summary>
+        public IReadOnlyList<StateValue> StateRead => _stateRead;
+
+        /// <summary>
+        /// <c>state.name</c>: a value the mod declared (a flag gives yes/no, a counter or a date a number). A value per place reads
+        /// here (on the road, the nearest city), or the place in brackets: <c>state.blessed(city:41)</c>.
+        /// </summary>
+        private Reader StateValueRead(int column)
+        {
+            var name = Name();
+            if (name is null || !state.TryGetValue(name, out var value))
+            {
+                throw Error(state.Count == 0
+                    ? "\"state.\" reads a value the mod declares in its \"state\", and this mod declares none"
+                    : $"\"state.{name}\" is not declared in the mod's \"state\" ({string.Join(", ", state.Keys)})", column);
+            }
+            CardPlace? at = null;
+            if (Symbol("("))
+            {
+                if (!value.PerPlace)
+                {
+                    throw Error($"\"state.{name}\" is one value for the whole game: it takes no place", column);
+                }
+                at = Place();
+                if (!Symbol(")"))
+                {
+                    throw Error("a \")\" is missing", column);
+                }
+            }
+            if (!_stateRead.Contains(value))
+            {
+                _stateRead.Add(value);
+            }
+            return value.Kind == StateKind.Flag ? Bool(c => value.Read(c, at) != 0) : Int(c => value.Read(c, at));
         }
 
         // ---- names and calls -------------------------------------------------------------------------------------------------
@@ -336,20 +387,57 @@ public sealed class CardExpression
             "night" => Bool(c => !c.IsDaylight),
             "difficulty" => Int(c => (int)c.State.Difficulty),
             "reputation" => Int(c => LocationRules.Reputation(c.State, CardPlace.Here.Location(c))),
+            "standingBand" => Int(c => LocationRules.Query(c.State, CardPlace.Here.Location(c), PlaceQuery.StandingBand)),
+            "today" => Int(c => ModStates.DayNumber(c.State.Date)),
+            // the game's own place values, read-only (the user's choice, 2026-12-12): only in a city, else 0 or no
+            "inCity" => Bool(c => c.State.InCity),
+            "citySize" => Int(c => c.State.InCity ? LocationRules.Query(c.State, c.State.CurrentLocation, PlaceQuery.CitySize) : 0),
+            "festival" => Bool(c => c.State.InCity && LocationRules.Query(c.State, c.State.CurrentLocation, PlaceQuery.Festival) != 0),
             "true" => Bool(_ => true),
             "false" => Bool(_ => false),
+            "state" => throw Error("\"state\" is followed by a dot and a declared name, e.g. state.visits", column),
             _ when Functions.Contains(name) => throw Error($"\"{name}\" needs its values in brackets, e.g. {Example(name)}", column),
             _ => throw Error($"\"{name}\" is not a name an expression knows ({string.Join(", ", Names)}, or one of {string.Join(", ", Functions)})", column),
         };
 
-        private static readonly string[] Names = ["size", "fame", "money", "hour", "day", "month", "year", "night", "difficulty", "reputation", "true", "false"];
+        private static readonly string[] Names =
+        [
+            "size", "fame", "money", "hour", "day", "month", "year", "night", "difficulty", "reputation", "standingBand", "today",
+            "inCity", "citySize", "festival", "true", "false", "state.<name>",
+        ];
 
         private static readonly string[] Functions =
         [
             "skill", "attr", "attrMax", "able", "female", "has", "count", "knows",
             "maxSkill", "minSkill", "avgSkill", "maxAttr", "minAttr", "avgAttr",
-            "reputation", "min", "max", "clamp", "abs",
+            "reputation", "standingBand", "hasBuilding", "min", "max", "clamp", "abs",
         ];
+
+        /// <summary>The <c>place-query</c> codes an expression reads (<see cref="LocationRules.Query"/>, the original's numbering).</summary>
+        private static class PlaceQuery
+        {
+            public const int StandingBand = 1;
+            public const int CitySize = 2;
+            public const int Festival = 35;
+        }
+
+        /// <summary>
+        /// The buildings <c>hasBuilding(...)</c> names, with the game's <c>place-query</c> code of each (the city's building bits,
+        /// <see cref="Core.World.CityContents"/>; the two bits whose meaning is not known are left out).
+        /// </summary>
+        private static readonly Dictionary<string, int> Buildings = new(StringComparer.Ordinal)
+        {
+            ["Fortress"] = 15,
+            ["Docks"] = 18,
+            ["Slums"] = 20,
+            ["Mint"] = 23,
+            ["TownHall"] = 24,
+            ["Barracks"] = 26,
+            ["University"] = 27,
+            ["Monastery"] = 28,
+            ["Cathedral"] = 29,
+            ["Pawnshop"] = 31,
+        };
 
         private static string Example(string name) => name switch
         {
@@ -361,6 +449,8 @@ public sealed class CardExpression
             "maxSkill" or "minSkill" or "avgSkill" => $"{name}(Religion)",
             "maxAttr" or "minAttr" or "avgAttr" => $"{name}(Agility)",
             "reputation" => "reputation(city:3)",
+            "standingBand" => "standingBand(city:3)",
+            "hasBuilding" => "hasBuilding(Cathedral)",
             "clamp" => "clamp(1, 99, skill(leader, Healing))",
             "abs" => "abs(reputation)",
             _ => $"{name}(fame, 10)",
@@ -445,6 +535,24 @@ public sealed class CardExpression
                 {
                     var place = Place();
                     result = Int(c => LocationRules.Reputation(c.State, place.Location(c)));
+                    break;
+                }
+                case "standingBand":
+                {
+                    var place = Place();
+                    result = Int(c => LocationRules.Query(c.State, place.Location(c), PlaceQuery.StandingBand));
+                    break;
+                }
+                case "hasBuilding":
+                {
+                    var at = Column;
+                    var building = Name();
+                    if (building is null || !Buildings.TryGetValue(building, out var code))
+                    {
+                        throw Error($"one of the buildings is needed here: {string.Join(", ", Buildings.Keys)}", at);
+                    }
+                    // the city the party is in; elsewhere no building (the game's city record is then another city's)
+                    result = Bool(c => c.State.InCity && LocationRules.Query(c.State, c.State.CurrentLocation, code) != 0);
                     break;
                 }
                 case "abs":

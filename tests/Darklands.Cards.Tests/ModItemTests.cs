@@ -341,7 +341,7 @@ public sealed class ModItemTests
     [InlineData("""{ "id": "q", "if": { "count": 3 }, "next": 2, "otherwise": 3 }""", "\"count\" and \"quality\" go with \"has\"")]
     [InlineData("""{ "id": "q", "if": { "has": "item:58", "who": "party" }, "next": 2, "otherwise": 3 }""", "\"who\" must be \"leader\", \"anyone\", a member's number 1 to 5")]
     [InlineData("""{ "id": "q", "if": { "not": { "not": { "knows": "saint:1" } } }, "next": 2, "otherwise": 3 }""", "\"not\" holds one test")]
-    [InlineData("""{ "id": "q", "if": {}, "next": 2, "otherwise": 3 }""", "or a test (has, knows, not)")]
+    [InlineData("""{ "id": "q", "if": {}, "next": 2, "otherwise": 3 }""", "or a test (has, knows, state, not)")]
     [InlineData("""{ "id": "q", "if": { "has": "item:58" }, "text": "x", "next": 2, "otherwise": 3 }""", "an \"if\" page has no text")]
     [InlineData("""{ "id": "q", "if": { "has": "item:58" }, "next": 2 }""", "needs \"otherwise\"")]
     [InlineData("""{ "id": "p", "text": "x", "options": [ { "text": "a", "if": { "has": "item:58" }, "next": 2 } ] }""", "at least one option must have no \"if\"")]

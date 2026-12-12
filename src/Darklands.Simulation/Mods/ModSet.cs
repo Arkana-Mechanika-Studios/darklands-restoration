@@ -224,6 +224,14 @@ public sealed class ModSet
     /// <summary>The played mods' marks for a saved game (id, name, version), one per played mod (its cards, its record changes or both), in load order.</summary>
     public IReadOnlyList<Core.ModMark> Marks => _played.Select(m => new Core.ModMark(m.Source.Id, m.Source.Name, m.Source.Version)).ToList();
 
+    /// <summary>
+    /// The values each played mod declares in its <c>state</c>, by mod id, as the companion file records them (a mod that declares
+    /// none is not listed).
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Core.ModStateDeclaration>> State =>
+        _played.Where(m => m.State.Count > 0).ToDictionary(m => m.Source.Id,
+            m => (IReadOnlyList<Core.ModStateDeclaration>)[.. m.State.Select(v => new Core.ModStateDeclaration(v.Name, v.KindWord, v.PerPlace))]);
+
     /// <summary>The played mods change something the saved game must record (a card or a record): its companion file is written.</summary>
     public bool Modded => Cards.HasModCards || _records.Count > 0;
 }

@@ -80,13 +80,13 @@ public sealed class MediaPagesTests
                 pictures.OpenMod(mod);
                 pictures.Close();
 
-                // the Sounds page: the bell, with where the card plays it
+                // the Sounds page: the bell, with where the card plays it (both prayer lines: before and after a blessing)
                 var sounds = new MediaWindow(files.Root, MediaKind.Sounds) { Width = 1500, Height = 1000 };
                 sounds.Show();
                 sounds.OpenMod(mod);
                 Assert.Equal([Bell], sounds.Listed);
                 var bell = Assert.Single(sounds.Media!.Sounds);
-                Assert.Single(bell.Uses);
+                Assert.Equal(2, bell.Uses.Count);
                 Assert.Empty(sounds.RunCheck());
                 Shot(sounds, "media-2-sounds");
                 var zip = sounds.PackTo(root);
