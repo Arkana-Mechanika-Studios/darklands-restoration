@@ -150,7 +150,7 @@ a game shows its card again and its music starts again. The music works with or 
 
 ### Pages
 
-A card runs its pages one after another until one leads to another card. A page is one of five kinds:
+A card runs its pages one after another until one leads to another card. A page is one of six kinds:
 
 ```json
 { "id": "start", "text": "Some text.", "next": "more" }
@@ -158,13 +158,16 @@ A card runs its pages one after another until one leads to another card. A page 
 { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
 { "id": "back", "ifPreviousCard": [2, 366], "next": "original", "otherwise": "roll" }
 { "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" }
+{ "id": "climb", "test": { "attribute": "Agility" }, "next": "top", "otherwise": "fall" }
 ```
 
 * **Text**: shown over the picture; the player reads it and continues to `next`.
 * **Options**: the text with option lines under it; each option leads somewhere (below).
 * **Chance**: no text; `next` with that chance in 100, else `otherwise`. It uses the game's random numbers.
 * **ifPreviousCard**: no text; `next` when the card shown before this one is one of the numbers, else `otherwise`.
-* **if**: no text and no `do`; `next` when the `if` holds (money, items, saints: [Conditions](#conditions-if)), else
+* **if**: no text and no `do`; `next` when the `if` holds (money, items, saints, an expression:
+  [Conditions](#conditions-if)), else `otherwise`.
+* **test**: no text and no `do`; a skill or attribute test ([Skill tests](#skill-tests)): `next` when it passes, else
   `otherwise`.
 
 `id` names a page for `next` (default `page1`, `page2` ...). A text page may also set its place on the picture:
@@ -183,6 +186,8 @@ A card runs its pages one after another until one leads to another card. A page 
 * `next`: where it leads.
 * `ifNoRoom` (optional, with a `giveItem`): where it leads instead when an item it gives found no member with room
   ([Items and saints](#items-and-saints)). A text page with a `giveItem` in its `do` may have one too.
+* `test` and `otherwise` (optional, together): a skill or attribute test made when the option is chosen, after its `do`
+  ([Skill tests](#skill-tests)): `next` when it passes, `otherwise` when it fails. Shift over the line shows its chance.
 
 ### Effects (`do`)
 
@@ -192,8 +197,10 @@ A card runs its pages one after another until one leads to another card. A page 
 | `hours` | hours that pass (up to 168), with everything the game does as time passes |
 | `sound` | a sound of the mod's own, `"mod:<id>/sound/<file>.ogg"` (`.ogg` or `.wav`), played once when the page shows or the option is chosen (below) |
 | `giveItem`, `takeItem`, `loseItems`, `keepItems`, `teachSaint` | an item or saint action ([Items and saints](#items-and-saints)); one in a `do` object |
+| `addSkill`, `addAttribute`, `practice`, `injure`, `heal`, `days`, `until` | a change to the members or the time ([Skills, wounds and time](#skills-wounds-and-time)); one in a `do` object |
+| `reputation`, `fame` | the party's standing at a place or its fame ([Standing and fame](#standing-and-fame)); one in a `do` object |
 
-A `do` object is done in this order: the money, the hours, then its item or saint action. For more than one action, or
+A `do` object is done in this order: the money, the hours, then its one action. For more than one action, or
 another order, `do` may be a list of such objects (up to 20), done one after another, with one `sound` in all:
 
 ```json
@@ -232,7 +239,9 @@ whole party once, the chance of keeping each stack) apply as to the game's own c
 
 **Who.** `to`, `from` and the value of `loseItems` and `keepItems` name the member: `"leader"` (the default),
 `"party"` (each present member: give, lose, keep, teach), `"anyone"` (take: from the first present member who has
-one), or a member's number 1 to 5 in the party's order (a member who is not there gets and loses nothing).
+one), a member's number 1 to 5 in the party's order (a member who is not there gets and loses nothing), or a member a
+test picked: `"best:Religion"`, `"worst:Agility"` (the able member with the highest or lowest skill or attribute) and
+`"chosen"` (the member the card's last test or pick chose, [Skill tests](#skill-tests)).
 
 **A full pack.** A pack holds 64 stacks. When the member's pack has no room for the item (64 stacks and none it joins),
 the item goes to the next present member with room, in the party's order. When nobody has room it is not given, and the
@@ -244,7 +253,9 @@ player's language. A saint has no such name: write it in the mod's own words.
 
 ### Conditions (`if`)
 
-An option's `if` and an `if` page ask what the party has. Every key in one `if` must hold:
+An option's `if` and an `if` page ask what the party has. An `if` is an object, whose keys must all hold, or an
+[expression](#expressions) in quotes that says yes or no (`"if": "fame >= 100 and skill(leader, Religion) > 30"`;
+when it says no, the line is left out):
 
 | key | example | holds when |
 |---|---|---|
@@ -254,7 +265,93 @@ An option's `if` and an `if` page ask what the party has. Every key in one `if` 
 | `quality` | `{ "has": "item:58", "quality": 30 }` | ... the best of them at least that quality |
 | `knows` | `{ "knows": "saint:22" }` | the member knows the saint |
 | `not` | `{ "not": { "knows": "saint:22" } }` | the opposite of one test (`has` or `knows`) |
-| `who` | `{ "has": "item:58", "who": "anyone" }` | whose: `"leader"` (default), `"anyone"` (one present member has them all), or a member's number 1 to 5 |
+| `who` | `{ "has": "item:58", "who": "anyone" }` | whose: `"leader"` (default), `"anyone"` (one present member has them all), a member's number 1 to 5, `"best:<skill>"`, `"worst:<skill>"` or `"chosen"` |
+
+### Skill tests
+
+A test asks one member's skill or attribute, as the game's own cards do:
+
+```json
+{ "text": "...kneel at the shrine and pray a while.",
+  "test": { "skill": "Religion", "who": "best", "chance": "skill(chosen, Religion) + 15" },
+  "next": "blessed", "otherwise": "prayer" }
+```
+
+| key | |
+|---|---|
+| `skill` or `attribute` | what is tested: one of the game's skills (`EdgedWeapons`, `ImpactWeapons`, `FlailWeapons`, `Polearms`, `ThrownWeapons`, `Bows`, `MissileDevices`, `Alchemy`, `Religion`, `Virtue`, `SpeakCommon`, `SpeakLatin`, `ReadWrite`, `Healing`, `Artifice`, `Stealth`, `Streetwise`, `Riding`, `Woodwise`) or attributes (`Endurance`, `Strength`, `Agility`, `Perception`, `Intelligence`, `Charisma`, `DivineFavor`) |
+| `who` | who is tested: `"best"` (the default: the able member best at it), `"worst"`, `"leader"`, `"chosen"`, a member's number 1 to 5, or `"best:<other>"` (the best at another skill or attribute) |
+| `chance` | the chance: a whole number 1 to 99, or an [expression](#expressions) giving a number; default the member's skill or attribute |
+| `practice` | a skill only: `false` keeps the test from practising the skill (default `true`) |
+
+* **The member.** `best` and `worst` pick among the able members, as the game's party queries do: the first in the
+  party's order wins a tie. The member tested becomes the card's **chosen** member: the text names them `$ChosenOneName`
+  (and `$he`, `$his` ...), and a later `who` or expression can say `chosen`. When nobody is able the test fails without
+  a roll.
+* **The roll.** The chance is kept between 1 and 99, and a roll of 0 to 99 from the game's random numbers passes when it
+  is at most the chance: exactly the game's own cards' rule, so a chance of 40 passes 41 times in 100, 1 is never
+  hopeless and 99 is sure.
+* **Practice.** A skill test practises its skill, passed or failed, as most of the game's tests do: the game's
+  learning-by-doing rule at its usual chance (after a success more often than after a failure), under the rules preset's
+  practice setting. `"practice": false` leaves it out. An attribute is not practised.
+* **Shift.** Holding Shift over an option with a test shows its chance and the member who would be tested, as for the
+  game's own cards. Looking draws no random number.
+
+### Expressions
+
+An expression is a short formula in quotes: a test's `chance` (a number) or an `if` (yes or no). It reads the party
+and the world through the game's own rules, and changes nothing: it draws no random number.
+
+* Whole numbers, `+ - * /` and `%` (the remainder), brackets, the comparisons `< <= > >= == !=`, and `and`, `or`,
+  `not`. Division drops the fraction (`7 / 2` is 3); a division by 0 gives 0.
+* At most 200 characters and 64 parts. Every name and every value is checked when the mod loads, with the column of a
+  mistake.
+
+| names | gives |
+|---|---|
+| `skill(m, Religion)`, `attr(m, Strength)`, `attrMax(m, Strength)` | a member's skill, attribute, attribute maximum |
+| `able(m)`, `female(m)` | yes or no |
+| `has(m, item:58)`, `count(m, item:58)`, `knows(m, saint:22)` | a member carries one, how many, knows the saint (`m` may be `anyone`) |
+| `maxSkill(S)`, `minSkill(S)`, `avgSkill(S)`, `maxAttr(A)`, `minAttr(A)`, `avgAttr(A)` | the able members' highest, lowest and average (the game's party queries) |
+| `size`, `fame`, `money` | the members present, the party's fame, the purse in pfennigs |
+| `hour`, `day`, `month`, `year`, `night`, `difficulty` | the time (`night`: yes or no), and the difficulty 0 (Basic) to 2 (Expert) |
+| `reputation`, `reputation(city:3)` | the party's standing here (on the road: the nearest city) or at a place, -99 to 99 |
+| `min(a, b)`, `max(a, b)`, `clamp(low, high, v)`, `abs(v)` | the usual |
+
+A member `m` is `leader`, `chosen`, `member(1)` to `member(5)`, `best(Religion)` or `worst(Agility)`. In an expression
+`best(...)` and `worst(...)` only look: they do not make anyone the chosen member.
+
+### Skills, wounds and time
+
+Each runs the game's own rule, under the rules preset being played. The member is named as for items: `"leader"`
+(default), `"party"` (every present member, the game's own way), a member's number, `"best:<skill>"`, `"worst:<skill>"`,
+or `"chosen"`.
+
+| in `do` | example | |
+|---|---|---|
+| `addSkill` | `{ "addSkill": "Religion", "by": 2, "to": "chosen" }` | the skill changes by `by` (-99 to 99, not 0), kept in 0 to 99, with the game's notice of the change |
+| `addAttribute` | `{ "addAttribute": "DivineFavor", "by": 1, "to": "party" }` | the attribute changes, kept in 1 to 99 and under its maximum |
+| `practice` | `{ "practice": "Healing", "who": "best:Healing", "success": true }` | the game's learning by doing, after a success (default) or a failure (`"success": false`) |
+| `injure` | `{ "injure": "chosen", "strength": 1, "endurance": 2, "times": 10 }` | the game's wound rule: at least `strength` and `endurance` lost (default 0), more with a larger `times` (1 to 100, default 10) |
+| `heal` | `{ "heal": "party", "attribute": "Endurance", "percent": 50 }` | that much (1 to 100) of what the attribute lacks comes back (default Endurance) |
+| `days` | `{ "days": 2 }` | whole days pass (1 to 30), as on the game's own cards |
+| `until` | `{ "until": 6 }` | hours pass until that hour (0 to 23; the next day's when it has passed) |
+
+### Standing and fame
+
+| in `do` | example | |
+|---|---|---|
+| `reputation` | `{ "reputation": [1, 3] }`, `{ "reputation": [-1, -2], "at": "city:12" }` | the game's own change of standing: with a chance of 100 minus the present standing (without the sign) in 100, it rises by 1 to 3 (or falls by 1 to 2), kept in -99 to 99 |
+| `fame` | `{ "fame": 2 }`, `{ "fame": -1 }` | a prize of the game's sizes 1 to 5 (3, 10, 25, 64 or 200 fame; two thirds at Basic, half again at Expert), or a cost of size 1 to 4 (1, 2, 4 or 15 fame, more for a famous party) |
+
+* **Where.** `reputation` changes the standing where the party is; on the road, at the nearest city, as the game's road
+  cards do. `"at"` names a place: `"city:0"` to `"city:91"` or `"place:0"` to `"place:413"` (the Records page lists them).
+  The two numbers have the same sign, the smaller first, at most 50 (the most the game's own cards use).
+* **A fame cost under the Original preset.** The game's own fame-cost rule has a bug in the original program: the fame
+  becomes the cost minus the fame instead of the fame minus the cost, so a famous party falls far below nothing. A mod's
+  `fame` cost runs the same rule, so **under the Original preset the original's bug applies to it**, exactly as to the
+  game's own cards; under Fixed and Restored (and most players play Fixed) the cost is simply taken off
+  ([ORIGINAL_BUGS.md](faithfulness/ORIGINAL_BUGS.md), `FixFameCost`). The Workshop's Check notes every fame cost.
 
 ### Texts
 
@@ -294,6 +391,9 @@ the game starts without it:
 * a value of the wrong type (`"number": "400"` instead of `400`, `"hours": "1"`), JSON that cannot be read;
 * an item or saint id outside the game's lists (`"item:200"`, `"saint:136"`), a `count` of 0 or above 255, a `quality` of 0
   or above 99, a `who` that does not fit the action, an unknown key in a `do` or an `if`;
+* a skill or attribute the game does not have, a test without `otherwise`, a chance outside 1 to 99, an expression that
+  cannot be read or gives the wrong kind of value (named with its column), `chosen` on a card that never picks a member, a
+  `reputation` or `fame` outside its range;
 * a page that leads nowhere, a missing `next`, a character the game's font lacks;
 * a card the rules above refuse (a new card without `savesAs`, a game number without `"overrides": true` ...);
 * a `music` that is not a text, names a file outside the mod's folder, or is not `.ogg`, `.wav` or `.mid` (a file that is simply
@@ -318,7 +418,8 @@ guide. Sometimes, before a city's gate by day, an old pilgrim keeps a shrine by 
 painted for this guide, art: Arkana Mechanika Studios; the city gate's picture, 4, if it cannot be shown), a
 text and four options: give a groschen (only with a groschen in the purse; the pilgrim gives a candle in return, the
 game's `item:58`, named by `$ItemName`), pray an hour (the shrine's bell rings, `sound/bell.wav`, made by
-`tools/samples/wayside_shrine_bell.py`), light a candle (shown only while someone in the party carries one: it is
+`tools/samples/wayside_shrine_bell.py`; then a Religion test by the member best at it, at their Religion plus 15: on a
+pass the pilgrim blesses the party and the city's view of it may rise by 1 to 3), light a candle (shown only while someone in the party carries one: it is
 taken, and the leader learns St. Christopher, `saint:22`, patron of travellers, the first time; after that it is an
 hour's vigil), or walk on. Each leads to a short text, then to card 2, the gate. A game saved on this card names card 2
 in its saved game (`"savesAs": 2`).
@@ -337,7 +438,8 @@ in its saved game (`"savesAs": 2`).
       "options": [
         { "text": "...drop a groschen into the pilgrim's bowl.", "if": { "groschen": 1 },
           "do": { "groschen": -1, "giveItem": "item:58" }, "next": "gift", "ifNoRoom": "no-room" },
-        { "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" }, "next": "prayer" },
+        { "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" },
+          "test": { "skill": "Religion", "who": "best", "chance": "skill(chosen, Religion) + 15" }, "next": "blessed", "otherwise": "prayer" },
         { "text": "...light a candle at the shrine.", "if": { "has": "item:58", "who": "anyone" },
           "do": { "takeItem": "item:58", "from": "anyone" }, "next": "light" },
         { "text": "...nod back and walk on to the gate.", "next": 2 }
@@ -348,7 +450,9 @@ in its saved game (`"savesAs": 2`).
     { "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" },
     { "id": "saint", "text": "You set the candle before the little carved figure ...", "do": { "teachSaint": "saint:22" }, "next": 2 },
     { "id": "vigil", "text": "... keep a short vigil while it burns down ...", "do": { "hours": 1 }, "next": 2 },
-    { "id": "prayer", "text": "You kneel on the worn stones ...", "next": 2 }
+    { "id": "prayer", "text": "You kneel on the worn stones ...", "next": 2 },
+    { "id": "blessed", "text": "$ChosenOneName prays with the old pilgrim ... blesses the party in a loud voice ...",
+      "do": { "reputation": [1, 3] }, "next": 2 }
   ]
 }
 ```
@@ -401,7 +505,9 @@ Without mods, and for a game never played with one, no companion file is written
 
 A mod's items and saints need nothing new in a saved game: an item given is a stack in the member's pack and a saint
 learned is the member's bit, as the game's own cards leave them, so the original game loads them. Without the mod, a
-candle given stays a candle.
+candle given stays a candle. The same holds for skills, attributes, wounds, the time, fame and standing changed by a
+mod's card: they are in the `.SAV` as the game's own cards leave them. The chosen member is not saved (a game saved on a
+mod's card goes on from its `savesAs` card).
 
 A stack of an item in a pack keeps copies of the item's type and weight in the `.SAV`. Loaded with a mod that changes
 them, the stacks of those items take the mod's values (the console says how many); loaded without it, they keep the values
@@ -425,6 +531,6 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 ## Not yet
 
-Data cards cannot yet start battles, test skills, change reputation or set events, and give or take only the game's
-own items (a mod's own items come later); a mod checker and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
+Data cards cannot yet start battles or set events, and give or take only the game's own items (a mod's own items come
+later); expressions have no random numbers; a mod checker and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
 figures and animations of a mod's own come later.

@@ -49,7 +49,7 @@ cards:
 * a card with one of the game's numbers **replaces** that card, and only if it says `"overrides": true`. The game's own
   card stays available to it as `"next": "original"`.
 
-A card has `pages`, run one after another until one leads to another card. A page is one of five kinds:
+A card has `pages`, run one after another until one leads to another card. A page is one of six kinds:
 
 ```json
 { "id": "start", "text": "Some text.", "next": "more" }
@@ -57,13 +57,15 @@ A card has `pages`, run one after another until one leads to another card. A pag
 { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
 { "id": "back", "ifPreviousCard": [2, 366], "next": "original", "otherwise": "roll" }
 { "id": "light", "if": { "has": "item:58" }, "next": "lit", "otherwise": "dark" }
+{ "id": "climb", "test": { "attribute": "Agility" }, "next": "top", "otherwise": "fall" }
 ```
 
 * a **text** page shows text over the picture, and goes on to `next`;
 * an **options** page shows text with choices, each leading somewhere;
 * a **chance** page has no text: `next` with that chance in 100, else `otherwise`;
 * an **ifPreviousCard** page has no text: `next` if the card shown before was one of the numbers, else `otherwise`;
-* an **if** page has no text: `next` if its test holds (money, an item carried, a saint known), else `otherwise`.
+* an **if** page has no text: `next` if its test holds (money, an item carried, a saint known, an expression), else `otherwise`;
+* a **test** page has no text: `next` if a skill or attribute test passes, else `otherwise`.
 
 An option is `{ "text": "...", "if": { "groschen": 1 }, "do": { "groschen": -1 }, "next": "gift" }`: a line the player picks, an
 optional condition (`if`: money, or a test of items and saints, which leaves the line out when it fails), what choosing it
@@ -88,6 +90,30 @@ The actions are `giveItem` (with `count`, `quality`, `to`), `takeItem` (`count`,
 the game's own rule, so your candle is the game's candle. When a pack is full the item goes to the next member with room;
 when nobody has room it is not given and `ifNoRoom` leads on. After a gift the text can name it: `$ItemName`. The full
 tables are in [MODS.md](../MODS.md#items-and-saints).
+
+## Skill tests, standing and fame
+
+An option can test a skill or an attribute as the game's own cards do, then lead one way or the other:
+
+```json
+{ "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1 },
+  "test": { "skill": "Religion", "who": "best", "chance": "skill(chosen, Religion) + 15" },
+  "next": "blessed", "otherwise": "prayer" }
+{ "id": "blessed", "text": "$ChosenOneName prays with the old pilgrim ...", "do": { "reputation": [1, 3] }, "next": 2 }
+```
+
+The able member best at it is tested (or `worst`, the `leader`, a member's number); the text then names them
+`$ChosenOneName`, and a later action can say `"to": "chosen"`. The chance is kept between 1 and 99 and rolled as the
+game's cards roll it (40 passes 41 times in 100), and the skill is practised either way unless `"practice": false`.
+Holding Shift over the line shows the chance. A chance or an `if` may be a short expression in quotes
+(`"fame >= 100 and skill(leader, Religion) > 30"`), checked when the mod loads.
+
+A card can also change skills and attributes (`addSkill`, `addAttribute`, `practice`), wound and heal (`injure`,
+`heal`), pass days or wait for an hour (`days`, `until`), and change the party's standing at a city (`reputation`: the
+game's own random change, here or at a named city) or its fame (`fame`: a prize, or a cost). Each runs the game's own
+rule under the rules preset being played. A fame cost under the **Original** preset follows a bug of the original
+program, as on the game's own cards: the fame becomes the cost minus the fame. Under Fixed and Restored the cost is just
+taken off; the Workshop's Check reminds you. The full tables are in [MODS.md](../MODS.md#skill-tests).
 
 A new card needs two more things: `savesAs`, the game's own card that a saved game names in your card's place (so
 the original game can still load the save), and usually a `picture` (a number or name from `src/Darklands.Cards/PictureNames.cs`;
@@ -255,7 +281,7 @@ A game once played with a mod stays marked, even after the mod is gone.
 
 ## What a data mod cannot do yet
 
-Data cards cannot yet start battles, test skills, change reputation or set events, and give or take only the game's own
+Data cards cannot yet start battles or set events, and give or take only the game's own
 items. A mod cannot yet add new items or cities, or change places, formulae, saints or enemies (only look at them on the Records page). A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:

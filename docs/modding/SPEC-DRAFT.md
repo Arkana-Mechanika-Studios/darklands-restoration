@@ -243,9 +243,10 @@ The rules of `docs/MODS.md` stay. Spec 1 adds:
 - **Stand-ins**: every new card names `savesAs` (a game card the `.SAV` holds in its place) **[now]**. The same rule will
   hold for every new thing: a new item names an original item as stand-in, a new place an original place, etc., so the
   `.SAV` stays an original save; the companion file keeps the real ids **(D6)**.
-- Today's effects are money (`florins`, `groschen`, `pfennigs`) and time (`hours`), and conditions are money only
-  **[now]**. The effect vocabulary grows by spec minor versions (1.1, 1.2 …) in this order:
-  items, skill tests, reputation, events and flags, battles, quests, encounters, attachments to game cards. A mod using a
+- Today's effects are money, time, the game's items and saints (1.3 V1), skills, attributes, wounds, days and standing
+  and fame (1.3 V2 + V3); conditions are money, items, saints and expressions; and an option or a page may test a skill
+  or an attribute, rolled as the game's cards roll **[now]** (`docs/MODS.md`). The effect vocabulary grows by spec minor
+  versions (1.1, 1.2 …) in this order: events and flags, battles, quests, encounters, attachments to game cards. A mod using a
   newer effect declares the `engine` range that has it.
 - The Workshop's Cards page (`docs/CARD-MAP.md`) maps the game's own cards and their links, and its scenario files
   (`darklands-scenario/1`, played with `--scenario`) start a party at a chosen card. They are the place to find the

@@ -192,7 +192,7 @@ public sealed class ModSet
 
     /// <summary>Everywhere a page leads: its options' ways on, its own next and otherwise, and the ways on when an item finds no room.</summary>
     public static IEnumerable<CardTarget> Targets(DataPage page) =>
-        page.Options.SelectMany(o => new[] { o.Next, o.IfNoRoom }).Concat([page.Next, page.Otherwise, page.IfNoRoom]).OfType<CardTarget>();
+        page.Options.SelectMany(o => new[] { o.Next, o.IfNoRoom, o.Otherwise }).Concat([page.Next, page.Otherwise, page.IfNoRoom]).OfType<CardTarget>();
 
     /// <summary>The card numbers a card's pages lead to.</summary>
     private static IEnumerable<int> Links(IEnumerable<DataPage> pages) =>

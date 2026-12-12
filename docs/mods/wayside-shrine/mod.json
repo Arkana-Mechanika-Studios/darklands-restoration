@@ -38,8 +38,15 @@
               "next": "gift",
               "ifNoRoom": "no-room"
             },
-            // the shrine's little bell rings as the party kneels (sound/bell.wav, the mod's own)
-            { "text": "...kneel at the shrine and pray a while.", "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" }, "next": "prayer" },
+            // the shrine's little bell rings as the party kneels (sound/bell.wav, the mod's own); an hour passes, then a Religion
+            // test by the member best at it (Shift over the line shows the chance), who practises the skill either way
+            {
+              "text": "...kneel at the shrine and pray a while.",
+              "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" },
+              "test": { "skill": "Religion", "who": "best", "chance": "skill(chosen, Religion) + 15" },
+              "next": "blessed",
+              "otherwise": "prayer"
+            },
             // only shown while someone in the party carries a candle: lighting it takes it
             {
               "text": "...light a candle at the shrine.",
@@ -78,6 +85,13 @@
         {
           "id": "prayer",
           "text": "You kneel on the worn stones while carts creak past on the road. When you rise, an hour later, the pilgrim is asleep in the sun and the line at the gate has hardly moved.",
+          "next": 2
+        },
+        // the blessing: the city's view of the party may rise by 1 to 3 (the game's own change of standing, here at $PlaceName)
+        {
+          "id": "blessed",
+          "text": "$ChosenOneName prays with the old pilgrim, and the words come easily. When you rise he lays a hand on $ChosenOneName's head and blesses the party in a loud voice. People in the line at the gate turn to look, and some cross themselves.",
+          "do": { "reputation": [1, 3] },
           "next": 2
         }
       ]

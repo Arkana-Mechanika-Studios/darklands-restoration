@@ -74,6 +74,12 @@ public sealed record DataOption(string Text, int RequiresPfennigs, CardEffects E
 
     /// <summary>Where it leads instead when an item it gives found no member with room (null: <see cref="Next"/> all the same).</summary>
     public CardTarget? IfNoRoom { get; init; }
+
+    /// <summary>A skill or attribute test made when it is chosen (after its <c>do</c>): <see cref="Next"/> if it passes, else <see cref="Otherwise"/>.</summary>
+    public SkillTest? Test { get; init; }
+
+    /// <summary>Where a failed <see cref="Test"/> leads.</summary>
+    public CardTarget? Otherwise { get; init; }
 }
 
 /// <summary>
@@ -91,6 +97,9 @@ public sealed record DataPage(string Id, int Block, int? Chance, IReadOnlyList<D
 
     /// <summary>A text page's way on when an item it gives found no member with room (null: <see cref="Next"/> all the same).</summary>
     public CardTarget? IfNoRoom { get; init; }
+
+    /// <summary>A test page: <see cref="Next"/> when the skill or attribute test passes, else <see cref="Otherwise"/>.</summary>
+    public SkillTest? Test { get; init; }
 }
 
 /// <summary>
@@ -136,6 +145,10 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
             {
                 next = condition.Holds(c) ? page.Next! : page.Otherwise!;
             }
+            else if (page.Test is { } test)
+            {
+                next = test.Run(c) ? page.Next! : page.Otherwise!;
+            }
             else if (page.Chance is { } chance)
             {
                 next = c.Random(100) < chance ? page.Next! : page.Otherwise!;
@@ -154,11 +167,14 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                     var states = page.Options
                         .Select(o => !o.Condition.TestsHold(c) ? OptionState.Hidden : o.Condition.HasMoney(c) ? OptionState.Enabled : OptionState.Shown)
                         .ToList();
-                    var chosen = page.Options[Math.Clamp(c.Screen.Choose(page.Block, states), 0, page.Options.Count - 1)];
+                    // Shift over a line with a test shows its chance, for the member who would be tested, as on the game's cards
+                    Func<int, OptionHint>? hint = page.Options.Any(o => o.Test is not null) ? i => Hint(c, page, i) : null;
+                    var chosen = page.Options[Math.Clamp(c.Screen.Choose(page.Block, states, hint), 0, page.Options.Count - 1)];
                     PlaySound(c, chosen.Effects);
                     var given = Apply(c, page.Effects);
                     given &= Apply(c, chosen.Effects);
-                    next = !given && (chosen.IfNoRoom ?? page.IfNoRoom) is { } noRoom ? noRoom : chosen.Next;
+                    next = !given && (chosen.IfNoRoom ?? page.IfNoRoom) is { } noRoom ? noRoom
+                        : chosen.Test is { } optionTest && !optionTest.Run(c) ? chosen.Otherwise! : chosen.Next;
                 }
                 else
                 {
@@ -186,6 +202,10 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
         c.Screen.Tell(GameText.Of(GameTextIds.ModCardGoesRound, ("name", name)));
         return c.State.PreviousCard;
     }
+
+    /// <summary>The Shift hint of option <paramref name="index"/>: its test's chance, or the game's "success assured" for a line without one.</summary>
+    private static OptionHint Hint(CardContext c, DataPage page, int index) =>
+        index >= 0 && index < page.Options.Count && page.Options[index].Test is { } test ? test.Hint(c) : OptionHint.Say(CardTexts.SuccessAssured);
 
     /// <summary>The mod's sound of a page or an option, if it names one (a host without sound, or without the file, plays nothing).</summary>
     // DIVERGENCE: no original: a mod's own sound (docs/MODS.md "sound"); nothing of the game's state changes and no random number is drawn.

@@ -151,6 +151,10 @@ public sealed class ModFolder
 
         private string _where = $"{mod}: card #{index + 1}";
 
+        /// <summary>Where the card first names <c>chosen</c> (null: nowhere), and whether it ever picks a member (a test, best, worst).</summary>
+        private string? _chosenAt;
+        private bool _picks;
+
         public DataCardDefinition? Read(JsonElement card)
         {
             if (card.ValueKind != JsonValueKind.Object)
@@ -247,6 +251,10 @@ public sealed class ModFolder
                     return Fail($"two pages are called \"{read.Id}\"");
                 }
                 pages.Add(read);
+            }
+            if (_chosenAt is not null && !_picks)
+            {
+                return Fail($"{_chosenAt}: \"chosen\" is the member a test, best or worst picked, and this card picks nobody");
             }
             foreach (var target in pages.SelectMany(Targets))
             {
@@ -363,6 +371,21 @@ public sealed class ModFolder
                 var yes = ReadTarget(page, "next", where, overrides);
                 var no = ReadTarget(page, "otherwise", where, overrides);
                 return yes is null || no is null ? null : new DataPage(id, -1, null, [], effects, yes, no) { If = condition };
+            }
+            if (page.TryGetProperty("test", out var testValue))
+            {
+                if (page.TryGetProperty("text", out _) || page.TryGetProperty("options", out _) || page.TryGetProperty("chance", out _)
+                    || page.TryGetProperty("do", out _))
+                {
+                    return Fail<DataPage>($"{where}: a test page has no text, options, chance or \"do\" (it only chooses where to go)");
+                }
+                if (ReadTest(testValue, $"{where}, \"test\"") is not { } test)
+                {
+                    return null;
+                }
+                var yes = ReadTarget(page, "next", where, overrides);
+                var no = ReadTarget(page, "otherwise", where, overrides);
+                return yes is null || no is null ? null : new DataPage(id, -1, null, [], effects, yes, no) { Test = test };
             }
             if (page.TryGetProperty("chance", out var chanceValue))
             {
@@ -489,7 +512,21 @@ public sealed class ModFolder
             {
                 return null;
             }
-            return new DataOption(text, condition.Pfennigs, effects, next) { Condition = condition, IfNoRoom = noRoom };
+            // a test made when the option is chosen: "next" if it passes, "otherwise" if not
+            SkillTest? test = null;
+            CardTarget? otherwise = null;
+            if (option.TryGetProperty("test", out var testValue))
+            {
+                if ((test = ReadTest(testValue, $"{where}, \"test\"")) is null || (otherwise = ReadTarget(option, "otherwise", where, overrides)) is null)
+                {
+                    return null;
+                }
+            }
+            else if (option.TryGetProperty("otherwise", out _))
+            {
+                return Fail<DataOption>($"{where}: \"otherwise\" goes with a \"test\" (where a failed test leads)");
+            }
+            return new DataOption(text, condition.Pfennigs, effects, next) { Condition = condition, IfNoRoom = noRoom, Test = test, Otherwise = otherwise };
         }
 
         /// <summary>The money keys of a <c>do</c> or an <c>if</c>.</summary>
@@ -502,9 +539,16 @@ public sealed class ModFolder
         /// </summary>
         private CardCondition? ReadCondition(JsonElement condition, string where)
         {
+            if (condition.ValueKind == JsonValueKind.String)
+            {
+                // an expression that says yes or no (docs/MODS.md "Expressions")
+                return ReadExpression(condition, where, asCondition: true) is { } expression
+                    ? new CardCondition(0, [new CardTest.Expression(expression)])
+                    : null;
+            }
             if (condition.ValueKind != JsonValueKind.Object)
             {
-                return Fail<CardCondition>($"{where} must be an object, e.g. {{ \"groschen\": 1 }} or {{ \"has\": \"item:58\" }}");
+                return Fail<CardCondition>($"{where} must be an object, e.g. {{ \"groschen\": 1 }} or {{ \"has\": \"item:58\" }}, or an expression, e.g. \"fame >= 100\"");
             }
             foreach (var property in condition.EnumerateObject())
             {
@@ -540,7 +584,7 @@ public sealed class ModFolder
             var who = CardWho.Leader;
             if (holder.TryGetProperty("who", out var w))
             {
-                if (ReadWho(w, $"{where}: \"who\"", WhoKind.Leader, WhoKind.Anyone, WhoKind.Member) is not { } read)
+                if (ReadWho(w, $"{where}: \"who\"", WhoKind.Leader, WhoKind.Anyone, WhoKind.Member, WhoKind.Best, WhoKind.Worst, WhoKind.Chosen) is not { } read)
                 {
                     return null;
                 }
@@ -612,7 +656,7 @@ public sealed class ModFolder
             {
                 return number;
             }
-            return FailNumber($"{where} must be one of the game's {kind}s by its id, \"{kind}:0\" to \"{kind}:{count - 1}\"");
+            return FailNumber($"{where} must be one of the game's {(kind == "city" ? "cities" : kind + "s")} by its id, \"{kind}:0\" to \"{kind}:{count - 1}\"");
         }
 
         /// <summary>
@@ -628,6 +672,9 @@ public sealed class ModFolder
                     "leader" => CardWho.Leader,
                     "party" => CardWho.Party,
                     "anyone" => CardWho.Anyone,
+                    "chosen" => CardWho.Chosen,
+                    { } word when word.StartsWith("best:", StringComparison.Ordinal) && CardMeasure.Of(word[5..]) is { } m => new CardWho(WhoKind.Best, 0, m),
+                    { } word when word.StartsWith("worst:", StringComparison.Ordinal) && CardMeasure.Of(word[6..]) is { } m => new CardWho(WhoKind.Worst, 0, m),
                     _ => null,
                 },
                 JsonValueKind.Number when TryReadInt(value, out var member) && member is >= 1 and <= Core.Characters.Party.MaxMembers =>
@@ -636,10 +683,139 @@ public sealed class ModFolder
             };
             if (who is null || !allowed.Contains(who.Kind))
             {
-                var words = allowed.Select(k => k == WhoKind.Member ? "a member's number 1 to 5" : $"\"{k.ToString().ToLowerInvariant()}\"");
+                var words = allowed.Where(k => k != WhoKind.Worst).Select(k => k switch
+                {
+                    WhoKind.Member => "a member's number 1 to 5",
+                    WhoKind.Best => allowed.Contains(WhoKind.Worst) ? "\"best:<skill or attribute>\", \"worst:<skill or attribute>\"" : "\"best:<skill or attribute>\"",
+                    _ => $"\"{k.ToString().ToLowerInvariant()}\"",
+                });
                 return Fail<CardWho>($"{where} must be {string.Join(", ", words)}");
             }
+            Picks(who, where);
             return who;
+        }
+
+        /// <summary>Notes a member pick (best, worst) or a use of <c>chosen</c>, for the card's check that chosen has someone to mean.</summary>
+        private void Picks(CardWho who, string where)
+        {
+            if (who.Kind is WhoKind.Best or WhoKind.Worst)
+            {
+                _picks = true;
+            }
+            else if (who.Kind == WhoKind.Chosen)
+            {
+                _chosenAt ??= where;
+            }
+        }
+
+        /// <summary>The members one member at a time may be: a test's, or a skill change's.</summary>
+        private static readonly WhoKind[] OneOrParty = [WhoKind.Leader, WhoKind.Party, WhoKind.Member, WhoKind.Best, WhoKind.Worst, WhoKind.Chosen];
+
+        /// <summary>
+        /// A skill or attribute test (docs/MODS.md "Skill tests"): <c>skill</c> or <c>attribute</c>; <c>who</c> (default the able
+        /// member best at it; "best", "worst", "leader", "chosen", a member's number, or "best:&lt;other&gt;"); <c>chance</c> (an
+        /// expression or a whole number; default the member's value); <c>practice</c> (a skill's default true).
+        /// </summary>
+        private SkillTest? ReadTest(JsonElement test, string where)
+        {
+            if (test.ValueKind != JsonValueKind.Object)
+            {
+                return Fail<SkillTest>($"{where} must be an object, e.g. {{ \"skill\": \"Religion\" }}");
+            }
+            foreach (var property in test.EnumerateObject())
+            {
+                if (property.Name is not ("skill" or "attribute" or "who" or "chance" or "practice"))
+                {
+                    return Fail<SkillTest>($"{where} knows skill, attribute, who, chance and practice, not \"{property.Name}\"");
+                }
+            }
+            var hasSkill = test.TryGetProperty("skill", out var skillValue);
+            var hasAttribute = test.TryGetProperty("attribute", out var attributeValue);
+            if (hasSkill == hasAttribute)
+            {
+                return Fail<SkillTest>($"{where} names one \"skill\" or one \"attribute\" to test");
+            }
+            var measure = hasSkill
+                ? ReadMeasure(skillValue, $"{where}: \"skill\"", skill: true)
+                : ReadMeasure(attributeValue, $"{where}: \"attribute\"", skill: false);
+            if (measure is null)
+            {
+                return null;
+            }
+            var who = new CardWho(WhoKind.Best, 0, measure);
+            if (test.TryGetProperty("who", out var w))
+            {
+                // "best" and "worst" alone mean the test's own skill or attribute
+                who = w.ValueKind == JsonValueKind.String && w.GetString() is "best" or "worst"
+                    ? new CardWho(w.GetString() == "best" ? WhoKind.Best : WhoKind.Worst, 0, measure)
+                    : ReadWho(w, $"{where}: \"who\"", [.. OneOrParty.Where(k => k != WhoKind.Party)]);
+                if (who is null)
+                {
+                    return null;
+                }
+            }
+            // a test always picks its member: chosen then means the member tested
+            _picks = true;
+            CardExpression? chance = null;
+            if (test.TryGetProperty("chance", out var chanceValue))
+            {
+                if (chanceValue.ValueKind == JsonValueKind.Number)
+                {
+                    if (!TryReadInt(chanceValue, out var constant) || constant is < 1 or > 99)
+                    {
+                        return Fail<SkillTest>($"{where}: \"chance\" must be a whole number from 1 to 99, or an expression");
+                    }
+                    chance = CardExpression.Parse(constant.ToString(System.Globalization.CultureInfo.InvariantCulture), condition: false, out _);
+                }
+                else if ((chance = ReadExpression(chanceValue, $"{where}: \"chance\"", asCondition: false)) is null)
+                {
+                    return null;
+                }
+            }
+            var practises = true;
+            if (test.TryGetProperty("practice", out var practice))
+            {
+                if (practice.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                {
+                    return Fail<SkillTest>($"{where}: \"practice\" must be true or false");
+                }
+                if (!measure.IsSkill)
+                {
+                    return Fail<SkillTest>($"{where}: \"practice\" goes with a skill (an attribute is not practised)");
+                }
+                practises = practice.ValueKind == JsonValueKind.True;
+            }
+            return new SkillTest(measure, who, chance, practises);
+        }
+
+        /// <summary>An expression in a string: a number (a chance) or a yes/no value (an <c>if</c>), checked now.</summary>
+        private CardExpression? ReadExpression(JsonElement value, string where, bool asCondition)
+        {
+            if (value.ValueKind != JsonValueKind.String)
+            {
+                return Fail<CardExpression>($"{where} must be an expression in quotes");
+            }
+            if (CardExpression.Parse(value.GetString()!, asCondition, out var problem) is not { } expression)
+            {
+                return Fail<CardExpression>($"{where}: \"{value.GetString()}\" {problem}");
+            }
+            if (expression.UsesChosen)
+            {
+                _chosenAt ??= where;
+            }
+            // best(...) and worst(...) in an expression read a member without choosing one
+            return expression;
+        }
+
+        /// <summary>A skill's or an attribute's identifier (<c>Religion</c>, <c>DivineFavor</c>).</summary>
+        private CardMeasure? ReadMeasure(JsonElement value, string where, bool skill)
+        {
+            var word = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+            var measure = word is null ? null : skill ? CardMeasure.SkillOf(word) is { } k ? new CardMeasure(true, k) : null
+                : CardMeasure.AttributeOf(word) is { } a ? new CardMeasure(false, a) : null;
+            return measure ?? Fail<CardMeasure>(skill
+                ? $"{where} must be one of the game's skills: {string.Join(", ", Enum.GetNames<Core.Characters.Skill>())}"
+                : $"{where} must be one of the game's attributes: {string.Join(", ", Enum.GetNames<Core.Characters.Attribute>())}");
         }
 
         /// <summary>The actions of a <c>do</c> and the keys that may go with each.</summary>
@@ -650,7 +826,22 @@ public sealed class ModFolder
             ["loseItems"] = [],
             ["keepItems"] = ["percent"],
             ["teachSaint"] = ["to"],
+            ["addSkill"] = ["by", "to"],
+            ["addAttribute"] = ["by", "to"],
+            ["practice"] = ["who", "success"],
+            ["injure"] = ["strength", "endurance", "times"],
+            ["heal"] = ["attribute", "percent"],
+            ["days"] = [],
+            ["until"] = [],
+            ["reputation"] = ["at"],
+            ["fame"] = [],
         };
+
+        /// <summary>The longest a card may pass in days.</summary>
+        public const int MaxDays = 30;
+
+        /// <summary>The largest step of a reputation change (the game's cards go up to 50).</summary>
+        public const int MaxReputationStep = 50;
 
         /// <summary>
         /// A page's or an option's <c>do</c>: an object (money, hours, a sound and at most one item or saint action, done in that order),
@@ -758,7 +949,7 @@ public sealed class ModFolder
                     var code = ReadId(value, "item", ItemCodes, at);
                     var count = Whole(effects, "count", 1, 1, MaxItemCount, where);
                     int? quality = effects.TryGetProperty("quality", out _) ? Whole(effects, "quality", 0, 1, 99, where) : null;
-                    var to = WhoOf("to", CardWho.Leader, WhoKind.Leader, WhoKind.Party, WhoKind.Member);
+                    var to = WhoOf("to", CardWho.Leader, OneOrParty);
                     if (code is null || count is null || effects.TryGetProperty("quality", out _) && quality is null || to is null)
                     {
                         return null;
@@ -769,14 +960,14 @@ public sealed class ModFolder
                 {
                     var code = ReadId(value, "item", ItemCodes, at);
                     var count = Whole(effects, "count", 1, 1, MaxItemCount, where);
-                    var from = WhoOf("from", CardWho.Leader, WhoKind.Leader, WhoKind.Anyone, WhoKind.Member);
+                    var from = WhoOf("from", CardWho.Leader, WhoKind.Leader, WhoKind.Anyone, WhoKind.Member, WhoKind.Best, WhoKind.Worst, WhoKind.Chosen);
                     return code is null || count is null || from is null ? null : new CardAction.TakeItem(code.Value, count.Value, from);
                 }
                 case "loseItems":
-                    return ReadWho(value, at, WhoKind.Leader, WhoKind.Party, WhoKind.Member) is { } loser ? new CardAction.LoseItems(loser) : null;
+                    return ReadWho(value, at, OneOrParty) is { } loser ? new CardAction.LoseItems(loser) : null;
                 case "keepItems":
                 {
-                    var keeper = ReadWho(value, at, WhoKind.Leader, WhoKind.Party, WhoKind.Member);
+                    var keeper = ReadWho(value, at, OneOrParty);
                     if (!effects.TryGetProperty("percent", out _))
                     {
                         return Fail<CardAction>($"{where}: \"keepItems\" needs \"percent\", the chance in 100 that each stack is kept");
@@ -784,13 +975,121 @@ public sealed class ModFolder
                     var percent = Whole(effects, "percent", 0, 0, 100, where);
                     return keeper is null || percent is null ? null : new CardAction.KeepItems(keeper, percent.Value);
                 }
-                default:
+                case "teachSaint":
                 {
                     var saint = ReadId(value, "saint", SaintCount, at);
-                    var to = WhoOf("to", CardWho.Leader, WhoKind.Leader, WhoKind.Party, WhoKind.Member);
+                    var to = WhoOf("to", CardWho.Leader, OneOrParty);
                     return saint is null || to is null ? null : new CardAction.TeachSaint(saint.Value, to);
                 }
+                case "addSkill":
+                case "addAttribute":
+                {
+                    var skill = key == "addSkill";
+                    var measure = ReadMeasure(value, at, skill);
+                    if (!effects.TryGetProperty("by", out _))
+                    {
+                        return Fail<CardAction>($"{where}: \"{key}\" needs \"by\", how much it changes (-99 to 99, not 0)");
+                    }
+                    var by = Whole(effects, "by", 0, -99, 99, where);
+                    var to = WhoOf("to", CardWho.Leader, OneOrParty);
+                    if (measure is null || by is null || to is null)
+                    {
+                        return null;
+                    }
+                    if (by == 0)
+                    {
+                        return Fail<CardAction>($"{where}: \"by\" must not be 0");
+                    }
+                    return skill ? new CardAction.AddSkill(measure.Index, by.Value, to) : new CardAction.AddAttribute(measure.Index, by.Value, to);
+                }
+                case "practice":
+                {
+                    var measure = ReadMeasure(value, at, skill: true);
+                    var who = WhoOf("who", CardWho.Leader, OneOrParty);
+                    var success = true;
+                    if (effects.TryGetProperty("success", out var s))
+                    {
+                        if (s.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        {
+                            return Fail<CardAction>($"{where}: \"success\" must be true or false");
+                        }
+                        success = s.ValueKind == JsonValueKind.True;
+                    }
+                    return measure is null || who is null ? null : new CardAction.PracticeSkill(measure.Index, success, who);
+                }
+                case "injure":
+                {
+                    var who = ReadWho(value, at, OneOrParty);
+                    var strength = Whole(effects, "strength", 0, 0, 99, where);
+                    var endurance = Whole(effects, "endurance", 0, 0, 99, where);
+                    var times = Whole(effects, "times", 10, 1, 100, where);
+                    return who is null || strength is null || endurance is null || times is null
+                        ? null
+                        : new CardAction.Injure(who, strength.Value, endurance.Value, times.Value);
+                }
+                case "heal":
+                {
+                    var who = ReadWho(value, at, OneOrParty);
+                    var attribute = effects.TryGetProperty("attribute", out var a)
+                        ? ReadMeasure(a, $"{where}: \"attribute\"", skill: false)
+                        : new CardMeasure(false, (int)Core.Characters.Attribute.Endurance);
+                    if (!effects.TryGetProperty("percent", out _))
+                    {
+                        return Fail<CardAction>($"{where}: \"heal\" needs \"percent\", how much of what is lacking comes back (1 to 100)");
+                    }
+                    var percent = Whole(effects, "percent", 0, 1, 100, where);
+                    return who is null || attribute is null || percent is null ? null : new CardAction.Heal(who, attribute.Index, percent.Value);
+                }
+                case "days":
+                    return TryReadInt(value, out var days) && days is >= 1 and <= MaxDays
+                        ? new CardAction.Days(days)
+                        : Fail<CardAction>($"{at} must be a whole number of days from 1 to {MaxDays}");
+                case "until":
+                    return TryReadInt(value, out var hour) && hour is >= 0 and <= 23
+                        ? new CardAction.Until(hour)
+                        : Fail<CardAction>($"{at} must be an hour from 0 to 23");
+                case "reputation":
+                {
+                    if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 2
+                        || !TryReadInt(value[0], out var low) || !TryReadInt(value[1], out var high)
+                        || low == 0 || Math.Sign(low) != Math.Sign(high) || Math.Abs(low) > Math.Abs(high) || Math.Abs(high) > MaxReputationStep)
+                    {
+                        return Fail<CardAction>($"{at} must be two whole numbers of the same sign, the smaller first, at most {MaxReputationStep}: "
+                            + "[1, 3] raises the standing by 1 to 3, [-1, -2] lowers it by 1 to 2");
+                    }
+                    var place = CardPlace.Here;
+                    if (effects.TryGetProperty("at", out var placeValue))
+                    {
+                        if (ReadPlace(placeValue, $"{where}: \"at\"") is not { } named)
+                        {
+                            return null;
+                        }
+                        place = named;
+                    }
+                    return new CardAction.Reputation(low, high, place);
+                }
+                default:
+                    return TryReadInt(value, out var size) && size is >= -4 and <= 5 and not 0
+                        ? new CardAction.Fame(size)
+                        : Fail<CardAction>($"{at} must be a prize size from 1 to 5 (3, 10, 25, 64 or 200 fame), or a cost from -1 to -4");
             }
+        }
+
+        /// <summary>A place: <c>"here"</c>, <c>"city:N"</c> (0 to 91) or <c>"place:N"</c> (0 to 413).</summary>
+        private CardPlace? ReadPlace(JsonElement value, string where)
+        {
+            if (value.ValueKind == JsonValueKind.String && value.GetString() == "here")
+            {
+                return CardPlace.Here;
+            }
+            var word = value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+            var kind = word.StartsWith("city:", StringComparison.Ordinal) ? "city" : "place";
+            var count = kind == "city" ? Core.World.Location.CityCount : CardPlace.PlaceCount;
+            if (word.StartsWith(kind + ":", StringComparison.Ordinal))
+            {
+                return ReadId(value, kind, count, where) is { } index ? new CardPlace(index) : null;
+            }
+            return Fail<CardPlace>($"{where} must be \"here\", \"city:0\" to \"city:{Core.World.Location.CityCount - 1}\", or \"place:0\" to \"place:{CardPlace.PlaceCount - 1}\"");
         }
 
         /// <summary>florins, groschen and pfennigs of an object as one sum of pfennigs (each may be negative).</summary>

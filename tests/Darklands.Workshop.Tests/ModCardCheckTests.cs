@@ -46,8 +46,9 @@ public sealed class ModCardCheckTests
             Assert.Contains("\nmod-wayside-shrine-card-366-shrine-option-3 =\n    ...light a candle at the shrine.", template, StringComparison.Ordinal);
             Assert.Contains("gives you a gift for the road: $ItemName.", template, StringComparison.Ordinal);
             Assert.Contains("# card 366, page \"no-room\"", template, StringComparison.Ordinal);
-            // ten texts: six pages and the shrine's four option lines
-            Assert.Equal(10, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
+            // eleven texts: seven pages and the shrine's four option lines
+            Assert.Equal(11, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
+            Assert.Contains("\nmod-wayside-shrine-card-366-blessed =\n    $ChosenOneName prays with the old pilgrim", template, StringComparison.Ordinal);
         }
         finally
         {
@@ -66,7 +67,8 @@ public sealed class ModCardCheckTests
             File.WriteAllText(Path.Combine(folder, ModFolder.ManifestName), """
                 { "cards": [ { "number": 366, "savesAs": 2, "name": "$Test00", "pages": [
                     { "id": "p", "text": "Hello", "options": [ { "text": "take", "do": { "takeItem": "item:58" }, "next": 2 }, { "text": "go", "next": 2 } ] },
-                    { "id": "two words", "text": "x", "next": 2 } ] } ] }
+                    { "id": "two words", "text": "x", "do": { "fame": -2 }, "next": "t" },
+                    { "id": "t", "test": { "skill": "Healing", "chance": "150" }, "next": 2, "otherwise": 3 } ] } ] }
                 """);
             File.WriteAllText(Path.Combine(folder, "text", "qps", "cards.ftl"), "mod-test-mod-card-366-p = [Hello]\nmod-test-mod-card-366-gone = [old]\n");
             var mod = ModFolder.From(ModFolders.Read(folder));
@@ -74,6 +76,9 @@ public sealed class ModCardCheckTests
             var notes = ModCardCheck.Notes(mod, "test-mod", folder).Select(n => n.ToString()).ToList();
             Assert.Contains(notes, n => n.Contains("card 366, page \"p\", option 1: takes item:58 but no \"has\"", StringComparison.Ordinal));
             Assert.Contains(notes, n => n.Contains("page \"two words\"", StringComparison.Ordinal) && n.Contains("cannot be translated", StringComparison.Ordinal));
+            // a fame loss follows the original's bug under the Original preset; a chance that never changes is kept in 1..99
+            Assert.Contains(notes, n => n.Contains("page \"two words\": a fame loss uses the game's fame-cost rule: under the Original preset it follows the original's bug", StringComparison.Ordinal));
+            Assert.Contains(notes, n => n.Contains("page \"t\": the test's chance is always 150, kept at 99", StringComparison.Ordinal));
             Assert.Contains(notes, n => n.StartsWith("text/qps: 2 text(s) not translated", StringComparison.Ordinal)
                 && n.Contains("mod-test-mod-card-366-p-option-1", StringComparison.Ordinal));
             Assert.Contains(notes, n => n.StartsWith("text/qps: 1 key(s) no page of the mod has", StringComparison.Ordinal)
@@ -114,19 +119,22 @@ public sealed class ModCardCheckTests
                 Assert.Contains(window.Status, l => l.Contains($"option 3: asks whether anyone has item:58 ({item})", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains($"page \"saint\": teaches saint:22 ({saint}) to leader", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"light\": the opposite: asks whether leader knows saint:22", StringComparison.Ordinal));
+                // the blessing (1.3 V2 + V3): the prayer's Religion test and the standing it raises
+                Assert.Contains(window.Status, l => l.Contains("option 2: tests Religion (best:Religion), chance skill(chosen, Religion) + 15, practised", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("page \"blessed\": standing +1 to +3 at here (the place shown; on the road the nearest city)", StringComparison.Ordinal));
                 // the only note is the picture's advised size (the user's painting, 1586x992): none of the cards'
                 Assert.DoesNotContain(window.Status, l => l.StartsWith("Note: mod.json", StringComparison.Ordinal) || l.StartsWith("Note: text/", StringComparison.Ordinal));
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (shots is { Length: > 0 })
                 {
                     Directory.CreateDirectory(shots);
-                    window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-5-mod-items-check.png"));
+                    window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-7-mod-skills-check.png"));
                 }
                 var template = window.CopyKeys().GetAwaiter().GetResult();
                 Assert.NotNull(template);
                 Assert.Contains("mod-wayside-shrine-card-366-saint =", template, StringComparison.Ordinal);
                 Assert.DoesNotContain(item, template, StringComparison.Ordinal);
-                Assert.Contains(window.Status, l => l.StartsWith("Copied 10 text key(s) in English", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.StartsWith("Copied 11 text key(s) in English", StringComparison.Ordinal));
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (shots is { Length: > 0 })
                 {

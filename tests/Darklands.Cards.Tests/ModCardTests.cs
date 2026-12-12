@@ -192,9 +192,14 @@ public sealed class ModCardTests
         Assert.Null(shrine.PictureFile.SmallPath);
         Assert.False(shrine.PictureFile.LightText);
         Assert.EndsWith("bell.wav", shrine.Pages[0].Options[1].Effects.Sound);
-        // six pages with text (shrine, gift, no-room, saint, vigil, prayer) and one "if" page (light)
-        Assert.Equal(6, shrine.Texts.Blocks.Count);
-        Assert.Equal(6, shrine.Texts.TextKeys!.Count);
+        // seven pages with text (shrine, gift, no-room, saint, vigil, prayer, blessed) and one "if" page (light)
+        Assert.Equal(7, shrine.Texts.Blocks.Count);
+        Assert.Equal(7, shrine.Texts.TextKeys!.Count);
+        // the prayer is a Religion test by the member best at it (1.3 V2), practised by default
+        var prayer = shrine.Pages[0].Options[1].Test!;
+        Assert.Equal("Religion", prayer.Measure.ToString());
+        Assert.Equal("best:Religion", prayer.Who.ToString());
+        Assert.True(prayer.Practises);
         Assert.Equal("mod:wayside-shrine/card-366-shrine-option-3", shrine.Texts.TextKeys[0][3]);
         var first = shrine.Texts.Blocks[0];
         Assert.Equal((ModFolder.DefaultX, ModFolder.DefaultY, ModFolder.DefaultWidth), (first.X, first.Y, first.Width));
@@ -234,7 +239,7 @@ public sealed class ModCardTests
     [InlineData("""{ "cards": [ { "number": 366, "savesAs": 2, "pages": [ { "text": "tab\there", "next": 2 } ] } ] }""", "printable ASCII")]
     [InlineData("""{ "cards": [ { "number": 366, "savesAs": 2, "pages": [ { "text": "pay", "options": [ { "text": "a", "if": { "groschen": 1 }, "next": 2 } ] } ] } ] }""", "at least one option")]
     [InlineData("""{ "cards": [ { "number": 366, "savesAs": 2, "pages": [ { "chance": 120, "next": 2, "otherwise": 3 } ] } ] }""", "0 to 100")]
-    [InlineData("""{ "cards": [ { "number": 366, "savesAs": 2, "pages": [ { "text": "x", "do": { "fame": 3 }, "next": 2 } ] } ] }""", "not \"fame\"")]
+    [InlineData("""{ "cards": [ { "number": 366, "savesAs": 2, "pages": [ { "text": "x", "do": { "luck": 3 }, "next": 2 } ] } ] }""", "not \"luck\"")]
     [InlineData("""{ "cards": [ { "number": 366, "savesAs": 2, "name": "$CityG01", "pages": [ { "text": "x", "next": 2 } ] } ] }""", "one of the game's cards")]
     [InlineData("""{ "cards": [ { "number": 366, "savesAs": 2, "pages": [] } ] }""", "at least one page")]
     [InlineData("""{ "cards": [ { "savesAs": 2, "pages": [ { "text": "x", "next": 2 } ] } ] }""", "whole \"number\"")]
@@ -503,10 +508,14 @@ public sealed class ModCardTests
 
     // ---- running the example ----
 
-    private static (int Next, ScriptedScreen Screen) RunCard(Card card, Core.GameState state, int option)
+    private static (int Next, ScriptedScreen Screen) RunCard(Card card, Core.GameState state, int option, int? roll = null)
     {
         var screen = new ScriptedScreen(option);
-        var context = new CardContext(state, CardHarness.World!, screen) { PersonalNames = CardHarness.PersonalNames };
+        var context = new CardContext(state, CardHarness.World!, screen)
+        {
+            PersonalNames = CardHarness.PersonalNames,
+            Rolls = roll is { } fixedRoll ? (_, _) => fixedRoll : null,
+        };
         state.CurrentCard = card.Number;
         return (card.Run(context), screen);
     }
@@ -529,22 +538,38 @@ public sealed class ModCardTests
         Assert.Equal(purse.TotalPfennigs - 12, state.Party.Purse.TotalPfennigs);
     }
 
-    [Fact]
-    public void PrayingAtTheShrinePassesAnHour()
+    [Theory]
+    [InlineData(35, "text 6")] // Religion 20 + 15: a roll of 35 passes (the blessing)
+    [InlineData(36, "text 5")] // 36 fails (the plain prayer)
+    public void PrayingAtTheShrinePassesAnHourThenTestsReligionForABlessing(int roll, string text)
     {
         if (!CardHarness.Available)
         {
             return;
         }
         var set = LoadMods(ExampleMod());
-        var state = CardHarness.NewGame();
+        var state = CardHarness.NewGame(location: 3);
+        foreach (var member in state.Party.Slots)
+        {
+            member.Skills[(int)Core.Characters.Skill.Religion] = 20;
+        }
+        state.Locations[3].Reputation = 0;
         var hour = state.Date.Hour;
         var purse = state.Party.Purse;
-        var (next, screen) = RunCard(set.Cards.Find(366)!, state, option: 1);
+        var (next, screen) = RunCard(set.Cards.Find(366)!, state, option: 1, roll: roll);
         Assert.Equal(2, next);
-        Assert.Contains("text 5", screen.Log);
+        Assert.Contains(text, screen.Log);
         Assert.Equal(purse, state.Party.Purse);
         Assert.Equal((hour + 1) % 24, state.Date.Hour);
+        // the blessing raises the standing here by 1 to 3 (the game's change: always at a standing of 0)
+        if (text == "text 6")
+        {
+            Assert.InRange(state.Locations[3].Reputation, 1, 3);
+        }
+        else
+        {
+            Assert.Equal(0, state.Locations[3].Reputation);
+        }
     }
 
     [Fact]

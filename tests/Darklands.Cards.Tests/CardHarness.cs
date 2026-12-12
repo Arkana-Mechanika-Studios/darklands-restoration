@@ -81,6 +81,9 @@ public sealed class ScriptedScreen(int option) : ICardScreen
     /// <summary>The options offered at the first menu (null: none yet).</summary>
     public IReadOnlyList<OptionState>? FirstOptions { get; private set; }
 
+    /// <summary>What Shift over the chosen line would have shown at the last menu (null: the card gave no hints).</summary>
+    public OptionHint? LastHint { get; private set; }
+
     public void Show(string cardName, string picture) => Log.Add($"show {cardName} {picture}");
 
     public void ShowPicture(string picture) => Log.Add($"picture {picture}");
@@ -105,7 +108,7 @@ public sealed class ScriptedScreen(int option) : ICardScreen
         // choices stay on the same card), the next menus move on through the enabled options.
         var first = option >= 0 && enabled.Contains(option) ? enabled.IndexOf(option) : 0;
         var choice = enabled[(first + _menus - 1) % enabled.Count];
-        _ = hint?.Invoke(choice);
+        LastHint = hint?.Invoke(choice);
         return choice;
     }
 
