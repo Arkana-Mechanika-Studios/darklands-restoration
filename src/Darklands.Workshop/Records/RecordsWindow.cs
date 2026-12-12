@@ -118,10 +118,12 @@ internal sealed partial class RecordsWindow : Window
         _check.Click += (_, _) => RunCheck();
         _pack.Click += (_, _) => PackBeside();
         _copyKeys.Click += async (_, _) => await CopyKeys();
+        _stateButton.Click += (_, _) => ShowModState();
+        ToolTip.SetTip(_stateButton, "The mod's declared values and quests, the quests of the games played with Try, and a Try that starts a quest where you choose");
         ToolTip.SetTip(_copyKeys, "Copies the mod's card texts as a Fluent file in English, to paste into text/<language>/cards.ftl and translate");
         ToolTip.SetTip(_check, "Checks the mod as the game will when it starts with it");
         ToolTip.SetTip(_pack, "Saves, checks, and packs the mod into <id>-<version>.zip beside its folder, ready to share");
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { newMod, openMod, _save, _check, _copyKeys, _pack, beta } };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { newMod, openMod, _save, _check, _copyKeys, _stateButton, _pack, beta } };
         var bar = new DockPanel { Height = 52, Margin = new Thickness(14, 0) };
         DockPanel.SetDock(brand, Dock.Left);
         DockPanel.SetDock(actions, Dock.Right);
@@ -224,6 +226,7 @@ internal sealed partial class RecordsWindow : Window
     // the record chosen: its id, then one line per field (label, value, readable name, range, when a change takes effect)
     private void ShowSelected()
     {
+        StateShown = false;
         if (_records.SelectedIndex < 0 || _records.SelectedIndex >= Listed.Count)
         {
             _detail.Content = new StackPanel { Children = { About(), Rule(), None("No record matches the search.") } };
@@ -372,7 +375,7 @@ internal sealed partial class RecordsWindow : Window
     // the toolbar's mod buttons and the mod's name, as the mod stands
     private void ModButtons()
     {
-        _save.IsEnabled = _check.IsEnabled = _pack.IsEnabled = _copyKeys.IsEnabled = Project is not null;
+        _save.IsEnabled = _check.IsEnabled = _pack.IsEnabled = _copyKeys.IsEnabled = _stateButton.IsEnabled = Project is not null;
         if (Project is { } project)
         {
             var (name, version, _) = project.About;

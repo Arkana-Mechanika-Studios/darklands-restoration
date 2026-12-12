@@ -96,6 +96,17 @@ public sealed record GameScenario
     [JsonPropertyName("battle")]
     public ScenarioBattle? Battle { get; init; }
 
+    /// <summary>
+    /// A mod's quests as the game opens (the Workshop's quest Try, release 1.3 V6): each one's status, deadline and journal, set in
+    /// the mod's state (<see cref="ModStates"/>) as if cards before had set them. Null (none) is not written to the file.
+    /// </summary>
+    [JsonPropertyName("modQuests")]
+    public List<ScenarioQuest>? ModQuests { get; init; }
+
+    /// <summary>A mod's declared values as the game opens (with <see cref="ModQuests"/>: a quest half done, three shrines less one).</summary>
+    [JsonPropertyName("modValues")]
+    public List<ScenarioValue>? ModValues { get; init; }
+
     // indented, the words as written (a shared file is read by people)
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -176,6 +187,16 @@ public sealed record GameScenario
         {
             state.PreviousCard = previous;
         }
+        // a mod's own state, after the place and the hour: a deadline counts from the hour the game opens at
+        var now = ModStates.HourNumber(state.Date);
+        foreach (var q in ModQuests ?? [])
+        {
+            ModStates.Of(state, q.Mod).Quests[q.Id] = q.Progress(now);
+        }
+        foreach (var v in ModValues ?? [])
+        {
+            ModStates.Of(state, v.Mod).Write(v.Name, v.Place, v.Value, null);
+        }
         state.CurrentCard = Card;
     }
 
@@ -225,6 +246,73 @@ public sealed record ScenarioBattle
     /// <summary>The card battle call's parameters: the band as the first group, no second or third.</summary>
     [JsonIgnore]
     public int[] Groups => [Type, Quality, Count, -1, 0, 0, -1, 0, 0];
+}
+
+/// <summary>
+/// A mod's quest a scenario sets (release 1.3 V6): <see cref="Status"/> "active" (its deadline <see cref="DaysLeft"/> days away, or
+/// none), "expired" (its deadline just passed), "done" or "failed", at the journal entries <see cref="Entries"/> (the last one shown).
+/// The names are the mod's; the game checks them when it plays the mod's cards, not here.
+/// </summary>
+public sealed record ScenarioQuest
+{
+    /// <summary>The mod's id.</summary>
+    [JsonPropertyName("mod")]
+    public string Mod { get; init; } = "";
+
+    /// <summary>The quest's id in the mod's <c>quests</c>.</summary>
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = "";
+
+    /// <summary>"active", "expired", "done" or "failed".</summary>
+    [JsonPropertyName("status")]
+    public string Status { get; init; } = "active";
+
+    /// <summary>For an active quest: the days before its deadline (null: no deadline).</summary>
+    [JsonPropertyName("daysLeft")]
+    public int? DaysLeft { get; init; }
+
+    /// <summary>How many days ago it started.</summary>
+    [JsonPropertyName("startedDaysAgo")]
+    public int StartedDaysAgo { get; init; }
+
+    /// <summary>The journal entries reached, oldest first.</summary>
+    [JsonPropertyName("entries")]
+    public List<string> Entries { get; init; } = [];
+
+    /// <summary>The quest's progress at the absolute hour <paramref name="now"/> (<see cref="ModStates.HourNumber"/>).</summary>
+    public ModQuest Progress(int now)
+    {
+        var start = now - StartedDaysAgo * Core.Time.GameDate.HoursPerDay;
+        var status = ModQuest.FromWord(Status) ?? QuestStatus.Active;
+        // an expired quest is an active one whose deadline came: it reads as expired from that hour, as in play
+        var quest = status == QuestStatus.Expired
+            ? new ModQuest { Status = QuestStatus.Active, StartHour = start, DeadlineHour = now }
+            : new ModQuest { Status = status, StartHour = start, DeadlineHour = DaysLeft is { } days ? now + days * Core.Time.GameDate.HoursPerDay : null };
+        foreach (var entry in Entries)
+        {
+            quest.Reach(entry);
+        }
+        return quest;
+    }
+}
+
+/// <summary>A mod's declared value a scenario sets (release 1.3 V6): a counter's number, a flag 1 or 0, a date's day number.</summary>
+public sealed record ScenarioValue
+{
+    /// <summary>The mod's id.</summary>
+    [JsonPropertyName("mod")]
+    public string Mod { get; init; } = "";
+
+    /// <summary>The value's name in the mod's <c>state</c>.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = "";
+
+    [JsonPropertyName("value")]
+    public int Value { get; init; }
+
+    /// <summary>The location of a value per place; null for a value of the whole game.</summary>
+    [JsonPropertyName("place")]
+    public int? Place { get; init; }
 }
 
 /// <summary>An event, fact or quest a scenario creates (the event log's fields; <see cref="Here"/>: at the scenario's place).</summary>

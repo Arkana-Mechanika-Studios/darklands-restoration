@@ -27,6 +27,9 @@ public sealed class SaveMods
 
     /// <summary>The values each loaded mod declares in its <c>state</c>, by mod id (a mod that declares none is not listed).</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>> State { get; init; } = new Dictionary<string, IReadOnlyList<ModStateDeclaration>>();
+
+    /// <summary>The quests each loaded mod declares, by mod id (release 1.3 V6; a mod that declares none is not listed).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<ModQuestDeclaration>> Quests { get; init; } = new Dictionary<string, IReadOnlyList<ModQuestDeclaration>>();
 }
 
 /// <summary>What a saved game's companion file changed while it loaded, and what it could not do.</summary>
@@ -150,7 +153,7 @@ public static class ModdedSaves
     /// <summary>
     /// The <c>state</c> object: for each loaded mod holding a value, its version, the kind and scope of each value it declares,
     /// the values that differ from their defaults (<c>game</c>; <c>places</c> by location number) and the hour each value set
-    /// "for" a time ends (<c>until</c>, <see cref="ModStates.HourNumber"/>); then the state of each mod not loaded now, as it was
+    /// "for" a time ends (<c>until</c>, <see cref="ModStates.HourNumber"/>) and its started quests (<c>quests</c>); then the state of each mod not loaded now, as it was
     /// read (the user's choice, 2026-12-12: it comes back with the mod).
     /// </summary>
     private static JsonObject StateToJson(GameState state, IReadOnlyList<ModMark> active,
@@ -182,6 +185,11 @@ public static class ModdedSaves
                     .Select(p => KeyValuePair.Create(p.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), (JsonNode?)Values(p.Value)))),
                 ["until"] = Values(values.Until),
             };
+            // its quests (release 1.3 V6): only when it started one, so a mod of values only writes its state as before
+            if (values.Quests.Count > 0)
+            {
+                one["quests"] = QuestsToJson(values);
+            }
             all[mod] = one;
         }
         foreach (var (mod, json) in ModStates.Dormant(state))
@@ -195,16 +203,78 @@ public static class ModdedSaves
     }
 
     /// <summary>
-    /// Reads one loaded mod's saved state into the game. A value is kept only when its name is still declared with the same kind
-    /// and scope (else one line in <paramref name="notes"/>); a flag is kept as 1, a counter within its limits.
+    /// A mod's started quests, by id: <c>{ "status": "active", "start": hour, "deadline": hour, "entries": ["asked", "one"] }</c>
+    /// (no <c>deadline</c> when it has none). The hours are <see cref="ModStates.HourNumber"/>s; the entries are names, oldest first.
     /// </summary>
-    private static void StateFromJson(GameState state, string mod, JsonObject saved, IReadOnlyList<ModStateDeclaration> now, string version, List<string> notes)
+    private static JsonObject QuestsToJson(ModState values)
+    {
+        var quests = new JsonObject();
+        foreach (var (id, quest) in values.Quests.OrderBy(q => q.Key, StringComparer.Ordinal))
+        {
+            var one = new JsonObject { ["status"] = ModQuest.Word(quest.Status), ["start"] = quest.StartHour };
+            if (quest.DeadlineHour is { } deadline)
+            {
+                one["deadline"] = deadline;
+            }
+            one["entries"] = new JsonArray(quest.Entries.Select(e => (JsonNode)JsonValue.Create(e)!).ToArray());
+            quests[id] = one;
+        }
+        return quests;
+    }
+
+    /// <summary>
+    /// Reads one loaded mod's saved quests into the game (release 1.3 V6). A quest the mod no longer declares, or whose status cannot
+    /// be read, is dropped with one line in <paramref name="notes"/>; so is an entry the quest no longer has (the others are kept).
+    /// </summary>
+    private static void QuestsFromJson(ModState values, string mod, JsonObject saved, IReadOnlyList<ModQuestDeclaration> now, string version, List<string> notes)
+    {
+        foreach (var (id, node) in saved)
+        {
+            var declared = now.FirstOrDefault(q => q.Id == id);
+            if (declared is null)
+            {
+                notes.Add($"{mod} {version}: the quest \"{id}\" is no longer declared; its saved progress is dropped");
+                continue;
+            }
+            static int? Hour(JsonNode? n) => n?.GetValueKind() == JsonValueKind.Number && int.TryParse(n.ToJsonString(),
+                System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : null;
+            if (node is not JsonObject one || ModQuest.FromWord(one["status"]?.GetValueKind() == JsonValueKind.String ? (string?)one["status"] : null) is not { } status
+                || Hour(one["start"]) is not { } start)
+            {
+                notes.Add($"{mod} {version}: the saved quest \"{id}\" cannot be read; it is dropped");
+                continue;
+            }
+            var quest = new ModQuest { Status = status, StartHour = start, DeadlineHour = Hour(one["deadline"]) };
+            foreach (var entry in one["entries"] as JsonArray ?? [])
+            {
+                var name = entry?.GetValueKind() == JsonValueKind.String ? (string?)entry : null;
+                if (name is not null && declared.Entries.Contains(name))
+                {
+                    quest.Reach(name);
+                }
+                else
+                {
+                    notes.Add($"{mod} {version}: the quest \"{id}\" no longer has the journal entry \"{name}\"; it is dropped from its journal");
+                }
+            }
+            values.Quests[id] = quest;
+        }
+    }
+
+    /// <summary>
+    /// Reads one loaded mod's saved state into the game. A value is kept only when its name is still declared with the same kind
+    /// and scope (else one line in <paramref name="notes"/>); a flag is kept as 1, a counter within its limits. Its quests are read
+    /// against the quests it declares now (<see cref="QuestsFromJson"/>).
+    /// </summary>
+    private static void StateFromJson(GameState state, string mod, JsonObject saved, IReadOnlyList<ModStateDeclaration> now,
+        IReadOnlyList<ModQuestDeclaration> quests, string version, List<string> notes)
     {
         var then = saved["declared"] as JsonObject ?? [];
         var values = ModStates.Of(state, mod);
         values.Version = version;
         var hour = ModStates.HourNumber(state.Date);
         var until = saved["until"] as JsonObject ?? [];
+        QuestsFromJson(values, mod, saved["quests"] as JsonObject ?? [], quests, version, notes);
         void Take(string name, int? place, JsonNode? node)
         {
             var declared = now.FirstOrDefault(d => d.Name == name);
@@ -300,7 +370,7 @@ public static class ModdedSaves
                 }
                 if (active.FirstOrDefault(m => m.Id == mod) is { } loaded)
                 {
-                    StateFromJson(state, mod, one, mods!.State.GetValueOrDefault(mod) ?? [], loaded.Version, notes);
+                    StateFromJson(state, mod, one, mods!.State.GetValueOrDefault(mod) ?? [], mods.Quests.GetValueOrDefault(mod) ?? [], loaded.Version, notes);
                 }
                 else
                 {

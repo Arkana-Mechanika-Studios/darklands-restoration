@@ -331,8 +331,9 @@ A game once played with a mod stays marked, even after the mod is gone.
 
 ## What a data mod cannot do yet
 
-Data cards cannot yet start battles, start a card at a date or when time passes, or change the game's own events and
-place flags, and give or take only the game's own items. A mod cannot yet add new items, cities or enemy types, set how
+Data cards cannot yet fight a battle kept on the disk (a card's own battle they can: [MODS.md](../MODS.md#battles)), start
+a card at a date or when time passes, show a mod's [quests](../MODS.md#quests) in the game itself (the Workshop shows
+them), or change the game's own events and place flags, and give or take only the game's own items. A mod cannot yet add new items, cities or enemy types, set how
 many foes a band has, or change places, formulae or saints (only look at them on the Records page). A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:

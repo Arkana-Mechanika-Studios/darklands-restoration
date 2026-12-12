@@ -2,16 +2,34 @@
 // Play with it: DarklandsRP --mod wayside-shrine (or "mods": ["wayside-shrine"] in the settings file).
 {
   "name": "The wayside shrine",
-  "version": "1.2",
+  "version": "1.3",
   "description": "Now and then an old pilgrim keeps a little shrine on the road before a city's gate.",
   // what the mod remembers in a saved game (kept in the save's companion file, never in the .SAV): how often the party met the
   // pilgrim, and, for each city, whether he blessed the party there in the last 30 days; and whether the party drove off the
-  // robbers who fell on him, or left him to them
+  // robbers who fell on him, or left him to them; for the pilgrimage, the shrines the party has prayed at (the city where the
+  // pilgrim asked counts as one it cannot pray at again), how many, and whether he has told the party it came too late
   "state": {
     "visits": { "kind": "counter" },
     "blessed": { "kind": "flag", "scope": "place" },
     "rescued": { "kind": "flag" },
-    "abandoned": { "kind": "flag" }
+    "abandoned": { "kind": "flag" },
+    "prayed": { "kind": "flag", "scope": "place" },
+    "shrines": { "kind": "counter" },
+    "toldLate": { "kind": "flag" }
+  },
+  // a quest (docs/MODS.md "Quests"): its title and its journal entries, by name. The game keeps where it stands in the save's
+  // companion file; the Workshop shows it (Records, State and quests). Cards start it, move its journal on and end it.
+  "quests": {
+    "pilgrimage": {
+      "title": "A pilgrimage to three shrines",
+      "journal": {
+        "asked": "The old pilgrim asked you to pray at the wayside shrines before the gates of three other cities, within forty days.",
+        "one": "You have prayed at one of the three shrines. Two remain.",
+        "two": "You have prayed at two of the three shrines. One remains.",
+        "done": "You prayed at three shrines in time, and the old pilgrim blessed you for it.",
+        "late": "Forty days passed before you had prayed at three shrines. The pilgrim was sad, but not angry."
+      }
+    }
   },
   "cards": [
     {
@@ -21,7 +39,9 @@
       "overrides": true,
       "name": "$ShrGt00",
       "pages": [
-        { "id": "start", "ifPreviousCard": [2, 366, 367], "next": "original", "otherwise": "roll" },
+        { "id": "start", "ifPreviousCard": [2, 366, 367], "next": "original", "otherwise": "pilgrimage" },
+        // on the pilgrimage, the shrine is at every gate; and once, after the forty days, the pilgrim waits to say it is too late
+        { "id": "pilgrimage", "if": "quest.pilgrimage.active or quest.pilgrimage.expired and not state.toldLate", "next": 366, "otherwise": "roll" },
         { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
       ]
     },
@@ -35,6 +55,8 @@
       "picture": "mod:wayside-shrine/pictures/shrine.png",
       "pictureFallback": 4,
       "pages": [
+        // forty days passed on the pilgrimage: the pilgrim says so, once
+        { "id": "time", "if": "quest.pilgrimage.expired and not state.toldLate", "next": "late", "otherwise": "visit" },
         // the pilgrim knows a party he has met before, at any gate, and remembers what it did when the robbers came (card 367)
         { "id": "visit", "if": "state.visits >= 1", "next": "known", "otherwise": "shrine" },
         { "id": "known", "if": "state.rescued", "next": "friend", "otherwise": "cool" },
@@ -77,6 +99,19 @@
               "if": { "has": "item:58", "who": "anyone" },
               "do": { "takeItem": "item:58", "from": "anyone" },
               "next": "light"
+            },
+            // the pilgrimage: a party he has met before may ask about his road (once per game, unless it came too late)
+            {
+              "text": "...ask the pilgrim where his road leads.",
+              "if": "state.visits >= 1 and not quest.pilgrimage.started",
+              "next": "ask"
+            },
+            // on the pilgrimage, at a shrine the party has not prayed at yet
+            {
+              "text": "...pray at this shrine, as the pilgrim asked.",
+              "if": "quest.pilgrimage.active and not state.prayed",
+              "do": [ { "hours": 1 }, { "set": "prayed", "to": true }, { "set": "shrines", "to": "state.shrines + 1" } ],
+              "next": "counted"
             },
             // walking on, the party may meet robbers on the road (card 367)
             { "text": "...nod back and walk on to the gate.", "next": "road" }
@@ -136,6 +171,51 @@
           "id": "friend",
           "text": "The old pilgrim is sitting by his shrine again, this time before the gate of $PlaceName. He jumps up when he sees you and embraces each of you in turn. \"My rescuers! The saints keep a book of such deeds, friends, and yours is in it.\"",
           "next": "shrine"
+        },
+        // the pilgrimage
+        {
+          "id": "ask",
+          "text": "\"Where it always leads, friends: from one shrine to the next.\" He taps the little roof with his stick. \"Pray at the shrines before the gates of three other cities, and do it within forty days. The saints count the days, and so do I.\"",
+          "options": [
+            {
+              "text": "...promise to make the pilgrimage.",
+              "do": [ { "startQuest": "pilgrimage", "expires": { "days": 40 }, "entry": "asked" }, { "set": "prayed", "to": true }, { "set": "shrines", "to": 0 } ],
+              "next": "promised"
+            },
+            { "text": "...say that your road leads elsewhere.", "next": "shrine" }
+          ]
+        },
+        {
+          "id": "promised",
+          "text": "The old man beams and grips your hands. \"Three shrines, forty days. I will be waiting at the gates, and I will know.\"",
+          "next": 2
+        },
+        // how many shrines now: the journal moves on, and at the third the quest is done
+        { "id": "counted", "if": "state.shrines >= 3", "next": "fulfilled", "otherwise": "count" },
+        { "id": "count", "if": "state.shrines == 2", "next": "second", "otherwise": "first" },
+        {
+          "id": "first",
+          "text": "You pray before the little shrine of $PlaceName for an hour. When you look up, the old pilgrim is there, nodding. \"One,\" he says, holding up a finger.",
+          "do": { "journal": "pilgrimage", "entry": "one" },
+          "next": 2
+        },
+        {
+          "id": "second",
+          "text": "You pray before the shrine of $PlaceName. The pilgrim kneels beside you and holds up two fingers. \"Two. One more, friends, and the saints will hear of it.\"",
+          "do": { "journal": "pilgrimage", "entry": "two" },
+          "next": 2
+        },
+        {
+          "id": "fulfilled",
+          "text": "At the third shrine, before the gate of $PlaceName, the old pilgrim weeps for joy. He blesses the party in a loud voice and tells everyone in the line at the gate what you have done.",
+          "do": [ { "endQuest": "pilgrimage", "outcome": "done", "entry": "done" }, { "reputation": [2, 4] }, { "fame": 2 } ],
+          "next": 2
+        },
+        {
+          "id": "late",
+          "text": "The old pilgrim is waiting by the shrine before the gate of $PlaceName. He counts on his fingers and shakes his head. \"Forty days, friends, and the saints have stopped counting. Well, the road is still there.\"",
+          "do": [ { "journal": "pilgrimage", "entry": "late" }, { "set": "toldLate", "to": true } ],
+          "next": 2
         },
         {
           "id": "cold",

@@ -257,6 +257,13 @@ internal sealed class RecordsProject
     /// <summary>What the mod's cards give, take, test and teach, with the names from the player's files (shown only).</summary>
     public IReadOnlyList<string> CardUses() => ModCardCheck.Uses(ModFolder.From(ModFolders.Read(Folder)), Game);
 
+    /// <summary>The mod's state and quests as its mod.json declares them, and its cards' numbers (release 1.3 V6: State and quests).</summary>
+    public (IReadOnlyList<StateValue> State, IReadOnlyList<QuestDeclaration> Quests, IReadOnlyList<int> Cards) Declared()
+    {
+        var mod = ModFolder.From(ModFolders.Read(Folder));
+        return (mod.State, mod.Quests, [.. mod.Cards.Select(c => c.Number)]);
+    }
+
     /// <summary>The battles of the mod's cards as they are saved (release 1.3 V5): card, page, the battle and where its results lead.</summary>
     public IReadOnlyList<(int Card, string Page, DataBattle Battle, BattleResults Results)> CardBattles() =>
         [.. ModFolder.From(ModFolders.Read(Folder)).Cards.SelectMany(card => card.Pages.Where(p => p.Battle is not null)

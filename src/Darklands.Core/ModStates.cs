@@ -5,7 +5,8 @@ namespace Darklands.Core;
 /// <summary>
 /// The state one mod keeps in a game (docs/MODS.md "Mod state"): its declared flags, counters and dates, for the whole game or one
 /// value per location, and the hours at which values set "for" a time go back to their defaults. Values are whole numbers (a flag 1
-/// or 0, a date a day number); a value at its default is not held.
+/// or 0, a date a day number); a value at its default is not held. Also its quests (docs/MODS.md "Quests", release 1.3 V6): each
+/// started quest's status, start, deadline and journal entries.
 /// </summary>
 /// <remarks>
 /// New code (no original). It lives beside the game, never in it: the .SAV and the game's 300-slot event log stay the original's
@@ -32,8 +33,11 @@ public sealed class ModState
     public static string Key(string name, int? place) =>
         place is { } p ? $"places/{p.ToString(System.Globalization.CultureInfo.InvariantCulture)}/{name}" : $"game/{name}";
 
-    /// <summary>Whether it holds nothing (every value at its default).</summary>
-    public bool IsEmpty => Game.Count == 0 && Places.Values.All(p => p.Count == 0);
+    /// <summary>The quests the mod started in this game, by the quest's id (a quest never started, or forgotten, is not held).</summary>
+    public Dictionary<string, ModQuest> Quests { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Whether it holds nothing (every value at its default, no quest started).</summary>
+    public bool IsEmpty => Game.Count == 0 && Places.Values.All(p => p.Count == 0) && Quests.Count == 0;
 
     /// <summary>The value now: its default (0) when not held, or when its time ran out at <paramref name="hour"/>.</summary>
     public int Read(string name, int? place, int hour)
@@ -87,9 +91,16 @@ public sealed class ModState
         }
     }
 
-    /// <summary>Drops the values whose time ran out at <paramref name="hour"/> (before a save writes them).</summary>
+    /// <summary>
+    /// Drops the values whose time ran out at <paramref name="hour"/>, and marks as expired the quests whose deadline passed (before a
+    /// save writes them: the companion file then says "expired", as the quest already reads).
+    /// </summary>
     public void DropExpired(int hour)
     {
+        foreach (var quest in Quests.Values)
+        {
+            quest.Status = quest.StatusAt(hour);
+        }
         foreach (var key in Until.Where(u => hour >= u.Value).Select(u => u.Key).ToList())
         {
             var parts = key.Split('/');
@@ -97,6 +108,90 @@ public sealed class ModState
             Until.Remove(key);
         }
     }
+}
+
+/// <summary>Where a mod's quest stands (docs/MODS.md "Quests").</summary>
+public enum QuestStatus
+{
+    /// <summary>Never started in this game (or forgotten): the quest is not held.</summary>
+    NotStarted,
+
+    /// <summary>Started, not ended, its deadline (if any) not reached.</summary>
+    Active,
+
+    /// <summary>Ended by a card as done.</summary>
+    Done,
+
+    /// <summary>Ended by a card as failed.</summary>
+    Failed,
+
+    /// <summary>Still active when its deadline came: it reads as expired from that hour on, without a card running.</summary>
+    Expired,
+}
+
+/// <summary>
+/// One started quest of a mod (release 1.3 V6): its status, the hour it started, the hour its deadline comes (null: none), and the
+/// journal entries it reached, in order (the last is the one shown). Entries are kept by name, never by text, so a translation or an
+/// updated mod shows its own words.
+/// </summary>
+/// <remarks>New code (no original). Kept in the companion file under the mod's id, never in the game's event log (Q16).</remarks>
+public sealed class ModQuest
+{
+    /// <summary>The most journal entries kept: the oldest go first beyond it.</summary>
+    public const int MaxEntries = 64;
+
+    /// <summary>The status as last written: <see cref="QuestStatus.Active"/> until a card ends the quest (see <see cref="StatusAt"/>).</summary>
+    public QuestStatus Status { get; set; } = QuestStatus.Active;
+
+    /// <summary>The absolute hour it started (<see cref="ModStates.HourNumber"/>).</summary>
+    public int StartHour { get; set; }
+
+    /// <summary>The absolute hour of its deadline, or null when it has none.</summary>
+    public int? DeadlineHour { get; set; }
+
+    /// <summary>The journal entries reached, by name, oldest first.</summary>
+    public List<string> Entries { get; } = [];
+
+    /// <summary>The journal entry shown now (the last reached), or null.</summary>
+    public string? Entry => Entries.Count > 0 ? Entries[^1] : null;
+
+    /// <summary>The status at <paramref name="hour"/>: an active quest whose deadline has come reads as expired.</summary>
+    public QuestStatus StatusAt(int hour) =>
+        Status == QuestStatus.Active && DeadlineHour is { } deadline && hour >= deadline ? QuestStatus.Expired : Status;
+
+    /// <summary>Moves the journal to <paramref name="entry"/> (nothing when it is already the one shown).</summary>
+    public void Reach(string entry)
+    {
+        if (Entry == entry)
+        {
+            return;
+        }
+        Entries.Add(entry);
+        if (Entries.Count > MaxEntries)
+        {
+            Entries.RemoveAt(0);
+        }
+    }
+
+    /// <summary>The status as the companion file and the Workshop write it: <c>active</c>, <c>done</c>, <c>failed</c>, <c>expired</c>.</summary>
+    public static string Word(QuestStatus status) => status switch
+    {
+        QuestStatus.Active => "active",
+        QuestStatus.Done => "done",
+        QuestStatus.Failed => "failed",
+        QuestStatus.Expired => "expired",
+        _ => "not started",
+    };
+
+    /// <summary>The status a word names (<see cref="Word"/>), or null; "not started" is not a status a held quest has.</summary>
+    public static QuestStatus? FromWord(string? word) => word switch
+    {
+        "active" => QuestStatus.Active,
+        "done" => QuestStatus.Done,
+        "failed" => QuestStatus.Failed,
+        "expired" => QuestStatus.Expired,
+        _ => null,
+    };
 }
 
 /// <summary>
@@ -162,3 +257,9 @@ public sealed record ModStateDeclaration(string Name, string Kind, bool PerPlace
     /// <summary>How the companion file writes it: <c>counter</c>, <c>flag per place</c>.</summary>
     public string Word => PerPlace ? $"{Kind} per place" : Kind;
 }
+
+/// <summary>
+/// A quest a mod declares, as the save folder knows it (release 1.3 V6): its id and the names of its journal entries. A saved quest
+/// the mod no longer declares, or a saved entry it no longer has, is dropped when the game is loaded with an updated mod.
+/// </summary>
+public sealed record ModQuestDeclaration(string Id, IReadOnlyList<string> Entries);

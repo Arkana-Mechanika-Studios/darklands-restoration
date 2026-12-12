@@ -10,7 +10,8 @@ namespace Darklands.Simulation.Mods;
 /// A mod card's small expression (docs/MODS.md "Expressions"): whole numbers and yes/no values, <c>+ - * / %</c>, comparisons,
 /// <c>and or not</c>, and a fixed list of names that read the party and the world through the game's own rules
 /// (<see cref="MemberRules"/>, <see cref="PartyQueries"/>, <see cref="Inventory"/>, <see cref="Saints"/>, <see cref="LocationRules"/>).
-/// It also reads the mod's own declared state (<c>state.name</c>, <see cref="StateValue"/>) and a few of the game's place values,
+/// It also reads the mod's own declared state (<c>state.name</c>, <see cref="StateValue"/>), where its quests stand
+/// (<c>quest.id.active</c>, <see cref="QuestDeclaration"/>) and a few of the game's place values,
 /// read-only. It is parsed and type-checked when the mod loads (<see cref="Parse"/>), so a card never meets a wrong name in play.
 /// </summary>
 /// <remarks>
@@ -29,17 +30,22 @@ public sealed class CardExpression
 
     private readonly Node _root;
 
-    private CardExpression(string text, Node root, bool usesChosen, bool readsTheGame, IReadOnlyList<StateValue> readsState)
+    private CardExpression(string text, Node root, bool usesChosen, bool readsTheGame, IReadOnlyList<StateValue> readsState,
+        IReadOnlyList<QuestDeclaration> readsQuests)
     {
         Text = text;
         _root = root;
         UsesChosen = usesChosen;
         IsConstant = !readsTheGame;
         ReadsState = readsState;
+        ReadsQuests = readsQuests;
     }
 
     /// <summary>The mod's declared values it reads (<c>state.name</c>), each once: what the Workshop's Check lists as tested.</summary>
     public IReadOnlyList<StateValue> ReadsState { get; }
+
+    /// <summary>The mod's quests it reads (<c>quest.id.active</c> …), each once (release 1.3 V6).</summary>
+    public IReadOnlyList<QuestDeclaration> ReadsQuests { get; }
 
     /// <summary>The expression as the mod wrote it.</summary>
     public string Text { get; }
@@ -69,7 +75,9 @@ public sealed class CardExpression
     /// value (true). Null with <paramref name="problem"/> (naming the column, from 1) when it cannot be used.
     /// </summary>
     /// <param name="state">The values the mod declared, by name (<c>state.name</c> reads them); null or empty: none.</param>
-    public static CardExpression? Parse(string text, bool condition, out string? problem, IReadOnlyDictionary<string, StateValue>? state = null)
+    /// <param name="quests">The quests the mod declared, by id (<c>quest.id.active</c> reads them); null or empty: none.</param>
+    public static CardExpression? Parse(string text, bool condition, out string? problem, IReadOnlyDictionary<string, StateValue>? state = null,
+        IReadOnlyDictionary<string, QuestDeclaration>? quests = null)
     {
         problem = null;
         if (text.Length > MaxLength)
@@ -79,7 +87,7 @@ public sealed class CardExpression
         }
         try
         {
-            var parser = new Parser(text, state ?? new Dictionary<string, StateValue>());
+            var parser = new Parser(text, state ?? new Dictionary<string, StateValue>(), quests ?? new Dictionary<string, QuestDeclaration>());
             var root = parser.Whole();
             var wanted = condition ? ValueType.Bool : ValueType.Int;
             if (root.Type != wanted)
@@ -88,7 +96,7 @@ public sealed class CardExpression
                     ? "this must say yes or no, e.g. \"skill(leader, Religion) >= 30\""
                     : "this must give a number, e.g. \"skill(chosen, Religion) + 15\"");
             }
-            return new CardExpression(text, root, parser.UsesChosen, parser.ReadsTheGame, parser.StateRead);
+            return new CardExpression(text, root, parser.UsesChosen, parser.ReadsTheGame, parser.StateRead, parser.QuestsRead);
         }
         catch (ExpressionException e)
         {
@@ -177,7 +185,7 @@ public sealed class CardExpression
     /// A recursive-descent parser of the grammar in docs/MODS.md "Expressions" (or, and, not, a comparison, sums, products, a
     /// minus sign, then a number, a name, a call or brackets). Each part is checked for its type as it is read.
     /// </summary>
-    private sealed class Parser(string text, IReadOnlyDictionary<string, StateValue> state)
+    private sealed class Parser(string text, IReadOnlyDictionary<string, StateValue> state, IReadOnlyDictionary<string, QuestDeclaration> quests)
     {
         private int _at;
         private int _nodes;
@@ -325,6 +333,11 @@ public sealed class CardExpression
                 _at++;
                 return Count(StateValueRead(column));
             }
+            if (name == "quest" && _at < text.Length && text[_at] == '.')
+            {
+                _at++;
+                return Count(QuestRead(column));
+            }
             if (Symbol("("))
             {
                 return Count(Call(name, column));
@@ -372,6 +385,47 @@ public sealed class CardExpression
             return value.Kind == StateKind.Flag ? Bool(c => value.Read(c, at) != 0) : Int(c => value.Read(c, at));
         }
 
+        // ---- the mod's quests (release 1.3 V6) -------------------------------------------------------------------------------
+
+        private readonly List<QuestDeclaration> _questsRead = [];
+
+        /// <summary>The quests read so far, each once.</summary>
+        public IReadOnlyList<QuestDeclaration> QuestsRead => _questsRead;
+
+        /// <summary>The words after <c>quest.id.</c>: where the quest stands (yes/no), or the days left before its deadline (a number).</summary>
+        private static readonly string[] QuestWords = ["started", "active", "done", "failed", "expired", "daysLeft"];
+
+        /// <summary>
+        /// <c>quest.id.word</c>: where a quest the mod declared stands. <c>started</c> (it was started, whatever came after),
+        /// <c>active</c>, <c>done</c>, <c>failed</c> and <c>expired</c> say yes or no; <c>daysLeft</c> is the days before its deadline
+        /// while it is active (0 otherwise).
+        /// </summary>
+        private Reader QuestRead(int column)
+        {
+            var id = Name();
+            if (id is null || !quests.TryGetValue(id, out var quest))
+            {
+                throw Error(quests.Count == 0
+                    ? "\"quest.\" reads a quest the mod declares in its \"quests\", and this mod declares none"
+                    : $"\"quest.{id}\" is not declared in the mod's \"quests\" ({string.Join(", ", quests.Keys)})", column);
+            }
+            var word = Symbol(".") ? Name() : null;
+            if (!_questsRead.Contains(quest))
+            {
+                _questsRead.Add(quest);
+            }
+            return word switch
+            {
+                "started" => Bool(c => quest.Status(c) != QuestStatus.NotStarted),
+                "active" => Bool(c => quest.Status(c) == QuestStatus.Active),
+                "done" => Bool(c => quest.Status(c) == QuestStatus.Done),
+                "failed" => Bool(c => quest.Status(c) == QuestStatus.Failed),
+                "expired" => Bool(c => quest.Status(c) == QuestStatus.Expired),
+                "daysLeft" => Int(quest.DaysLeft),
+                _ => throw Error($"\"quest.{id}\" is followed by a dot and one of {string.Join(", ", QuestWords)}, e.g. quest.{id}.active", column),
+            };
+        }
+
         // ---- names and calls -------------------------------------------------------------------------------------------------
 
         /// <summary>A name standing alone: the party's and the world's values.</summary>
@@ -398,6 +452,7 @@ public sealed class CardExpression
             "true" => Bool(_ => true),
             "false" => Bool(_ => false),
             "state" => throw Error("\"state\" is followed by a dot and a declared name, e.g. state.visits", column),
+            "quest" => throw Error("\"quest\" is followed by a dot, a declared quest and what to read, e.g. quest.pilgrimage.active", column),
             _ when Functions.Contains(name) => throw Error($"\"{name}\" needs its values in brackets, e.g. {Example(name)}", column),
             _ => throw Error($"\"{name}\" is not a name an expression knows ({string.Join(", ", Names)}, or one of {string.Join(", ", Functions)})", column),
         };
@@ -405,7 +460,7 @@ public sealed class CardExpression
         private static readonly string[] Names =
         [
             "size", "fame", "money", "hour", "day", "month", "year", "night", "difficulty", "reputation", "standingBand", "today", "lore",
-            "inCity", "citySize", "festival", "true", "false", "state.<name>",
+            "inCity", "citySize", "festival", "true", "false", "state.<name>", "quest.<id>.<active|done|...>",
         ];
 
         private static readonly string[] Functions =

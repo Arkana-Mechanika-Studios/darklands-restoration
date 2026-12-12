@@ -74,6 +74,31 @@ internal static class RecordsTry
         Notes = ["Started by the Workshop's Records page (Try): the mod's card, with its battle."],
     };
 
+    /// <summary>
+    /// The scenario of a mod's quest (release 1.3 V6): the game starts on one of the mod's cards at city <paramref name="city"/>, by day,
+    /// with the quest already where <paramref name="quest"/> says (active with days left, past its deadline, done or failed; or not
+    /// started when null) and the mod's values as <paramref name="values"/> sets them, as if earlier cards had set them.
+    /// </summary>
+    public static GameScenario Quest(int card, int city, string mod, ScenarioQuest? quest, IReadOnlyList<ScenarioValue> values) => new()
+    {
+        Title = quest is null ? $"card {card} of the mod {mod}, at city {city}, its quests not started"
+            : $"card {card} of the mod {mod}, at city {city}, the quest \"{quest.Id}\" {QuestWords(quest)}",
+        Card = card,
+        Place = city,
+        Hour = 12,
+        ModQuests = quest is null ? null : [quest],
+        ModValues = values.Count == 0 ? null : [.. values],
+        Notes = ["Started by the Workshop's Records page (Try): the mod's card with its quest set as chosen; the cards before were skipped."],
+    };
+
+    /// <summary>Where a scenario's quest stands, in words: "active, 12 days left", "past its deadline", "done".</summary>
+    public static string QuestWords(ScenarioQuest quest) => quest.Status switch
+    {
+        "active" => quest.DaysLeft is { } days ? $"active, {days} day(s) left" : "active, with no deadline",
+        "expired" => "past its deadline",
+        _ => quest.Status,
+    };
+
     /// <summary>The folder the Try scenarios and their saved games are kept in (the Workshop's own, never the game folder).</summary>
     public static string Folder => Path.Combine(WorkshopSettings.Folder, "try");
 

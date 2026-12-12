@@ -22,6 +22,14 @@ public static class ModTextKeys
     public static string Option(string mod, int card, string page, int option) =>
         string.Create(CultureInfo.InvariantCulture, $"{Page(mod, card, page)}-option-{option}");
 
+    /// <summary>The key of a quest's title (release 1.3 V6): <c>mod:wayside-shrine/quest-pilgrimage-title</c>.</summary>
+    public static string QuestTitle(string mod, string quest) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/quest-{quest}-title");
+
+    /// <summary>The key of a quest's journal entry: <c>mod:wayside-shrine/quest-pilgrimage-journal-asked</c>.</summary>
+    public static string QuestEntry(string mod, string quest, string entry) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/quest-{quest}-journal-{entry}");
+
     /// <summary>The mod a key belongs to (<c>wayside-shrine</c> of <c>mod:wayside-shrine/card-366-shrine</c>), or null for a game key.</summary>
     public static string? ModOf(string key) =>
         key.StartsWith(Prefix, StringComparison.Ordinal) && key.IndexOf('/', Prefix.Length) is var slash and > 0 ? key[Prefix.Length..slash] : null;

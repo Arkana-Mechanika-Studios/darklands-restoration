@@ -42,7 +42,7 @@ public sealed class ModFolder
     private static readonly JsonDocumentOptions Options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private ModFolder(string folder, CardSource source, string description, IReadOnlyList<DataCardDefinition> cards, IReadOnlyList<string> problems,
-        IReadOnlyList<StateValue>? state = null)
+        IReadOnlyList<StateValue>? state = null, IReadOnlyList<QuestDeclaration>? quests = null)
     {
         Folder = folder;
         Source = source;
@@ -50,6 +50,7 @@ public sealed class ModFolder
         Cards = cards;
         Problems = problems;
         State = state ?? [];
+        Quests = quests ?? [];
     }
 
     public string Folder { get; }
@@ -70,6 +71,9 @@ public sealed class ModFolder
 
     /// <summary>The most values one mod may declare.</summary>
     public const int MaxStateValues = 64;
+
+    /// <summary>The quests the mod declares in its <c>quests</c> (docs/MODS.md "Quests", release 1.3 V6), in the order written.</summary>
+    public IReadOnlyList<QuestDeclaration> Quests { get; }
 
     /// <summary>A mod from its manifest as read from disk (Content's ModFolders.Read): parsed, or the read problem.</summary>
     public static ModFolder From(ModManifest manifest) =>
@@ -104,13 +108,14 @@ public sealed class ModFolder
         var version = Text(root, "version") ?? "";
         var description = Text(root, "description") ?? "";
         var state = ReadState(root, id, problems);
+        var quests = ReadQuests(root, id, problems);
         var cards = new List<DataCardDefinition>();
         if (root.TryGetProperty("cards", out var list) && list.ValueKind == JsonValueKind.Array)
         {
             var index = 0;
             foreach (var element in list.EnumerateArray())
             {
-                var reader = new CardReader(id, index++, folder, state);
+                var reader = new CardReader(id, index++, folder, state, quests);
                 if (reader.Read(element) is { } card)
                 {
                     if (cards.Any(c => c.Number == card.Number))
@@ -140,7 +145,92 @@ public sealed class ModFolder
             problems.Add($"{id}: \"cards\" in {ManifestName} must be a list");
         }
         // no "cards" list: a mod of the records only (its records folder, read by ModSet), or one with nothing to play
-        return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values]);
+        return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values]);
+    }
+
+    /// <summary>
+    /// The mod's <c>quests</c> (release 1.3 V6): an object of quests by id, each <c>{ "title": "...", "journal": { "entry": "text", ... } }</c>
+    /// with at least one journal entry. A problem line for each one that cannot be used; the rest are kept, so the cards' own lines
+    /// name what they start or read.
+    /// </summary>
+    private static Dictionary<string, QuestDeclaration> ReadQuests(JsonElement root, string id, List<string> problems)
+    {
+        var quests = new Dictionary<string, QuestDeclaration>(StringComparer.Ordinal);
+        if (!root.TryGetProperty("quests", out var declared))
+        {
+            return quests;
+        }
+        if (declared.ValueKind != JsonValueKind.Object)
+        {
+            problems.Add($"{id}: \"quests\" in {ManifestName} must be an object, e.g. {{ \"pilgrimage\": {{ \"title\": \"...\", \"journal\": {{ \"asked\": \"...\" }} }} }}");
+            return quests;
+        }
+        foreach (var quest in declared.EnumerateObject())
+        {
+            var where = $"{id}: quest \"{quest.Name}\"";
+            if (!QuestDeclaration.IsId(quest.Name))
+            {
+                problems.Add($"{where}: a quest's id is a letter, then letters and digits, at most {QuestDeclaration.MaxNameLength}");
+                continue;
+            }
+            if (quests.Keys.Any(k => string.Equals(k, quest.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                problems.Add($"{where} is declared twice (ids differ in more than capitals)");
+                continue;
+            }
+            if (quests.Count == QuestDeclaration.MaxQuests)
+            {
+                problems.Add($"{id}: a mod declares at most {QuestDeclaration.MaxQuests} quests");
+                break;
+            }
+            var value = quest.Value;
+            if (value.ValueKind != JsonValueKind.Object || value.EnumerateObject().Any(p => p.Name is not ("title" or "journal")))
+            {
+                problems.Add($"{where} must be an object of \"title\" and \"journal\"");
+                continue;
+            }
+            var title = Text(value, "title");
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                problems.Add($"{where} needs a \"title\", the quest's name in the mod's words");
+                continue;
+            }
+            if (!value.TryGetProperty("journal", out var journal) || journal.ValueKind != JsonValueKind.Object || !journal.EnumerateObject().Any())
+            {
+                problems.Add($"{where} needs a \"journal\": its entries by name, e.g. {{ \"asked\": \"The pilgrim asked you ...\" }}");
+                continue;
+            }
+            var entries = new List<QuestEntry>();
+            foreach (var entry in journal.EnumerateObject())
+            {
+                if (!QuestDeclaration.IsEntryName(entry.Name))
+                {
+                    problems.Add($"{where}: the journal entry \"{entry.Name}\" needs a name of a letter, then letters, digits, - and _, at most {QuestDeclaration.MaxNameLength}");
+                }
+                else if (entries.Any(e => string.Equals(e.Name, entry.Name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    problems.Add($"{where}: the journal entry \"{entry.Name}\" is written twice (names differ in more than capitals)");
+                }
+                else if (entry.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(entry.Value.GetString()))
+                {
+                    problems.Add($"{where}: the journal entry \"{entry.Name}\" must be a text");
+                }
+                else if (entries.Count == QuestDeclaration.MaxEntries)
+                {
+                    problems.Add($"{where}: a quest has at most {QuestDeclaration.MaxEntries} journal entries");
+                    break;
+                }
+                else
+                {
+                    entries.Add(new QuestEntry(entry.Name, entry.Value.GetString()!));
+                }
+            }
+            if (entries.Count == journal.EnumerateObject().Count())
+            {
+                quests[quest.Name] = new QuestDeclaration(id, quest.Name, title, entries);
+            }
+        }
+        return quests;
     }
 
     /// <summary>
@@ -217,7 +307,8 @@ public sealed class ModFolder
         e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     /// <summary>Reads one card, collecting its problems; a card with any problem is not returned.</summary>
-    private sealed class CardReader(string mod, int index, string folder, IReadOnlyDictionary<string, StateValue> state)
+    private sealed class CardReader(string mod, int index, string folder, IReadOnlyDictionary<string, StateValue> state,
+        IReadOnlyDictionary<string, QuestDeclaration> quests)
     {
         public List<string> Problems { get; } = [];
 
@@ -769,7 +860,7 @@ public sealed class ModFolder
                 return null;
             }
             var text = at is null ? $"state.{value.Name}" : $"state.{value.Name}({at})";
-            var expression = CardExpression.Parse(text, condition: true, out _, state)!;
+            var expression = CardExpression.Parse(text, condition: true, out _, state, quests)!;
             return new CardTest.Expression(expression);
         }
 
@@ -1074,7 +1165,7 @@ public sealed class ModFolder
         /// <summary>An expression's text (see <see cref="ReadExpression"/>), with the mod's declared state.</summary>
         private CardExpression? ReadExpressionText(string text, string where, bool asCondition)
         {
-            if (CardExpression.Parse(text, asCondition, out var problem, state) is not { } expression)
+            if (CardExpression.Parse(text, asCondition, out var problem, state, quests) is not { } expression)
             {
                 return Fail<CardExpression>($"{where}: \"{text}\" {problem}");
             }
@@ -1118,6 +1209,9 @@ public sealed class ModFolder
             ["clear"] = ["at"],
             ["rejoin"] = [],
             ["dropAway"] = [],
+            ["startQuest"] = ["expires", "entry"],
+            ["journal"] = ["entry"],
+            ["endQuest"] = ["outcome", "entry", "forget"],
         };
 
         /// <summary>The longest a card may pass in days.</summary>
@@ -1354,6 +1448,11 @@ public sealed class ModFolder
                 case "set":
                 case "clear":
                     return ReadStateAction(effects, value, key, where, at);
+                // a quest of the mod: started with a deadline or none, its journal moved on, ended (docs/MODS.md "Quests")
+                case "startQuest":
+                case "journal":
+                case "endQuest":
+                    return ReadQuestAction(effects, value, key, where, at);
                 // after a battle: the members away come back, or leave for good (docs/MODS.md "Battles")
                 case "rejoin":
                 case "dropAway":
@@ -1419,6 +1518,79 @@ public sealed class ModFolder
                 hours = (int)c;
             }
             return new CardAction.SetState(value, expression, place, hours);
+        }
+
+        /// <summary>
+        /// <c>startQuest</c> (with <c>expires</c>, <c>entry</c>), <c>journal</c> (with <c>entry</c>) or <c>endQuest</c> (with
+        /// <c>outcome</c>, <c>entry</c>, <c>forget</c>): a quest the mod declared in its <c>quests</c>. <c>expires</c> is
+        /// <c>{ "days": N }</c> or <c>{ "hours": N }</c>, at most a year; <c>entry</c> names one of the quest's journal entries;
+        /// <c>outcome</c> is "done" or "failed", needed unless <c>forget</c> is true.
+        /// </summary>
+        private CardAction? ReadQuestAction(JsonElement effects, JsonElement id, string key, string where, string at)
+        {
+            if (id.ValueKind != JsonValueKind.String || !quests.TryGetValue(id.GetString()!, out var quest))
+            {
+                return Fail<CardAction>(quests.Count == 0
+                    ? $"{at} names a quest the mod declares in its \"quests\", and this mod declares none"
+                    : $"{at} must name a quest the mod declares ({string.Join(", ", quests.Keys)})");
+            }
+            string? entry = null;
+            if (effects.TryGetProperty("entry", out var e))
+            {
+                if (e.ValueKind != JsonValueKind.String || quest.Entry(e.GetString()!) is null)
+                {
+                    return Fail<CardAction>($"{where}: \"entry\" must be one of the journal entries of the quest \"{quest.Id}\" ({string.Join(", ", quest.Entries.Select(x => x.Name))})");
+                }
+                entry = e.GetString();
+            }
+            switch (key)
+            {
+                case "startQuest":
+                {
+                    int? hours = null;
+                    if (effects.TryGetProperty("expires", out var time))
+                    {
+                        var only = time.ValueKind == JsonValueKind.Object ? time.EnumerateObject().Count() : 0;
+                        long? count = only != 1 ? null
+                            : time.TryGetProperty("days", out var d) && TryReadInt(d, out var n) ? n * 24L
+                            : time.TryGetProperty("hours", out var h) && TryReadInt(h, out var m) ? m : null;
+                        if (count is not { } c || c < 1 || c > QuestDeclaration.MaxDeadlineHours)
+                        {
+                            return Fail<CardAction>($"{where}: \"expires\" must be {{ \"days\": N }} (1 to 365) or {{ \"hours\": N }} (1 to {QuestDeclaration.MaxDeadlineHours})");
+                        }
+                        hours = (int)c;
+                    }
+                    return new CardAction.StartQuest(quest, hours, entry ?? quest.Entries[0].Name);
+                }
+                case "journal":
+                    return entry is null
+                        ? Fail<CardAction>($"{where}: \"journal\" needs \"entry\", the journal entry the quest moves on to")
+                        : new CardAction.QuestJournal(quest, entry);
+                default:
+                {
+                    var forget = false;
+                    if (effects.TryGetProperty("forget", out var f))
+                    {
+                        if (f.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        {
+                            return Fail<CardAction>($"{where}: \"forget\" must be true or false");
+                        }
+                        forget = f.ValueKind == JsonValueKind.True;
+                    }
+                    Core.QuestStatus? outcome = effects.TryGetProperty("outcome", out var o) && o.ValueKind == JsonValueKind.String
+                        ? o.GetString() switch { "done" => Core.QuestStatus.Done, "failed" => Core.QuestStatus.Failed, _ => null }
+                        : null;
+                    if (effects.TryGetProperty("outcome", out _) && outcome is null || outcome is null && !forget)
+                    {
+                        return Fail<CardAction>($"{where}: \"endQuest\" needs \"outcome\": \"done\" or \"failed\" (or \"forget\": true, which starts it afresh)");
+                    }
+                    if (forget && entry is not null)
+                    {
+                        return Fail<CardAction>($"{where}: a quest forgotten keeps no journal, so \"entry\" does not go with \"forget\"");
+                    }
+                    return new CardAction.EndQuest(quest, outcome ?? Core.QuestStatus.Failed, entry, forget);
+                }
+            }
         }
 
         /// <summary>A place: <c>"here"</c>, <c>"city:N"</c> (0 to 91) or <c>"place:N"</c> (0 to 413).</summary>

@@ -233,6 +233,14 @@ public sealed class ModSet
         _played.Where(m => m.State.Count > 0).ToDictionary(m => m.Source.Id,
             m => (IReadOnlyList<Core.ModStateDeclaration>)[.. m.State.Select(v => new Core.ModStateDeclaration(v.Name, v.KindWord, v.PerPlace))]);
 
+    /// <summary>
+    /// The quests each played mod declares (release 1.3 V6), by mod id, with their journal entries' names: what a saved game's quests
+    /// are read against (a mod that declares none is not listed).
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Core.ModQuestDeclaration>> Quests =>
+        _played.Where(m => m.Quests.Count > 0).ToDictionary(m => m.Source.Id,
+            m => (IReadOnlyList<Core.ModQuestDeclaration>)[.. m.Quests.Select(q => new Core.ModQuestDeclaration(q.Id, [.. q.Entries.Select(e => e.Name)]))]);
+
     /// <summary>The played mods change something the saved game must record (a card or a record): its companion file is written.</summary>
     public bool Modded => Cards.HasModCards || _records.Count > 0;
 }

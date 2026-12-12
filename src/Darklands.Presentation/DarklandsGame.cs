@@ -142,6 +142,7 @@ public sealed class DarklandsGame
             HasCard = _mods.Cards.Contains,
             Records = [.. _mods.Records.Select(r => (r.ModId, r.Kinds))],
             State = _mods.State,
+            Quests = _mods.Quests,
         }
         : null;
 

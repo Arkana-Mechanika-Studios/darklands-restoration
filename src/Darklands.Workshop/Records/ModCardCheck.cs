@@ -9,10 +9,11 @@ using Darklands.Simulation.Mods;
 namespace Darklands.Workshop.RecordsPage;
 
 /// <summary>
-/// The Workshop's look at a mod's cards beyond the game's own check (release 1.3, V1 to V4): the state the mod declares, and what its
-/// cards give, take, test, teach, set and change, named from the player's files; notes that do not stop the mod (a take no
-/// <c>has</c> guards, a page id that cannot be translated, a translation's missing or unused keys, a fame loss under the Original
-/// preset, a chance that never changes, a declared value set but never read or read but never set); and the
+/// The Workshop's look at a mod's cards beyond the game's own check (release 1.3, V1 to V6): the state and quests the mod declares,
+/// and what its cards give, take, test, teach, set, start, end and change, named from the player's files; notes that do not stop the
+/// mod (a take no <c>has</c> guards, a page id that cannot be translated, a translation's missing or unused keys, a fame loss under
+/// the Original preset, a chance that never changes, a declared value set but never read or read but never set, a quest no card
+/// starts, a journal entry no card reaches); and the
 /// English template of the mod's text keys for a translator (docs/MODS.md "Translating a mod").
 /// </summary>
 /// <remarks>Not in the original: the Workshop's pages. It reads the mod's folder only; it never writes.</remarks>
@@ -62,17 +63,19 @@ internal static class ModCardCheck
             CardAction.ClearState clear => $"clears state.{clear.Value.Name}{StateAt(clear.Value, clear.At)}",
             CardAction.Rejoin => "brings back the members who left the battle's field",
             CardAction.DropAway => "lets the members who left the battle's field go for good",
+            CardAction.StartQuest start => $"starts the quest \"{start.Quest.Id}\" at its journal entry \"{start.Entry}\""
+                + (start.ExpiresHours is { } h ? $", to be done within {Span(h)}" : ", with no deadline"),
+            CardAction.QuestJournal journal => $"moves the quest \"{journal.Quest.Id}\" on to its journal entry \"{journal.Entry}\"",
+            CardAction.EndQuest { Forget: true } end => $"forgets the quest \"{end.Quest.Id}\" (it may be started again)",
+            CardAction.EndQuest end => $"ends the quest \"{end.Quest.Id}\" as {Core.ModQuest.Word(end.Outcome)}"
+                + (end.Entry is { } e ? $", its journal at \"{e}\"" : ""),
             _ => null,
         };
         string StateAt(StateValue value, CardPlace? at) => value.PerPlace ? $" at {Place(at ?? CardPlace.Here)}" : "";
-        static string For(int? hours) => hours switch
-        {
-            null => "",
-            { } h when h % 24 == 0 => $" for {h / 24} day(s)",
-            { } h => $" for {h} hour(s)",
-        };
+        static string Span(int hours) => hours % 24 == 0 ? $"{hours / 24} day(s)" : $"{hours} hour(s)";
+        static string For(int? hours) => hours is { } h ? $" for {Span(h)}" : "";
         // the declared state first, then each page's and option's tests and actions
-        var lines = mod.State.Select(v => $"state: {v}").ToList();
+        var lines = mod.State.Select(v => $"state: {v}").Concat(mod.Quests.Select(q => $"quest: {q}")).ToList();
         foreach (var (where, effects, condition, skillTest) in Places(mod))
         {
             lines.AddRange(condition.Tests.Select(t => $"{where}: {Test(t)}"));
@@ -154,6 +157,7 @@ internal static class ModCardCheck
                 notes.Add(new RecordFinding(ModFolders.ManifestName, where, "is set but no card reads it (in an \"if\", a chance or a \"to\")"));
             }
         }
+        notes.AddRange(QuestNotes(mod));
         foreach (var (where, effects, _, skillTest) in Places(mod))
         {
             if (effects.Actions.OfType<CardAction.Fame>().Any(f => f.Size < 0))
@@ -226,6 +230,40 @@ internal static class ModCardCheck
             }
         }
         return notes;
+    }
+
+    /// <summary>
+    /// The notes of the mod's quests (release 1.3 V6; they do not stop the mod): a quest no card starts (it never shows, and every
+    /// <c>quest.</c> test of it reads "not started"), one no card ends (it stays active, or expires at its deadline), and a journal
+    /// entry no card reaches (its text never shows).
+    /// </summary>
+    private static IEnumerable<RecordFinding> QuestNotes(ModFolder mod)
+    {
+        var actions = Places(mod).SelectMany(p => p.Effects.Actions).ToList();
+        foreach (var quest in mod.Quests)
+        {
+            var where = $"quest \"{quest.Id}\"";
+            var starts = actions.OfType<CardAction.StartQuest>().Where(a => a.Quest == quest).ToList();
+            if (starts.Count == 0)
+            {
+                yield return new RecordFinding(ModFolders.ManifestName, where, "is declared but no card starts it: it is never shown, and it always reads as not started");
+                continue;
+            }
+            if (!actions.OfType<CardAction.EndQuest>().Any(a => a.Quest == quest && !a.Forget))
+            {
+                yield return new RecordFinding(ModFolders.ManifestName, where,
+                    starts.Any(s => s.ExpiresHours is not null) ? "no card ends it as done or failed: it stays active until its deadline, then expires"
+                    : "no card ends it as done or failed, and it has no deadline: it stays active");
+            }
+            var reached = starts.Select(s => s.Entry)
+                .Concat(actions.OfType<CardAction.QuestJournal>().Where(a => a.Quest == quest).Select(a => a.Entry))
+                .Concat(actions.OfType<CardAction.EndQuest>().Where(a => a.Quest == quest).Select(a => a.Entry).OfType<string>())
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var entry in quest.Entries.Where(e => !reached.Contains(e.Name)))
+            {
+                yield return new RecordFinding(ModFolders.ManifestName, $"{where}, journal entry \"{entry.Name}\"", "no card moves the quest to it: its text never shows");
+            }
+        }
     }
 
     /// <summary>
@@ -310,9 +348,20 @@ internal static class ModCardCheck
         return text.ToString();
     }
 
-    /// <summary>Every text key of the mod's cards, where it is, and the mod's own words in the written form.</summary>
+    /// <summary>
+    /// Every text key of the mod's cards, where it is, and the mod's own words in the written form; then each quest's title and
+    /// journal entries (release 1.3 V6).
+    /// </summary>
     private static IEnumerable<(string Key, string Where, string Words)> Keys(ModFolder mod)
     {
+        foreach (var quest in mod.Quests)
+        {
+            yield return (ModTextKeys.QuestTitle(mod.Source.Id, quest.Id), $"quest \"{quest.Id}\", title", quest.Title);
+            foreach (var entry in quest.Entries)
+            {
+                yield return (ModTextKeys.QuestEntry(mod.Source.Id, quest.Id, entry.Name), $"quest \"{quest.Id}\", journal entry \"{entry.Name}\"", entry.Text);
+            }
+        }
         foreach (var card in mod.Cards)
         {
             foreach (var page in card.Pages.Where(p => p.Block >= 0))

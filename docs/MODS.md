@@ -205,6 +205,7 @@ A card runs its pages one after another until one leads to another card. A page 
 | `reputation`, `fame` | the party's standing at a place or its fame ([Standing and fame](#standing-and-fame)); one in a `do` object |
 | `set`, `clear` | a value of the mod's own state ([Mod state](#mod-state)); one in a `do` object |
 | `rejoin`, `dropAway` | after a battle, the members who left the field come back, or are lost ([Battles](#battles)); `true`, one in a `do` object |
+| `startQuest`, `journal`, `endQuest` | a quest of the mod starts, moves its journal on, or ends ([Quests](#quests)); one in a `do` object |
 
 A `do` object is done in this order: the money, the hours, then its one action. For more than one action, or
 another order, `do` may be a list of such objects (up to 20), done one after another, with one `sound` in all:
@@ -382,6 +383,7 @@ and the world through the game's own rules, and changes nothing: it draws no ran
 | `inCity`, `citySize`, `festival`, `hasBuilding(Cathedral)` | the party is in a city (yes or no); its size as the game's city record holds it (the Records page's Cities, Size), its festival is within 14 days, it has the building (`Fortress`, `Docks`, `Slums`, `Mint`, `TownHall`, `Barracks`, `University`, `Monastery`, `Cathedral`, `Pawnshop`); outside a city 0 or no |
 | `today` | the day, as a whole number that grows by 1 each day (for a date: `today - state.lastVisit >= 7`) |
 | `state.visits`, `state.blessed(city:7)` | a value of the mod's own state ([Mod state](#mod-state)) |
+| `quest.pilgrimage.active`, `.started`, `.done`, `.failed`, `.expired`; `quest.pilgrimage.daysLeft` | where a quest of the mod stands (yes or no), and the days left before its deadline ([Quests](#quests)) |
 | `min(a, b)`, `max(a, b)`, `clamp(low, high, v)`, `abs(v)` | the usual |
 
 A member `m` is `leader`, `chosen`, `member(1)` to `member(5)`, `best(Religion)` or `worst(Agility)`. In an expression
@@ -472,6 +474,66 @@ the game's. The original game, and this program without the mod, load the save a
 The Workshop's Check lists the declared values and every card that sets or reads them, and notes a value no card sets
 (always its default) or none reads.
 
+### Quests
+
+A quest is a task the party takes on, with a title, a journal that follows it, and perhaps a deadline: "pray at three
+shrines within forty days". A mod declares its quests once, at the top of `mod.json`, beside `state`:
+
+```json
+"quests": {
+  "pilgrimage": {
+    "title": "A pilgrimage to three shrines",
+    "journal": {
+      "asked": "The old pilgrim asked you to pray at the wayside shrines before the gates of three other cities, within forty days.",
+      "one": "You have prayed at one of the three shrines. Two remain.",
+      "done": "You prayed at three shrines in time, and the old pilgrim blessed you for it.",
+      "late": "Forty days passed before you had prayed at three shrines."
+    }
+  }
+}
+```
+
+A quest's id is a letter, then letters and digits (at most 32); a journal entry's name may also hold `-` and `_`. A quest
+has a `title` and at least one journal entry (at most 32); a mod declares at most 32 quests. What the quest needs to
+remember besides (which shrines were visited, how many) is the mod's own [state](#mod-state).
+
+| in `do` | example | |
+|---|---|---|
+| `startQuest` | `{ "startQuest": "pilgrimage", "expires": { "days": 40 }, "entry": "asked" }` | the quest starts now, at its journal entry `entry` (default: the first written), with a deadline `expires` (`"days"` 1 to 365 or `"hours"` 1 to 8760; none when left out) |
+| `journal` | `{ "journal": "pilgrimage", "entry": "one" }` | the journal moves on to that entry (while the quest is active, or has expired) |
+| `endQuest` | `{ "endQuest": "pilgrimage", "outcome": "done", "entry": "done" }` | an active quest ends as `"done"` or `"failed"`, its journal at `entry` if one is given |
+| `endQuest` ... `forget` | `{ "endQuest": "pilgrimage", "forget": true }` | the quest goes back to "not started", whatever its status, and nothing of it is kept: it may be started again |
+
+A quest is started **once per game**: starting one that is active or already over does nothing (its deadline and journal
+stay as they are). A mod that wants a quest to be taken again ends it with `forget` first.
+
+A card reads where a quest stands in an [expression](#expressions): `quest.pilgrimage.active`, `.done`, `.failed`,
+`.expired`, `.started` (it was started, whatever came after) say yes or no, and `quest.pilgrimage.daysLeft` gives the
+days left before its deadline, rounded up, while it is active (0 otherwise).
+
+**The deadline.** A quest still active when its deadline comes is **expired** from that hour on: no card has to run, and
+nothing in the game's own clock is changed for it (the game reads the deadline when it reads the quest). An expired quest
+cannot be ended any more, but its journal may still move on, to say how it ended. A mod sees it the next time one of its
+cards runs, with `quest.pilgrimage.expired`, as the pilgrim does when the party comes back too late. A card that starts
+by itself when a deadline passes is not offered yet.
+
+**Where it is kept.** As the mod's state: in the saved game's companion file, under the mod's id (`"quests"`: each started
+quest's status, the hours it started and ends, and its journal entries by name), never in the `.SAV` or the game's own
+table of 300 events. The game has no quest screen of its own, and a mod's quest adds none: the player follows it through
+the cards' pages. The Workshop shows it (below).
+
+* **A new version of the mod.** A quest no longer declared is dropped, with a line in the log; so is a journal entry the
+  quest no longer has. Its other entries, its status and its deadline are kept.
+* **Without the mod**, **a save without its companion file** and **a new game**: as for the [state](#mod-state). Without
+  the companion file, no quest is started.
+
+**In the Workshop.** The Records page's **State and quests** shows each quest with its title and journal entries, the
+cards that start, move and end it, and the check's notes (a quest no card starts, one no card ends, an entry no card
+reaches). Below, the games saved while trying the mod, each with its quests (status, start, deadline, days left, the
+journal now and before) and values. **Try a quest** starts the game on one of the mod's cards with a quest where you
+choose (not started, active with so many days left, past its deadline, done or failed), its journal at an entry, and the
+mod's values set, as if earlier cards had set them.
+
 ### Texts
 
 Printable ASCII and line breaks (`\n` in JSON). The game's text names work as in its own cards: `$PlaceName` (the town
@@ -485,7 +547,9 @@ Every text of a mod's card has a key, made from the mod's id, the card's number 
 `mod-<id>-card-<number>-<page id>` and each of its option lines `…-option-<n>` (from 1), as in
 `mod-wayside-shrine-card-366-shrine` and `mod-wayside-shrine-card-366-shrine-option-2`. Keys follow the pages' ids, so
 moving pages about keeps them; give a page with text an id of letters, digits, `-` and `_` (an id with a space cannot be
-translated). The text written in `mod.json` stays the mod's own words.
+translated). The text written in `mod.json` stays the mod's own words. A [quest](#quests)'s title is
+`mod-<id>-quest-<quest>-title` and each journal entry `mod-<id>-quest-<quest>-journal-<entry>`; they show only in the
+Workshop for now.
 
 A translation is a [Fluent](LOCALISATION.md) file with those keys, in the written form of a card text
 (`<br>` a line break), in either of two places:
@@ -603,8 +667,9 @@ with, at the top of the file:
 ```
 
 **2. A way in.** Nothing leads to a new number until a card returns it. The mod overrides card 2 (the gate by day)
-with a card of two branch pages and no text: coming back from the shrine, or from the gate itself, it runs the game's
-own gate card at once; otherwise, one time in four, it goes to 366 first. (Card 367, below, comes back to it too.)
+with a card of three branch pages and no text: coming back from the shrine, or from the gate itself, it runs the game's
+own gate card at once; on the pilgrimage (part 5) it goes to 366 every time; otherwise, one time in four, it goes to 366
+first. (Card 367, below, comes back to it too.)
 
 ```json
 {
@@ -612,7 +677,8 @@ own gate card at once; otherwise, one time in four, it goes to 366 first. (Card 
   "overrides": true,
   "name": "$ShrGt00",
   "pages": [
-    { "id": "start", "ifPreviousCard": [2, 366, 367], "next": "original", "otherwise": "roll" },
+    { "id": "start", "ifPreviousCard": [2, 366, 367], "next": "original", "otherwise": "pilgrimage" },
+    { "id": "pilgrimage", "if": "quest.pilgrimage.active or quest.pilgrimage.expired and not state.toldLate", "next": 366, "otherwise": "roll" },
     { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
   ]
 }
@@ -648,6 +714,30 @@ The pilgrim remembers this too (two more flags, `rescued` and `abandoned`): at t
 rescuers, or looks away from the party that left him to the robbers. To fight them at once with the headless host,
 `card:16F` starts on card 367; the Workshop's Records page of enemy 7 has a *Play card 367* button.
 
+**5. A pilgrimage.** A party the pilgrim has met before may ask where his road leads. He asks it to pray at the shrines
+before the gates of three other cities within forty days: a [quest](#quests), `pilgrimage`, with five journal entries
+(asked, one, two, done, late). Promising starts it, with its deadline, and marks the city where he asked as one the party
+cannot pray at again (`prayed`, a flag per place). While the quest is active the shrine is at every city gate (card 2
+goes to 366 at once), with one more line, "pray at this shrine, as the pilgrim asked", at a shrine not prayed at yet:
+an hour passes, `shrines` counts it, and the journal moves on. The third ends the quest as done; the pilgrim blesses the
+party, and the city's view of it and the party's fame rise.
+
+```json
+{ "text": "...pray at this shrine, as the pilgrim asked.",
+  "if": "quest.pilgrimage.active and not state.prayed",
+  "do": [ { "hours": 1 }, { "set": "prayed", "to": true }, { "set": "shrines", "to": "state.shrines + 1" } ],
+  "next": "counted" },
+...
+{ "id": "counted", "if": "state.shrines >= 3", "next": "fulfilled", "otherwise": "count" },
+{ "id": "fulfilled", "text": "At the third shrine, before the gate of $PlaceName, the old pilgrim weeps for joy ...",
+  "do": [ { "endQuest": "pilgrimage", "outcome": "done", "entry": "done" }, { "reputation": [2, 4] }, { "fame": 2 } ], "next": 2 }
+```
+
+After forty days the quest reads as expired. At the next gate the pilgrim is waiting (card 2 goes to 366 once more), and
+says it is too late: the journal moves to "late", and a flag (`toldLate`) keeps him from saying it again. The quest stays
+expired; it is taken once per game. The Workshop's **State and quests** shows the quest as the saved games of a Try hold
+it, and **Try a quest** starts card 366 with the quest active, past its deadline or done.
+
 ## Saved games of a modded game
 
 A saved game stays in the original format, so the original game (and this program without the mod) loads every one:
@@ -656,7 +746,7 @@ A saved game stays in the original format, so the original game (and this progra
   the card's `savesAs` instead (any other number above 365, which a played mod cannot reach, as the map, 12).
 * Beside it, `DKSAVE<n>.MODS.JSON` (the companion file) records the mods loaded when it was saved, every mod the game was
   ever played with, the real card numbers, the kinds of record each mod changes (`"records"`), and each mod's own state
-  (`"state"`: its values that are not at their defaults, under the mod's id; [Mod state](#mod-state)). It carries the SHA-256 of its `.SAV`: if the `.SAV` was replaced since
+  (`"state"`: its values that are not at their defaults and its started [quests](#quests), under the mod's id; [Mod state](#mod-state)). It carries the SHA-256 of its `.SAV`: if the `.SAV` was replaced since
   (deleted and saved again by the original game), the file is ignored. Deleting a save in the load screen deletes it too.
 * Loaded **with** its mods, the game goes on where it was, on the mod's card.
 * Loaded **without** them, a message names the missing mods and the game goes on from the cards the `.SAV` names (for the
@@ -697,7 +787,7 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 ## Not yet
 
-Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (timed events come with quests), or
+Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (a quest's deadline is read when the quest is read; a card started by it may come after encounters), show a mod's quests in the game itself (the Workshop shows them), or
 change the game's own events and place flags, and give or take only the game's own items (a mod's own items come
 later); expressions have no random numbers; a mod checker and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
 figures and animations of a mod's own come later.
