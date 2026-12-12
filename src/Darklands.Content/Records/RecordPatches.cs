@@ -11,10 +11,16 @@ namespace Darklands.Content.Records;
 /// <param name="Value">The value the field takes.</param>
 public sealed record RecordPatch(string Kind, int Index, string Field, long Value)
 {
+    /// <summary>
+    /// For an enemy type: the one variant of its kind the change is made on (1 the first, as the band's quality picks it); null: every
+    /// variant (every other kind has none). A record's "variant" key sets it for all the record's fields.
+    /// </summary>
+    public int? Variant { get; init; }
+
     /// <summary>The record's id ("item:42").</summary>
     public string Id => $"{Kind}:{Index}";
 
-    public override string ToString() => $"{Id} {Field} = {Value.ToString(CultureInfo.InvariantCulture)}";
+    public override string ToString() => $"{Id}{(Variant is { } v ? $" variant {v.ToString(CultureInfo.InvariantCulture)}" : "")} {Field} = {Value.ToString(CultureInfo.InvariantCulture)}";
 }
 
 /// <summary>A problem the check found in a mod's record files: the file, where in it (a record and field, or empty), and what is wrong, in words.</summary>
@@ -31,10 +37,12 @@ public sealed record ModRecords(string ModId, string ModName, string ModVersion,
 }
 
 /// <summary>
-/// A mod's record files (docs/modding/RECORDS.md, docs/modding/DATA-MODS.md "Changing the game's records"): <c>records/items.json</c>
-/// and <c>records/cities.json</c> in the mod's folder. Each holds one object per record it changes, named by the record's id, with
-/// the fields it sets:
+/// A mod's record files (docs/modding/RECORDS.md, docs/modding/DATA-MODS.md "Changing the game's records"): <c>records/items.json</c>,
+/// <c>records/cities.json</c> and <c>records/enemies.json</c> in the mod's folder. Each holds one object per record it changes, named by
+/// the record's id, with the fields it sets:
 /// <code>{ "item:42": { "value": 120, "weight": 3 }, "item:43": { "rarity": 5 } }</code>
+/// An enemy type's record changes the sheets of the kind it fights with: every variant, or one with <c>"variant": n</c>
+/// (<c>{ "enemy:7": { "variant": 3, "attributeStrength": 30 } }</c>).
 /// The format is provisional until the mod spec's review closes (design note, question 10). Comments and trailing commas are
 /// allowed, as in mod.json.
 /// </summary>
@@ -76,7 +84,7 @@ public static class RecordPatchFiles
             if (!known.TryGetValue(name, out var kind))
             {
                 findings.Add(new RecordFinding(Shown(name), "",
-                    $"no kind of record is changed by this file in this version (the record files are {string.Join(" and ", known.Keys)})"));
+                    $"no kind of record is changed by this file in this version (the record files are {string.Join(", ", known.Keys.SkipLast(1))} and {known.Keys.Last()})"));
                 continue;
             }
             string text;
@@ -132,11 +140,25 @@ public static class RecordPatchFiles
                     findings.Add(new RecordFinding(file, record.Name, "must be an object of the fields it sets: { \"value\": 120 }"));
                     continue;
                 }
-                foreach (var field in record.Value.EnumerateObject())
+                // an enemy type's record may name the one variant of its kind it changes ("variant": n); without it, every variant
+                int? variant = null;
+                if (record.Value.TryGetProperty(VariantKey, out var named))
                 {
-                    if (FieldValue(kind, field, out var problem) is { } value)
+                    if (Variant(kind, game, index, named, out var problem) is { } v)
                     {
-                        patches.Add(new RecordPatch(kind.Word, index, field.Name, value));
+                        variant = v;
+                    }
+                    else
+                    {
+                        findings.Add(new RecordFinding(file, $"{record.Name} {VariantKey}", problem!));
+                        continue;
+                    }
+                }
+                foreach (var field in record.Value.EnumerateObject().Where(f => f.Name != VariantKey))
+                {
+                    if (FieldValue(kind, field, game, out var problem) is { } value)
+                    {
+                        patches.Add(new RecordPatch(kind.Word, index, field.Name, value) { Variant = variant });
                     }
                     else
                     {
@@ -178,8 +200,30 @@ public static class RecordPatchFiles
 
     private static string Article(string title) => "one of the " + title.ToLowerInvariant();
 
+    /// <summary>The key of an enemy type's record that names the one variant of its kind it changes.</summary>
+    public const string VariantKey = "variant";
+
+    // the variant a record names, or null with the problem: a kind without variants, not a number, or a variant its kind does not have
+    private static int? Variant(RecordKind kind, GameData game, int index, JsonElement value, out string? problem)
+    {
+        problem = null;
+        if (kind.File!.Sheets is null)
+        {
+            problem = $"the {kind.Title.ToLowerInvariant()} have no variants (only an enemy type's record names one)";
+            return null;
+        }
+        var variants = kind.Variants(game, index);
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var n) || n < 1 || n > variants)
+        {
+            problem = variants == 1 ? "this enemy's kind has one variant only: leave \"variant\" out"
+                : $"must be a variant of this enemy's kind: 1 to {variants} (the band's quality picks it; leave it out for every variant)";
+            return null;
+        }
+        return n;
+    }
+
     // a field's value, or null with the problem: no such field, a field no mod may change, a value of the wrong type or out of range
-    private static long? FieldValue(RecordKind kind, JsonProperty field, out string? problem)
+    private static long? FieldValue(RecordKind kind, JsonProperty field, GameData game, out string? problem)
     {
         problem = null;
         if (kind.Field(field.Name) is not { } known)
@@ -218,7 +262,29 @@ public static class RecordPatchFiles
             problem = $"is {value.ToString(CultureInfo.InvariantCulture)}; it must be from {spot.Show(spot.Min)} to {spot.Show(spot.Max)}";
             return null;
         }
+        if (spot.IsItem && value >= 0 && ItemProblem(game, (int)value) is { } item)
+        {
+            problem = item;
+            return null;
+        }
         return value;
+    }
+
+    /// <summary>
+    /// Why item <paramref name="code"/> cannot go on an enemy's sheet, or null: the item must exist, and its type must fit the sheet's
+    /// type byte (0 to 127), which the change writes beside the item's number.
+    /// </summary>
+    public static string? ItemProblem(GameData game, int code)
+    {
+        var items = game.World.Items.Items;
+        if (code >= items.Count)
+        {
+            return $"the game has no item {code.ToString(CultureInfo.InvariantCulture)}: its items are numbered 0 to {items.Count - 1}";
+        }
+        var type = items[code].Type;
+        return type > 127
+            ? $"item {code.ToString(CultureInfo.InvariantCulture)}'s type is {type.ToString(CultureInfo.InvariantCulture)}, more than an enemy's sheet can hold (0 to 127)"
+            : null;
     }
 
     /// <summary>
@@ -249,6 +315,11 @@ public static class RecordPatchFiles
         {
             var fields = records[r].OrderBy(p => order[p.Field]).ToList();
             text.Append(r == 0 ? "\n" : ",\n").Append("  \"").Append(kind.Word).Append(':').Append(records[r].Key.ToString(CultureInfo.InvariantCulture)).Append("\": { ");
+            // the variant first, when the record changes one variant of an enemy's kind
+            if (fields[0].Variant is { } variant)
+            {
+                text.Append('"').Append(VariantKey).Append("\": ").Append(variant.ToString(CultureInfo.InvariantCulture)).Append(", ");
+            }
             text.Append(string.Join(", ", fields.Select(p =>
             {
                 var spot = kind.Field(p.Field)!.Spot!;
@@ -270,12 +341,12 @@ public static class RecordPatchLayers
     /// </summary>
     public static IReadOnlyList<RecordPatch> Resolve(IReadOnlyList<ModRecords> mods, Action<string>? log = null)
     {
-        var final = new Dictionary<(string, int, string), (RecordPatch Patch, string Mod)>();
+        var final = new Dictionary<(string, int, int?, string), (RecordPatch Patch, string Mod)>();
         foreach (var mod in mods)
         {
             foreach (var patch in mod.Patches)
             {
-                var key = (patch.Kind, patch.Index, patch.Field);
+                var key = (patch.Kind, patch.Index, patch.Variant, patch.Field);
                 if (final.TryGetValue(key, out var earlier) && earlier.Mod != mod.ModId)
                 {
                     log?.Invoke($"{patch.Id} {patch.Field}: mod {mod.ModId} sets {patch.Value.ToString(CultureInfo.InvariantCulture)} over mod {earlier.Mod}'s "
@@ -287,13 +358,33 @@ public static class RecordPatchLayers
         return [.. final.Values.Select(v => v.Patch)];
     }
 
-    /// <summary>A copy of a game file with the changes of its kind written into its records (the file itself is never written).</summary>
-    public static byte[] Apply(byte[] file, RecordKind kind, IEnumerable<RecordPatch> patches)
+    /// <summary>
+    /// A copy of a game file with the changes of its kind written into its records (the file itself is never written). An enemy type's
+    /// change goes into its kind's sheets (every variant, or the one it names); an item's number on a sheet takes the item's type with
+    /// it, from <paramref name="itemType"/> (the layer's items).
+    /// </summary>
+    public static byte[] Apply(byte[] file, RecordKind kind, IEnumerable<RecordPatch> patches, Func<int, int>? itemType = null)
     {
         var copy = (byte[])file.Clone();
         foreach (var patch in patches.Where(p => p.Kind == kind.Word))
         {
-            kind.Field(patch.Field)!.Spot!.Write(copy.AsSpan(kind.File!.Start(patch.Index), kind.File.RecordSize), patch.Value);
+            var spot = kind.Field(patch.Field)!.Spot!;
+            // the sheets are found in the game's own bytes: no change moves a type to another kind
+            var targets = kind.File!.Targets(file, patch.Index);
+            foreach (var (start, n) in targets.Select((t, i) => (t, i + 1)))
+            {
+                if (patch.Variant is { } only && only != n)
+                {
+                    continue;
+                }
+                var record = copy.AsSpan(start, kind.File.Sheets is null ? kind.File.RecordSize : copy.Length - start);
+                spot.Write(record, patch.Value);
+                if (spot.ItemTypeAt is { } typeAt)
+                {
+                    record[typeAt] = patch.Value < 0 ? (byte)0xFF
+                        : (byte)(itemType ?? throw new InvalidOperationException("an item's number needs the items' types"))((int)patch.Value);
+                }
+            }
         }
         return copy;
     }

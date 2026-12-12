@@ -48,6 +48,15 @@ public sealed record RecordField(string Name, string Label, string Range, FieldE
 /// shop quality is a signed byte, but a mod may only set it from 0 to 127.</param>
 public sealed record RecordSpot(int Offset, int Size, long Min, long Max, bool Bits = false, bool Signed = false)
 {
+    /// <summary>
+    /// For a field that holds an item's number (an enemy's weapons and armour): where the item's type byte sits beside it. A change
+    /// writes both, the type taken from the item's own record, so the pair never disagrees; −1 (no item) writes −1 to both.
+    /// </summary>
+    public int? ItemTypeAt { get; init; }
+
+    /// <summary>The field holds an item's number (<see cref="ItemTypeAt"/>).</summary>
+    public bool IsItem => ItemTypeAt is not null;
+
     /// <summary>The field's value in a record's bytes (a signed field read as signed).</summary>
     public long Read(ReadOnlySpan<byte> record)
     {
@@ -84,8 +93,20 @@ public sealed record RecordFile(string GameFile, string PatchFile, int HeaderSiz
     /// <summary>Where record <paramref name="index"/> starts in the game file.</summary>
     public int Start(int index) => HeaderSize + index * RecordSize;
 
-    /// <summary>How many records the file holds: both files of the kinds a mod changes (DARKLAND.LST, .CTY) start with their count byte.</summary>
-    public int Count(byte[] file) => file[0];
+    /// <summary>The number of records when the file holds no count (DARKLAND.ENM: 82 enemy types); null: the file's first byte.</summary>
+    public int? FixedCount { get; init; }
+
+    /// <summary>How many records the file holds: DARKLAND.LST and .CTY start with their count byte; DARKLAND.ENM's are fixed.</summary>
+    public int Count(byte[] file) => FixedCount ?? file[0];
+
+    /// <summary>
+    /// For a kind whose fields live in other records of the file (an enemy type's fields are its kind's sheets): the starts of the
+    /// records a change to record <paramref name="index"/> writes into, its variants in order. Null: the record itself.
+    /// </summary>
+    public Func<byte[], int, IReadOnlyList<int>>? Sheets { get; init; }
+
+    /// <summary>The starts of the records a change to record <paramref name="index"/> writes into: its sheets (variant 1 first), else the record itself.</summary>
+    public IReadOnlyList<int> Targets(byte[] file, int index) => Sheets?.Invoke(file, index) ?? [Start(index)];
 }
 
 /// <summary>One record as the Workshop shows it: its id, its title and one value per field of its kind, as text.</summary>
@@ -135,15 +156,26 @@ public sealed class RecordKind
     /// <summary>The field of that name, or null.</summary>
     public RecordField? Field(string name) => Fields.FirstOrDefault(f => f.Name == name);
 
-    /// <summary>The value of a field a mod may change, in record <paramref name="index"/> of <paramref name="data"/> (the layer's bytes: a mod's value if it has one).</summary>
-    public long Read(GameData data, int index, RecordField field) =>
-        field.Spot!.Read(data.FileBytes(File!.GameFile).AsSpan(File.Start(index), File.RecordSize));
+    /// <summary>
+    /// The value of a field a mod may change, in record <paramref name="index"/> of <paramref name="data"/> (the layer's bytes: a mod's
+    /// value if it has one). For a kind with sheets (enemies), the value on variant <paramref name="variant"/> (1 the first; null: the first).
+    /// </summary>
+    public long Read(GameData data, int index, RecordField field, int? variant = null)
+    {
+        var bytes = data.FileBytes(File!.GameFile);
+        var targets = File.Targets(bytes, index);
+        var start = targets[Math.Clamp((variant ?? 1) - 1, 0, targets.Count - 1)];
+        return field.Spot!.Read(bytes.AsSpan(start, File.Sheets is null ? File.RecordSize : bytes.Length - start));
+    }
+
+    /// <summary>How many variants record <paramref name="index"/> has: an enemy type's kind has 1 to 5 sheets; every other record 1.</summary>
+    public int Variants(GameData data, int index) => File?.Sheets is null ? 1 : File.Targets(data.FileBytes(File.GameFile), index).Count;
 }
 
 /// <summary>
 /// The record catalogue: every kind of the game's records with its fields, as the data layer serves them. It is the modding API of
 /// the records (docs/modding/RECORDS.md lists the same kinds and fields; a test keeps the two together) and what the Workshop's
-/// Records page shows. Release 1.3: a mod changes the fields that have a <see cref="RecordSpot"/> (the items' and cities' first).
+/// Records page shows. Release 1.3: a mod changes the fields that have a <see cref="RecordSpot"/> (the items', the cities' and, from step R3, the enemies' sheets).
 /// </summary>
 public static class RecordCatalogue
 {
@@ -324,16 +356,56 @@ public static class RecordCatalogue
                 "bits: 1 from the character sheet, 2 from a card's saint pop-up; St. Charity alone has 3, every other saint 1"),
         ]);
 
-    private static RecordKind EnemyTypes() => Kind<EnemyType>("enemy", "Enemy types", "DARKLAND.ENM",
-        "A battle saved in progress holds its own copy of each enemy on the field.",
-        d => d.Enemies.Types, t => t.Index, t => t.Name,
+    // ---- enemies (1.3 step R3): a type's record changes the sheets of the kind it fights with (EnemySheets) ----
+
+    /// <summary>An enemy type with the first sheet of the kind it fights with (what the type's fields show).</summary>
+    private readonly record struct TypeAndSheet(EnemyType Type, EnemyTemplate Sheet);
+
+    // A sheet's attributes, skills and qualities are signed bytes; a negative one has no meaning the documents give, so a mod is held
+    // to 0..127 (as the shops' qualities); the game's own bytes are still read as signed.
+    private const string SheetRange = "0 to 127";
+    private const string ItemRange = "an item number, or -1 for none";
+    private static RecordSpot SheetByteAt(int offset) => new(offset, 1, 0, 127, Signed: true);
+
+    // an item's number on a sheet (−1 none) and, beside it, its type byte (ENM: +0x92..+0xA5); the item's own type is written there
+    private static RecordSpot ItemAt(int offset, int typeOffset) => new(offset, 1, -1, 127, Signed: true) { ItemTypeAt = typeOffset };
+
+    private static RecordKind EnemyTypes() => Kind<TypeAndSheet>("enemy", "Enemy types", "DARKLAND.ENM",
+        "A battle saved in progress holds its own copy of each enemy on the field; a new battle reads the sheets again.",
+        d => d.Enemies.Types.Select(t => new TypeAndSheet(t, d.Enemies.Templates[EnemySheets.FirstTemplate(d.FileBytes("DARKLAND.ENM"), t.Index)])),
+        t => t.Type.Index, t => t.Type.Name,
+        new[]
+        {
+            C<TypeAndSheet>("name", "Name", "text", FieldEffect.Text, t => t.Type.Name),
+            C<TypeAndSheet>("template", "Template", SignedWord, FieldEffect.NextBattle, t => t.Type.Template, "the first sheet of the kind it fights with"),
+            C<TypeAndSheet>("weapons", "Weapons it may carry", "6 bits", FieldEffect.NextBattle, t => Hex(t.Type.Flags & 0x3F, 2), "which of the sheet's hand weapons"),
+            C<TypeAndSheet>("usesMissiles", "Uses missiles", "yes or no", FieldEffect.NextBattle, t => t.Type.UsesMissiles ? "yes" : "no"),
+            C<TypeAndSheet>("castsSpells", "Casts spells", "yes or no", FieldEffect.NextBattle, t => t.Type.CastsSpells ? "yes" : "no"),
+        }
+        .Concat(AttributeNames.Select((a, i) => C<TypeAndSheet>("attribute" + a, $"Attribute: {Spaced(a)}", SheetRange, FieldEffect.NextBattle,
+            t => t.Sheet.Attributes[i], spot: SheetByteAt(0x14 + i))))
+        .Concat(SkillNames.Select((k, i) => C<TypeAndSheet>("skill" + k, $"Skill: {Spaced(k)}", SheetRange, FieldEffect.NextBattle,
+            t => t.Sheet.Skills[i], spot: SheetByteAt(0x1B + i))))
+        .Concat(
         [
-            C<EnemyType>("name", "Name", "text", FieldEffect.Text, t => t.Name),
-            C<EnemyType>("template", "Template", SignedWord, FieldEffect.NextBattle, t => t.Template, "the template of its first variant"),
-            C<EnemyType>("weapons", "Weapons it may carry", "6 bits", FieldEffect.NextBattle, t => Hex(t.Flags & 0x3F, 2), "which of the template's hand weapons"),
-            C<EnemyType>("usesMissiles", "Uses missiles", "yes or no", FieldEffect.NextBattle, t => t.UsesMissiles ? "yes" : "no"),
-            C<EnemyType>("castsSpells", "Casts spells", "yes or no", FieldEffect.NextBattle, t => t.CastsSpells ? "yes" : "no"),
-        ]);
+            C<TypeAndSheet>("armour1", "Armour, first piece", ItemRange, FieldEffect.NextBattle, t => t.Sheet.ArmourItems[0], "the item worn; its type follows it", ItemAt(0x94, 0x92)),
+            C<TypeAndSheet>("armour2", "Armour, second piece", ItemRange, FieldEffect.NextBattle, t => t.Sheet.ArmourItems[1], "the item worn; its type follows it", ItemAt(0x95, 0x93)),
+            C<TypeAndSheet>("armourQuality", "Armour quality", SheetRange, FieldEffect.NextBattle, t => t.Sheet.ArmourQuality, spot: SheetByteAt(0x96)),
+            C<TypeAndSheet>("shield", "Shield", ItemRange, FieldEffect.NextBattle, t => t.Sheet.ShieldItem, "", ItemAt(0x98, 0x97)),
+            C<TypeAndSheet>("shieldQuality", "Shield quality", SheetRange, FieldEffect.NextBattle, t => t.Sheet.ShieldQuality, spot: SheetByteAt(0x99)),
+            C<TypeAndSheet>("missileWeapon", "Missile weapon", ItemRange, FieldEffect.NextBattle, t => t.Sheet.MissileItem, "", ItemAt(0x9B, 0x9A)),
+            C<TypeAndSheet>("missileQuality", "Missile weapon quality", SheetRange, FieldEffect.NextBattle, t => t.Sheet.MissileQuality, spot: SheetByteAt(0x9C)),
+            C<TypeAndSheet>("ammunition", "Ammunition", ItemRange, FieldEffect.NextBattle, t => t.Sheet.AmmunitionItem, "", ItemAt(0x9E, 0x9D)),
+            C<TypeAndSheet>("ammunitionCount", "Ammunition count", Byte, FieldEffect.NextBattle, t => t.Sheet.AmmunitionCount, "how many it carries", ByteAt(0x9F)),
+        ])
+        .Concat(Enumerable.Range(0, 6).Select(w => C<TypeAndSheet>($"weapon{w + 1}", $"Hand weapon {w + 1}", ItemRange, FieldEffect.NextBattle,
+            t => t.Sheet.WeaponItems[w], w == 0 ? "the battle picks one of the hand weapons the type may carry; -1 ends the list" : "", ItemAt(0xA6 + w, 0xA0 + w))))
+        .Append(C<TypeAndSheet>("weaponQuality", "Hand weapon quality", SheetRange, FieldEffect.NextBattle, t => t.Sheet.WeaponQuality, spot: SheetByteAt(0xAC))),
+        new RecordFile("DARKLAND.ENM", "enemies.json", EnemySheets.TypesStart, EnemyType.Size)
+        {
+            FixedCount = Formats.Battles.EnemyCatalogueDecoder.TypeCount,
+            Sheets = EnemySheets.Starts,
+        });
 
     private static readonly string[] AttributeNames = Enum.GetNames<Core.Characters.Attribute>();
     private static readonly string[] SkillNames = Enum.GetNames<Skill>();

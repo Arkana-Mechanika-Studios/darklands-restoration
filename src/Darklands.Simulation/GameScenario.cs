@@ -89,6 +89,13 @@ public sealed record GameScenario
     [JsonPropertyName("notes")]
     public List<string> Notes { get; init; } = [];
 
+    /// <summary>
+    /// A battle fought as soon as the game opens (the Records page's "a battle against this enemy", release 1.3 step R3): the game
+    /// orders it as a card's battle would (ScenarioBattle), then goes on at <see cref="Card"/>. Null: no battle.
+    /// </summary>
+    [JsonPropertyName("battle")]
+    public ScenarioBattle? Battle { get; init; }
+
     // indented, the words as written (a shared file is read by people)
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -110,7 +117,7 @@ public sealed record GameScenario
                 error = $"not a {FormatName} file";
                 return null;
             }
-            error = s.Card is < 0 or > 0x16D ? $"card {s.Card} is not a card of the game" : null;
+            error = s.Card is < 0 or > 0x16D ? $"card {s.Card} is not a card of the game" : s.Battle?.Problem;
             return error is null ? s : null;
         }
         catch (JsonException e)
@@ -172,6 +179,51 @@ public sealed record GameScenario
     }
 
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"scenario '{Title}' at card 0x{Card:X2}");
+}
+
+/// <summary>
+/// The battle a scenario starts with: one band of <see cref="Count"/> enemies of <see cref="Type"/> at quality <see cref="Quality"/>
+/// (the quality picks the variant of the enemy's kind: variant n for quality n), on battlefield <see cref="Field"/>. The game orders
+/// it as a card does (the card battle's call with these three numbers as its first group), with a fixed seed, so the same band
+/// comes each time the scenario is played.
+/// </summary>
+// Not in the original: the Workshop's Records page (Try, an enemy).
+public sealed record ScenarioBattle
+{
+    /// <summary>The road ambush's battlefield (the bandits' ambush card orders 0x2F): the default field.</summary>
+    public const int RoadField = 0x2F;
+
+    /// <summary>The enemy type (0..81, DARKLAND.ENM).</summary>
+    [JsonPropertyName("type")]
+    public int Type { get; init; }
+
+    /// <summary>The band's quality (1..): the variant of the enemy's kind it fights with.</summary>
+    [JsonPropertyName("quality")]
+    public int Quality { get; init; } = 1;
+
+    /// <summary>How many enemies (1..7, as the road ambush's at most).</summary>
+    [JsonPropertyName("count")]
+    public int Count { get; init; } = 4;
+
+    /// <summary>The battlefield type the card's battle call takes (the road ambush's by default).</summary>
+    [JsonPropertyName("field")]
+    public int Field { get; init; } = RoadField;
+
+    /// <summary>The seed the battle is ordered with (fixed: the same band and field each time).</summary>
+    [JsonPropertyName("seed")]
+    public int Seed { get; init; } = 1;
+
+    /// <summary>Why the battle cannot be ordered, or null.</summary>
+    [JsonIgnore]
+    public string? Problem => Type is < 0 or > 81 ? $"enemy type {Type} is not one of the game's (0 to 81)"
+        : Quality is < 1 or > 9 ? $"the band's quality {Quality} must be from 1 to 9"
+        : Count is < 1 or > 7 ? $"the band of {Count} must be from 1 to 7"
+        : Seed < 0 ? "the battle's seed must be 0 or more"
+        : null;
+
+    /// <summary>The card battle call's parameters: the band as the first group, no second or third.</summary>
+    [JsonIgnore]
+    public int[] Groups => [Type, Quality, Count, -1, 0, 0, -1, 0, 0];
 }
 
 /// <summary>An event, fact or quest a scenario creates (the event log's fields; <see cref="Here"/>: at the scenario's place).</summary>

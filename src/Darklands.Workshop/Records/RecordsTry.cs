@@ -6,7 +6,7 @@ namespace Darklands.Workshop.RecordsPage;
 
 /// <summary>
 /// The Records page's Try (release 1.3 step 2): ready scenarios that show what a mod changes in the real game, started with the mod.
-/// A city's shops (its prices, what it stocks at its qualities) and arriving in a city. Each is a scenario file
+/// A city's shops (its prices, what it stocks at its qualities), arriving in a city, and (step R3) a battle against an enemy. Each is a scenario file
 /// (<see cref="GameScenario"/>) the game opens at, as "Play this card" does on the Cards page, plus <c>--mod</c> with the mod's folder.
 /// </summary>
 // Not in the original: the Workshop's Records page.
@@ -47,6 +47,20 @@ internal static class RecordsTry
         Notes = ["Started by the Workshop's Records page (Try): the city as the mod makes it."],
     };
 
+    /// <summary>
+    /// The scenario of a battle against a band of enemy <paramref name="type"/> (step R3): <paramref name="count"/> of them at
+    /// <paramref name="quality"/> (the variant of its kind), on the road ambush's battlefield, ordered as a card's battle with a fixed seed,
+    /// so the same band comes each time. After it the party is on the map.
+    /// </summary>
+    public static GameScenario Battle(int type, int quality, int count, string mod) => new()
+    {
+        Title = $"a battle against enemy {type} (quality {quality}), with the mod {mod}",
+        Card = Darklands.Simulation.CardDispatcher.OverlandMap,
+        Hour = 12,
+        Battle = new ScenarioBattle { Type = type, Quality = quality, Count = count },
+        Notes = ["Started by the Workshop's Records page (Try): the enemy as the mod makes it. E in the battle shows the enemy's sheet."],
+    };
+
     /// <summary>The folder the Try scenarios and their saved games are kept in (the Workshop's own, never the game folder).</summary>
     public static string Folder => Path.Combine(WorkshopSettings.Folder, "try");
 
@@ -71,7 +85,7 @@ internal static class RecordsTry
         try
         {
             Directory.CreateDirectory(Path.Combine(Folder, "saves"));
-            var file = Path.Combine(Folder, $"try-{scenario.Card:X2}-{scenario.Place ?? 0}.json");
+            var file = Path.Combine(Folder, scenario.Battle is { } battle ? $"try-battle-{battle.Type}.json" : $"try-{scenario.Card:X2}-{scenario.Place ?? 0}.json");
             File.WriteAllText(file, scenario.ToJson());
             var start = new ProcessStartInfo(program) { UseShellExecute = false };
             foreach (var argument in Arguments(file, modFolder, gameFolder))

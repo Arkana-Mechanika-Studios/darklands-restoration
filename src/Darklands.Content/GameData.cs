@@ -22,7 +22,7 @@ namespace Darklands.Content;
 /// <para>
 /// This is the one place that decodes them (an architecture test fails on a decoder call anywhere else). Release 1.3 builds
 /// moddable data on it (code/local/post-1.0/DESIGN-data-seam-2026-12-10.md): the played mods' changes to the records
-/// (<see cref="ModRecords"/>: the items' and cities' fields first) are laid over the files' records here, in load order, so every
+/// (<see cref="ModRecords"/>: the items', the cities' and the enemies' fields) are laid over the files' records here, in load order, so every
 /// reader sees the same values. The game files themselves are never written: a changed file is a copy in memory.
 /// </para>
 /// <para>
@@ -52,12 +52,15 @@ public sealed class GameData
         Patches = RecordPatchLayers.Resolve(Mods, log);
         foreach (var kind in RecordPatchFiles.PatchableKinds.Where(k => Patches.Any(p => p.Kind == k.Word)))
         {
-            _patchedFiles[kind.File!.GameFile] = new(() => RecordPatchLayers.Apply(Original.FileBytes(kind.File.GameFile), kind, Patches));
+            // an item's number on an enemy's sheet takes the item's type from this layer's items (a mod may change an item's type too)
+            _patchedFiles[kind.File!.GameFile] = new(() => RecordPatchLayers.Apply(Original.FileBytes(kind.File.GameFile), kind, Patches,
+                code => World.Items.Items[code].Type));
         }
         ItemCopiesChanged = Patches.Where(p => p.Kind == "item" && p.Field is "type" or "weight").Select(p => p.Index).ToHashSet();
         _world = new(() => DecodeWorld(files, FileBytes));
         _formulas = new(() => FormulaBook.Build(AlchemyDecoder.DecodeBytes(files.Read("DARKLAND.ALC"), "DARKLAND.ALC"), World));
-        _enemies = new(() => EnemyCatalogueDecoder.Decode(files.Read("DARKLAND.ENM")));
+        // through the layer (step R3): a mod's enemy sheets reach the battles; without one, the file's bytes as they are
+        _enemies = new(() => EnemyCatalogueDecoder.Decode(FileBytes("DARKLAND.ENM")));
         _saintTexts = new(() => files.Exists("DARKLAND.SNT") ? SaintsDecoder.DecodeBytes(files.Read("DARKLAND.SNT"), "DARKLAND.SNT") : null);
     }
 

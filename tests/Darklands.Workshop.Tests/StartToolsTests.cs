@@ -32,7 +32,7 @@ public sealed class StartToolsTests
             // the four tools are on the page (Pictures and Sounds since 1.3), with the words that say what they do
             var words = string.Join("\n", window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
             Assert.Contains("Tools", words, StringComparison.Ordinal);
-            Assert.Contains("Change the game's items and cities for a mod", words, StringComparison.Ordinal);
+            Assert.Contains("Change the game's items, cities and enemies for a mod", words, StringComparison.Ordinal);
             Assert.Contains("A mod's own pictures for its cards", words, StringComparison.Ordinal);
             Assert.Equal(["Cards", "Pictures", "Records", "Sounds"], start.ToolButtons.Keys.Order(StringComparer.Ordinal));
             Assert.All(start.ToolButtons.Values, b => Assert.True(b.IsEnabled));

@@ -5,8 +5,8 @@ enemy. This page lists every kind of record and every field in it, under the nam
 Workshop shows on its **Records** page (the "…" menu, *Records… (beta)*, or start the Workshop with `--records`), where you can
 look at the game's own values, read from your game folder.
 
-**A mod can change the items and the cities** (release 1.3, beta): see [Changing records with a mod](#changing-records-with-a-mod)
-below. The other kinds can only be looked at so far. The format of a mod's record files is **provisional**: it may still
+**A mod can change the items, the cities and the enemies** (release 1.3, beta): see [Changing records with a
+mod](#changing-records-with-a-mod) below. The other kinds can only be looked at so far. The format of a mod's record files is **provisional**: it may still
 change before the mod format is final, and the Records page is marked *Beta*.
 
 ## How a record is named
@@ -32,7 +32,8 @@ to a field does not always reach a game already being played. Each field below s
 ## Changing records with a mod
 
 A mod changes records with one file per kind in a folder `records` of its own folder: `records/items.json` for the items,
-`records/cities.json` for the cities. Each file names records by their id and, for each, the fields the mod sets and the
+`records/cities.json` for the cities, `records/enemies.json` for the enemies ([Enemy types](#enemy-types) says how an
+enemy's record works). Each file names records by their id and, for each, the fields the mod sets and the
 value each one gets:
 
 ```json
@@ -50,7 +51,7 @@ value each one gets:
   quarter dearer writes each sword's new value, not "+25%". (The Workshop's *Change many* does the sum and writes the
   values.) Fields a mod does not name keep the game's values.
 * **Values are whole numbers** in the field's range (the tables below). Bit fields (`kinds`, `tradeBits`, `contents`) may
-  also be written `"0x…"`.
+  also be written `"0x…"`. An enemy's weapons and armour are item numbers (the Workshop picks them by name).
 * **Not every field can be changed**: words are a language pack's; a field marked *not known yet* is refused until it is
   understood; a city's `docks` cannot be changed in this version.
 * **No new records yet.** An id must be one of the game's own records; a mod cannot add an item or a city.
@@ -167,20 +168,60 @@ does is written in the program's code, not in a record.
 
 ## Enemy types
 
-From `DARKLAND.ENM`. A battle saved in progress keeps its own copy of each enemy on the field.
+From `DARKLAND.ENM`. A mod changes them in `records/enemies.json` (release 1.3, beta).
+
+**An enemy's record changes its kind's sheets.** Each enemy type (what a card or a battlefield names: `enemy:7`) fights with
+a **kind**, and a kind has one to five **sheets**, its variants: the attributes, skills, weapons and armour a fighter starts
+with. A battle picks the variant by the band's quality (a band of quality 2 fights with variant 2; one of a higher quality
+than the kind has variants fights with the last). Without `"variant"` a record changes every sheet of the kind; with
+`"variant": n` only that one:
+
+```json
+{
+  "enemy:7": { "attributeStrength": 26, "skillEdgedWeapons": 50, "weapon2": 3 },
+  "enemy:15": { "variant": 5, "armourQuality": 40 }
+}
+```
+
+* **Several types share a kind.** A change to a kind's sheets changes every type that fights with it: `enemy:7` shares its
+  kind with seven other types. The Workshop's enemy form lists them; the example mod's description says so.
+* **Name each type once**, with all its fields. To make one variant different from the others, give the record a
+  `"variant"`; a record changes one variant or all of them.
+* **Weapons and armour are item numbers** (`-1`: none), the item's own type written beside it, as the game keeps them. The
+  battle gives each fighter one of the hand weapons its type may carry (`weapons`); `-1` ends the list. What an enemy
+  leaves behind stays as the game sets it, so a worn piece the game leaves is now the new one.
+* **How many enemies a band has** is the battle's, not the enemy's: it comes with the battles of 1.3 (cards).
+* **When it takes effect:** from the next battle. A battle saved in progress (`.BSV`) keeps its own copy of each enemy on
+  the field and goes on as it began.
 
 | Name | Field | Range | A change takes effect |
 |------|-------|-------|-----------------------|
 | `name` | Name | text | words: a language pack |
-| `template` | Template: the template of its first variant | -32768 to 32767 | next battle |
-| `weapons` | Weapons it may carry: which of the template's hand weapons | 6 bits | next battle |
+| `template` | Template: the first sheet of the kind it fights with | -32768 to 32767 | next battle |
+| `weapons` | Weapons it may carry: which of the sheet's hand weapons | 6 bits | next battle |
 | `usesMissiles` | Uses missiles | yes or no | next battle |
 | `castsSpells` | Casts spells | yes or no | next battle |
+| `attributeEndurance` … `attributeDivineFavor` | Attribute, on the sheet: endurance, strength, agility, perception, intelligence, charisma, divine favor | 0 to 127 | next battle |
+| `skillEdgedWeapons` … `skillWoodwise` | Skill, on the sheet: one per skill, in the game's order (as the templates below) | 0 to 127 | next battle |
+| `armour1` | Armour, first piece: the item worn; its type follows it | an item number, or -1 for none | next battle |
+| `armour2` | Armour, second piece: the item worn; its type follows it | an item number, or -1 for none | next battle |
+| `armourQuality` | Armour quality | 0 to 127 | next battle |
+| `shield` | Shield | an item number, or -1 for none | next battle |
+| `shieldQuality` | Shield quality | 0 to 127 | next battle |
+| `missileWeapon` | Missile weapon | an item number, or -1 for none | next battle |
+| `missileQuality` | Missile weapon quality | 0 to 127 | next battle |
+| `ammunition` | Ammunition | an item number, or -1 for none | next battle |
+| `ammunitionCount` | Ammunition count: how many it carries | 0 to 255 | next battle |
+| `weapon1` … `weapon6` | Hand weapons 1 to 6: the battle picks one of those the type may carry; -1 ends the list | an item number, or -1 for none | next battle |
+| `weaponQuality` | Hand weapon quality | 0 to 127 | next battle |
+
+`template`, `weapons`, `usesMissiles` and `castsSpells` cannot be changed by a mod in this version (a type of its own is a
+later step). An item's type must be 0 to 127 to go on a sheet; the check says so for one that is not.
 
 ## Enemy templates
 
-From `DARKLAND.ENM`: what an enemy type is made of. A battle saved in progress keeps its own copy of each enemy on the
-field.
+From `DARKLAND.ENM`: the sheets themselves, numbered as the file keeps them, to look at. A mod changes them through the
+enemy types above, never by these numbers. A battle saved in progress keeps its own copy of each enemy on the field.
 
 | Name | Field | Range | A change takes effect |
 |------|-------|-------|-----------------------|

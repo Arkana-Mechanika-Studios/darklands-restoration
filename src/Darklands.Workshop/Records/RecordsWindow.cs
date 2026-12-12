@@ -13,12 +13,12 @@ namespace Darklands.Workshop.RecordsPage;
 /// The Workshop's Records page (release 1.3, beta), a window of its own: every kind of the game's records (items, cities, places,
 /// formulae, saints, enemy types and templates) as the data layer serves them, with each field's readable name, label, range and
 /// when a change to it takes effect. The values are read from the player's own game folder, never shipped. With a mod open
-/// (New mod… / Open mod…), the items' and cities' fields a mod may change are edited here (one at a time, or many records at once
-/// by a percentage), checked as the game checks them, tried in the real game (a city's shops, arriving in a city) and packed
-/// into a zip to share. Opened from the "…" menu (Records…) or with <c>--records</c>.
+/// (New mod… / Open mod…), the items', cities' and enemies' fields a mod may change are edited here (one at a time, or many records
+/// at once by a percentage), checked as the game checks them, tried in the real game (a city's shops, arriving in a city, a battle
+/// against an enemy: RecordsWindow.Enemies.cs) and packed into a zip to share. Opened from the "…" menu (Records…) or with <c>--records</c>.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed class RecordsWindow : Window
+internal sealed partial class RecordsWindow : Window
 {
     private readonly GameData _data;
     private readonly string _gameFolder;
@@ -108,7 +108,7 @@ internal sealed class RecordsWindow : Window
         };
         // the page is beta even in a release of the Workshop (the format of a mod's record files may still change)
         var beta = Badge("Beta", WorkshopTheme.Accent, strong: true);
-        ToolTip.SetTip(beta, "The items' and cities' fields can be changed by a mod. The format of the mod's files is provisional: it may change before the mod format is final.");
+        ToolTip.SetTip(beta, "The items', cities' and enemies' fields can be changed by a mod. The format of the mod's files is provisional: it may change before the mod format is final.");
         beta.VerticalAlignment = VerticalAlignment.Center;
         var newMod = WorkshopTheme.Ghost(new TextBlock { Text = "New mod…" }, "Make a new mod in an empty folder (its name is the mod's id)");
         var openMod = WorkshopTheme.Ghost(new TextBlock { Text = "Open mod…" }, "Open a mod folder (one with a mod.json)");
@@ -252,7 +252,8 @@ internal sealed class RecordsWindow : Window
             {
                 ToolTip.SetTip(name, field.Note);
             }
-            var value = Project is not null && _kind.CanPatch && field.CanPatch ? Editor(row.Index, field) : new StackPanel { Children = { Words(row.Values[f], 12.5) } };
+            var value = Project is not null && _kind.CanPatch && field.CanPatch ? field.Spot!.IsItem ? ItemEditor(row.Index, field) : Editor(row.Index, field)
+                : new StackPanel { Children = { Words(row.Values[f], 12.5) } };
             if (field.Note.Length > 0)
             {
                 value.Children.Add(Words(field.Note, 11, WorkshopTheme.Faint));
@@ -279,13 +280,21 @@ internal sealed class RecordsWindow : Window
                 },
                 About(),
                 Rule(),
-                Panel(_kind.Title, fields, $"{_kind.Fields.Count} fields"),
             },
         };
+        // an enemy: the variant the record changes, the types sharing its kind, the sheet as the battle's information screen draws it
+        if (EnemiesShown && _detail.Content is StackPanel top)
+        {
+            top.Children.Add(EnemyPanel(row.Index));
+        }
+        if (_detail.Content is StackPanel list)
+        {
+            list.Children.Add(Panel(_kind.Title, fields, $"{_kind.Fields.Count} fields"));
+        }
         if (Project is not null && _kind.CanPatch && _detail.Content is StackPanel page)
         {
             page.Children.Add(ManyPanel());
-            page.Children.Add(TryPanel(row.Index));
+            page.Children.Add(EnemiesShown ? EnemyTryPanel(row.Index) : TryPanel(row.Index));
         }
     }
 
@@ -494,7 +503,7 @@ internal sealed class RecordsWindow : Window
     // many records at once: a field, a percentage, applied to the records listed (the search and the filter choose them)
     private Control ManyPanel()
     {
-        var fields = _kind.Fields.Where(f => f.CanPatch && !f.Spot!.Bits).ToList();
+        var fields = _kind.Fields.Where(f => f.CanPatch && !f.Spot!.Bits && !f.Spot.IsItem).ToList();
         var field = new ComboBox { ItemsSource = fields.Select(f => f.Label).ToList(), SelectedIndex = Math.Max(0, fields.FindIndex(f => f.Name == "value")), MinWidth = 170 };
         var percent = new TextBox { Text = "+10", Width = 70, FontFamily = Mono, Padding = new Thickness(6, 3) };
         var apply = WorkshopTheme.Outline(new TextBlock { Text = $"Apply to the {Listed.Count} listed" });

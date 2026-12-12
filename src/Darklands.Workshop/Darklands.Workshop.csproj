@@ -72,6 +72,7 @@
     <None Include="..\..\docs\audio-pack-example\**\*" Link="examples\example-audio-pack\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\docs\mods\wayside-shrine\**\*" Link="examples\example-mod-wayside-shrine\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\docs\mods\dearer-roads\**\*" Link="examples\example-mod-dearer-roads\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\docs\mods\tougher-band\**\*" Link="examples\example-mod-tougher-band\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- the sample translation packs (docs/language-samples: short excerpts of the opening, a deliberate exception to the project

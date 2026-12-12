@@ -544,7 +544,7 @@ internal sealed class StartPage
         section.Children.Add(new TextBlock { Text = "Tools", FontSize = 15, FontWeight = FontWeight.SemiBold });
         section.Children.Add(new TextBlock
         {
-            Text = "For mod makers: see how the game's cards lead to one another, change its items and cities, or give a mod's cards pictures and sounds of their own.",
+            Text = "For mod makers: see how the game's cards lead to one another, change its items, cities and enemies, or give a mod's cards pictures and sounds of their own.",
             FontSize = 12,
             Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted),
             TextWrapping = TextWrapping.Wrap,
@@ -554,7 +554,7 @@ internal sealed class StartPage
         var tools = new List<(string Name, string Icon, string Text, Action? Open, bool Beta)>
         {
             ("Cards", "list", "The game's cards as a map: which card leads to which, what each one asks and changes.", OpenCards, false),
-            ("Records", "braces", "Change the game's items and cities for a mod: prices, weights, shops. Check it as the game would, "
+            ("Records", "braces", "Change the game's items, cities and enemies for a mod: prices, weights, shops, a tougher band. Check it as the game would, "
                 + "try it in the game at a city's shop, and pack it to share.", OpenRecords, true),
             ("Pictures", "image", "A mod's own pictures for its cards: see each as the game will draw it, at 320x200 in the game's colours and "
                 + "as large as you made it. Check them and pack the mod.", OpenPictures, true),

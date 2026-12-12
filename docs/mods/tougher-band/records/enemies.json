@@ -1,0 +1,12 @@
+// Fields this mod sets on the game's enemies, by enemy type (docs/modding/RECORDS.md "Enemies"). Provisional format.
+// "enemy:7" changes the sheets of the kind type 7 fights with: all three of its variants (the band's quality picks one), since
+// the record names no "variant". Seven other types fight with the same kind, so they change too (the Workshop lists them).
+// The weapons are item numbers; the game writes each item's type beside it.
+{
+  "enemy:7": {
+    "attributeEndurance": 28, "attributeStrength": 26,
+    "skillEdgedWeapons": 50, "skillImpactWeapons": 50,
+    "armourQuality": 32,
+    "weapon1": 14, "weapon2": 3, "weaponQuality": 30
+  }
+}

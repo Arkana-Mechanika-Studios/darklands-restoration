@@ -1,8 +1,9 @@
 # Data mods: writing a card
 
 For writers. A data mod adds to what the game does: a new **card** (a scene with a picture, a text and choices), a
-different card in place of one of the game's, or different values for the game's **items and cities** (prices, weights,
-shops; see [Changing the game's items and cities](#changing-the-games-items-and-cities)). Unlike a picture or sound pack, a data mod changes the game itself, so a game
+different card in place of one of the game's, or different values for the game's **items, cities and enemies** (prices,
+weights, shops, a tougher band of foes; see [Changing the game's items and cities](#changing-the-games-items-and-cities)
+and [Enemies](#enemies)). Unlike a picture or sound pack, a data mod changes the game itself, so a game
 played with one is *modded* and no longer plays as the 1992 game would. This page is a short, friendly introduction.
 The full reference, with every key and rule, is [MODS.md](../MODS.md). The game's records (items, cities, places, formulae, saints,
 enemies), with every field and which ones a mod may change, are listed in [RECORDS.md](RECORDS.md).
@@ -291,6 +292,35 @@ only the numbers it sets.
 **Items in a saved game.** A stack in a pack keeps its own copy of its item's type and weight. In a game played with a mod
 that changes them, the packs take the mod's values when the game loads; loaded without the mod, they keep the values saved.
 
+## Enemies
+
+*Beta, release 1.3: the format is provisional.*
+
+A mod can make the game's foes tougher or weaker: their attributes, skills, weapons and armour, in `records/enemies.json`.
+A record names an **enemy type** (`enemy:7`) and changes the sheets of the kind it fights with:
+
+```json
+// records/enemies.json: the road's bandits, every variant, tougher
+{
+  "enemy:7": { "attributeStrength": 26, "skillEdgedWeapons": 50, "armourQuality": 32, "weapon2": 3 }
+}
+```
+
+* **Variants.** An enemy's kind has one to five sheets; a battle picks one by the band's quality. A record changes them
+  all, or only one with `"variant": n` (`{ "enemy:7": { "variant": 3, … } }`).
+* **Shared kinds.** Several types fight with the same kind, and a change reaches all of them. The example's type 7 shares
+  its kind with seven other types, so they get tougher too. The Workshop lists them before you change anything.
+* **Weapons and armour** are written as item numbers; the game puts the item's type beside each one, as it keeps them.
+* **From the next battle.** A battle saved in progress keeps its own enemies. How many foes a band has is a battle's, not
+  an enemy's: it comes with battles from cards.
+
+**In the Workshop.** On the Records page, *Enemy types*: the form shows the enemy's sheet as the battle's information
+screen (E) draws it, the game's beside the mod's, the types that share its kind, and a choice of *every variant* or one.
+Weapons and armour are picked by name from your game's items. *Try in the game* → *Fight a band* starts the game with the
+mod in a battle on the road against a band of that enemy, the same band each time; press E there to see their sheet.
+
+The example is [`docs/mods/tougher-band`](../mods/tougher-band/mod.json) (in a release: `Workshop/examples/example-mod-tougher-band`).
+
 ## Saved games
 
 A saved game stays in the original format. A new card is never written into the `.SAV`; its `savesAs` card is. Beside it,
@@ -301,7 +331,8 @@ A game once played with a mod stays marked, even after the mod is gone.
 ## What a data mod cannot do yet
 
 Data cards cannot yet start battles, start a card at a date or when time passes, or change the game's own events and
-place flags, and give or take only the game's own items. A mod cannot yet add new items or cities, or change places, formulae, saints or enemies (only look at them on the Records page). A mod's own
+place flags, and give or take only the game's own items. A mod cannot yet add new items, cities or enemy types, set how
+many foes a band has, or change places, formulae or saints (only look at them on the Records page). A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:
 [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md). The program does not load compiled code from mod folders.
@@ -311,6 +342,7 @@ and a launcher row for mods are planned for release 1.3, the mods release ([SPEC
 * Every key, rule and refusal: [MODS.md](../MODS.md).
 * A complete small mod with comments: [`docs/mods/wayside-shrine`](../mods/wayside-shrine/mod.json) (in a release: the Workshop's `Workshop/examples/example-mod-wayside-shrine`; copy it into `mods` as `wayside-shrine`).
 * A mod that only changes records: [`docs/mods/dearer-roads`](../mods/dearer-roads/mod.json) (in a release: `Workshop/examples/example-mod-dearer-roads`; copy it into `mods` as `dearer-roads`).
+* A mod that only changes enemies: [`docs/mods/tougher-band`](../mods/tougher-band/mod.json) (in a release: `Workshop/examples/example-mod-tougher-band`; copy it into `mods` as `tougher-band`).
 * Every record and field: [RECORDS.md](RECORDS.md).
 * Packs for the same game, which change only how it looks and sounds: [GRAPHICS.md](GRAPHICS.md), [AUDIO.md](AUDIO.md).
 

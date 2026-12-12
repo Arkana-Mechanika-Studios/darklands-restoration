@@ -12,14 +12,18 @@ namespace Darklands.Workshop.RecordsPage;
 
 /// <summary>
 /// A mod being made on the Records page (release 1.3 step 2, beta): its folder, its mod.json, and the record fields it sets. The
-/// page edits the values here; <see cref="Save"/> writes them into the mod's records/items.json and records/cities.json, in the
-/// form the game reads (RecordPatchFiles). It never writes into the game folder and never copies a game file into the mod.
+/// page edits the values here; <see cref="Save"/> writes them into the mod's records/items.json, records/cities.json and
+/// records/enemies.json, in the form the game reads (RecordPatchFiles). An enemy type's record changes every variant of its kind's
+/// sheets, or the one it names (<see cref="Variant"/>). It never writes into the game folder and never copies a game file into the mod.
 /// </summary>
 // Not in the original: the Workshop's Records page.
 internal sealed class RecordsProject
 {
     // the fields the mod sets: (kind, record, field) → value
     private readonly Dictionary<(string Kind, int Index, string Field), long> _values = [];
+
+    // the one variant an enemy type's record changes (absent: every variant of its kind)
+    private readonly Dictionary<(string Kind, int Index), int> _variants = [];
 
     private RecordsProject(string folder, GameData game)
     {
@@ -60,6 +64,10 @@ internal sealed class RecordsProject
         foreach (var patch in patches)
         {
             project._values[(patch.Kind, patch.Index, patch.Field)] = patch.Value;
+            if (patch.Variant is { } variant)
+            {
+                project._variants[(patch.Kind, patch.Index)] = variant;
+            }
         }
         project.OpenFindings = findings;
         return project;
@@ -91,8 +99,44 @@ internal sealed class RecordsProject
     public long? Value(RecordKind kind, int index, RecordField field) =>
         _values.TryGetValue((kind.Word, index, field.Name), out var value) ? value : null;
 
-    /// <summary>The game's own value of a field (read from the player's files).</summary>
-    public long GameValue(RecordKind kind, int index, RecordField field) => kind.Read(Game, index, field);
+    /// <summary>The game's own value of a field (read from the player's files): for an enemy, on the variant the record changes (the first for every variant).</summary>
+    public long GameValue(RecordKind kind, int index, RecordField field) => kind.Read(Game, index, field, Variant(kind, index));
+
+    /// <summary>The one variant of an enemy's kind the record changes (1 the first), or null: every variant (and every other kind).</summary>
+    public int? Variant(RecordKind kind, int index) => _variants.TryGetValue((kind.Word, index), out var v) ? v : null;
+
+    /// <summary>
+    /// Makes an enemy type's record change one variant of its kind (1..its variants), or every variant (null). The values set stay,
+    /// now made on that variant; one equal to the game's value there is left out. Refused, with the reason, for a variant the kind lacks.
+    /// </summary>
+    public string? SetVariant(RecordKind kind, int index, int? variant)
+    {
+        if (variant is { } v && (kind.File?.Sheets is null || v < 1 || v > kind.Variants(Game, index)))
+        {
+            return kind.File?.Sheets is null ? $"the {kind.Title.ToLowerInvariant()} have no variants" : $"this enemy's kind has variants 1 to {kind.Variants(Game, index)}";
+        }
+        if (Variant(kind, index) == variant)
+        {
+            return null;
+        }
+        if (variant is { } chosen)
+        {
+            _variants[(kind.Word, index)] = chosen;
+        }
+        else
+        {
+            _variants.Remove((kind.Word, index));
+        }
+        foreach (var key in _values.Keys.Where(k => k.Kind == kind.Word && k.Index == index).ToList())
+        {
+            if (_values[key] == GameValue(kind, index, kind.Field(key.Field)!))
+            {
+                _values.Remove(key);
+            }
+        }
+        Dirty = true;
+        return null;
+    }
 
     /// <summary>
     /// Sets a field to <paramref name="value"/>, or back to the game's value (null, or the game's own value: the mod then leaves
@@ -104,6 +148,11 @@ internal sealed class RecordsProject
         if (value is { } v && (v < spot.Min || v > spot.Max))
         {
             return $"{field.Label} must be from {spot.Show(spot.Min)} to {spot.Show(spot.Max)}";
+        }
+        // an item on an enemy's sheet: one the game has, whose type the sheet can hold
+        if (spot.IsItem && value is { } item && item >= 0 && RecordPatchFiles.ItemProblem(Game, (int)item) is { } problem)
+        {
+            return $"{field.Label}: {problem}";
         }
         var key = (kind.Word, index, field.Name);
         var before = _values.TryGetValue(key, out var old) ? old : (long?)null;
@@ -119,6 +168,12 @@ internal sealed class RecordsProject
         Dirty |= before != after;
         return null;
     }
+
+    /// <summary>
+    /// The game's records with the mod's changes laid over them, as the game will read them (the page's view of an enemy's sheet as
+    /// the battle's information screen shows it). Not saved first: the values the page holds.
+    /// </summary>
+    public GameData Layered => GameData.With(Game.Files, [new ModRecords(Id, About.Name, About.Version, Patches)]);
 
     /// <summary>True when the mod sets any field of the record.</summary>
     public bool Changes(RecordKind kind, int index) => _values.Keys.Any(k => k.Kind == kind.Word && k.Index == index);
@@ -144,7 +199,7 @@ internal sealed class RecordsProject
     }
 
     /// <summary>The changes as patches, in kind, record and field order.</summary>
-    public IReadOnlyList<RecordPatch> Patches => [.. _values.Select(v => new RecordPatch(v.Key.Kind, v.Key.Index, v.Key.Field, v.Value))
+    public IReadOnlyList<RecordPatch> Patches => [.. _values.Select(v => new RecordPatch(v.Key.Kind, v.Key.Index, v.Key.Field, v.Value) { Variant = Variant(RecordCatalogue.Kind(v.Key.Kind)!, v.Key.Index) })
         .OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Index).ThenBy(p => p.Field, StringComparer.Ordinal)];
 
     /// <summary>Writes the changes into the mod's record files (one per kind; a kind it no longer changes gets an empty file if it had one).</summary>
@@ -217,8 +272,9 @@ internal sealed class RecordsProject
             var kind = RecordCatalogue.Kind(patch.Kind)!;
             var field = kind.Field(patch.Field)!;
             var spot = field.Spot!;
-            lines.Add(withGameValues ? $"{patch.Id} {field.Name}: {spot.Show(GameValue(kind, patch.Index, field))} → {spot.Show(patch.Value)}"
-                : $"{patch.Id} {field.Name}: {spot.Show(patch.Value)}");
+            var id = patch.Variant is { } variant ? $"{patch.Id} variant {variant.ToString(CultureInfo.InvariantCulture)}" : patch.Id;
+            lines.Add(withGameValues ? $"{id} {field.Name}: {spot.Show(GameValue(kind, patch.Index, field))} → {spot.Show(patch.Value)}"
+                : $"{id} {field.Name}: {spot.Show(patch.Value)}");
         }
         return lines;
     }

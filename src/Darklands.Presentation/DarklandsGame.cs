@@ -107,7 +107,7 @@ public sealed class DarklandsGame
     /// as the data layer every reader takes them from (GameData.Use; mods that change no record leave the files' records).
     /// </summary>
     // DIVERGENCE: no original: mod cards (a registry beside the game's card table, CardRegistry) and their saves' companion files (ModdedSaves).
-    // DIVERGENCE: no original: a mod's changes to the items and cities are laid over the records the game reads (GameData.Use); without one, the records are the files'.
+    // DIVERGENCE: no original: a mod's changes to the items, cities and enemies are laid over the records the game reads (GameData.Use); without one, the records are the files'.
     public ModSet Mods
     {
         get => _mods;
@@ -1117,6 +1117,12 @@ public sealed class DarklandsGame
             {
                 _starting = null;
                 OpenFirst(at, state, context, screen, panel, battles);
+                // Not in the original: a scenario's battle (the Records page's Try against an enemy, release 1.3 step R3), ordered as a
+                //   card's battle is (battle-driver), before the game goes on at the scenario's card
+                if (at.Scenario?.Battle is { } fight)
+                {
+                    context.RunBattle(fight.Field, fight.Seed, fight.Groups);
+                }
             }
             while (true)
             {
