@@ -282,10 +282,15 @@ internal sealed partial class RecordsWindow : Window
                 Rule(),
             },
         };
-        // an enemy: the variant the record changes, the types sharing its kind, the sheet as the battle's information screen draws it
+        // an enemy: the variant the record changes, the types sharing its kind, the sheet as the battle's information screen draws it;
+        //   then the battles of the mod's cards (release 1.3 V5), which fight with what the form changes
         if (EnemiesShown && _detail.Content is StackPanel top)
         {
             top.Children.Add(EnemyPanel(row.Index));
+            if (Project is not null && CardBattlesPanel(row.Index) is { } battles)
+            {
+                top.Children.Add(battles);
+            }
         }
         if (_detail.Content is StackPanel list)
         {

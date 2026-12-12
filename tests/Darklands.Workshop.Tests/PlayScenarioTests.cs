@@ -33,7 +33,11 @@ public sealed class PlayScenarioTests(CardDatabaseFixture fixture) : IClassFixtu
         Assert.DoesNotContain("Notice", s.ToJson(), StringComparison.Ordinal);
         Assert.Null(GameScenario.FromJson("{\"format\":\"something else\",\"card\":1}", out var other));
         Assert.NotNull(other);
-        Assert.Null(GameScenario.FromJson("{\"format\":\"darklands-scenario/1\",\"card\":9999}", out _));
+        // a mod's card (the Workshop's Try of a mod card) is read; past the last number a mod may take, or below 0, refused
+        Assert.NotNull(GameScenario.FromJson("{\"format\":\"darklands-scenario/1\",\"card\":9999}", out _));
+        Assert.Null(GameScenario.FromJson("{\"format\":\"darklands-scenario/1\",\"card\":32768}", out var past));
+        Assert.Contains("not a card of the game or of a mod", past, StringComparison.Ordinal);
+        Assert.Null(GameScenario.FromJson("{\"format\":\"darklands-scenario/1\",\"card\":-1}", out _));
     }
 
     [Fact]

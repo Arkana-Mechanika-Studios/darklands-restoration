@@ -247,9 +247,13 @@ The rules of `docs/MODS.md` stay. Spec 1 adds:
   and fame (1.3 V2 + V3), and the mod's own state (1.3 V4: declared flags, counters and dates, per game or per place,
   set for a time or for good); conditions are money, items, saints, the mod's state and expressions (which also read a
   few of the game's place values, read-only); and an option or a page may test a skill or an attribute, rolled as the
-  game's cards roll **[now]** (`docs/MODS.md`). A mod's state lives in the save's companion file under the mod's id, never
+  game's cards roll, and a page may fight a battle inside the card as the game's road ambushes do (1.3 V5: a field,
+  up to three groups of enemy types, counts and qualities as numbers, expressions or rolled ranges, and a page for each
+  result; the members who left the field rejoin or are dropped; the fight offers no save, as the game's own card fights
+  do not) **[now]** (`docs/MODS.md`). A mod's state lives in the save's companion file under the mod's id, never
   in the `.SAV` or the game's 300-slot event table, and is kept for a mod that is not loaded **(Q16)**. The effect
-  vocabulary grows by spec minor versions (1.1, 1.2 …) in this order: timed events, battles, quests, encounters,
+  vocabulary grows by spec minor versions (1.1, 1.2 …) in this order: timed events, battles kept on the disk (fought
+  from the main loop, as the game's castles and mines), quests, encounters,
   attachments to game cards. A mod using a
   newer effect declares the `engine` range that has it.
 - The Workshop's Cards page (`docs/CARD-MAP.md`) maps the game's own cards and their links, and its scenario files

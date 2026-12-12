@@ -208,7 +208,7 @@ internal sealed partial class RecordsWindow
             SelectedIndex = Math.Clamp((Project?.Variant(_kind, type) ?? variants) - 1, 0, variants - 1),
             MinWidth = 170,
         };
-        var count = new ComboBox { ItemsSource = Enumerable.Range(1, 7).Select(n => $"{n} of them").ToList(), SelectedIndex = 3, MinWidth = 110 };
+        var count = new ComboBox { ItemsSource = Enumerable.Range(1, 8).Select(n => $"{n} of them").ToList(), SelectedIndex = 3, MinWidth = 110 };
         var fight = WorkshopTheme.Outline(new TextBlock { Text = "Fight a band" });
         fight.Click += (_, _) => TryBattle(type, quality.SelectedIndex + 1, count.SelectedIndex + 1);
         var body = new StackPanel
@@ -226,6 +226,47 @@ internal sealed partial class RecordsWindow
 
     /// <summary>Saves the mod, checks it, and starts the game in a battle against a band of an enemy (the tests and Try). Returns what happened.</summary>
     internal string TryBattle(int type, int quality, int count) => Try(() => RecordsTry.Battle(type, quality, count, Project!.Id));
+
+    /// <summary>
+    /// The battles of the mod's own cards (release 1.3 V5), as the card form shows them: each battle page with its field, its groups
+    /// (the enemies named from the player's files; the one shown marked) and where each result leads, then the check's notes on it
+    /// and a Try that starts the game on the card. Null when the mod's cards fight no battle.
+    /// </summary>
+    private Control? CardBattlesPanel(int type)
+    {
+        if (Project is not { } project || project.CardBattles() is not { Count: > 0 } battles)
+        {
+            return null;
+        }
+        var cities = RecordCatalogue.Kind("city")!.Rows(_data);
+        var city = new ComboBox { ItemsSource = cities.Select(c => $"{c.Index} {c.Title}").ToList(), SelectedIndex = 0, MinWidth = 170 };
+        var body = new StackPanel { Spacing = 8 };
+        body.Children.Add(Words("A card's battle is fought inside the card, as the game's road ambushes are: the card goes on at the page of the result. "
+            + "Changes to an enemy here count in it. Saving is not offered during such a battle (as in the game).", 11.5, WorkshopTheme.Muted));
+        var notes = project.CardNotes();
+        foreach (var battle in battles)
+        {
+            var fights = battle.Battle.Foes.Any(f => f.Type == type);
+            var lines = new StackPanel { Spacing = 2 };
+            lines.Children.Add(Words($"Card {battle.Card}, page \"{battle.Page}\"" + (fights ? "  (fights this enemy)" : ""), 13,
+                fights ? WorkshopTheme.Accent : WorkshopTheme.Text));
+            lines.Children.Add(Words(ModCardCheck.BattleWords(battle.Battle, _data), 12));
+            lines.Children.Add(Words(ModCardCheck.ResultWords(battle.Results), 12, WorkshopTheme.Muted));
+            foreach (var note in notes.Where(n => n.Where == $"card {battle.Card}, page \"{battle.Page}\""))
+            {
+                lines.Children.Add(Words("Note: " + note.Message, 11.5, WorkshopTheme.Warn));
+            }
+            var play = WorkshopTheme.Outline(new TextBlock { Text = $"Play card {battle.Card}" });
+            var card = battle.Card;
+            play.Click += (_, _) => TryCard(card, city.SelectedIndex);
+            lines.Children.Add(Row(Words("at", 12.5), city, play));
+            body.Children.Add(lines);
+        }
+        return Panel("Battles in the mod's cards", body, $"{battles.Count} battle(s)");
+    }
+
+    /// <summary>Saves the mod, checks it, and starts the game on one of the mod's cards at a city (the tests and Try). Returns what happened.</summary>
+    internal string TryCard(int card, int city) => Try(() => RecordsTry.Card(card, city, Project!.Id));
 
     // a row of controls, centred on one line
     private static StackPanel Row(params Control[] controls)

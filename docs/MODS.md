@@ -152,7 +152,7 @@ a game shows its card again and its music starts again. The music works with or 
 
 ### Pages
 
-A card runs its pages one after another until one leads to another card. A page is one of six kinds:
+A card runs its pages one after another until one leads to another card. A page is one of seven kinds:
 
 ```json
 { "id": "start", "text": "Some text.", "next": "more" }
@@ -161,6 +161,7 @@ A card runs its pages one after another until one leads to another card. A page 
 { "id": "back", "ifPreviousCard": [2, 366], "next": "original", "otherwise": "roll" }
 { "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" }
 { "id": "climb", "test": { "attribute": "Agility" }, "next": "top", "otherwise": "fall" }
+{ "id": "fight", "battle": { "foes": [ { "enemy": "enemy:7", "count": 4 } ] }, "won": "won", "beaten": "beaten" }
 ```
 
 * **Text**: shown over the picture; the player reads it and continues to `next`.
@@ -171,6 +172,7 @@ A card runs its pages one after another until one leads to another card. A page 
   [Conditions](#conditions-if)), else `otherwise`.
 * **test**: no text and no `do`; a skill or attribute test ([Skill tests](#skill-tests)): `next` when it passes, else
   `otherwise`.
+* **battle**: no text; a fight, then the page of its result ([Battles](#battles)).
 
 `id` names a page for `next` (default `page1`, `page2` ...). A text page may also set its place on the picture:
 `x`, `y` (pixels from the card window's corner, default 10, 10) and `width` (default 232).
@@ -202,6 +204,7 @@ A card runs its pages one after another until one leads to another card. A page 
 | `addSkill`, `addAttribute`, `practice`, `injure`, `heal`, `days`, `until` | a change to the members or the time ([Skills, wounds and time](#skills-wounds-and-time)); one in a `do` object |
 | `reputation`, `fame` | the party's standing at a place or its fame ([Standing and fame](#standing-and-fame)); one in a `do` object |
 | `set`, `clear` | a value of the mod's own state ([Mod state](#mod-state)); one in a `do` object |
+| `rejoin`, `dropAway` | after a battle, the members who left the field come back, or are lost ([Battles](#battles)); `true`, one in a `do` object |
 
 A `do` object is done in this order: the money, the hours, then its one action. For more than one action, or
 another order, `do` may be a list of such objects (up to 20), done one after another, with one `sound` in all:
@@ -222,6 +225,60 @@ a sound may be at most 30 minutes long (the Workshop's check says so). The repla
 | `366`, `2`, `12` ... | that card (a new card, one of the game's, the map) |
 | `"original"` | the game's own card this card overrides, as if the mod were not there (overrides only) |
 | `"previous"` | the card shown before this one |
+
+### Battles
+
+A battle page starts a fight inside the card, as the game's own road ambushes do: the battle is fought, and the card goes
+on at the page of its result.
+
+```json
+{ "id": "fight",
+  "battle": {
+    "field": "road",
+    "foes": [ { "enemy": "enemy:7", "count": { "from": 3, "to": 5 }, "quality": "lore / 4 + 1" } ]
+  },
+  "won": "won", "fled": "fled", "beaten": "beaten", "surrendered": "surrendered" }
+```
+
+| key | |
+|---|---|
+| `field` | where: `"road"` (the default: the road ambush's field), `"roadside"` (a stop on the road), `"camp"` (a camp in the open), `"street"` (a city street at night), `"alley"` (a city chase), or the game's field number 0 to 137 (`0x2F` is the road) |
+| `foes` | one to three groups, each `{ "enemy": "enemy:<number>", "count": ..., "quality": ... }` |
+| `enemy` | an enemy type, `enemy:0` to `enemy:81`; a mod that changes the type ([Enemies](modding/DATA-MODS.md#enemies)) changes these foes too |
+| `count` | how many, 1 to 8; the groups together at most 8 |
+| `quality` | 1 to 9 (default 1): the game's quality of the band, which picks the type's better or worse men and gear |
+| `won`, `beaten` | where it leads after a won fight and after a lost one (needed) |
+| `fled`, `surrendered` | where it leads after the party left the field, or gave up (optional: without one, `beaten`) |
+
+**Amounts.** `count` and `quality` are each a whole number, an [expression](#expressions) (`"lore / 4 + 1"`), or a range
+`{ "from": 3, "to": 5 }`, rolled with the game's random numbers just before the battle (3, 4 or 5, each as likely). A
+number out of its limits is kept within them; a group that would go past 8 in all gets what is left, and a group with
+nothing left is not fought. The check says when the highest counts together can pass 8: a battle holds the party's 5
+places and 8 enemies, and more are not placed.
+
+**The field.** The five names are fields the game's own cards fight on. Another number is allowed; the check warns when
+that field has a setup of its own that a card's battle does not give it (a timer, reinforcement waves, the sabbat's
+places, a mine's builder, or no map at all). Only two kinds of enemy can be drawn in one battle: three groups of three
+different looks (their first figure and weapon) get a warning, as the third is drawn with another's figures.
+
+**The result.** A won fight leads to `won`; a beaten party (everyone down, someone still breathing) to `beaten`; a party
+that left the field through its edge to `fled` (also a battle that ended at the field's time or through a pit, as the
+game's cards count them); a surrender to `surrendered`. When the whole party dies, the game is over, as in a battle of the
+game's own.
+
+**Members who left.** A member who left the field through its edge is away from the party, as in the game's ambushes. A
+page after the battle says what becomes of them: `{ "rejoin": true }` brings them back (after a won fight, a flight, a
+surrender), `{ "dropAway": true }` loses them for good (after a beaten fight the game's cards drop them). If the card
+ends with members still away, they come back: the check and the Workshop warn about a result that reaches the end of
+the card with neither.
+
+**No save in the fight.** As in the game's ambushes, the battle's Game menu does not offer *Save Game*: the battle is
+not kept on the disk, and a saved game is never in a card's fight. Saved on the result's page, the game saves as on any
+page of a new card (its `savesAs`).
+
+**In the Workshop.** The Records page of an enemy type lists the battles of the open project's cards that fight it, each
+with its field, groups and results and a *Play card* button that starts the card at a city (a scenario, as for a try of
+the type).
 
 ### Items and saints
 
@@ -318,6 +375,7 @@ and the world through the game's own rules, and changes nothing: it draws no ran
 | `has(m, item:58)`, `count(m, item:58)`, `knows(m, saint:22)` | a member carries one, how many, knows the saint (`m` may be `anyone`) |
 | `maxSkill(S)`, `minSkill(S)`, `avgSkill(S)`, `maxAttr(A)`, `minAttr(A)`, `avgAttr(A)` | the able members' highest, lowest and average (the game's party queries) |
 | `size`, `fame`, `money` | the members present, the party's fame, the purse in pfennigs |
+| `lore` | the game's lore rating of the party, 1 to 10, with which its own cards size their bands |
 | `hour`, `day`, `month`, `year`, `night`, `difficulty` | the time (`night`: yes or no), and the difficulty 0 (Basic) to 2 (Expert) |
 | `reputation`, `reputation(city:3)` | the party's standing here (on the road: the nearest city) or at a place, -99 to 99 |
 | `standingBand`, `standingBand(city:3)` | the game's band of that standing: 0 (51 or more) to 5 (-75 or less) |
@@ -482,7 +540,7 @@ game's `item:58`, named by `$ItemName`), pray an hour (the shrine's bell rings, 
 `tools/samples/wayside_shrine_bell.py`; then a Religion test by the member best at it, at their Religion plus 15: on a
 pass the pilgrim blesses the party and the city's view of it may rise by 1 to 3), light a candle (shown only while someone in the party carries one: it is
 taken, and the leader learns St. Christopher, `saint:22`, patron of travellers, the first time; after that it is an
-hour's vigil), or walk on. Each leads to a short text, then to card 2, the gate. A game saved on this card names card 2
+hour's vigil), or walk on (one time in three into robbers, part 4). Each leads to a short text, then to card 2, the gate. A game saved on this card names card 2
 in its saved game (`"savesAs": 2`).
 
 The pilgrim remembers the party ([Mod state](#mod-state)): the mod counts the meetings (`visits`, for the whole game),
@@ -498,7 +556,9 @@ to come back in a month. Both are kept in the save's companion file.
   "picture": "mod:wayside-shrine/pictures/shrine.png",
   "pictureFallback": 4,
   "pages": [
-    { "id": "visit", "if": "state.visits >= 1", "next": "again", "otherwise": "shrine" },
+    { "id": "visit", "if": "state.visits >= 1", "next": "known", "otherwise": "shrine" },
+    { "id": "known", "if": "state.rescued", "next": "friend", "otherwise": "cool" },
+    { "id": "cool", "if": "state.abandoned", "next": "cold", "otherwise": "again" },
     {
       "id": "shrine",
       "text": "A stone's throw from the gate of $PlaceName stands a weathered wooden shrine ... \nWhat will you do?",
@@ -513,9 +573,10 @@ to come back in a month. Both are kept in the save's companion file.
           "do": { "hours": 1, "sound": "mod:wayside-shrine/sound/bell.wav" }, "next": "heard" },
         { "text": "...light a candle at the shrine.", "if": { "has": "item:58", "who": "anyone" },
           "do": { "takeItem": "item:58", "from": "anyone" }, "next": "light" },
-        { "text": "...nod back and walk on to the gate.", "next": 2 }
+        { "text": "...nod back and walk on to the gate.", "next": "road" }
       ]
     },
+    { "id": "road", "chance": 33, "next": 367, "otherwise": 2 },
     { "id": "gift", "text": "The coin rings in the bowl ... a gift for the road: $ItemName ...", "next": 2 },
     { "id": "no-room", "text": "... your packs are full to the brim ...", "next": 2 },
     { "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" },
@@ -535,13 +596,15 @@ with, at the top of the file:
 ```json
 "state": {
   "visits": { "kind": "counter" },
-  "blessed": { "kind": "flag", "scope": "place" }
+  "blessed": { "kind": "flag", "scope": "place" },
+  "rescued": { "kind": "flag" },
+  "abandoned": { "kind": "flag" }
 }
 ```
 
 **2. A way in.** Nothing leads to a new number until a card returns it. The mod overrides card 2 (the gate by day)
 with a card of two branch pages and no text: coming back from the shrine, or from the gate itself, it runs the game's
-own gate card at once; otherwise, one time in four, it goes to 366 first.
+own gate card at once; otherwise, one time in four, it goes to 366 first. (Card 367, below, comes back to it too.)
 
 ```json
 {
@@ -549,7 +612,7 @@ own gate card at once; otherwise, one time in four, it goes to 366 first.
   "overrides": true,
   "name": "$ShrGt00",
   "pages": [
-    { "id": "start", "ifPreviousCard": [2, 366], "next": "original", "otherwise": "roll" },
+    { "id": "start", "ifPreviousCard": [2, 366, 367], "next": "original", "otherwise": "roll" },
     { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
   ]
 }
@@ -564,6 +627,26 @@ Darklands.Host.Headless <game folder> <output folder> mod:docs/mods/wayside-shri
 
 (`card:16E` starts a Quickstart game on card 366.) Save there with Alt-S: the saves folder gets `DKSAVE<n>.SAV` and
 `DKSAVE<n>.MODS.JSON`.
+
+**4. Robbers on the road.** Walking on from the shrine, one time in three, the party hears shouting behind it: card 367
+(the game's picture 145, a band of men on a road). Robbers have pulled the pilgrim away from his shrine. The party can
+fight them or hurry on. The fight is a [battle page](#battles): 3 to 5 bandits (`enemy:7`) on the road, of a quality
+that grows with the party's lore; with the tougher-band example mod loaded too, they are its tougher men.
+
+```json
+{ "id": "fight",
+  "battle": { "field": "road", "foes": [ { "enemy": "enemy:7", "count": { "from": 3, "to": 5 }, "quality": "lore / 4 + 1" } ] },
+  "won": "won", "fled": "fled", "beaten": "beaten", "surrendered": "surrendered" },
+{ "id": "won", "text": "The last of the robbers runs off into the trees ...",
+  "do": [ { "rejoin": true }, { "set": "rescued", "to": true }, { "set": "abandoned", "to": false } ], "next": 2 },
+{ "id": "fled", "text": "You break away and run for the gate ...", "do": { "rejoin": true }, "next": 2 },
+{ "id": "beaten", "text": "You wake in the ditch beside the road ...", "do": [ { "dropAway": true }, { "florins": -1 } ], "next": 2 },
+{ "id": "surrendered", "text": "You throw down your weapons ...", "do": [ { "rejoin": true }, { "florins": -3 } ], "next": 2 }
+```
+
+The pilgrim remembers this too (two more flags, `rescued` and `abandoned`): at the next shrine, he embraces his
+rescuers, or looks away from the party that left him to the robbers. To fight them at once with the headless host,
+`card:16F` starts on card 367; the Workshop's Records page of enemy 7 has a *Play card 367* button.
 
 ## Saved games of a modded game
 
@@ -614,7 +697,7 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 ## Not yet
 
-Data cards cannot yet start battles, start a card at a date or when time passes (timed events come with quests), or
+Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (timed events come with quests), or
 change the game's own events and place flags, and give or take only the game's own items (a mod's own items come
 later); expressions have no random numbers; a mod checker and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
 figures and animations of a mod's own come later.

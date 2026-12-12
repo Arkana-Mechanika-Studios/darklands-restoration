@@ -312,7 +312,8 @@ A record names an **enemy type** (`enemy:7`) and changes the sheets of the kind 
   its kind with seven other types, so they get tougher too. The Workshop lists them before you change anything.
 * **Weapons and armour** are written as item numbers; the game puts the item's type beside each one, as it keeps them.
 * **From the next battle.** A battle saved in progress keeps its own enemies. How many foes a band has is a battle's, not
-  an enemy's: it comes with battles from cards.
+  an enemy's: a card's battle page gives it ([Battles](../MODS.md#battles)), and its foes of a changed type are the
+  mod's. The enemy's Records page lists the battles of the project's cards that fight it, each with *Play card*.
 
 **In the Workshop.** On the Records page, *Enemy types*: the form shows the enemy's sheet as the battle's information
 screen (E) draws it, the game's beside the mod's, the types that share its kind, and a choice of *every variant* or one.

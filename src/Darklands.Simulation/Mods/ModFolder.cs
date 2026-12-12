@@ -459,6 +459,29 @@ public sealed class ModFolder
                 var no = ReadTarget(page, "otherwise", where, overrides);
                 return yes is null || no is null ? null : new DataPage(id, -1, null, [], effects, yes, no) { Test = test };
             }
+            if (page.TryGetProperty("battle", out var battleValue))
+            {
+                if (page.TryGetProperty("text", out _) || page.TryGetProperty("options", out _) || page.TryGetProperty("chance", out _)
+                    || page.TryGetProperty("do", out _) || page.TryGetProperty("next", out _) || page.TryGetProperty("otherwise", out _))
+                {
+                    return Fail<DataPage>($"{where}: a battle page has no text, options, chance, \"do\", \"next\" or \"otherwise\" "
+                        + "(it fights, then goes on at \"won\", \"fled\", \"beaten\" or \"surrendered\")");
+                }
+                if (ReadBattle(battleValue, $"{where}, \"battle\"") is not { } battle)
+                {
+                    return null;
+                }
+                var won = ReadTarget(page, "won", where, overrides);
+                var beaten = ReadTarget(page, "beaten", where, overrides);
+                var fled = page.TryGetProperty("fled", out _) ? ReadTarget(page, "fled", where, overrides) : null;
+                var surrendered = page.TryGetProperty("surrendered", out _) ? ReadTarget(page, "surrendered", where, overrides) : null;
+                if (won is null || beaten is null || page.TryGetProperty("fled", out _) && fled is null
+                    || page.TryGetProperty("surrendered", out _) && surrendered is null)
+                {
+                    return null;
+                }
+                return new DataPage(id, -1, null, [], effects, null, null) { Battle = battle, Results = new BattleResults(won, fled, beaten, surrendered) };
+            }
             if (page.TryGetProperty("chance", out var chanceValue))
             {
                 if (!TryReadInt(chanceValue, out var chance) || chance is < 0 or > 100)
@@ -932,6 +955,122 @@ public sealed class ModFolder
                 : Fail<CardExpression>($"{where} must be an expression in quotes");
         }
 
+        /// <summary>The number of the game's enemy types (DARKLAND.ENM).</summary>
+        private const int EnemyTypes = 82;
+
+        /// <summary>
+        /// A battle page's <c>battle</c>: <c>"field"</c> (one of <see cref="DataBattle.NamedFields"/> or a battlefield type 0 to 0x89;
+        /// <c>"road"</c> when left out) and <c>"foes"</c>, 1 to 3 groups of <c>"enemy"</c> (<c>"enemy:7"</c>), <c>"count"</c> and
+        /// <c>"quality"</c> (1 when left out). Counts and qualities known before the game must keep the battle's limits: 1 to 8 a group
+        /// and 8 in all, quality 1 to 9 (an expression's value is kept within them when the battle starts).
+        /// </summary>
+        private DataBattle? ReadBattle(JsonElement value, string where)
+        {
+            if (value.ValueKind != JsonValueKind.Object)
+            {
+                return Fail<DataBattle>($"{where} must be an object with \"field\" and \"foes\"");
+            }
+            foreach (var property in value.EnumerateObject())
+            {
+                if (property.Name is not ("field" or "foes"))
+                {
+                    return Fail<DataBattle>($"{where} knows \"field\" and \"foes\", not \"{property.Name}\"");
+                }
+            }
+            var field = DataBattle.RoadField;
+            if (value.TryGetProperty("field", out var f))
+            {
+                if (f.ValueKind == JsonValueKind.String && DataBattle.NamedFields.TryGetValue(f.GetString()!, out var named))
+                {
+                    field = named;
+                }
+                else if (!TryReadInt(f, out field) || field < 0 || field > DataBattle.MaxField)
+                {
+                    return Fail<DataBattle>($"{where}: \"field\" must be {string.Join(", ", DataBattle.NamedFields.Keys.Select(k => $"\"{k}\""))}, "
+                        + $"or a battlefield type from 0 to {DataBattle.MaxField}");
+                }
+            }
+            if (!value.TryGetProperty("foes", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() is 0 or > DataBattle.MaxGroups)
+            {
+                return Fail<DataBattle>($"{where}: \"foes\" must be a list of 1 to {DataBattle.MaxGroups} groups");
+            }
+            var foes = new List<BattleFoe>();
+            var n = 0;
+            foreach (var group in list.EnumerateArray())
+            {
+                var at = $"{where}, foes {++n}";
+                if (group.ValueKind != JsonValueKind.Object)
+                {
+                    return Fail<DataBattle>($"{at} must be an object with \"enemy\", \"count\" and \"quality\"");
+                }
+                foreach (var property in group.EnumerateObject())
+                {
+                    if (property.Name is not ("enemy" or "count" or "quality"))
+                    {
+                        return Fail<DataBattle>($"{at} knows \"enemy\", \"count\" and \"quality\", not \"{property.Name}\"");
+                    }
+                }
+                if (!group.TryGetProperty("enemy", out var enemy) || !group.TryGetProperty("count", out var countValue))
+                {
+                    return Fail<DataBattle>($"{at} needs \"enemy\" (\"enemy:7\") and \"count\"");
+                }
+                var type = ReadId(enemy, "enemy", EnemyTypes, $"{at}: \"enemy\"");
+                var count = ReadAmount(countValue, 1, DataBattle.MaxFoes, $"{at}: \"count\"");
+                var quality = group.TryGetProperty("quality", out var q) ? ReadAmount(q, 1, DataBattle.MaxQuality, $"{at}: \"quality\"") : BattleAmount.Number(1);
+                if (type is null || count is null || quality is null)
+                {
+                    return null;
+                }
+                foes.Add(new BattleFoe(type.Value, quality, count));
+            }
+            // the battle holds 8 foes; more are not placed (records 5..12), so a band that could be larger is refused
+            var most = foes.Sum(foe => foe.Count.Highest ?? 1);
+            if (most > DataBattle.MaxFoes)
+            {
+                return Fail<DataBattle>($"{where}: the foes can be {most} in all; a battle holds at most {DataBattle.MaxFoes} (more are not placed)");
+            }
+            return new DataBattle(field, foes);
+        }
+
+        /// <summary>
+        /// A count or a quality: a whole number from <paramref name="low"/> to <paramref name="high"/>, a range
+        /// <c>{ "from": 3, "to": 7 }</c> within them, or an expression that gives a number (kept within them when the battle starts).
+        /// </summary>
+        private BattleAmount? ReadAmount(JsonElement value, int low, int high, string where)
+        {
+            var words = $"a whole number from {low} to {high}, {{ \"from\": {low}, \"to\": {high} }}, or an expression";
+            switch (value.ValueKind)
+            {
+                case JsonValueKind.Number:
+                    return TryReadInt(value, out var number) && number >= low && number <= high
+                        ? BattleAmount.Number(number) : Fail<BattleAmount>($"{where} must be {words}");
+                case JsonValueKind.Object:
+                {
+                    var only = value.EnumerateObject().Select(p => p.Name).ToList();
+                    if (only.Count != 2 || !value.TryGetProperty("from", out var a) || !value.TryGetProperty("to", out var b)
+                        || !TryReadInt(a, out var from) || !TryReadInt(b, out var to) || from < low || to > high || from > to)
+                    {
+                        return Fail<BattleAmount>($"{where} must be {words} (a range: the smaller first)");
+                    }
+                    return new BattleAmount(null, from, to);
+                }
+                case JsonValueKind.String:
+                {
+                    if (ReadExpressionText(value.GetString()!, where, asCondition: false) is not { } expression)
+                    {
+                        return null;
+                    }
+                    if (expression.IsConstant && (expression.ConstantValue < low || expression.ConstantValue > high))
+                    {
+                        return Fail<BattleAmount>($"{where} must be {words}");
+                    }
+                    return new BattleAmount(expression, low, high);
+                }
+                default:
+                    return Fail<BattleAmount>($"{where} must be {words}");
+            }
+        }
+
         /// <summary>An expression's text (see <see cref="ReadExpression"/>), with the mod's declared state.</summary>
         private CardExpression? ReadExpressionText(string text, string where, bool asCondition)
         {
@@ -977,6 +1116,8 @@ public sealed class ModFolder
             ["fame"] = [],
             ["set"] = ["to", "at", "for"],
             ["clear"] = ["at"],
+            ["rejoin"] = [],
+            ["dropAway"] = [],
         };
 
         /// <summary>The longest a card may pass in days.</summary>
@@ -1213,6 +1354,12 @@ public sealed class ModFolder
                 case "set":
                 case "clear":
                     return ReadStateAction(effects, value, key, where, at);
+                // after a battle: the members away come back, or leave for good (docs/MODS.md "Battles")
+                case "rejoin":
+                case "dropAway":
+                    return value.ValueKind == JsonValueKind.True
+                        ? key == "rejoin" ? new CardAction.Rejoin() : new CardAction.DropAway()
+                        : Fail<CardAction>($"{at} must be true");
                 default:
                     return TryReadInt(value, out var size) && size is >= -4 and <= 5 and not 0
                         ? new CardAction.Fame(size)

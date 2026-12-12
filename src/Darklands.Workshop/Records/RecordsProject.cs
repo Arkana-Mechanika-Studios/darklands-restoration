@@ -252,10 +252,15 @@ internal sealed class RecordsProject
     /// The notes of the mod's cards (ModCardCheck): a take no <c>has</c> guards, a page that cannot be translated, a translation's
     /// missing or unused keys. They do not stop the mod or its packing.
     /// </summary>
-    public IReadOnlyList<RecordFinding> CardNotes() => ModCardCheck.Notes(ModFolder.From(ModFolders.Read(Folder)), Id, Folder);
+    public IReadOnlyList<RecordFinding> CardNotes() => ModCardCheck.Notes(ModFolder.From(ModFolders.Read(Folder)), Id, Folder, Game);
 
     /// <summary>What the mod's cards give, take, test and teach, with the names from the player's files (shown only).</summary>
     public IReadOnlyList<string> CardUses() => ModCardCheck.Uses(ModFolder.From(ModFolders.Read(Folder)), Game);
+
+    /// <summary>The battles of the mod's cards as they are saved (release 1.3 V5): card, page, the battle and where its results lead.</summary>
+    public IReadOnlyList<(int Card, string Page, DataBattle Battle, BattleResults Results)> CardBattles() =>
+        [.. ModFolder.From(ModFolders.Read(Folder)).Cards.SelectMany(card => card.Pages.Where(p => p.Battle is not null)
+            .Select(p => (card.Number, p.Id, p.Battle!, p.Results!)))];
 
     /// <summary>The English template of the mod's text keys, to paste into a translation's .ftl file (Copy keys).</summary>
     public string TextKeyTemplate() => ModCardCheck.KeyTemplate(ModFolder.From(ModFolders.Read(Folder)));

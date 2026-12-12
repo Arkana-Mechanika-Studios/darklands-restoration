@@ -2,13 +2,16 @@
 // Play with it: DarklandsRP --mod wayside-shrine (or "mods": ["wayside-shrine"] in the settings file).
 {
   "name": "The wayside shrine",
-  "version": "1.1",
+  "version": "1.2",
   "description": "Now and then an old pilgrim keeps a little shrine on the road before a city's gate.",
   // what the mod remembers in a saved game (kept in the save's companion file, never in the .SAV): how often the party met the
-  // pilgrim, and, for each city, whether he blessed the party there in the last 30 days
+  // pilgrim, and, for each city, whether he blessed the party there in the last 30 days; and whether the party drove off the
+  // robbers who fell on him, or left him to them
   "state": {
     "visits": { "kind": "counter" },
-    "blessed": { "kind": "flag", "scope": "place" }
+    "blessed": { "kind": "flag", "scope": "place" },
+    "rescued": { "kind": "flag" },
+    "abandoned": { "kind": "flag" }
   },
   "cards": [
     {
@@ -18,7 +21,7 @@
       "overrides": true,
       "name": "$ShrGt00",
       "pages": [
-        { "id": "start", "ifPreviousCard": [2, 366], "next": "original", "otherwise": "roll" },
+        { "id": "start", "ifPreviousCard": [2, 366, 367], "next": "original", "otherwise": "roll" },
         { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
       ]
     },
@@ -32,8 +35,10 @@
       "picture": "mod:wayside-shrine/pictures/shrine.png",
       "pictureFallback": 4,
       "pages": [
-        // the pilgrim knows a party he has met before, at any gate
-        { "id": "visit", "if": "state.visits >= 1", "next": "again", "otherwise": "shrine" },
+        // the pilgrim knows a party he has met before, at any gate, and remembers what it did when the robbers came (card 367)
+        { "id": "visit", "if": "state.visits >= 1", "next": "known", "otherwise": "shrine" },
+        { "id": "known", "if": "state.rescued", "next": "friend", "otherwise": "cool" },
+        { "id": "cool", "if": "state.abandoned", "next": "cold", "otherwise": "again" },
         {
           "id": "shrine",
           "text": "A stone's throw from the gate of $PlaceName stands a weathered wooden shrine, its little roof green with moss. An old pilgrim sits beside it, a wooden bowl at his feet, and nods to you as you come near.\nWhat will you do?",
@@ -73,9 +78,12 @@
               "do": { "takeItem": "item:58", "from": "anyone" },
               "next": "light"
             },
-            { "text": "...nod back and walk on to the gate.", "next": 2 }
+            // walking on, the party may meet robbers on the road (card 367)
+            { "text": "...nod back and walk on to the gate.", "next": "road" }
           ]
         },
+        // one time in three, robbers fall on the pilgrim as the party walks on (card 367); otherwise the gate
+        { "id": "road", "chance": 33, "next": 367, "otherwise": 2 },
         {
           // $ItemName names the item given just before, in the player's language
           "id": "gift",
@@ -122,6 +130,79 @@
         {
           "id": "heard",
           "text": "You kneel beside the pilgrim for an hour. When you rise he smiles. \"The saints heard you not long ago, and they have good ears. Come back in a month and pray with me again.\"",
+          "next": 2
+        },
+        {
+          "id": "friend",
+          "text": "The old pilgrim is sitting by his shrine again, this time before the gate of $PlaceName. He jumps up when he sees you and embraces each of you in turn. \"My rescuers! The saints keep a book of such deeds, friends, and yours is in it.\"",
+          "next": "shrine"
+        },
+        {
+          "id": "cold",
+          "text": "The old pilgrim is sitting by his shrine again, this time before the gate of $PlaceName. He knows you at once, and looks away. \"The road was long and lonely the day you passed me by,\" he says quietly.",
+          "next": "shrine"
+        }
+      ]
+    },
+    {
+      // A new card with a battle (docs/MODS.md "Battles"): robbers fall on the pilgrim on the road to the gate. The battle is
+      // fought inside the card, as the game's road ambushes are, and the card goes on at the page of its result. A game saved
+      // here names card 2 (the gate) in its .SAV. Its picture is the game's own road ambush (145).
+      "number": 367,
+      "name": "$Robbr00",
+      "savesAs": 2,
+      "picture": 145,
+      "pages": [
+        {
+          "id": "road",
+          "text": "Halfway to the gate of $PlaceName you hear shouting behind you. A handful of ragged men have pulled the old pilgrim away from his shrine and are shaking him for the coins in his bowl. One of them sees you, and draws a knife.\nWhat will you do?",
+          "options": [
+            { "text": "...draw steel and drive them off.", "next": "fight" },
+            { "text": "...leave him to them and hurry on to the gate.", "next": "left" }
+          ]
+        },
+        // the battle: 3 to 5 bandits (enemy type 7: a mod that changes it, such as the tougher band, makes them so), of a quality
+        // that grows with the party's lore, as the game's cards size their bands; on the road ambush's field
+        {
+          "id": "fight",
+          "battle": {
+            "field": "road",
+            "foes": [ { "enemy": "enemy:7", "count": { "from": 3, "to": 5 }, "quality": "lore / 4 + 1" } ]
+          },
+          "won": "won",
+          "fled": "fled",
+          "beaten": "beaten",
+          "surrendered": "surrendered"
+        },
+        // whoever left the field through its edge comes back (rejoin), or, beaten, is lost for good (dropAway), as the game's cards do
+        {
+          "id": "won",
+          "text": "The last of the robbers runs off into the trees. The pilgrim gathers his scattered coins with shaking hands. \"I will not forget this, friends. Not while I live.\"",
+          "do": [ { "rejoin": true }, { "set": "rescued", "to": true }, { "set": "abandoned", "to": false } ],
+          "next": 2
+        },
+        {
+          "id": "fled",
+          "text": "You break away and run for the gate. Looking back from the bridge, you see the robbers making off into the woods with the pilgrim's bowl.",
+          "do": { "rejoin": true },
+          "next": 2
+        },
+        {
+          "id": "beaten",
+          "text": "You wake in the ditch beside the road, bruised and lighter in the purse. Of the robbers and the old pilgrim there is no sign.",
+          "do": [ { "dropAway": true }, { "florins": -1 } ],
+          "next": 2
+        },
+        {
+          "id": "surrendered",
+          "text": "You throw down your weapons. The robbers empty your purses with practised hands, laugh at the old man's tears, and let you all go.",
+          "do": [ { "rejoin": true }, { "florins": -3 } ],
+          "next": 2
+        },
+        {
+          "id": "left",
+          "text": "You hurry on and do not look back. The old man's cries follow you all the way to the gate.",
+          "do": { "set": "abandoned", "to": true },
           "next": 2
         }
       ]

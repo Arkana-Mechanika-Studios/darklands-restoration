@@ -61,6 +61,19 @@ internal static class RecordsTry
         Notes = ["Started by the Workshop's Records page (Try): the enemy as the mod makes it. E in the battle shows the enemy's sheet."],
     };
 
+    /// <summary>
+    /// The scenario of a mod's card (release 1.3 V5: a card with a battle): the game starts on the card, by day, at city
+    /// <paramref name="city"/> (the place the card's texts name), so the card plays as when the party comes to it.
+    /// </summary>
+    public static GameScenario Card(int card, int city, string mod) => new()
+    {
+        Title = $"card {card} of the mod {mod}, at city {city}",
+        Card = card,
+        Place = city,
+        Hour = 12,
+        Notes = ["Started by the Workshop's Records page (Try): the mod's card, with its battle."],
+    };
+
     /// <summary>The folder the Try scenarios and their saved games are kept in (the Workshop's own, never the game folder).</summary>
     public static string Folder => Path.Combine(WorkshopSettings.Folder, "try");
 

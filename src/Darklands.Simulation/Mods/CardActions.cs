@@ -443,6 +443,32 @@ public abstract partial record CardAction
             return true;
         }
     }
+
+    /// <summary>
+    /// <c>rejoin</c>: the members who left a battle's field through an exit come back to the party (the game's
+    /// <c>party-recall-away</c>, as the game's cards call it after a fight).
+    /// </summary>
+    public sealed record Rejoin : CardAction
+    {
+        public override bool Apply(CardContext c)
+        {
+            c.RejoinAway();
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// <c>dropAway</c>: the members who left a battle's field through an exit leave the party for good (the game's
+    /// <c>party-dismiss-absent</c>, as the game's cards call it after a fight).
+    /// </summary>
+    public sealed record DropAway : CardAction
+    {
+        public override bool Apply(CardContext c)
+        {
+            c.DropAway();
+            return true;
+        }
+    }
 }
 
 /// <summary>

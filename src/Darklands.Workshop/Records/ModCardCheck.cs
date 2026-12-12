@@ -60,6 +60,8 @@ internal static class ModCardCheck
             CardAction.Fame fame => $"fame: a cost of size {-fame.Size}",
             CardAction.SetState set => $"sets state.{set.Value.Name} to {set.To}{StateAt(set.Value, set.At)}{For(set.ForHours)}",
             CardAction.ClearState clear => $"clears state.{clear.Value.Name}{StateAt(clear.Value, clear.At)}",
+            CardAction.Rejoin => "brings back the members who left the battle's field",
+            CardAction.DropAway => "lets the members who left the battle's field go for good",
             _ => null,
         };
         string StateAt(StateValue value, CardPlace? at) => value.PerPlace ? $" at {Place(at ?? CardPlace.Here)}" : "";
@@ -80,7 +82,39 @@ internal static class ModCardCheck
                 lines.Add($"{where}: tests {skillTest}");
             }
         }
+        foreach (var (where, battle, results) in Battles(mod))
+        {
+            lines.Add($"{where}: {BattleWords(battle, game)}; {ResultWords(results)}");
+        }
         return lines;
+    }
+
+    /// <summary>
+    /// A card's battle in words, each enemy named from the player's files: "a battle on the road (field 0x2F): 3 to 5 x enemy:7
+    /// (Bandit) at quality lore / 4 + 1".
+    /// </summary>
+    internal static string BattleWords(DataBattle battle, GameData game)
+    {
+        var types = game.Enemies.Types;
+        string Enemy(int type) => $"enemy:{type} ({(type < types.Count ? types[type].Name : "?")})";
+        var foes = battle.Foes.Select(f => $"{f.Count} x {Enemy(f.Type)} at quality {f.Quality}");
+        var field = DataBattle.NamedFields.Values.Contains(battle.Field)
+            ? $"on the {DataBattle.FieldName(battle.Field)} (field 0x{battle.Field:X2})" : $"on field 0x{battle.Field:X2}";
+        return $"a battle {field}: {string.Join(", ", foes)}";
+    }
+
+    /// <summary>Where a battle's results lead, in words ("won: page \"spoils\", fled: card 2 …"), a missing one with where it goes instead.</summary>
+    internal static string ResultWords(BattleResults results)
+    {
+        static string To(CardTarget t) => t switch
+        {
+            CardTarget.Page p => $"page \"{p.Id}\"",
+            CardTarget.Card c => $"card {c.Number}",
+            CardTarget.Original => "the game's card",
+            _ => "the card before",
+        };
+        return $"won: {To(results.Won)}, fled: {(results.Fled is { } f ? To(f) : $"{To(results.Beaten)} (as beaten)")}, "
+            + $"beaten: {To(results.Beaten)}, surrendered: {(results.Surrendered is { } s ? To(s) : $"{To(results.Beaten)} (as beaten)")}";
     }
 
     /// <summary>
@@ -89,9 +123,13 @@ internal static class ModCardCheck
     /// chance that never changes and lies outside 1..99 (it is kept at 1 or 99); a page id a text key cannot hold; and, for each language
     /// folder of the mod (<c>text/&lt;language&gt;/</c>), its keys not translated, those no page uses, and what its Fluent files cannot say.
     /// </summary>
-    public static IReadOnlyList<RecordFinding> Notes(ModFolder mod, string id, string folder)
+    public static IReadOnlyList<RecordFinding> Notes(ModFolder mod, string id, string folder, GameData? game = null)
     {
         var notes = new List<RecordFinding>();
+        foreach (var (where, battle, results) in Battles(mod))
+        {
+            notes.AddRange(BattleNotes(mod, where, battle, results, game));
+        }
         // a declared value no card sets is always its default; one no card reads changes nothing the player sees
         var set = Places(mod).SelectMany(p => p.Effects.Actions).Select(a => a switch
         {
@@ -191,6 +229,67 @@ internal static class ModCardCheck
     }
 
     /// <summary>
+    /// The notes of a card's battle (release 1.3 V5; they do not stop the mod): a battlefield number with a setup of its own (a timer,
+    /// waves, a castle …); three groups of three different kinds, of which the battle may show only two (it has two figure slots for
+    /// enemies); and results after which no page calls <c>rejoin</c> or <c>dropAway</c>, so members who left the field come back
+    /// when the card ends (the safety net).
+    /// </summary>
+    private static IEnumerable<RecordFinding> BattleNotes(ModFolder mod, string where, DataBattle battle, BattleResults results, GameData? game)
+    {
+        if (DataBattle.OwnSetup(battle.Field) is { } setup)
+        {
+            yield return new RecordFinding(ModFolders.ManifestName, where,
+                $"field 0x{battle.Field:X2} has {setup}: a card's band may not fight there as on the road (the five named fields have none)");
+        }
+        if (game is not null && battle.Foes.Count == DataBattle.MaxGroups)
+        {
+            var enm = game.FileBytes("DARKLAND.ENM");
+            if (battle.Foes.Select(f => EnemySheets.FirstTemplate(enm, f.Type)).Distinct().Count() == DataBattle.MaxGroups)
+            {
+                yield return new RecordFinding(ModFolders.ManifestName, where,
+                    "its three groups are three different kinds: the battle shows two enemy looks at once, so the third may not be placed");
+            }
+        }
+        var card = mod.Cards.First(c => where.StartsWith($"card {c.Number},", StringComparison.Ordinal));
+        var lacking = new[] { ("won", (CardTarget?)results.Won), ("fled", results.Fled ?? results.Beaten), ("beaten", results.Beaten), ("surrendered", results.Surrendered ?? results.Beaten) }
+            .Where(r => !Settles(card, r.Item2!)).Select(r => r.Item1).ToList();
+        if (lacking.Count > 0)
+        {
+            yield return new RecordFinding(ModFolders.ManifestName, where,
+                $"after {string.Join(", ", lacking)} no page calls \"rejoin\" or \"dropAway\": members who left the field come back when the card ends");
+        }
+    }
+
+    /// <summary>Whether a page the battle leads to (or one after it, on the same card) calls <c>rejoin</c> or <c>dropAway</c>.</summary>
+    private static bool Settles(DataCardDefinition card, CardTarget start)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<CardTarget>([start]);
+        while (queue.TryDequeue(out var target))
+        {
+            if (target is not CardTarget.Page { Id: var id } || !seen.Add(id) || card.Pages.FirstOrDefault(p => p.Id == id) is not { } page)
+            {
+                continue;
+            }
+            var actions = page.Effects.Actions.Concat(page.Options.SelectMany(o => o.Effects.Actions));
+            if (actions.Any(a => a is CardAction.Rejoin or CardAction.DropAway))
+            {
+                return true;
+            }
+            foreach (var next in ModSet.Targets(page))
+            {
+                queue.Enqueue(next);
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Every battle page of the mod's cards, with where it is.</summary>
+    private static IEnumerable<(string Where, DataBattle Battle, BattleResults Results)> Battles(ModFolder mod) =>
+        mod.Cards.SelectMany(card => card.Pages.Where(p => p.Battle is not null)
+            .Select(p => ($"card {card.Number}, page \"{p.Id}\"", p.Battle!, p.Results!)));
+
+    /// <summary>
     /// The English template of the mod's text keys (Copy keys): one Fluent message per page text and option line, its value the mod's
     /// own words in the written form of a card text, to paste into <c>text/&lt;language&gt;/cards.ftl</c> and translate.
     /// </summary>
@@ -269,6 +368,16 @@ internal static class ModCardCheck
             if (test?.Chance is { } chance)
             {
                 yield return chance;
+            }
+        }
+        foreach (var (_, battle, _) in Battles(mod))
+        {
+            foreach (var foe in battle.Foes)
+            {
+                foreach (var amount in new[] { foe.Count.Expression, foe.Quality.Expression }.OfType<CardExpression>())
+                {
+                    yield return amount;
+                }
             }
         }
     }

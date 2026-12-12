@@ -183,6 +183,29 @@ public sealed class BattleSaveTests
     /// battle and loaded from the start screen (the main loop's DS:A768 still 0) runs, and saves again, with battlefield type 0. Lockstep
     /// dungeon-king-ladder (local/batch/b32/a7-king): the original's battle file saved after such a load holds 0 at +0x1571.
     /// </summary>
+    /// <summary>
+    /// A card's own battle (battle-driver: the road ambushes, and a mod's data card since 1.3 V5) is not persistent, so Save Game is
+    /// never offered in it, as in the original: a game is saved on the card before or after the fight (docs/MODS.md "Battles").
+    /// </summary>
+    [Fact]
+    public void ACardsOwnBattleOffersNoSave()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var world = WorldData.Load(files);
+        var ui = new GameUi(new BattleScreenTests.SilentHost(), new GameAssets(files));
+        var state = Simulation.NewGame.Quickstart(world, 7);
+        // as the game's context.Battle orders a card's battle: the road ambush's field, a band of bandits, nothing else set
+        var (_, tactics) = StartBattle(ui, files, state, new BattleRequest(0x2F, 777, [(7, 1, 4), (-1, 0, 0), (-1, 0, 0)]));
+        for (var tick = 0; tick < 30; tick++)
+        {
+            Run(tactics, 1);
+            Assert.Equal(2, tactics.Menus.SaveGame);
+        }
+    }
+
     [Fact]
     public void ABattleTakenUpHasTheBattlefieldTypeOfTheCall()
     {

@@ -222,6 +222,9 @@ public sealed class EnemyPatchTests
         Assert.Equal([7, 3, 5, -1, 0, 0, -1, 0, 0], read.Battle!.Groups);
         Assert.Null(GameScenario.FromJson((scenario with { Battle = new ScenarioBattle { Type = 82 } }).ToJson(), out error));
         Assert.Contains("enemy type 82", error, StringComparison.Ordinal);
-        Assert.Null(GameScenario.FromJson((scenario with { Battle = new ScenarioBattle { Type = 7, Count = 8 } }).ToJson(), out error));
+        // a band of 8 (the battle holds 8 foes, as a card's battle may have) is read; 9 is refused
+        Assert.NotNull(GameScenario.FromJson((scenario with { Battle = new ScenarioBattle { Type = 7, Count = 8 } }).ToJson(), out error));
+        Assert.Null(GameScenario.FromJson((scenario with { Battle = new ScenarioBattle { Type = 7, Count = 9 } }).ToJson(), out error));
+        Assert.Contains("from 1 to 8", error, StringComparison.Ordinal);
     }
 }

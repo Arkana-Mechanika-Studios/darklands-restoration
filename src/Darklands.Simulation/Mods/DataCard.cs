@@ -100,6 +100,12 @@ public sealed record DataPage(string Id, int Block, int? Chance, IReadOnlyList<D
 
     /// <summary>A test page: <see cref="Next"/> when the skill or attribute test passes, else <see cref="Otherwise"/>.</summary>
     public SkillTest? Test { get; init; }
+
+    /// <summary>A battle page: the battle fought when the page is reached (release 1.3 V5); <see cref="Results"/> say where each result leads.</summary>
+    public DataBattle? Battle { get; init; }
+
+    /// <summary>Where a <see cref="Battle"/> page leads for each result.</summary>
+    public BattleResults? Results { get; init; }
 }
 
 /// <summary>
@@ -132,6 +138,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
     public override int Run(CardContext c)
     {
         var shown = false;
+        var fought = false;
         var page = pages[0];
         // DIVERGENCE: no original: a mod's card (docs/MODS.md, CardRegistry); the game's table holds none, Classic never runs one.
         for (var step = 0; step < MaxSteps; step++)
@@ -148,6 +155,12 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
             else if (page.Test is { } test)
             {
                 next = test.Run(c) ? page.Next! : page.Otherwise!;
+            }
+            else if (page.Battle is { } battle)
+            {
+                // the battle is fought inside the card, as the game's road ambushes fight theirs; the card goes on at its result's page
+                fought = true;
+                next = page.Results!.For(battle.Fight(c));
             }
             else if (page.Chance is { } chance)
             {
@@ -185,6 +198,10 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                     next = !Apply(c, page.Effects) && page.IfNoRoom is { } noRoom ? noRoom : page.Next!;
                 }
             }
+            if (next is not CardTarget.Page && fought)
+            {
+                BringBackTheAway(c);
+            }
             switch (next)
             {
                 case CardTarget.Page p:
@@ -201,6 +218,20 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
         // DIVERGENCE: no original: a mod card whose pages lead round in a circle (chance pages only) is ended here.
         c.Screen.Tell(GameText.Of(GameTextIds.ModCardGoesRound, ("name", name)));
         return c.State.PreviousCard;
+    }
+
+    /// <summary>
+    /// The safety net after a card's battle (the user's choice, 2026-12-12, V5 Q4): members who left the field through an exit and
+    /// whom the card neither called back (<c>rejoin</c>) nor let go (<c>dropAway</c>) come back as the card ends, so an oversight of
+    /// the mod never loses one. The Workshop's check notes a battle card that leaves it to this.
+    /// </summary>
+    // DIVERGENCE: no original: a mod card's battle (docs/MODS.md "Battles"); the game's cards always call one of the two themselves.
+    private static void BringBackTheAway(CardContext c)
+    {
+        if (c.State.Party.Slots.Any(m => m.Status == Core.Characters.CharacterStatus.Away))
+        {
+            c.RejoinAway();
+        }
     }
 
     /// <summary>The Shift hint of option <paramref name="index"/>: its test's chance, or the game's "success assured" for a line without one.</summary>

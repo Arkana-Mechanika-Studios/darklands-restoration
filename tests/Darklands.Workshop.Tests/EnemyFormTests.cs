@@ -99,4 +99,62 @@ public sealed class EnemyFormTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    /// <summary>
+    /// The card form of a battle (release 1.3 V5): the enemy's page lists the battles of the mod's cards (the example's robbers on the
+    /// road), with the band named from the player's files and where each result leads, and Try starts the game on the card.
+    /// </summary>
+    [Fact]
+    public async Task TheBattlesOfTheModsCardsAreShownAndTriedFromTheEnemysPage()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var shots = Environment.GetEnvironmentVariable("DARKLANDS_WORKSHOP_RECORDS_SHOTS");
+        var root = Directory.CreateTempSubdirectory("dl-card-battle").FullName;
+        var folder = ModCardCheckTests.CopyExampleMod(Path.Combine(root, "wayside-shrine"));
+        var started = new List<System.Diagnostics.ProcessStartInfo>();
+        try
+        {
+            RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
+            await WorkshopWindowTests.Session.Value.Dispatch(() =>
+            {
+                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1100 };
+                window.Show();
+                window.OpenMod(folder);
+                window.ShowKind(RecordCatalogue.Kind("enemy")!);
+                window.ShowRecord(Bandit);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var words = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.TextBlock>()
+                    .Select(t => t.Text ?? "").ToList();
+                var bandit = Darklands.Content.GameData.For(files).Enemies.Types[Bandit].Name;
+                Assert.Contains("Battles in the mod's cards", words);
+                Assert.Contains("Card 367, page \"fight\"  (fights this enemy)", words);
+                Assert.Contains($"a battle on the road (field 0x2F): 3 to 5 x enemy:7 ({bandit}) at quality lore / 4 + 1", words);
+                Assert.Contains("won: page \"won\", fled: page \"fled\", beaten: page \"beaten\", surrendered: page \"surrendered\"", words);
+                // the example's battle settles every result itself: no note
+                Assert.DoesNotContain(words, w => w.StartsWith("Note:", StringComparison.Ordinal));
+                if (shots is { Length: > 0 })
+                {
+                    Directory.CreateDirectory(shots);
+                    window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-10-card-battle-form.png"));
+                }
+
+                // Try: the game starts on card 367 at a city, with the mod
+                Assert.StartsWith("The game starts", window.TryCard(367, 3), StringComparison.Ordinal);
+                var arguments = Assert.Single(started).ArgumentList;
+                Assert.Equal(folder, arguments[arguments.IndexOf("--mod") + 1]);
+                var scenario = Darklands.Simulation.GameScenario.FromJson(File.ReadAllText(arguments[arguments.IndexOf("--scenario") + 1]), out var error)!;
+                Assert.Null(error);
+                Assert.Equal((367, 3, (Darklands.Simulation.ScenarioBattle?)null), (scenario.Card, scenario.Place, scenario.Battle));
+                window.Close();
+            }, CancellationToken.None);
+        }
+        finally
+        {
+            RecordsTry.StartProcessForTests = null;
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }

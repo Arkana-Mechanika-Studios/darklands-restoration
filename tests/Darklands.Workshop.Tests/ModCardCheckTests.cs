@@ -14,7 +14,7 @@ namespace Darklands.Workshop.Tests;
 public sealed class ModCardCheckTests
 {
     // a copy of the repository's example mod (docs/mods/wayside-shrine), found from the tests' folder up
-    private static string CopyExampleMod(string into)
+    internal static string CopyExampleMod(string into)
     {
         var at = new DirectoryInfo(AppContext.BaseDirectory);
         while (at is not null && !Directory.Exists(Path.Combine(at.FullName, "docs", "mods", "wayside-shrine")))
@@ -46,8 +46,8 @@ public sealed class ModCardCheckTests
             Assert.Contains("\nmod-wayside-shrine-card-366-shrine-option-4 =\n    ...light a candle at the shrine.", template, StringComparison.Ordinal);
             Assert.Contains("gives you a gift for the road: $ItemName.", template, StringComparison.Ordinal);
             Assert.Contains("# card 366, page \"no-room\"", template, StringComparison.Ordinal);
-            // fourteen texts: nine pages and the shrine's five option lines
-            Assert.Equal(14, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
+            // twenty-four texts: the shrine's eleven pages and its five option lines; the robbers' six pages and two option lines (1.3 V5)
+            Assert.Equal(24, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
             Assert.Contains("\nmod-wayside-shrine-card-366-again =\n    The old pilgrim is sitting by his shrine again", template, StringComparison.Ordinal);
             Assert.Contains("\nmod-wayside-shrine-card-366-blessed =\n    $ChosenOneName prays with the old pilgrim", template, StringComparison.Ordinal);
         }
@@ -79,6 +79,44 @@ public sealed class ModCardCheckTests
             Assert.Contains(notes, n => n.Contains("state \"neverSet\": is read but no card sets it: it is always 0", StringComparison.Ordinal));
             Assert.Contains(notes, n => n.Contains("state \"neverRead\": is set but no card reads it", StringComparison.Ordinal));
             Assert.DoesNotContain(notes, n => n.Contains("state \"both\"", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// A card's battle (1.3 V5): a field with a setup of its own, three groups of three kinds (the battle shows two looks at once) and
+    /// results after which no page settles the members who left the field are notes; the example's battle has none.
+    /// </summary>
+    [Fact]
+    public void ABattlesOwnFieldThreeKindsAndUnsettledResultsAreNotes()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var root = Directory.CreateTempSubdirectory("dl-modcards").FullName;
+        try
+        {
+            var folder = Path.Combine(root, "test-mod");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, ModFolder.ManifestName), """
+                { "cards": [ { "number": 366, "savesAs": 2, "name": "$Test00", "pages": [
+                    { "id": "fight", "battle": { "field": 49, "foes": [ { "enemy": "enemy:7", "count": 2 }, { "enemy": "enemy:3", "count": 2 }, { "enemy": "enemy:30", "count": 2 } ] },
+                      "won": "home", "fled": 2, "beaten": "lost" },
+                    { "id": "home", "text": "x", "do": { "rejoin": true }, "next": 2 },
+                    { "id": "lost", "text": "x", "next": "gone" },
+                    { "id": "gone", "text": "y", "do": { "dropAway": true }, "next": 2 } ] } ] }
+                """);
+            var mod = ModFolder.From(ModFolders.Read(folder));
+            Assert.Empty(mod.Problems);
+            var notes = ModCardCheck.Notes(mod, "test-mod", folder, GameData.For(files)).Select(n => n.ToString()).ToList();
+            Assert.Contains(notes, n => n.Contains("card 366, page \"fight\": field 0x31 has a timer", StringComparison.Ordinal));
+            Assert.Contains(notes, n => n.Contains("card 366, page \"fight\": its three groups are three different kinds", StringComparison.Ordinal));
+            // won and beaten settle them (beaten a page later); fled goes straight to a card
+            Assert.Contains(notes, n => n.Contains("card 366, page \"fight\": after fled no page calls \"rejoin\" or \"dropAway\"", StringComparison.Ordinal));
         }
         finally
         {
@@ -159,6 +197,12 @@ public sealed class ModCardCheckTests
                 Assert.Contains(window.Status, l => l.Contains("page \"shrine\": sets state.visits to state.visits + 1", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("option 2: the opposite: asks \"state.blessed\"", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"blessed\": sets state.blessed to true at here (the place shown; on the road the nearest city) for 30 day(s)", StringComparison.Ordinal));
+                // the robbers' battle (1.3 V5): the band named from the player's files, where each result leads, and who comes back
+                var bandit = GameData.For(files).Enemies.Types[7].Name;
+                Assert.Contains(window.Status, l => l.Contains($"card 367, page \"fight\": a battle on the road (field 0x2F): 3 to 5 x enemy:7 ({bandit}) at quality lore / 4 + 1; "
+                    + "won: page \"won\", fled: page \"fled\", beaten: page \"beaten\", surrendered: page \"surrendered\"", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("card 367, page \"won\": brings back the members who left the battle's field", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("card 367, page \"beaten\": lets the members who left the battle's field go for good", StringComparison.Ordinal));
                 // the only note is the picture's advised size (the user's painting, 1586x992): none of the cards'
                 Assert.DoesNotContain(window.Status, l => l.StartsWith("Note: mod.json", StringComparison.Ordinal) || l.StartsWith("Note: text/", StringComparison.Ordinal));
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -171,7 +215,7 @@ public sealed class ModCardCheckTests
                 Assert.NotNull(template);
                 Assert.Contains("mod-wayside-shrine-card-366-saint =", template, StringComparison.Ordinal);
                 Assert.DoesNotContain(item, template, StringComparison.Ordinal);
-                Assert.Contains(window.Status, l => l.StartsWith("Copied 14 text key(s) in English", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.StartsWith("Copied 24 text key(s) in English", StringComparison.Ordinal));
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (shots is { Length: > 0 })
                 {

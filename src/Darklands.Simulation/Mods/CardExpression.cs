@@ -389,6 +389,8 @@ public sealed class CardExpression
             "reputation" => Int(c => LocationRules.Reputation(c.State, CardPlace.Here.Location(c))),
             "standingBand" => Int(c => LocationRules.Query(c.State, CardPlace.Here.Location(c), PlaceQuery.StandingBand)),
             "today" => Int(c => ModStates.DayNumber(c.State.Date)),
+            // the party's lore level, 1..10, as the game's cards size their bands with it (party-lore-rating; release 1.3 V5)
+            "lore" => Int(c => c.PartyLoreLevel()),
             // the game's own place values, read-only (the user's choice, 2026-12-12): only in a city, else 0 or no
             "inCity" => Bool(c => c.State.InCity),
             "citySize" => Int(c => c.State.InCity ? LocationRules.Query(c.State, c.State.CurrentLocation, PlaceQuery.CitySize) : 0),
@@ -402,7 +404,7 @@ public sealed class CardExpression
 
         private static readonly string[] Names =
         [
-            "size", "fame", "money", "hour", "day", "month", "year", "night", "difficulty", "reputation", "standingBand", "today",
+            "size", "fame", "money", "hour", "day", "month", "year", "night", "difficulty", "reputation", "standingBand", "today", "lore",
             "inCity", "citySize", "festival", "true", "false", "state.<name>",
         ];
 

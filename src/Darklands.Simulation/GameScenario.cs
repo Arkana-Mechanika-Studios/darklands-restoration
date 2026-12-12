@@ -117,7 +117,8 @@ public sealed record GameScenario
                 error = $"not a {FormatName} file";
                 return null;
             }
-            error = s.Card is < 0 or > 0x16D ? $"card {s.Card} is not a card of the game" : s.Battle?.Problem;
+            // a card of the game, or one a mod adds (the Workshop's Try of a mod's card; without the mod the game says it has none)
+            error = s.Card is < 0 or > CardRegistry.LastModCard ? $"card {s.Card} is not a card of the game or of a mod" : s.Battle?.Problem;
             return error is null ? s : null;
         }
         catch (JsonException e)
@@ -201,7 +202,7 @@ public sealed record ScenarioBattle
     [JsonPropertyName("quality")]
     public int Quality { get; init; } = 1;
 
-    /// <summary>How many enemies (1..7, as the road ambush's at most).</summary>
+    /// <summary>How many enemies (1..8: the battle holds 8 foes).</summary>
     [JsonPropertyName("count")]
     public int Count { get; init; } = 4;
 
@@ -217,7 +218,7 @@ public sealed record ScenarioBattle
     [JsonIgnore]
     public string? Problem => Type is < 0 or > 81 ? $"enemy type {Type} is not one of the game's (0 to 81)"
         : Quality is < 1 or > 9 ? $"the band's quality {Quality} must be from 1 to 9"
-        : Count is < 1 or > 7 ? $"the band of {Count} must be from 1 to 7"
+        : Count is < 1 or > 8 ? $"the band of {Count} must be from 1 to 8"
         : Seed < 0 ? "the battle's seed must be 0 or more"
         : null;
 
