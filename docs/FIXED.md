@@ -1303,6 +1303,23 @@ failed in its own way as well, and those say so. All of them are fixed in every 
 
   *Rules:* Original, Fixed, Restored. *Since:* 1.2.0. *Register:* [B-08941b](faithfulness/ORIGINAL_BUGS.md).
 
+## In every rule set: the window
+
+Under **To see it**, each entry says how you notice it in play.
+
+This was a mistake of our program, not of the 1992 game, and it is fixed in every rule set.
+
+- **A window larger than the screen.** With a window size larger than the screen (`display.scale` 3 on a 1920x1080
+  screen, for one), the game opened its window at that size anyway: the title bar and the edges were off the screen, and
+  so were the ends of the developer console's lines.
+
+  **Now:** the window opens at the largest whole scale that fits the screen (scale 2 there), whole and centred, and the log
+  says so. The setting is kept, so a larger screen still opens the size chosen.
+
+  **To see it:** set `display.scale` to 3 on a 1920x1080 screen and start the game.
+
+  *Rules:* every rule set. *Since:* 1.3.0.
+
 ## In every rule set: plain display glitches
 
 Under **To see it**, each entry says how you notice it in play.

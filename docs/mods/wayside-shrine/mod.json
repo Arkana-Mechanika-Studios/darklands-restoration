@@ -1,9 +1,16 @@
 // The example mod of docs/MODS.md: a small new encounter before a city's gate by day.
 // Play with it: DarklandsRP --mod wayside-shrine (or "mods": ["wayside-shrine"] in the settings file).
 {
+  // spec 1 (docs/MODS.md, "mod.json"): the mod's id is its folder's name; engine: the program versions it runs on; kinds: what it holds
+  "spec": 1,
+  "id": "wayside-shrine",
   "name": "The wayside shrine",
-  "version": "1.3",
+  "version": "1.3.0",
   "description": "Now and then an old pilgrim keeps a little shrine on the road before a city's gate.",
+  "authors": ["Darklands Restoration Project contributors"],
+  "licence": "MIT",
+  "engine": ">=1.3.0 <2.0.0",
+  "kinds": ["cards", "records", "pictures", "sound"],
   // what the mod remembers in a saved game (kept in the save's companion file, never in the .SAV): how often the party met the
   // pilgrim, and, for each city, whether he blessed the party there in the last 30 days; and whether the party drove off the
   // robbers who fell on him, or left him to them; for the pilgrimage, the shrines the party has prayed at (the city where the

@@ -408,9 +408,9 @@ public static class RecordPatchFiles
 public static class RecordPatchLayers
 {
     /// <summary>
-    /// The value each changed field takes when the mods are laid in load order: a later mod's value wins. Until the spec-1 loader,
-    /// two mods setting the same field are not a conflict: the later wins, with a line in the log (design note, question 10), as
-    /// cards do today. Different fields of one record from two mods both apply.
+    /// The value each changed field takes when the mods are laid in load order: a later mod's value wins, with a line in the log. The
+    /// mod loader lets two mods set the same field only when the later names the earlier in its loadAfter or requires (mod spec §6.2,
+    /// D4: ModSet leaves it out otherwise). Different fields of one record from two mods both apply.
     /// </summary>
     public static IReadOnlyList<RecordPatch> Resolve(IReadOnlyList<ModRecords> mods, Action<string>? log = null)
     {
@@ -423,7 +423,7 @@ public static class RecordPatchLayers
                 if (final.TryGetValue(key, out var earlier) && earlier.Mod != mod.ModId)
                 {
                     log?.Invoke($"{patch.Id} {patch.Field}: mod {mod.ModId} sets {patch.Value.ToString(CultureInfo.InvariantCulture)} over mod {earlier.Mod}'s "
-                        + $"{earlier.Patch.Value.ToString(CultureInfo.InvariantCulture)} (the later mod wins)");
+                        + $"{earlier.Patch.Value.ToString(CultureInfo.InvariantCulture)} (it is played after it and says so)");
                 }
                 final[key] = (patch, mod.ModId);
             }

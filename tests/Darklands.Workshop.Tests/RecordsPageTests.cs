@@ -167,7 +167,7 @@ public sealed class RecordsPageTests
 
                 // packed: one top folder, the mod's files, a README, and the checksums of each
                 var zip = window.PackTo(root);
-                Assert.Equal(Path.Combine(root, "dearer-test-1.0.zip"), zip);
+                Assert.Equal(Path.Combine(root, "dearer-test-1.0.0.zip"), zip);
                 using (var archive = System.IO.Compression.ZipFile.OpenRead(zip!))
                 {
                     var names = archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal).ToList();

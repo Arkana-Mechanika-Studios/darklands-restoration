@@ -61,7 +61,8 @@ value each one gets:
 * **New items only.** An id must be one of the game's own records, except a mod's new item in `records/items.json`: an
   id of the mod's own (`wayside-shrine:pilgrim-badge`) with a stand-in, one of the game's items whose type and kinds it
   keeps ([MODS.md](../MODS.md#new-items)). A mod cannot add a city or any other record.
-* **Two mods setting the same field**: the mod loaded later wins, and the game's log says which mod's value was replaced.
+* **Two mods setting the same field** conflict (since 1.3, mod spec §6.2, D4): the later one is not played, unless it names
+  the earlier in its `loadAfter` or `requires`; then its value wins, and the game's log says which mod's value was replaced.
 * **The check.** When the game starts with a mod, it checks the files first. A mistake (an unknown field, a value out of
   range, an id the game does not have, a city in the items' file …) is written in the log, with the file and the record,
   and the whole mod is left out: a game is never played with half a mod. The Workshop's *Check* gives the same messages.

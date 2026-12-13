@@ -75,7 +75,7 @@ internal sealed partial class LauncherScreen
     // the status lines cut to fit, by their row (their whole text is in the row's tooltip)
     private readonly HashSet<Item> _statusCut = [];
     private readonly Dictionary<Item, (string Text, uint Colour)> _statusShown = [];
-    private bool _advanced;
+    private Tab _tab;
     private Rect? _notesLink;
     private Canvas? _background;
     private Rect _discord;
@@ -124,6 +124,19 @@ internal sealed partial class LauncherScreen
         TabGeneral,
         TabAdvanced,
 
+        /// <summary>The Mods tab (release 1.3 step L2) and its parts: a mod's line, its arrows, the more-lines marks and the plates.</summary>
+        TabMods,
+        ModLine,
+        ModUp,
+        ModDown,
+        ModsAbove,
+        ModsBelow,
+        ModsFolder,
+        ModsClean,
+
+        /// <summary>The Mods tab's box "Developer mode (for making mods)" (dev.mode).</summary>
+        DevMode,
+
         /// <summary>The frameless window's own buttons (<see cref="ILauncherSurface.Frameless"/>).</summary>
         Minimise,
         Close,
@@ -156,6 +169,9 @@ internal sealed partial class LauncherScreen
     /// <summary>How long the pointer rests on a control before its tooltip shows.</summary>
     public static readonly TimeSpan TooltipDelay = TimeSpan.FromMilliseconds(450);
 
+    /// <summary>How often the screen is drawn again while the mod check reads (its result shows soon after it is in).</summary>
+    public static readonly TimeSpan ModsCheckDelay = TimeSpan.FromMilliseconds(150);
+
     /// <summary>The pointer came to a control with a tooltip: wait for it to rest (<see cref="TimePassed"/>).</summary>
     public bool TooltipPending => _tipPending != Item.None;
 
@@ -184,29 +200,45 @@ internal sealed partial class LauncherScreen
     public bool Editing => _editing;
 
     /// <summary>The Advanced tab is open (else General).</summary>
-    public bool AdvancedShown => _advanced;
+    public bool AdvancedShown => _tab == Tab.Advanced;
+
+    /// <summary>The Mods tab is open.</summary>
+    public bool ModsShown => _tab == Tab.Mods;
+
+    /// <summary>The settings panel's three pages.</summary>
+    private enum Tab
+    {
+        General,
+        Advanced,
+        Mods,
+    }
 
     /// <summary>The rows of the Advanced tab; the other settings rows are on General.</summary>
     private static bool OnAdvanced(Item item) => item is Item.Roms or Item.SoundFont or Item.LanguagePack or Item.FontPack or Item.Banner or Item.Intro or Item.Interface or Item.Rules or Item.ModPictures;
 
+    /// <summary>The rows of the Mods tab.</summary>
+    private static bool OnMods(Item item) => item is Item.ModLine or Item.ModUp or Item.ModDown or Item.ModsAbove or Item.ModsBelow or Item.ModsFolder or Item.ModsClean or Item.DevMode;
+
     private static bool OnGeneral(Item item) => item is Item.GameFolder or Item.Change or Item.Window or Item.Fullscreen or Item.Picture or Item.HdPack or Item.Sound or Item.Test or Item.AudioPack;
 
     /// <summary>Opens a tab and puts the focus on its first row.</summary>
-    private void ShowTab(bool advanced)
+    private void ShowTab(Tab tab)
     {
         if (_editing)
         {
             StopEditing(apply: true);
         }
-        _advanced = advanced;
-        _focus = advanced ? Item.Roms : Item.GameFolder;
+        _tab = tab;
+        _focus = tab switch { Tab.Advanced => Item.Roms, Tab.Mods => Item.ModLine, _ => Item.GameFolder };
+        _modFocus = 0;
     }
 
     // Tab and the arrows go through General's rows, then Advanced's (its tab opens), then the buttons and the links
     private IEnumerable<Item> Order =>
-        new[] { Item.GameFolder, Item.Change, Item.Window, Item.Fullscreen, Item.Picture, Item.HdPack, Item.Sound, Item.Test, Item.AudioPack, Item.Roms, Item.SoundFont, Item.LanguagePack, Item.FontPack, Item.Banner, Item.Intro, Item.Interface, Item.Rules, Item.ModPictures, Item.Save, Item.Play, Item.Discord, Item.PackGuide, Item.Report, Item.Notes }
+        new[] { Item.GameFolder, Item.Change, Item.Window, Item.Fullscreen, Item.Picture, Item.HdPack, Item.Sound, Item.Test, Item.AudioPack, Item.Roms, Item.SoundFont, Item.LanguagePack, Item.FontPack, Item.Banner, Item.Intro, Item.Interface, Item.Rules, Item.ModPictures, Item.ModLine, Item.ModsFolder, Item.ModsClean, Item.DevMode, Item.Save, Item.Play, Item.Discord, Item.PackGuide, Item.Report, Item.Notes }
             .Where(i => (i != Item.Test || _context.SoundTest is not null) && (i != Item.Notes || _context.ReleaseNotesLink is not null)
-                && (i != Item.PackGuide || _context.PackGuide is not null) && (i != Item.Report || _context.ReportProblem is not null));
+                && (i != Item.PackGuide || _context.PackGuide is not null) && (i != Item.Report || _context.ReportProblem is not null)
+                && (i is not (Item.ModLine or Item.ModsFolder or Item.ModsClean or Item.DevMode) || _model.ModsOffered));
 
     /// <summary>Handles one input; returns the player's choice when the launcher should end.</summary>
     public LauncherChoice? Handle(LauncherInput input)
@@ -216,9 +248,12 @@ internal sealed partial class LauncherScreen
             case CloseRequested:
                 return LauncherChoice.Quit;
             case TimePassed:
-                // the pointer rested on a control: its tooltip
-                (_tip, _tipPart) = (_tipPending, _tipPendingPart);
-                _tipPending = Item.None;
+                // the pointer rested on a control: its tooltip (a pause while the mod check reads leaves the one shown as it is)
+                if (_tipPending != Item.None)
+                {
+                    (_tip, _tipPart) = (_tipPending, _tipPendingPart);
+                    _tipPending = Item.None;
+                }
                 return null;
             case PointerReleased released:
                 HideTooltip();
@@ -237,6 +272,7 @@ internal sealed partial class LauncherScreen
                     (_tipPending, _tipPendingPart) = (over.Item, over.Part);
                 }
                 (_hover, _hoverPart) = (over.Item, over.Part);
+                _modHover = OnMods(over.Item) ? ModSpotAt(moved.X, moved.Y) : -1;
                 return null;
             case PathDropped dropped:
                 Dropped(dropped.Path);
@@ -258,7 +294,8 @@ internal sealed partial class LauncherScreen
                 {
                     StopEditing(apply: true);
                 }
-                _focus = hit.Item;
+                ModLineAt(press.X, press.Y);
+                _focus = hit.Item is Item.ModUp or Item.ModDown ? Item.ModLine : hit.Item;
                 if (IsPlate(hit.Item, hit.Part))
                 {
                     // a plate acts when the button is let go over it (and looks pressed until then)
@@ -280,6 +317,9 @@ internal sealed partial class LauncherScreen
                 _editText = (_editFresh ? "" : _editText) + typed.Text;
                 _editFresh = false;
                 return null;
+            case TextTyped { Text: " " } when _focus == Item.ModLine:
+                // Space on a mod's line ticks or unticks it, as Enter
+                return Activate(Item.ModLine, 1, cycle: false);
             case TextTyped typed when _focus == Item.GameFolder && !IsFixed(Item.GameFolder, out _):
                 // typing on the focused game folder starts editing it (no click or Enter needed)
                 StartEditing(_model.GameFolder ?? "");
@@ -305,7 +345,7 @@ internal sealed partial class LauncherScreen
     }
 
     /// <summary>The plates: Browse… / Change… on their rows, Change… of the game folder, Test sound, Save and quit, Play.</summary>
-    private static bool IsPlate(Item item, Part part) => part == Part.Browse || item is Item.Change or Item.Test or Item.Save or Item.Play or Item.Minimise or Item.Close;
+    private static bool IsPlate(Item item, Part part) => part == Part.Browse || item is Item.Change or Item.Test or Item.Save or Item.Play or Item.Minimise or Item.Close or Item.ModsFolder or Item.ModsClean;
 
     /// <summary>Where the controls were drawn last (the links, rows, plates, tabs and the window's buttons): a frameless window is dragged elsewhere.</summary>
     internal IReadOnlyList<(int X, int Y, int Width, int Height)> ControlAreas => [.. _hotspots.Select(h => (h.Area.X, h.Area.Y, h.Area.Width, h.Area.Height))];
@@ -322,6 +362,10 @@ internal sealed partial class LauncherScreen
 
     private LauncherChoice? Key(KeyPressed key)
     {
+        if (_focus == Item.ModLine && ModKey(key))
+        {
+            return null;
+        }
         switch (key.Key)
         {
             case LauncherKey.Up:
@@ -331,8 +375,8 @@ internal sealed partial class LauncherScreen
                 MoveFocus(1);
                 return null;
             case LauncherKey.Tab when key.Control:
-                // Ctrl+Tab: the other tab
-                ShowTab(!_advanced);
+                // Ctrl+Tab: the next tab (Ctrl+Shift+Tab: the one before)
+                ShowTab((Tab)(((int)_tab + (key.Shift ? 2 : 1)) % 3));
                 return null;
             case LauncherKey.Tab:
                 MoveFocus(key.Shift ? -1 : 1);
@@ -372,13 +416,16 @@ internal sealed partial class LauncherScreen
         _showSound = false;
         switch (item)
         {
-            case Item.TabGeneral or Item.TabAdvanced:
-                ShowTab(item == Item.TabAdvanced);
+            case Item.TabGeneral or Item.TabAdvanced or Item.TabMods:
+                ShowTab(item switch { Item.TabAdvanced => Tab.Advanced, Item.TabMods => Tab.Mods, _ => Tab.General });
                 return null;
             case Item.Close:
                 return LauncherChoice.Quit;
             case Item.Minimise:
                 _surface.Minimise();
+                return null;
+            case Item.ModsAbove or Item.ModsBelow or Item.ModsFolder or Item.ModsClean:
+                ModsAction(item);
                 return null;
         }
         if (IsFixed(item, out var fixedBy))
@@ -389,6 +436,9 @@ internal sealed partial class LauncherScreen
         }
         switch (item)
         {
+            case Item.ModLine or Item.ModUp or Item.ModDown:
+                ModsAction(item);
+                break;
             case Item.GameFolder when cycle:
                 _model.CycleFoundFolder(step);
                 break;
@@ -477,6 +527,11 @@ internal sealed partial class LauncherScreen
                 break;
             case Item.Banner:
                 _model.Banner = !_model.Banner;
+                break;
+            case Item.DevMode:
+                _model.DevMode = !_model.DevMode;
+                _message = _model.DevMode ? "Developer mode is on: F9 and the console's reload and rule, in the game." : null;
+                _messageColour = PaleCream;
                 break;
             case Item.Intro:
                 _model.Intro = !_model.Intro;
@@ -586,6 +641,8 @@ internal sealed partial class LauncherScreen
             Item.Interface => "interface.mode",
             Item.Rules => "rules.preset",
             Item.ModPictures => "display.modPictures",
+            Item.ModLine or Item.ModUp or Item.ModDown => "mods",
+            Item.DevMode => "dev.mode",
             _ => null,
         };
         return key is not null && _model.IsFixed(key, out by);

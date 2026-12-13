@@ -578,6 +578,20 @@ public sealed class GameUi
         return true;
     }
 
+    /// <summary>
+    /// Leaves the translation and font packs: the original's text and the game's fonts again, until <see cref="UseLanguagePack"/> or
+    /// <see cref="UseFontPack"/> (developer mode's <c>reload</c> reads them again from nothing). The screens show it as they draw again.
+    /// </summary>
+    // Not in the original: developer mode (release 1.3 step L3, loader question 8).
+    public void LeaveTextPacks()
+    {
+        Language = null;
+        PackFonts = new Dictionary<int, Platform.IFont>();
+        PackLayoutLines = new Dictionary<int, int>();
+        PackCapitals = null;
+        _text = _cardText = null;
+    }
+
     /// <summary>The translation pack's fonts by slot (empty: the game's fonts).</summary>
     public IReadOnlyDictionary<int, Platform.IFont> PackFonts { get; private set; } = new Dictionary<int, Platform.IFont>();
 

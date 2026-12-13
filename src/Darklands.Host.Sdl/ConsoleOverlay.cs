@@ -20,8 +20,13 @@ internal sealed class ConsoleOverlay(GameConsole console, string? fontFile, int 
 
     public GameConsole Console => console;
 
-    public void Draw(IntPtr renderer, int width, int height)
+    /// <summary>
+    /// Draws the console over the top part of <paramref name="seen"/>, the part of the window on the screen (all of it,
+    /// unless the window is larger than its screen: then the console stays where it can be read).
+    /// </summary>
+    public void Draw(IntPtr renderer, DisplayRectangle seen)
     {
+        var (left, top, width, height) = (seen.X, seen.Y, seen.Width, seen.Height);
         var pixels = Math.Max(8, fontSize * height / DisplayLayout.BaseHeight);
         var font = _font;
         if (font is null || font.PixelHeight != pixels)
@@ -31,18 +36,19 @@ internal sealed class ConsoleOverlay(GameConsole console, string? fontFile, int 
         }
         var margin = Math.Max(4, font.CharacterWidth / 2);
         var panelHeight = height * 3 / 5;
+        var panelBottom = top + panelHeight;
         SdlNative.SDL_SetRenderDrawBlendMode(renderer, SdlNative.BlendModeBlend);
         SdlNative.SDL_SetRenderDrawColor(renderer, 12, 12, 22, 225);
-        var panel = new SdlNative.SdlRect { X = 0, Y = 0, Width = width, Height = panelHeight };
+        var panel = new SdlNative.SdlRect { X = left, Y = top, Width = width, Height = panelHeight };
         SdlNative.FillRect(renderer, panel);
         SdlNative.SDL_SetRenderDrawColor(renderer, 90, 110, 160, 255);
-        var edge = new SdlNative.SdlRect { X = 0, Y = panelHeight, Width = width, Height = Math.Max(1, pixels / 8) };
+        var edge = new SdlNative.SdlRect { X = left, Y = panelBottom, Width = width, Height = Math.Max(1, pixels / 8) };
         SdlNative.FillRect(renderer, edge);
 
         // the input line at the bottom of the panel, the cursor blinking
-        var inputY = panelHeight - margin - font.LineHeight;
+        var inputY = panelBottom - margin - font.LineHeight;
         var prompt = "> ";
-        var x = font.Draw(renderer, prompt, margin, inputY, CommandColour);
+        var x = font.Draw(renderer, prompt, left + margin, inputY, CommandColour);
         font.Draw(renderer, console.Input, x, inputY, OutputColour);
         if ((Environment.TickCount64 - _start) / 500 % 2 == 0)
         {
@@ -62,10 +68,10 @@ internal sealed class ConsoleOverlay(GameConsole console, string? fontFile, int 
         var rows = Wrapped(columns);
         var y = inputY - font.LineHeight - margin / 2;
         var skip = console.ScrollOffset;
-        for (var i = rows.Count - 1 - skip; i >= 0 && y > -font.LineHeight; i--, y -= font.LineHeight)
+        for (var i = rows.Count - 1 - skip; i >= 0 && y > top - font.LineHeight; i--, y -= font.LineHeight)
         {
             var (text, kind) = rows[i];
-            font.Draw(renderer, text, margin, y, kind switch
+            font.Draw(renderer, text, left + margin, y, kind switch
             {
                 ConsoleLineKind.Command => CommandColour,
                 ConsoleLineKind.Error => ErrorColour,
@@ -73,7 +79,7 @@ internal sealed class ConsoleOverlay(GameConsole console, string? fontFile, int 
             });
         }
         var hint = skip > 0 ? $"-- scrolled back {skip} lines (PgDn) --" : "help: commands   F11/Esc: close   PgUp/PgDn: scroll";
-        font.Draw(renderer, hint, width - margin - font.Measure(hint), inputY, HintColour);
+        font.Draw(renderer, hint, left + width - margin - font.Measure(hint), inputY, HintColour);
     }
 
     private List<(string Text, ConsoleLineKind Kind)> Wrapped(int columns)

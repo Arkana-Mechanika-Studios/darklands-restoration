@@ -41,7 +41,7 @@ not meant for players.
 |---|---|---|---|
 | `gameFolder` | searched (below) | first argument; `DARKLANDS_DIR` | folder with `DARKLAND.EXE` and the game data; the GOG or Steam install folder is fine (its `DARKLAND` subfolder is taken) |
 | `savesFolder` | the game folder's `SAVES` (shared with the original); `%APPDATA%\DarklandsRestoration\SAVES` when that cannot be written | `--saves`, `DARKLANDS_SAVES` | saved games; set a folder to keep this program's saves elsewhere |
-| `display.scale` | 1 | `--scale N` | window = N x 720x400 |
+| `display.scale` | 1 | `--scale N` | window = N x 720x400; larger than the screen: the largest scale that fits, the setting kept (the log says so) |
 | `display.resolution` | | `--resolution WxH` | window size, e.g. `"1440x800"`; when set it replaces `scale` |
 | `display.fullscreen` | false | `--fullscreen` | |
 | `display.hdPack` | none | `--hd-pack <folder>` | a folder of replacement pictures (an HD pack, below); not part of the original, the game plays the same |
@@ -61,7 +61,7 @@ not meant for players.
 | `text.languagePack` | none | `--language-pack <folder>`; `DARKLANDS_LANGUAGE_PACK` | a translation pack: a folder with a `pack.json` naming its language and Fluent `.ftl` files under `text/<language>/`, installed in `packs/languages` ([PACKS.md](PACKS.md#language-packs); making one: [LOCALISATION.md](LOCALISATION.md), in a release `Workshop/docs`); not part of the original: it changes words only, the game plays the same; the launcher's Advanced tab has its row |
 | `text.fontPack` | none | `--font-pack <folder>`; `DARKLANDS_FONT_PACK` | a font pack: a folder with a `pack.json` saying `"fonts": true` and its fonts in `fonts/` ([PACKS.md](PACKS.md#language-packs)): the game's text, English included, drawn in them at the window's resolution; it combines with a translation pack (whose own fonts win for their slots); the program ships one, "HD fonts" in `packs/fonts/hd-fonts` (DejaVu Sans Mono and EB Garamond); not part of the original; the launcher's Advanced tab has its row |
 | `screenshotsFolder` | current folder | `--screenshots` | |
-| `mods` | `[]` | `--mod <folder or name>` (once per mod; replaces the file's list); `--no-mods` (none, whatever the file lists) | mods to play with, in load order: a mod's folder, or the name of a folder in a `mods` folder next to the program, in the game folder or next to it ([MODS.md](MODS.md)); not part of the original: a game with a mod plays differently and its saves get a companion file |
+| `mods` | `[]` | `--mod <folder or name>` (once per mod; replaces the file's list); `--no-mods` (none, whatever the file lists) | mods to play with, in load order (corrected for the mods each requires or loads after: [MODS.md](MODS.md#the-order-of-mods)); the launcher's Mods tab ticks and orders them ([MODS.md](MODS.md#the-launchers-mods-tab)): a mod's folder, a pack's folder (a cosmetic mod: [MODS.md](MODS.md#packs-as-mods)), a mod's zip, or the name of a folder or of a zip `<name>-<version>.zip` in a `mods` folder next to the program, in the game folder or next to it ([MODS.md](MODS.md)); not part of the original: a game with a gameplay mod plays differently and its saves get a companion file; a cosmetic one (pictures, sound, a translation, fonts) changes only what is seen and heard |
 | `input.mouseWheel` | true | `--no-mouse-wheel` | older key, still read: the mouse wheel is part of the Comfort interface (below); `false` keeps it off there too. New settings files no longer have it (SDL host) |
 | `interface.mode` | `"comfort"` | `--interface classic\|comfort` | the Interface switch (below): `comfort`, the comfort features; `classic`, keeps the 1992 map and saved-games screens; the game plays the same either way |
 | `rules.preset` | `"fixed"` | `--rules fixed\|original\|restored` | the rules of new games (below): `fixed`, the original's gameplay bugs fixed ([FIXED.md](FIXED.md) lists them); `original`, the original's rules; `restored`, Fixed and the content the original never reaches ([RESTORED.md](RESTORED.md)); a saved game keeps the rules it was started with |
@@ -70,6 +70,7 @@ not meant for players.
 | `console.enabled` | true | `--no-console` | the developer console (SDL host; below) |
 | `console.font` | the bundled DejaVu Sans Mono | | a TrueType (.ttf) file for the console, e.g. `"C:/Windows/Fonts/consola.ttf"` |
 | `console.fontSize` | 14 | | the console's text height in pixels at the 720x400 window (6..64); it grows with the window |
+| `dev.mode` | false | `--dev` | developer mode, for making mods (SDL host; [below](#developer-mode-sdl-host)): the inspector (F9) and the console's `rule` and `reload`; the launcher's Mods tab has its box; not part of the original, and the game plays the same unless `rule` is used |
 
 ### `display.hdPack`
 
@@ -440,11 +441,29 @@ draws. The headless host runs the same commands with the step `console:<command>
 
 In a developer build (a Debug build, or any build with `-p:DevTools=true`; never a player's release) the headless host also
 takes `inspect:<x>,<y>`: it prints what drew that pixel of the last frame (the asset and its own pixel, the palette index) and
-the number of steps taken before it. It only reads the frame. In the window of such a build, hold **F9** to see the same lines
-beside the pointer (the pixel framed); **Ctrl+F9** pins the box to that pixel and puts its lines on the clipboard, Ctrl+F9 again
-lets it go. F9 is then the inspector's, not the game's (the game has no use for it). Both list, besides the asset, the text a letter
-belongs to (the key of the original's string it was drawn from, its arguments, and the widest it was drawn) and, on a card, the
-card, its text block and the option line under the point.
+the number of steps taken before it. It only reads the frame. The window has the same inspector in developer mode (below).
+
+## Developer mode (SDL host)
+
+Since 1.3, for making mods ([MODS.md](MODS.md#developer-mode)): the box **Developer mode (for making mods)** on the launcher's Mods
+tab, the setting `dev.mode`, or `--dev`. Off by default; with it off the game is as players have it. With it on:
+
+* **The inspector.** Hold **F9** to see what drew the pixel under the pointer (the pixel framed): the asset and its own pixel, the
+  palette index, the text a letter belongs to (the key of the original's string it was drawn from, its arguments, and the widest it
+  was drawn) and, on a card, the card, its text block and the option line under the point. **Ctrl+F9** pins the box to that pixel
+  and puts its lines on the clipboard; Ctrl+F9 again lets it go. F9 is then the inspector's, not the game's (the game has no use
+  for it). It only reads the frame.
+* **`reload`** in the console (F11): reads the packs and the played mods' pictures, sound, language and fonts again from their
+  folders, so a change to a cosmetic mod shows without restarting. The screens show it as they draw again; a sound already playing
+  ends as it was. A gameplay mod's cards, records and texts are read at the start only: `reload` says to restart for them.
+* **`rule <switch id> on|off`** in the console: sets one gameplay switch of the game being played by hand
+  ([SWITCHES.md](faithfulness/SWITCHES.md) lists the ids; `rule` alone lists the switches set by hand, `rule <id>` shows one).
+  The game then plays as **Custom** ("Custom (Fixed, 1 switch set by hand)" in the log and the notices, "Custom (Fixed)"
+  in the settings screen's row Rules for this game, whose note says how many), and its
+  saves record the switch as set by hand ([SAVES.md](SAVES.md#the-rules-record)). The data-safety fixes and the drawing fixes
+  cannot be set by hand: every game keeps them.
+
+The session log and a problem report say whether developer mode was on (`Developer mode: on`).
 
 ## Logs and reports folders
 

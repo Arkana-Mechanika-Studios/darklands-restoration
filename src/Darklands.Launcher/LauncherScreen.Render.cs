@@ -59,11 +59,15 @@ internal sealed partial class LauncherScreen
         // a row of the other tab took the focus (Tab, the arrows, a dropped folder): its tab opens
         if (OnAdvanced(_focus))
         {
-            _advanced = true;
+            _tab = Tab.Advanced;
         }
         else if (OnGeneral(_focus))
         {
-            _advanced = false;
+            _tab = Tab.General;
+        }
+        else if (OnMods(_focus))
+        {
+            _tab = Tab.Mods;
         }
         DrawSettings(canvas, v);
         if (_surface.Frameless)
@@ -93,7 +97,7 @@ internal sealed partial class LauncherScreen
         var image = PreviewImage(v);
         var previews = _context.Previews;
         previews?.Prepare(_model.GameFolderChecked, image.Width, image.Height, _context.Settings.CrtCurvature ?? false);
-        if (_advanced || (_focus != Item.Picture && _hover != Item.Picture))
+        if (_tab != Tab.General || (_focus != Item.Picture && _hover != Item.Picture))
         {
             return;
         }
@@ -451,7 +455,13 @@ internal sealed partial class LauncherScreen
             return top + rowHeight;
         }
 
-        if (!_advanced)
+        if (_tab == Tab.Mods)
+        {
+            // the Mods tab (LauncherScreen.Mods.cs): down to the notice over the foot's buttons
+            var listBottom = frame.Bottom - v.Len(26) - v.Len(56) - v.Len(14) - v.Len(50);
+            y = DrawMods(canvas, v, layout, y, listBottom, Section, Status, text, line, small);
+        }
+        else if (_tab == Tab.General)
         {
             y = Section("Game installation", "icon-game", y);
             y = Folder(y, null, _editing ? _editText + "_" : _model.GameFolder ?? "", Item.GameFolder, Item.Change, Part.Row);
@@ -524,12 +534,12 @@ internal sealed partial class LauncherScreen
     /// <summary>The settings grid, in design pixels.</summary>
     private const double RowHeight = 32, StatusHeight = 18, SectionGap = 15, HeadingHeight = 28, PlateWidth = 88, PlateHeight = 24;
 
-    /// <summary>The panel's two pages, General and Advanced: their names, the open one in ink and underlined in red, over a rule.</summary>
+    /// <summary>The panel's three pages, General, Advanced and Mods: their names, the open one in ink and underlined in red, over a rule.</summary>
     private int Tabs(Canvas canvas, View v, TextFace face, int x0, int x1, int y)
     {
         var height = v.Len(34);
         var x = x0;
-        foreach (var (name, item, open) in new[] { ("General", Item.TabGeneral, !_advanced), ("Advanced", Item.TabAdvanced, _advanced) })
+        foreach (var (name, item, open) in new[] { ("General", Item.TabGeneral, _tab == Tab.General), ("Advanced", Item.TabAdvanced, _tab == Tab.Advanced), ("Mods", Item.TabMods, _tab == Tab.Mods) })
         {
             var width = face.Measure(name);
             var ty = y + (height - face.LineHeight) / 2;
@@ -783,7 +793,8 @@ internal sealed partial class LauncherScreen
         {
             yield return ("Problem: " + problem, PaleRed);
         }
-        else if (_statusShown.TryGetValue(row, out var status) && (status.Colour == PaleRed || _statusCut.Contains(row)))
+        // (a mod's line says its own reason in its help: the Mods tab's status lines are one per mod, not one per row)
+        else if (!OnMods(row) && _statusShown.TryGetValue(row, out var status) && (status.Colour == PaleRed || _statusCut.Contains(row)))
         {
             yield return (status.Text, status.Colour == PaleCream ? Cream : status.Colour);
         }

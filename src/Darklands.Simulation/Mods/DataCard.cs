@@ -132,7 +132,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
 
     public IReadOnlyList<DataPage> Pages => pages;
 
-    /// <summary>The game's card this one overrides (null for a new card).</summary>
+    /// <summary>The card this one overrides: the card under it (D5: an earlier mod's it lays over, else the game's; null for a new card).</summary>
     public Card? OriginalCard => original;
 
     public override int Run(CardContext c)

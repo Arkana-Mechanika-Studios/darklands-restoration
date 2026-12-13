@@ -102,7 +102,8 @@ roster, for instance). One question comes first, and says what stays.
 * **Where the copy goes:** in the folder `rules-copies` inside your `SAVES` folder, as said above, before anything changes.
 * **Going back** (Fixed to Original) is safe, but effects the Fixed rules started (a day-long armour or fire protection, the faster travel of
   some saints) may stop working at once, because the Original rules do not know them; the question says so.
-* A rule you set by hand (a single switch changed from its preset, a tester's or modder's setting) is kept across the change.
+* A rule you set by hand (a single switch changed from its preset, a tester's or modder's setting: developer mode's `rule`,
+  [SETTINGS.md](SETTINGS.md#developer-mode-sdl-host)) is kept across the change, and the game stays **Custom** on its new preset.
 
 Original, Fixed, Restored and the Interface switch (Comfort or Classic) are separate choices. Comfort changes how you give orders (walking
 on, the mouse wheel, members' sheets from the trade pages), never what the game decides. You can play Original rules with the

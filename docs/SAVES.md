@@ -113,8 +113,14 @@ editor such as DKED changed: it leaves these bytes alone). `RulesRecord` writes 
 | +0xB3 | 1 | n, the number of switch bits recorded (one more than the highest; 110 in 1.2) |
 | +0xB4 | (n + 7) / 8 | the switches' states, on or off, each at its permanent bit (switches.csv's `bit`, [SWITCHES.md](faithfulness/SWITCHES.md)): bit b in byte b / 8, mask 1 << (b % 8) |
 | then | 1 | the check byte: the low byte of the sum of the record's bytes before it |
+| then | 1 | a Custom game only (since 1.3): the marker "H" of the switches set by hand |
+| then | 1 | n again |
+| then | (n + 7) / 8 | the switches set by hand (developer mode's `rule`, [SETTINGS.md](SETTINGS.md#developer-mode-sdl-host)), one bit each as above |
+| then | 1 | its own check byte: the low byte of the sum of the bytes from "H" on |
 
-The rest of the 64 bytes stays zero. The record holds every switch's state as played, not its difference from the preset,
+The rest of the 64 bytes stays zero. The list of switches set by hand comes after the record's check byte, which 1.2 reads as the
+end of the record, so 1.2 loads a Custom game with its switches as played and shows its preset. A list that cannot be read (a
+damaged byte) leaves the switches as recorded and the game shows its preset, with a notice. The record holds every switch's state as played, not its difference from the preset,
 so a later version that changes what a preset turns on still plays the game as it was saved; a switch newer than the record
 takes its preset's state, and a switch the record turns on that this version does not have is left out, and a notice says
 the game goes on without it. A record holds at most 255 switch bits (n is one byte); past that a new format is needed, and
@@ -125,6 +131,10 @@ game's): the game plays Original (and, with another preset chosen now and the se
 (a notice says so when they differ). A marker and a record that cannot be read (a damaged byte, a format or preset this
 version does not know): the game plays Original, and a notice says the rules could not be read. Only the player's game
 records its rules; the testers' faithful game (the replays, the headless host) writes zeros there as the original does.
+
+A game with switches set by hand plays as **Custom** (shown as "Custom (Fixed, 2 switches set by hand)"): its preset and every switch as
+played are recorded as for any game, so a later version's new switches reach it as they reach its preset, and the switches set by
+hand keep their state.
 
 A game's rules can be switched while it is played (the settings screen's row "Rules for this game", [ORIGINAL-VS-FIXED.md](ORIGINAL-VS-FIXED.md#changing-the-rules-of-a-game-you-are-playing)):
 the game is converted (`RulesConversion`) and written again as a new save with the new record, and before that a copy of the game as it was

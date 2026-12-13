@@ -286,6 +286,33 @@ public sealed class PackAudioTests : IDisposable
     // ---------------------------------------------------------------- packs, files, catalogue
 
     [Fact]
+    public void ThePacksAndModsLayersLieInOrderTheLaterWinning()
+    {
+        // packs as mods (loader question 6): the settings' sound pack first, then each played mod's sound, the later winning a cue
+        var settingsPack = Path.Combine(_folder, "settings-pack");
+        var modSound = Path.Combine(_folder, "a-mod", "sound");
+        Directory.CreateDirectory(settingsPack);
+        Directory.CreateDirectory(modSound);
+        File.WriteAllText(Path.Combine(_folder, "a-mod", "mod.json"), "{}");
+        WriteWav(Path.Combine(settingsPack, "inn-1.wav"), 100, 0.1f);
+        WriteWav(Path.Combine(settingsPack, "battle-death.wav"), 100, 0.1f);
+        WriteWav(Path.Combine(modSound, "inn-1.wav"), 100, 0.1f);
+        // the mod's own sound, which its cards name: not a cue, and no problem in a mod's sound folder
+        WriteWav(Path.Combine(modSound, "bell.wav"), 100, 0.1f);
+        var pack = AudioPack.Load([settingsPack, modSound, Path.Combine(_folder, "not-there")]);
+        Assert.Equal(2, pack.Count);
+        Assert.Equal(Path.Combine(modSound, "inn-1.wav"), pack.Find(AudioKind.Music, 0x09)!.Path);
+        Assert.Equal(Path.Combine(settingsPack, "battle-death.wav"), pack.Find(AudioKind.Effect, 0x0A)!.Path);
+        Assert.DoesNotContain(pack.Problems, p => p.Contains("bell.wav", StringComparison.Ordinal));
+        Assert.Equal(Path.GetFullPath(settingsPack), pack.Folder);
+        // the same file in a pack folder of its own is a problem, as it always was
+        var packOfItsOwn = Path.Combine(_folder, "old-pack");
+        Directory.CreateDirectory(packOfItsOwn);
+        File.Copy(Path.Combine(modSound, "bell.wav"), Path.Combine(packOfItsOwn, "bell.wav"));
+        Assert.Contains(AudioPack.Load([packOfItsOwn]).Problems, p => p.Contains("bell.wav", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ThePackFindsFilesByNameAndTheManifestWins()
     {
         Directory.CreateDirectory(Path.Combine(_folder, "music"));

@@ -177,7 +177,7 @@ public sealed class ModCardTests
         Assert.Empty(mod.Problems);
         Assert.Equal("wayside-shrine", mod.Source.Id);
         Assert.Equal("The wayside shrine", mod.Source.Name);
-        Assert.Equal("1.3", mod.Source.Version);
+        Assert.Equal("1.3.0", mod.Source.Version);
         // it remembers the visits and, per city, a blessing (1.3 V4), what the party did when the robbers came (1.3 V5), and the
         // pilgrimage's shrines (1.3 V6); its quest has five journal entries
         Assert.Equal(["visits (a counter)", "blessed (a flag per place)", "rescued (a flag)", "abandoned (a flag)",
@@ -238,7 +238,7 @@ public sealed class ModCardTests
         Assert.IsType<CityGate>(((DataCard)set.Cards.Find(2)!).OriginalCard);
         Assert.Equal(2, set.Cards.SavedNumberOf(367));
         Assert.Equal(["$ShrGt00", "$Shrin00", "$Robbr00"], set.Texts.Select(t => t.Name));
-        Assert.Equal([new Core.ModMark("wayside-shrine", "The wayside shrine", "1.3")], set.Marks);
+        Assert.Equal([new Core.ModMark("wayside-shrine", "The wayside shrine", "1.3.0")], set.Marks.Select(m => m with { Hash = "" }));
         Assert.DoesNotContain(set.Log, l => l.Contains("refused") || l.Contains("left out") || l.Contains("no script"));
     }
 
@@ -810,7 +810,7 @@ public sealed class ModCardTests
         Assert.Contains("wayside-shrine", json);
         // the game being played still stands on its mod card, and is marked modded
         Assert.Equal(366, state.CurrentCard);
-        Assert.Equal([new Core.ModMark("wayside-shrine", "The wayside shrine", "1.3")], ModdedSaves.ModsUsed(state));
+        Assert.Equal([new Core.ModMark("wayside-shrine", "The wayside shrine", "1.3.0")], ModdedSaves.ModsUsed(state).Select(m => m with { Hash = "" }));
 
         // with the mod: the mod's cards come back
         var withMod = folder.Load(name, CardHarness.World!);
@@ -825,7 +825,7 @@ public sealed class ModCardTests
         var classic = new SaveFolder(folder.Path).Load(name, CardHarness.World!);
         Assert.Equal(2, classic.State.CurrentCard);
         Assert.Equal(2, classic.State.SavedCard);
-        Assert.Equal(["The wayside shrine 1.3"], classic.Mods.MissingMods.Select(m => m.ToString()));
+        Assert.Equal(["The wayside shrine 1.3.0"], classic.Mods.MissingMods.Select(m => m.ToString()));
         Assert.Null(classic.Mods.Problem);
         // and the dispatcher of the game's cards runs on from there
         Assert.True(new CardDispatcher().HasScript(classic.State.CurrentCard));

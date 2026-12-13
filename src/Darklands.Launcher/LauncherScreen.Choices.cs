@@ -70,7 +70,12 @@ internal sealed partial class LauncherScreen
         {
             StopEditing(apply: false);
         }
-        if (_context.CheckGameFolder(path) is not null)
+        if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && _model.ModsOffered)
+        {
+            // a mod's zip: copied into the mods folder, ticked, and the Mods tab opened (LauncherScreen.Mods.cs)
+            AddModZip(path);
+        }
+        else if (_context.CheckGameFolder(path) is not null)
         {
             SetGameFolder(path);
         }

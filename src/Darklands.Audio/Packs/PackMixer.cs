@@ -28,7 +28,8 @@ public sealed class PackMixer : IPcmSource
     private const double SwitchSeconds = 0.05;
     private const double StopSeconds = 1.0;
 
-    private readonly AudioPack _pack;
+    // the replacements; swapped whole by UsePack (developer mode's reload), read under the render lock or as one reference
+    private volatile AudioPack _pack;
     private readonly List<(long Tick, AudioKind Kind, int Number)> _requests = new();
     private readonly Lock _requestLock = new();
     private readonly Lock _renderLock = new();
@@ -53,6 +54,20 @@ public sealed class PackMixer : IPcmSource
     {
         _pack = pack;
         SampleRate = sampleRate;
+    }
+
+    /// <summary>
+    /// Plays from <paramref name="pack"/> from now on (developer mode's <c>reload</c>, loader question 8): what is playing finishes as it
+    /// was read; the next cue, card music or mod sound is taken from the new pack.
+    /// </summary>
+    // Not in the original: developer mode (release 1.3 step L3).
+    public void UsePack(AudioPack pack)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        lock (_renderLock)
+        {
+            _pack = pack;
+        }
     }
 
     /// <summary>The game timer's ticks rendered so far by <see cref="Source"/> (when the requests are due); null: every request is

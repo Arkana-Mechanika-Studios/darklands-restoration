@@ -59,6 +59,9 @@ public sealed class CommandLineOptions
 
     public bool NoConsole { get; set; }
 
+    /// <summary>--dev: developer mode, whatever the file says (loader question 8).</summary>
+    public bool Dev { get; set; }
+
     /// <summary>--no-mouse-wheel: the wheel does nothing in the menus and lists.</summary>
     public bool NoMouseWheel { get; set; }
 
@@ -115,6 +118,7 @@ public sealed class CommandLineOptions
         By("startup.banner", NoBanner, "--no-banner");
         By("startup.intro", NoIntro, "--no-intro");
         By("input.mouseWheel", NoMouseWheel, "--no-mouse-wheel");
+        By("dev.mode", Dev, "--dev");
         By("input.cardMenuKeys", NoCardMenuKeys, "--no-card-menu-keys");
         By("interface.mode", InterfaceMode is "classic" or "comfort", "--interface");
         By("rules.preset", Given(RulesPreset), "--rules");
@@ -223,6 +227,9 @@ public sealed class ResolvedSettings
     /// <summary>The developer console is available (a host feature).</summary>
     public bool ConsoleEnabled { get; private init; }
 
+    /// <summary>Developer mode, for making mods (dev.mode, --dev): the inspector, the console's rule and reload. Off by default.</summary>
+    public bool DevMode { get; private init; }
+
     public string? ConsoleFont { get; private init; }
 
     /// <summary>Text height in pixels at the base window size.</summary>
@@ -319,6 +326,7 @@ public sealed class ResolvedSettings
             CardMenuKeysAllowed = !cli.NoCardMenuKeys && (file.CardMenuKeys ?? true),
             ComfortInterface = (cli.InterfaceMode is "classic" or "comfort" ? cli.InterfaceMode : file.InterfaceMode ?? "comfort") == "comfort",
             ConsoleEnabled = !cli.NoConsole && (file.ConsoleEnabled ?? true),
+            DevMode = cli.Dev || (file.DevMode ?? false),
             ConsoleFont = file.ConsoleFont,
             ConsoleFontSize = file.ConsoleFontSize ?? 14,
         };

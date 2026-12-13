@@ -63,6 +63,14 @@ or what is wrong with it. None turns the pack off. The choice is written into th
 `sound.audioPack`); a pack given on the command line or by `DARKLANDS_AUDIO_PACK` is shown but cannot be changed there.
 The launcher's "how to make a pack" link opens this guide.
 
+### Several packs at once: packs as mods
+
+Since 1.3 a pack folder put in a `mods` folder is also a mod: a **cosmetic** one (it changes nothing the game decides and
+never marks a saved game), named by its folder, ticked and ordered on the launcher's **Mods** tab
+([MODS.md](MODS.md#packs-as-mods)). Pictures and sound stack there: the pack chosen on the Advanced tab first, then each
+ticked pack and mod in its order, the later one winning a picture or a cue. Only one language and one set of fonts play at a
+time: the pack chosen on the Advanced tab, else the last one ticked; any other is not played, and the Mods tab says why.
+
 ## Picture packs
 
 ### Names

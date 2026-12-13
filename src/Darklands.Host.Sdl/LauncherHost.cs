@@ -71,7 +71,8 @@ internal static class LauncherHost
             chosen => Darklands.Audio.Packs.SoundFontLocator.Find(null, null, chosen, AppContext.BaseDirectory, _ => { }),
             () => ReportProblem(reports, settings, cli, settingsPath),
             new FilterPreviews(),
-            Darklands.Presentation.PackLetters.NeedsFonts);
+            Darklands.Presentation.PackLetters.NeedsFonts,
+            LauncherMods.For(settingsPath));
         LauncherResult result;
         using (var surface = new SdlLauncherSurface(host))
         {

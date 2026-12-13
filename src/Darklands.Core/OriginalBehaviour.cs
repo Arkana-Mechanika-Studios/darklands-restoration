@@ -46,6 +46,8 @@ public sealed class OriginalBehaviour
 {
     // the flags by index of RuleTable (the switch register's order): the properties below are reads of this table
     private readonly bool[] _on = new bool[RuleTable.Flags.Count];
+    // the flags set by hand (developer mode's "rule" command, loader question 7): the game plays as Custom, and a saved game records them
+    private readonly bool[] _byHand = new bool[RuleTable.Flags.Count];
     private static readonly HashSet<string> Reported = new(StringComparer.Ordinal);
 
     /// <summary>Where an unknown key is reported, once a key (from a newer save or a typo in the settings): System.Diagnostics.Trace by default (a host sets its own log).</summary>
@@ -114,6 +116,59 @@ public sealed class OriginalBehaviour
             return;
         }
         _on[index] = on;
+    }
+
+    /// <summary>The class of switch a player may set by hand: a gameplay fix or restoration. The data-safety and drawing fixes stay as every preset has them.</summary>
+    public const string HandSettableClass = "gameplay";
+
+    /// <summary>
+    /// Sets a gameplay switch by hand (developer mode's console command <c>rule &lt;id&gt; on|off</c>, loader question 7): the game then plays
+    /// as Custom, and its saves record the switch as set by hand. Null when done; else why not (an unknown id, a data-safety or drawing
+    /// fix, which no game turns off).
+    /// </summary>
+    // Not in the original: the Custom rules (release 1.3 step L3).
+    public string? SetByHand(string key, bool on)
+    {
+        var index = RuleTable.IndexOf(key);
+        if (index < 0)
+        {
+            return $"no switch has the id \"{key}\" (docs/faithfulness/SWITCHES.md lists them)";
+        }
+        if (RuleTable.Flags[index].Class != HandSettableClass)
+        {
+            return $"{key} is a {RuleTable.Flags[index].Class} fix, which every game keeps; only gameplay switches can be set by hand";
+        }
+        _on[index] = on;
+        _byHand[index] = true;
+        return null;
+    }
+
+    /// <summary>Marks a flag as set by hand without changing its state (a saved game's record read again); an unknown key changes nothing.</summary>
+    public void MarkSetByHand(string key)
+    {
+        if (RuleTable.IndexOf(key) is var index and >= 0)
+        {
+            _byHand[index] = true;
+        }
+    }
+
+    /// <summary>The register ids of the flags set by hand, in the register's order (empty: the game plays its preset's rules).</summary>
+    public IEnumerable<string> SetByHandIds => RuleTable.Flags.Where((_, i) => _byHand[i]).Select(rule => rule.Id);
+
+    /// <summary>Whether any switch is set by hand: the game plays as Custom (loader question 7).</summary>
+    public bool IsCustom => _byHand.Contains(true);
+
+    /// <summary>
+    /// The rules' name for the log and the settings screen: the preset's, or "Custom (Fixed, 2 switches set by hand)" when switches are set
+    /// by hand.
+    /// </summary>
+    public string Title
+    {
+        get
+        {
+            var count = _byHand.Count(b => b);
+            return count == 0 ? RulePresets.Title(Preset) : $"Custom ({RulePresets.Title(Preset)}, {count} switch{(count == 1 ? "" : "es")} set by hand)";
+        }
     }
 
     /// <summary>The register ids of the flags that are on, in the register's order.</summary>

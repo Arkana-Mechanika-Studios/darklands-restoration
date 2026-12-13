@@ -106,6 +106,12 @@ public static class SettingsTexts
     public const string Original = "id:rw.settings.rules.original";
     public const string Fixed = "id:rw.settings.rules.fixed";
     public const string Restored = "id:rw.settings.rules.restored";
+    /// <summary>A game with switches set by hand (developer mode, loader question 7): "Custom (Fixed, 2 switches set by hand)".</summary>
+    public const string Custom = "id:rw.settings.rules.custom";
+    /// <summary>The same on the row "Rules for this game", whose value column is narrow at 320x200: "Custom (Fixed)"; its note says how many.</summary>
+    public const string CustomRow = "id:rw.settings.rules.custom-row";
+    /// <summary>The note of that row for a Custom game: "2 switches set by hand (developer mode)."</summary>
+    public const string CustomNote = "id:rw.settings.rules-game.custom-note";
     public const string OriginalFonts = "id:rw.settings.fonts.original";
     public const string AsSetUp = "id:rw.settings.sound.as-set-up";
     public const string NoSound = "id:rw.settings.sound.none";

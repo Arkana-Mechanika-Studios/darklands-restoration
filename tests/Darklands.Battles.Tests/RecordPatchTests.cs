@@ -89,7 +89,7 @@ public sealed class RecordPatchTests
         var log = new List<string>();
         var layer = GameData.With(files, [first, second], log.Add);
         Assert.Equal((400, 2), (layer.World.ItemDefinitions[5].Value, layer.World.ItemDefinitions[5].Rarity));
-        Assert.Equal("item:5 value: mod second sets 400 over mod first's 300 (the later mod wins)", Assert.Single(log));
+        Assert.Equal("item:5 value: mod second sets 400 over mod first's 300 (it is played after it and says so)", Assert.Single(log));
     }
 
     [Theory]

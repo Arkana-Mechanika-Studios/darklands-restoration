@@ -122,6 +122,25 @@ public sealed class RulesOfThisGameTests
             ResolvedSettings.Resolve(new CommandLineOptions(), _ => null, new GameSettings()), new GameSettings(), new Dictionary<string, string>()).Rows(), r => r.Key == "game.rules");
     }
 
+    /// <summary>
+    /// A game with switches set by hand (developer mode, loader question 7) shows as Custom on its preset's choice, "Custom (Fixed)", and
+    /// the row's note says how many (the value column is narrow at 320x200; the notices give the whole name).
+    /// </summary>
+    [Fact]
+    public void ACustomGameShowsAsCustomOnItsPreset()
+    {
+        if (Model(RulePreset.Fixed) is not var (model, _, game))
+        {
+            return;
+        }
+        var gameplay = RuleTable.Flags.Where(r => r.Class == "gameplay").Select(r => r.Id).Take(2).ToList();
+        gameplay.ForEach(id => Assert.Null(game.Rules!.SetByHand(id, true)));
+        var row = model.Rows().Single(r => r.Key == "game.rules");
+        Assert.Equal("Custom (Fixed)", row.ValueLabel);
+        Assert.Equal(["Original", "Custom (Fixed)", "Restored"], row.Choices.Select(c => c.Label));
+        Assert.Equal("2 switches set by hand (developer mode).", row.Note);
+    }
+
     [Fact]
     public void WithNoGameBeingPlayedTheRowSaysSoAndCannotChange()
     {

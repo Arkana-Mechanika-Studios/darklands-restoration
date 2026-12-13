@@ -66,10 +66,7 @@ jobs:
       - name: Publish the Workshop ${{ matrix.rid }}
         run: dotnet publish src/Darklands.Workshop -p:PublishProfile=${{ matrix.rid }} -p:DarklandsRelease=true
 
-      # the developer's inspector never ships (DevTools is false in the publish profiles): the package must not hold it
-      - name: No developer tools in the package
-        shell: bash
-        run: if grep -a -q -r "Darklands.DevTools" artifacts/${{ matrix.rid }}; then echo "Darklands.DevTools is in the package"; exit 1; fi
+      # the developer's inspector ships since 1.3, used in developer mode only (dev.mode, --dev; loader question 8): no check that it is absent
 
       # tar keeps DarklandsRP executable on Linux; a zip is the usual form on Windows
       - name: Pack (Linux)

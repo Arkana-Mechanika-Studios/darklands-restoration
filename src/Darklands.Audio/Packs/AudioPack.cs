@@ -208,7 +208,8 @@ public sealed class AudioPack
     /// <param name="folder">The pack's folder.</param>
     /// <param name="soundFont">The SoundFont chosen by the player (--soundfont, the settings file); null: none chosen.</param>
     /// <param name="programFolder">Where the default SOUNDFONT folder is looked for; null: next to the program.</param>
-    public static AudioPack Load(string folder, string? soundFont = null, string? programFolder = null)
+    /// <param name="modSounds">A spec-1 mod's <c>sound/</c> folder: a file named after no cue is one of the mod's own sounds, not a problem.</param>
+    public static AudioPack Load(string folder, string? soundFont = null, string? programFolder = null, bool modSounds = false)
     {
         var problems = new List<string>();
         var replacements = new Dictionary<(AudioKind, int), AudioReplacement>();
@@ -233,9 +234,9 @@ public sealed class AudioPack
             }
             if (AudioCatalogue.Find(Path.GetFileNameWithoutExtension(path)) is not { } cue)
             {
-                if (cardFiles.Contains(path))
+                if (cardFiles.Contains(path) || modSounds)
                 {
-                    continue;       // the music of a card, named in pack.json
+                    continue;       // the music of a card, named in pack.json; a mod's own sound, which its cards name
                 }
                 problems.Add($"Audio pack: {Path.GetRelativePath(full, path)}: no cue of that name (docs/PACKS.md); ignored");
                 continue;
@@ -254,6 +255,44 @@ public sealed class AudioPack
         var soundFontPath = FindSoundFont(full, named, soundFont, programFolder, midi, problems);
         return new AudioPack(full, replacements, problems, soundFontPath, cards, programFolder);
     }
+
+    /// <summary>
+    /// The sound of several packs in one (packs as mods, loader question 6): the folders in order, the later winning a cue and a card's
+    /// music (the sound pack the settings choose first, then each played mod's). The SoundFont is the first folder's (the player's choice
+    /// when the first names none), else a later one's. A folder that is not there is left out without a problem.
+    /// </summary>
+    // Not in the original: packs as mods (release 1.3 step L2).
+    public static AudioPack Load(IReadOnlyList<string> folders, string? soundFont = null, string? programFolder = null)
+    {
+        if (folders.Count == 1)
+        {
+            return Load(folders[0], soundFont, programFolder, IsModSounds(folders[0]));
+        }
+        var replacements = new Dictionary<(AudioKind, int), AudioReplacement>();
+        var cards = new Dictionary<int, CardMusic>();
+        var problems = new List<string>();
+        string? soundFontPath = null;
+        foreach (var folder in folders.Where(Directory.Exists))
+        {
+            var layer = Load(folder, soundFont, programFolder, IsModSounds(folder));
+            problems.AddRange(layer.Problems);
+            foreach (var (key, replacement) in layer._replacements)
+            {
+                replacements[key] = replacement;
+            }
+            foreach (var (card, music) in layer._cards)
+            {
+                cards[card] = music;
+            }
+            soundFontPath ??= layer.SoundFontPath;
+        }
+        return new AudioPack(folders.Count > 0 ? Path.GetFullPath(folders[0]) : null, replacements, problems, soundFontPath, cards, programFolder);
+    }
+
+    // a spec-1 mod's sound folder (its files not named after a cue are its own sounds, which its cards name)
+    private static bool IsModSounds(string folder) =>
+        Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder))) == "sound"
+        && Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder))) is { } mod && File.Exists(Path.Combine(mod, "mod.json"));
 
     /// <summary>The sound files a card's music may be: recordings, or a MIDI file (which needs the SoundFont).</summary>
     public static bool IsSoundFile(string path) => Path.GetExtension(path).ToLowerInvariant() is ".ogg" or ".wav" or ".mid" or ".midi";

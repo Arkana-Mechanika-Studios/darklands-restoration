@@ -241,7 +241,7 @@ public sealed class NewItemTests
 
         // without it: the spike stays, and the mod is named missing
         var without = new SaveFolder(folder).Load(name, game.World);
-        Assert.Equal(["The wayside shrine 1.3"], without.Mods.MissingMods.Select(m => m.ToString()));
+        Assert.Equal(["The wayside shrine 1.3.0"], without.Mods.MissingMods.Select(m => m.ToString()));
         Assert.Equal((IronSpike, spike.Weight), (without.State.Roster.Characters[record].Pack[entry].Code, without.State.Roster.Characters[record].Pack[entry].Weight));
         Assert.Equal(IronSpike, without.State.ItemStores.File[5]);
         Assert.Equal(IronSpike, without.State.BattleFile!.Loot![6]);

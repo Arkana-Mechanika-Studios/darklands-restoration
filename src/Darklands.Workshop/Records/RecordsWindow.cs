@@ -643,6 +643,10 @@ internal sealed partial class RecordsWindow : Window
             lines.AddRange(media.Select(f => (f.ToString(), WorkshopTheme.Bad)));
         }
         lines.AddRange(notes.Select(f => ("Note: " + f, WorkshopTheme.Warn)));
+        // what the game reads the mod as (mod spec §3.1, §8; the same lines as DarklandsRP --check-mod), and its author's warnings
+        var (spec, kinds, kind, hash, warnings) = project.Describe();
+        lines.Add(($"spec {spec}; kinds: {(kinds.Count > 0 ? string.Join(", ", kinds) : "none")}; {kind}; content hash {hash[..12]}…", WorkshopTheme.Muted));
+        lines.AddRange(warnings.Select(w => ("Note: " + (w.StartsWith(project.Id + ": ", StringComparison.Ordinal) ? w[(project.Id.Length + 2)..] : w), WorkshopTheme.Warn)));
         // the cards' items and saints, named from the player's files, and their notes (a take nothing guards, a translation's keys)
         lines.AddRange(project.CardNotes().Select(f => ("Note: " + f, WorkshopTheme.Warn)));
         lines.AddRange(project.CardUses().Select(u => ("  " + u, WorkshopTheme.Muted)));

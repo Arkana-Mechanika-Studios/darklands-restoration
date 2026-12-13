@@ -104,6 +104,15 @@ public static class GameReplay
             if (mods?.Invoke(names) is { } set)
             {
                 game.Mods = set;
+                // a played mod's language or fonts, when the recording names no pack of its own (packs as mods, loader question 6)
+                if (!settings.ContainsKey("pack.language") && set.LanguageMod is { } languageMod)
+                {
+                    game.Ui.UseLanguagePack(languageMod.Folder, notes.Add);
+                }
+                if (!settings.ContainsKey("pack.font") && set.FontMod is { } fontMod)
+                {
+                    game.Ui.UseFontPack(fontMod.Folder, notes.Add);
+                }
             }
             else
             {

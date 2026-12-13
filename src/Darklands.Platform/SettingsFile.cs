@@ -163,6 +163,7 @@ public static class SettingsFile
                     case "input": Section(name, value, settings, Input); break;
                     case "sdl": Section(name, value, settings, Sdl); break;
                     case "console": Section(name, value, settings, Console); break;
+                    case "dev": Section(name, value, settings, Dev); break;
                     case "text": Section(name, value, settings, Text); break;
                     case "interface": Section(name, value, settings, Interface); break;
                     case "rules": Section(name, value, settings, Rules); break;
@@ -410,6 +411,17 @@ public static class SettingsFile
             {
                 case "languagePack": settings.LanguagePack = FilePath(key, property.Value); break;
                 case "fontPack": settings.FontPack = FilePath(key, property.Value); break;
+                default: Unknown(key); break;
+            }
+        }
+
+        // developer mode (release 1.3 step L3, loader question 8)
+        private void Dev(string section, JsonProperty property, GameSettings settings)
+        {
+            var key = $"{section}.{property.Name}";
+            switch (property.Name)
+            {
+                case "mode": settings.DevMode = Boolean(key, property.Value) ?? settings.DevMode; break;
                 default: Unknown(key); break;
             }
         }
@@ -687,6 +699,13 @@ public static class SettingsFile
             "font": "",
             // Text height in pixels at the 720x400 window (it grows with the window); 6 to 64.
             "fontSize": 14
+          },
+
+          // Developer mode, for making mods (the launcher's Mods tab has its box): F9 names what is under the pointer, the console
+          // gets "rule" and "reload". It never changes the game, but for "rule", which makes the game Custom.
+          "dev": {
+            // Command line: --dev.
+            "mode": false
           }
         }
         """;

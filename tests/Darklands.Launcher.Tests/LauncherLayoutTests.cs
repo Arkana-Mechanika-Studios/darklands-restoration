@@ -401,12 +401,21 @@ public sealed class LauncherLayoutTests
         screen.Area(LauncherScreen.Item.Rules);
         Assert.Throws<InvalidOperationException>(() => screen.Area(LauncherScreen.Item.Window));
 
-        // Ctrl+Tab: General again, then Advanced
+        // Ctrl+Tab: Mods (1.3), then General again, then Advanced; Ctrl+Shift+Tab: back to General
+        screen.Handle(new KeyPressed(LauncherKey.Tab, Control: true));
+        screen.Render(canvas);
+        Assert.True(screen.ModsShown);
         screen.Handle(new KeyPressed(LauncherKey.Tab, Control: true));
         screen.Render(canvas);
         Assert.False(screen.AdvancedShown);
         Assert.Equal(LauncherScreen.Item.GameFolder, screen.Focus);
         screen.Area(LauncherScreen.Item.Window);
+        screen.Handle(new KeyPressed(LauncherKey.Tab, Control: true));
+        screen.Render(canvas);
+        Assert.True(screen.AdvancedShown);
+        screen.Handle(new KeyPressed(LauncherKey.Tab, Shift: true, Control: true));
+        screen.Render(canvas);
+        Assert.False(screen.AdvancedShown || screen.ModsShown);
         screen.Handle(new KeyPressed(LauncherKey.Tab, Control: true));
         screen.Render(canvas);
         Assert.True(screen.AdvancedShown);

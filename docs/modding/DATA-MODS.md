@@ -27,14 +27,20 @@ Put the folder in a `mods` folder next to the program. `mod.json` allows comment
 
 ```json
 {
+  "spec": 1,
+  "id": "my-first-mod",
   "name": "My first mod",
-  "version": "1.0",
+  "version": "1.0.0",
   "description": "What the mod does, in a sentence.",
+  "engine": ">=1.3.0 <2.0.0",
+  "kinds": ["cards"],
   "cards": [ ]
 }
 ```
 
-The mod's id is its folder name. Play it by naming it, either way:
+The mod's id is its folder name, and `id` says it again. `engine` is the program versions it runs on, `kinds` what it holds
+(here cards; a mod that changes records adds `"records"`): [MODS.md](../MODS.md#modjson) explains every field.
+`DarklandsRP --check-mod my-first-mod` checks it without starting the game. Play it by naming it, either way:
 
 * command line: `DarklandsRP --mod my-first-mod` (once per mod; they load in that order);
 * settings file: `"mods": ["my-first-mod"]` ([SETTINGS.md](../SETTINGS.md)).
@@ -145,9 +151,13 @@ Here is a small card that nothing leads to yet, and then the card that leads to 
 
 ```jsonc
 {
+  "spec": 1,
+  "id": "my-first-mod",
   "name": "My first mod",
-  "version": "1.0",
+  "version": "1.0.0",
   "description": "A signpost before a city's gate.",
+  "engine": ">=1.3.0 <2.0.0",
+  "kinds": ["cards"],
   "cards": [
     {
       // new card: a signpost by the road
@@ -248,7 +258,7 @@ a mod with such a problem, as the Records page's does.
 *Beta, release 1.3: the format of these files is provisional and may still change before the mod format is final.*
 
 A mod can also change the game's own records: an item's price, weight or rarity, a city's shops, its buildings. It does not
-need any card for that: a `mod.json` with a name and a version, and a folder `records`:
+need any card for that: a `mod.json` whose `kinds` are `["records"]` (and no `cards`), and a folder `records`:
 
 ```text
 mods/
@@ -278,8 +288,9 @@ Each file lists records by their id and the fields the mod sets, under the names
 
 The value written is the value the field gets; every field the mod does not name keeps the game's value. The game checks
 the files when it starts, like the cards: a field it does not know, a value out of range or a record it does not have
-leaves the whole mod out, and the console says which file, record and field. Two mods setting the same field: the one
-loaded later wins, and the console says so.
+leaves the whole mod out, and the console says which file, record and field. Two mods setting the same field conflict: the later one is
+not played, unless it names the earlier in its `loadAfter` or `requires`; then its value wins, and the console says so
+([MODS.md](../MODS.md#two-mods-on-one-card-or-one-field)).
 
 **In the Workshop.** The Records page (the "…" menu, *Records… (beta)*) edits these files for you: *New mod…* or *Open
 mod…*, then pick an item or a city and type the new values (*↺ game's value* takes one back). *Change many* changes one field

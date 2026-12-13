@@ -59,6 +59,8 @@ internal static class ReportHost
             ("Language pack", s.LanguagePack ?? "none"),
             ("Language pack written by", s.LanguagePack is { } pack ? Darklands.Localization.LanguagePack.WorkshopOf(pack) is { } writer ? "Darklands Workshop " + writer : "not said" : "none"),
             ("Mods", s.Mods.Count == 0 ? "none (Classic)" : string.Join(", ", s.Mods)),
+            // developer mode (loader question 8): its console can set a game's switches by hand, so a report says it was on
+            ("Developer mode", s.DevMode ? "on (the inspector; the console's rule and reload)" : "off"),
             ("Game command line", s.CommandLine.Count == 0 ? "none" : string.Join(' ', s.CommandLine)),
             ("Saves folder setting", s.SavesFolder ?? "default"),
             ("Intro / banner", (s.PlayIntro ? "intro" : "no intro") + " / " + (s.ShowBanner ? "banner" : "no banner")),

@@ -13,8 +13,10 @@ internal sealed class CornerText(Func<string?> text) : IDisposable
 
     private ConsoleFont? _font;
 
-    public void Draw(IntPtr renderer, int width, int height)
+    /// <summary>Draws the line in the bottom-right corner of <paramref name="seen"/>, the part of the window on the screen.</summary>
+    public void Draw(IntPtr renderer, DisplayRectangle seen)
     {
+        var height = seen.Height;
         if (text() is not { Length: > 0 } line)
         {
             return;
@@ -27,7 +29,7 @@ internal sealed class CornerText(Func<string?> text) : IDisposable
             _font = font = ConsoleFont.Load(renderer, null, pixels, _ => { });
         }
         var margin = Math.Max(3, pixels / 2);
-        font.Draw(renderer, line, width - margin - font.Measure(line), height - margin - font.LineHeight, Colour);
+        font.Draw(renderer, line, seen.X + seen.Width - margin - font.Measure(line), seen.Y + height - margin - font.LineHeight, Colour);
     }
 
     /// <summary>The font's texture destroyed (before its renderer is: a new window); loaded again on the next draw.</summary>

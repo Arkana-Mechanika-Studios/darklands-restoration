@@ -579,15 +579,31 @@ public class SettingsTemplateTests
         Assert.Null(load.Settings.SoundCard);
     }
 
+    /// <summary>Developer mode (dev.mode, --dev; loader question 8): off unless the file or the command line turns it on; --dev fixes the key.</summary>
+    [Fact]
+    public void DeveloperModeIsOffUnlessTurnedOn()
+    {
+        Assert.False(ResolvedSettings.Resolve(new CommandLineOptions(), _ => null, new GameSettings()).DevMode);
+        Assert.False(ResolvedSettings.Resolve(new CommandLineOptions(), _ => null, SettingsFile.Parse(SettingsFile.Template).Settings).DevMode);
+        var file = SettingsFile.Parse("""{ "dev": { "mode": true } }""");
+        Assert.Empty(file.Problems);
+        Assert.True(file.Settings.DevMode);
+        Assert.True(ResolvedSettings.Resolve(new CommandLineOptions(), _ => null, file.Settings).DevMode);
+        var cli = new CommandLineOptions { Dev = true };
+        Assert.True(ResolvedSettings.Resolve(cli, _ => null, new GameSettings()).DevMode);
+        Assert.Equal("--dev", cli.Overrides(_ => null)["dev.mode"]);
+        Assert.Contains(SettingsFile.Parse("""{ "dev": { "mode": 3 } }""").Problems, p => p.Contains("dev.mode", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void TheTemplateDocumentsEveryKey()
     {
         foreach (var key in new[] { "gameFolder", "savesFolder", "scale", "resolution", "fullscreen", "hdPack", "cleanDrawing", "filter", "card", "mt32Roms", "configDrk", "banner", "intro",
-                     "commandLine", "textFont", "screenshotsFolder", "mods", "library", "display", "sound", "startup", "sdl" })
+                     "commandLine", "textFont", "screenshotsFolder", "mods", "library", "display", "sound", "startup", "sdl", "dev" })
         {
             Assert.Contains($"\"{key}\":", SettingsFile.Template);
         }
-        foreach (var option in new[] { "--saves", "--scale", "--resolution", "--fullscreen", "--hd-pack", "--clean-drawing", "--filter", "--sound", "--mt32-roms", "--no-banner", "--no-intro", "--text-font", "--screenshots", "--mod", "--sdl" })
+        foreach (var option in new[] { "--saves", "--scale", "--resolution", "--fullscreen", "--hd-pack", "--clean-drawing", "--filter", "--sound", "--mt32-roms", "--no-banner", "--no-intro", "--text-font", "--screenshots", "--mod", "--sdl", "--dev" })
         {
             Assert.Contains(option, SettingsFile.Template);
         }

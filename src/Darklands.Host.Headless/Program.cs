@@ -178,6 +178,8 @@ if (steps.FirstOrDefault(s => s.StartsWith("replay:", StringComparison.Ordinal))
     {
         var replayConsole = new Darklands.DevConsole.GameConsole();
         Darklands.DevConsole.GameCommands.Register(replayConsole, () => replayed.Playing);
+        // developer mode's rule (a recording that holds one was made with it on)
+        Darklands.DevConsole.DeveloperCommands.RegisterRule(replayConsole, () => replayed.Playing);
         return line => replayConsole.Execute(line);
     }
     // anybuild: play a recording another build made (a developer's try: it may part)
@@ -288,9 +290,14 @@ var languagePackStep = TakeStep("languagepack:") ?? resolved.LanguagePack;
 var fontPackStep = TakeStep("fontpack:") ?? resolved.FontPack;
 // the packs on a game's screens: the translation pack's words, the translation's and the font pack's fonts; with a TrueType font each
 //   shot also saves <name>.hd.png with its glyphs at hdscale (the renderer's text layer)
+// a played mod's language or fonts when no step nor setting chooses one (packs as mods, loader question 6); not recorded as a pack: the
+//   replay reads them from its mods
+string? modLanguage = null, modFonts = null;
 void UsePacks(GameUi ui)
 {
-    if (languagePackStep is null && fontPackStep is null)
+    var languageFolder = languagePackStep ?? modLanguage;
+    var fontFolder = fontPackStep ?? modFonts;
+    if (languageFolder is null && fontFolder is null)
     {
         return;
     }
@@ -298,13 +305,13 @@ void UsePacks(GameUi ui)
     Darklands.Presentation.FontPack.ReadImage = PngCodec.ReadAlpha;
     Darklands.Presentation.Graphics.PackCapitals.ReadImage = path => { var image = PngCodec.Read(path); return (image.Width, image.Height, image.Argb); };
     Darklands.Presentation.FontPack.LoadScalable = json => (TtfFont.Load(json, out var why), why);
-    if (languagePackStep is not null)
+    if (languageFolder is not null)
     {
-        ui.UseLanguagePack(languagePackStep, Console.Error.WriteLine);
+        ui.UseLanguagePack(languageFolder, Console.Error.WriteLine);
     }
-    if (fontPackStep is not null)
+    if (fontFolder is not null)
     {
-        ui.UseFontPack(fontPackStep, Console.Error.WriteLine);
+        ui.UseFontPack(fontFolder, Console.Error.WriteLine);
     }
     if (ui.PackFonts.Values.Any(f => f is Darklands.Platform.IScalableFont) && ScriptedHost.HdRenderer is null)
     {
@@ -586,7 +593,7 @@ if (modSteps.Count > 0)
     var modFolders = new List<string>();
     foreach (var step in modSteps)
     {
-        if (Darklands.Content.ModFolders.Find(step[4..], game.Ui.Assets.Files.Root, Environment.CurrentDirectory) is { } modFolder)
+        if (Darklands.Content.ModFolders.Find(step[4..], game.Ui.Assets.Files.Root, Environment.CurrentDirectory, Console.Error.WriteLine) is { } modFolder)
         {
             modFolders.Add(modFolder);
         }
@@ -596,7 +603,31 @@ if (modSteps.Count > 0)
         }
     }
     game.Mods = Darklands.Simulation.Mods.ModSet.Load(modFolders.Select(Darklands.Content.ModFolders.Read), Console.Error.WriteLine, game.Ui.Assets.IsGameMessageFile,
-        GameData.For(game.Ui.Assets.Files));
+        GameData.For(game.Ui.Assets.Files), packs: new Darklands.Simulation.Mods.ModPackSettings(languagePackStep, fontPackStep));
+    // the played mods' pictures and sound laid over the packs' (the later wins an asset or a cue), their language or fonts when no pack
+    //   is chosen (packs as mods, loader question 6)
+    if (game.Mods.PictureLayers.Count > 0)
+    {
+        var pictures = HdPack.Load([.. hdPackStep is null ? Array.Empty<string>() : [hdPackStep], .. game.Mods.PictureLayers]);
+        pictures.Problems.ToList().ForEach(Console.Error.WriteLine);
+        ScriptedHost.HdRenderer = new HdRenderer(pictures);
+        ScriptedHost.HdScale = hdScaleStep is null ? 4 : int.Parse(hdScaleStep, System.Globalization.CultureInfo.InvariantCulture);
+    }
+    if (game.Mods.SoundLayers.Count > 0)
+    {
+        var sounds = AudioPack.Load([.. audioPackStep is null ? Array.Empty<string>() : [audioPackStep], .. game.Mods.SoundLayers], soundFontStep);
+        sounds.Problems.ToList().ForEach(Console.Error.WriteLine);
+        Console.Error.WriteLine($"audio pack and mods: {sounds.Count} replacement(s), {sounds.CardMusics.Count()} card(s) with music");
+        // decoded before the run, as the audio pack's (a scripted run always mixes the same samples)
+        sounds.PreloadAsync(HeadlessSound.Rate, includeMidi: true).GetAwaiter().GetResult();
+        ScriptedHost.ReplacementSound = sounds;
+    }
+    modLanguage = languagePackStep is null ? game.Mods.LanguageMod?.Folder : null;
+    modFonts = fontPackStep is null ? game.Mods.FontMod?.Folder : null;
+    if (modLanguage is not null || modFonts is not null)
+    {
+        UsePacks(game.Ui);
+    }
     // the played mods' cards that name music (a pack's own music for the same card wins); rendered before the run, as the pack's files
     if (ScriptedHost.ReplacementSound is { } soundPack && game.Mods.Music.Any())
     {
@@ -645,6 +676,7 @@ if (Environment.GetEnvironmentVariable("DARKLANDS_SOUND_LOG") == "1")
 }
 var developerConsole = new Darklands.DevConsole.GameConsole();
 Darklands.DevConsole.GameCommands.Register(developerConsole, () => game.Playing);
+Darklands.DevConsole.DeveloperCommands.RegisterRule(developerConsole, () => game.Playing);
 host.State = name =>
 {
     if (game.Playing is { } playing)

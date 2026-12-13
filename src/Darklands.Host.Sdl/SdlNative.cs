@@ -294,6 +294,10 @@ internal static class SdlNative
 
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
     [return: MarshalAs(UnmanagedType.U1)]
+    internal static extern bool SDL_GetWindowPosition(IntPtr window, out int x, out int y);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    [return: MarshalAs(UnmanagedType.U1)]
     internal static extern bool SDL_SetWindowTitle(IntPtr window, [MarshalAs(UnmanagedType.LPUTF8Str)] string title);
 
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
@@ -365,6 +369,10 @@ internal static class SdlNative
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
     [return: MarshalAs(UnmanagedType.U1)]
     internal static extern bool SDL_GetDisplayUsableBounds(uint display, out SdlRect rectangle);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    internal static extern bool SDL_GetWindowBordersSize(IntPtr window, out int top, out int left, out int bottom, out int right);
 
     /// <summary>The display's scale for its contents (1.5 at Windows' 150 %; 0 on an error).</summary>
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]

@@ -5,7 +5,7 @@ using Darklands.Platform;
 namespace Darklands.Launcher;
 
 /// <summary>The settings being edited on the launcher, what each shows, and what changed.</summary>
-internal sealed class LauncherModel
+internal sealed partial class LauncherModel
 {
     /// <summary>The game's own size; window sizes keep its shape.</summary>
     public const int BaseWidth = 720;
@@ -94,6 +94,11 @@ internal sealed class LauncherModel
         }
         _initial = (fileFolder, Windows[WindowIndex], Fullscreen, Filter, HdPack, SoundCard, Mt32Roms, AudioPack, SoundFont, Banner, Intro, LanguagePack, FontPack, ComfortInterface, RulesPreset);
         _automatic = GameFolder;
+        // the Mods tab: the settings file's "mods", in its order (LauncherModel.Mods.cs)
+        Mods = s.Mods?.Where(m => !string.IsNullOrWhiteSpace(m)).ToList() ?? [];
+        _initialMods = [.. Mods];
+        DevMode = s.DevMode ?? false;
+        _initialDevMode = DevMode;
     }
 
     public IReadOnlyList<(string Folder, string Source)> Found { get; }
@@ -462,6 +467,14 @@ internal sealed class LauncherModel
         {
             changes["rules.preset"] = RulesPreset;
         }
+        if (!Mods.SequenceEqual(_initialMods, StringComparer.Ordinal))
+        {
+            changes["mods"] = new JsonArray([.. Mods.Select(m => (JsonNode?)JsonValue.Create(m.Replace('\\', '/')))]);
+        }
+        if (DevMode != _initialDevMode)
+        {
+            changes["dev.mode"] = DevMode;
+        }
         return changes;
     }
 
@@ -489,6 +502,8 @@ internal sealed class LauncherModel
         s.Intro = Intro;
         s.InterfaceMode = ComfortInterface ? "comfort" : "classic";
         s.RulesPreset = RulesPreset;
+        s.Mods = [.. Mods];
+        s.DevMode = DevMode;
         return s;
     }
 

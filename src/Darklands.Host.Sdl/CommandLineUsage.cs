@@ -34,6 +34,8 @@ internal static class CommandLineUsage
           --hd-pack <folder>         replace the pictures
           --mod <folder or name>     play a mod; once per mod (docs/MODS.md)
           --no-mods                  play without mods, whatever the settings file lists
+          --check-mod <folder, name or zip>   check a mod as the game reads it (once per mod: checked together, in that
+                                            order), then stop; --json for the form tools read (docs/MODS.md)
           --scale <N> | --resolution <WxH>    the window's size
           --fullscreen               full screen
           --clean-drawing            the cleaner drawing of 0.9.5
@@ -45,6 +47,8 @@ internal static class CommandLineUsage
           --text-font <file>         the text screen's 8x16 font
           --sdl <file>               the SDL3 library to use
           --no-console               no developer console (F11)
+          --dev                      developer mode, for making mods: F9 names what is under the pointer; the
+                                     console's rule and reload (dev.mode)
           --no-mouse-wheel           with the Comfort interface, the mouse wheel does not give up / down in the menus and lists
           --no-card-menu-keys        with the Comfort interface, card menus take up / down only over a line (as the original)
           --interface <mode>         the Interface switch: comfort (default: the comfort features) or classic (the original's)

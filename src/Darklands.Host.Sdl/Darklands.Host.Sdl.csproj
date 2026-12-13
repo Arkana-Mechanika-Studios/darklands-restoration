@@ -10,8 +10,8 @@
     <ProjectReference Include="..\Darklands.Launcher\Darklands.Launcher.csproj" />
   </ItemGroup>
 
-  <!-- the developer's inspector, only in builds with the property DevTools (Directory.Build.targets): never in a player's release -->
-  <ItemGroup Condition="'$(DevTools)' == 'true'">
+  <!-- the developer's inspector: in every build, used in developer mode only (the setting dev.mode or the option dev; loader question 8) -->
+  <ItemGroup>
     <ProjectReference Include="..\Darklands.DevTools\Darklands.DevTools.csproj" />
   </ItemGroup>
 

@@ -46,6 +46,27 @@ public sealed record ModdedLoad(IReadOnlyList<ModMark> MissingMods, string? Prob
 
     /// <summary>The lines of <see cref="StateNotes"/> (none when null).</summary>
     public IReadOnlyList<string> Notes => StateNotes ?? [];
+
+    /// <summary>
+    /// The mods loaded now at another version, or with other files (content hash), than when the game was saved (mod spec §8): the
+    /// game goes on with each as it is now, and the player is told.
+    /// </summary>
+    public IReadOnlyList<ChangedMod> ChangedMods { get; init; } = [];
+}
+
+/// <summary>A mod of a saved game that is loaded now at another version or with other files: as saved, and as loaded now.</summary>
+public sealed record ChangedMod(ModMark Saved, ModMark Now)
+{
+    /// <summary>The change in words, for the log: the versions, and the start of each content hash when only the files differ.</summary>
+    public override string ToString() =>
+        Saved.Version != Now.Version
+            ? $"{Now.Name}: saved at version {Saved.Version}, loaded now at {Now.Version}"
+            : $"{Now.Name} {Now.Version}: its files differ from when the game was saved (content hash {Short(Saved.Hash)} then, {Short(Now.Hash)} now)";
+
+    /// <summary>The change in a few words for the notice the player reads: "The wayside shrine 1.3, now 1.3.0" (or "…, changed").</summary>
+    public string NoticeLine => Saved.Version != Now.Version ? $"{Now.Name} {Saved.Version}, now {Now.Version}" : $"{Now.Name} {Now.Version}, changed";
+
+    private static string Short(string hash) => hash.Length > 12 ? hash[..12] : hash;
 }
 
 /// <summary>
@@ -67,6 +88,9 @@ public static class ModdedSaves
     public const string Ending = ".MODS.JSON";
 
     public const int Format = 1;
+
+    /// <summary>The mod spec's major version this program reads mods under, written as the companion file's <c>spec</c> (mod spec §8).</summary>
+    public const int SpecVersion = 1;
 
     /// <summary>The mods each game being played has been played with (kept beside the game, not in its state: the state is the original's).</summary>
     private static readonly ConditionalWeakTable<GameState, List<ModMark>> Used = new();
@@ -122,11 +146,22 @@ public static class ModdedSaves
             real[CardKeys[i]] = cards[i];
             saved[CardKeys[i]] = (int)RecordBytes.Word(header, OriginalSaves.CardFieldOffsets[i]);
         }
+        // a mark's content hash (mod spec §8, release 1.3 L1) only when known, so a mod not read from a folder writes as before
         static JsonArray MarksToJson(IEnumerable<ModMark> marks) =>
-            new(marks.Select(m => (JsonNode)new JsonObject { ["id"] = m.Id, ["name"] = m.Name, ["version"] = m.Version }).ToArray());
+            new(marks.Select(m =>
+            {
+                var mark = new JsonObject { ["id"] = m.Id, ["name"] = m.Name, ["version"] = m.Version };
+                if (m.Hash.Length > 0)
+                {
+                    mark["hash"] = m.Hash;
+                }
+                return (JsonNode)mark;
+            }).ToArray());
         var file = new JsonObject
         {
             ["format"] = Format,
+            // the mod spec's major version the mods were read under (mod spec §8, release 1.3 L1)
+            ["spec"] = SpecVersion,
             ["modded"] = active.Count > 0 || ModsUsed(state).Count > 0,
             ["note"] = "Written by the Darklands Restoration beside a game saved with mods. The .SAV is in the original format and names only the game's own cards (savedAs); this file keeps the mods' card numbers (cards).",
             ["save"] = savName.ToUpperInvariant(),
@@ -369,6 +404,10 @@ public static class ModdedSaves
             MarkUsed(state, MarksFromJson(file["playedWith"]).Concat(savedWith));
             var active = mods?.Active ?? [];
             var missing = savedWith.Where(m => active.All(a => a.Id != m.Id)).ToList();
+            // a mod at another version or with other files than when the game was saved: it goes on with the mod as it is now (mod spec §8)
+            var changed = savedWith.Select(m => (Saved: m, Now: active.FirstOrDefault(a => a.Id == m.Id)))
+                .Where(p => p.Now is not null && (p.Now.Version != p.Saved.Version || p.Saved.Hash.Length > 0 && p.Now.Hash.Length > 0 && p.Now.Hash != p.Saved.Hash))
+                .Select(p => new ChangedMod(p.Saved, p.Now!)).ToList();
             // each mod's own state: read back for a loaded mod, kept untouched for one not loaded now (written again by every save)
             var notes = new List<string>();
             foreach (var (mod, saved) in file["state"] as JsonObject ?? [])
@@ -413,7 +452,7 @@ public static class ModdedSaves
                     state.PreviousCard = previous;
                 }
             }
-            return new ModdedLoad(missing, null, notes);
+            return new ModdedLoad(missing, null, notes) { ChangedMods = changed };
         }
         catch (Exception e) when (e is InvalidOperationException or FormatException or JsonException or OverflowException)
         {
@@ -475,7 +514,10 @@ public static class ModdedSaves
     private static List<ModMark> MarksFromJson(JsonNode? list) =>
         list is JsonArray array
             ? array.OfType<JsonObject>()
-                .Select(o => new ModMark((string?)o["id"] ?? "", (string?)o["name"] ?? (string?)o["id"] ?? "", (string?)o["version"] ?? ""))
+                .Select(o => new ModMark((string?)o["id"] ?? "", (string?)o["name"] ?? (string?)o["id"] ?? "", (string?)o["version"] ?? "")
+                {
+                    Hash = (string?)o["hash"] ?? "",
+                })
                 .Where(m => m.Id.Length > 0)
                 .ToList()
             : [];

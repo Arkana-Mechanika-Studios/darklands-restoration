@@ -61,6 +61,31 @@ public sealed class HdPack
     /// <summary>The key an asset name or a file path is found by: <c>/</c> for <c>\</c>, <c>_</c> for <c>:</c>, upper case.</summary>
     public static string Key(string assetName) => assetName.Replace('\\', '/').Replace(':', '_').ToUpperInvariant();
 
+    /// <summary>
+    /// The key of a mod's own picture by the name docs/PACKS.md gives it in a pack: <c>mod:wayside-shrine/pictures/shrine.png</c> is
+    /// the file <c>mod_wayside-shrine_pictures_shrine.png</c> (every <c>/</c> as <c>_</c>, the picture's own extension dropped). Null
+    /// for an asset that is not a mod's.
+    /// </summary>
+    // Not in the original: a pack's name for a mod's picture (release 1.3, PACKS-Q1). The general rule (`/` as folders, the name
+    //   plus .png: mod_wayside-shrine/pictures/shrine.png.png) still finds it, as it did before; Load says the documented name.
+    public static string? ModPictureKey(string assetName)
+    {
+        if (!assetName.StartsWith("mod:", StringComparison.Ordinal))
+        {
+            return null;
+        }
+        var path = assetName.Replace('\\', '/');
+        var lastSlash = path.LastIndexOf('/');
+        var dot = path.LastIndexOf('.');
+        var stem = dot > lastSlash ? path[..dot] : path;
+        return stem.Replace(':', '_').Replace('/', '_').ToUpperInvariant();
+    }
+
+    // the key a file is found by for an asset: a mod's picture by its documented name first, then by the general rule
+    private string? FileKey(string assetName) =>
+        ModPictureKey(assetName) is { } documented && _files.ContainsKey(documented) ? documented
+        : _files.ContainsKey(Key(assetName)) ? Key(assetName) : null;
+
     /// <summary>Indexes the folder's PNG files and its manifest (the pictures are read later).</summary>
     public static HdPack Load(string folder)
     {
@@ -77,7 +102,16 @@ public sealed class HdPack
         {
             if (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
             {
-                files.TryAdd(Key(Path.GetRelativePath(full, path)[..^4]), path);
+                var key = Key(Path.GetRelativePath(full, path)[..^4]);
+                files.TryAdd(key, path);
+                // a mod's picture in folders with its own extension kept (mod_<id>/pictures/<file>.png.png): found, and the
+                //   documented name said (docs/PACKS.md)
+                if (key.StartsWith("MOD_", StringComparison.Ordinal) && key.Contains('/', StringComparison.Ordinal)
+                    && Path.GetExtension(key).Length > 0)
+                {
+                    problems.Add($"HD pack: {path}: a mod's picture; it is found, but its name in a pack is "
+                        + $"{ModPictureKey("mod:" + key[4..])!.ToLowerInvariant()}.png (docs/PACKS.md)");
+                }
             }
         }
         var manifest = Path.Combine(full, ManifestName);
@@ -86,6 +120,32 @@ public sealed class HdPack
             ReadManifest(full, manifest, files, problems);
         }
         return new HdPack(full, files, problems);
+    }
+
+    /// <summary>
+    /// The pictures of several packs in one (packs as mods, loader question 6): the folders in order, the later winning an asset (the
+    /// picture pack the settings choose first, then each played mod's). A folder that is not there is left out without a problem. The
+    /// pack's <see cref="Folder"/> is the first one's.
+    /// </summary>
+    // Not in the original: packs as mods (release 1.3 step L2).
+    public static HdPack Load(IReadOnlyList<string> folders)
+    {
+        if (folders.Count == 1)
+        {
+            return Load(folders[0]);
+        }
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        var problems = new List<string>();
+        foreach (var folder in folders.Where(Directory.Exists))
+        {
+            var layer = Load(folder);
+            problems.AddRange(layer.Problems);
+            foreach (var (key, path) in layer._files)
+            {
+                files[key] = path;
+            }
+        }
+        return new HdPack(folders.Count > 0 ? Path.GetFullPath(folders[0]) : "", files, problems);
     }
 
     private static void ReadManifest(string folder, string manifest, Dictionary<string, string> files, List<string> problems)
@@ -103,6 +163,10 @@ public sealed class HdPack
                 if (property.Name == "soundfont" || property.Name.StartsWith("card:", StringComparison.Ordinal))
                 {
                     continue;   // the sound pack's keys (docs/PACKS.md), which share this file
+                }
+                if (property.Name is "name" or "author" or "description")
+                {
+                    continue;   // what the pack is, for the launcher and the Mods tab (a pack folder played as a mod, release 1.3 step L2)
                 }
                 if (property.Name != "assets")
                 {
@@ -161,13 +225,12 @@ public sealed class HdPack
     }
 
     /// <summary>Whether the asset has a replacement file (read or not).</summary>
-    public bool Has(string assetName) => _files.ContainsKey(Key(assetName));
+    public bool Has(string assetName) => FileKey(assetName) is not null;
 
     /// <summary>The asset's replacement picture, null when it has none or its file cannot be read.</summary>
     public RgbaImage? Find(string assetName)
     {
-        var key = Key(assetName);
-        return _files.TryGetValue(key, out var path) ? Load(key, path, assetName) : null;
+        return FileKey(assetName) is { } key ? Load(key, _files[key], assetName) : null;
     }
 
     /// <summary>

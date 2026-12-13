@@ -246,7 +246,10 @@ public sealed class GoldenTraceTests
                     || got is RulePreset.Faithful || value is OriginalBehaviour && got is false
                         && (property.Name.StartsWith("Restore", StringComparison.Ordinal) || FlagsAfterTheTraces.Contains(property.Name))
                     // the bank standings a Fixed save carried (F-1 set 1b), added after the traces: left out while there are none
-                    || value is GameState && property.Name == nameof(GameState.SavedStandings) && got is null)
+                    || value is GameState && property.Name == nameof(GameState.SavedStandings) && got is null
+                    // the switches set by hand (a Custom game, release 1.3 step L3), added after the traces: left out while there are none
+                    || value is OriginalBehaviour { IsCustom: false } && property.Name is nameof(OriginalBehaviour.IsCustom)
+                        or nameof(OriginalBehaviour.Title) or nameof(OriginalBehaviour.SetByHandIds))
                 {
                     continue;
                 }

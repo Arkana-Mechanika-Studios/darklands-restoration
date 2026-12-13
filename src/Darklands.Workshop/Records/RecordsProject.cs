@@ -80,11 +80,18 @@ internal sealed class RecordsProject
     }
 
     /// <summary>
-    /// Makes a new mod in <paramref name="folder"/> (made if missing; it must not hold a mod.json yet): a mod.json with its name,
-    /// version 1.0 and a description to fill in. The folder's name is the mod's id.
+    /// Makes a new mod in <paramref name="folder"/> (made if missing; it must not hold a mod.json yet): a spec-1 mod.json (mod spec
+    /// §3.1, release 1.3 L1) with its id (the folder's name, which must be one: 3 to 40 lowercase letters, digits or '-'), its name,
+    /// version 1.0.0, a description to fill in, the program versions it runs on (from 1.3 to before 2.0) and its kind, records (the
+    /// pages that add pictures, sounds or cards add their kinds when they do).
     /// </summary>
     public static RecordsProject Create(string folder, string name, GameData game)
     {
+        var id = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)));
+        if (!ModInfo.IsValidId(id))
+        {
+            throw new IOException($"\"{id}\" cannot be a mod's id, and a mod's folder is named as its id: choose a folder named with 3 to 40 lowercase letters, digits or '-' (as wayside-shrine)");
+        }
         Directory.CreateDirectory(folder);
         var manifest = Path.Combine(folder, ModFolders.ManifestName);
         if (File.Exists(manifest))
@@ -93,9 +100,15 @@ internal sealed class RecordsProject
         }
         var json = new JsonObject
         {
+            ["spec"] = ModInfo.LatestSpec,
+            ["id"] = id,
             ["name"] = name,
-            ["version"] = "1.0",
+            ["version"] = "1.0.0",
             ["description"] = "What the mod changes, in a sentence.",
+            ["authors"] = new JsonArray(),
+            ["licence"] = "",
+            ["engine"] = $">={ModOrder.FirstSpec1Release} <2.0.0",
+            ["kinds"] = new JsonArray("records"),
         };
         File.WriteAllText(manifest, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         return Open(folder, game);
@@ -309,6 +322,8 @@ internal sealed class RecordsProject
         {
             RecordPatchFiles.Write(Folder, kind, Patches, _newItems);
         }
+        // a spec-1 mod.json names the kinds the mod now holds (records, once it changes one)
+        ModManifestKinds.Sync(Folder);
         Dirty = false;
         OpenFindings = [];
     }
@@ -345,6 +360,16 @@ internal sealed class RecordsProject
             findings.Add(new RecordFinding(ModFolders.ManifestName, "", "the mod has no cards and changes no record: the game would not play it"));
         }
         return findings;
+    }
+
+    /// <summary>
+    /// What the game reads the mod as (mod spec §3.1, §8): its spec, the kinds it holds, gameplay or cosmetic, its content hash, and
+    /// the warnings only its author needs (an older mod.json, a kind named with nothing behind it, files the game does not read).
+    /// </summary>
+    public (int Spec, IReadOnlyList<string> Kinds, string Class, string Hash, IReadOnlyList<string> Warnings) Describe()
+    {
+        var mod = ModFolder.From(ModFolders.Read(Folder));
+        return (mod.Info.Spec, mod.Kinds, mod.IsGameplay ? "gameplay" : "cosmetic", ModLimits.ContentHash(Folder), mod.Warnings);
     }
 
     /// <summary>

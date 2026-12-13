@@ -635,6 +635,21 @@ public sealed class DarklandsGame
         {
             Log?.Invoke($"{name}: {note}");
         }
+        // a mod updated since the game was saved (mod spec §8): the game goes on with it as it is now; the player is told once
+        if (loaded.Mods.ChangedMods is { Count: > 0 } updated)
+        {
+            foreach (var change in updated)
+            {
+                Log?.Invoke($"{name}: {change}; the game goes on with the mod as it is now");
+            }
+            var one = updated.Count == 1;
+            var lines = new List<string> { _ui.Words(one ? "id:rw.save.mods-changed.one" : "id:rw.save.mods-changed.many") };
+            lines.AddRange(updated.Count <= 3 ? updated.Select(c => c.NoticeLine)
+                : [.. updated.Take(2).Select(c => c.NoticeLine), _ui.Words(Core.GameText.Of("id:rw.save.mods-missing.more", ("count", updated.Count - 2)))]);
+            lines.Add(_ui.Words(one ? "id:rw.save.mods-changed.one-end.1" : "id:rw.save.mods-changed.many-end.1"));
+            lines.Add(_ui.Words(one ? "id:rw.save.mods-changed.one-end.2" : "id:rw.save.mods-changed.many-end.2"));
+            box.Notice(lines);
+        }
         if (loaded.Mods.MissingMods is { Count: > 0 } missing)
         {
             Log?.Invoke($"{name} was saved with mods not loaded now ({string.Join(", ", missing)}): the game goes on without them; their state is kept for when they return");
@@ -691,9 +706,9 @@ public sealed class DarklandsGame
         //   player is told once, as it loads, that it can be switched. Without the screen only a game that recorded its rules says what it keeps.
         if (_ui.OpenSettings is not null && rules.Preset != Behaviour.Preset && Core.RulePresets.Offered.Contains(Behaviour.Preset))
         {
-            Log?.Invoke($"{name}: plays {Core.RulePresets.Title(rules.Preset)}; it can be switched to {Core.RulePresets.Title(Behaviour.Preset)} in the settings screen (Alt+T), Rules for this game");
+            Log?.Invoke($"{name}: plays {rules.Title}; it can be switched to {Core.RulePresets.Title(Behaviour.Preset)} in the settings screen (Alt+T), Rules for this game");
             new MessageBox(_ui).Notice([
-                _ui.Words(Core.GameText.Of("id:rw.save.rules-switch.1", ("rules", PresetWords(rules.Preset)))),
+                _ui.Words(Core.GameText.Of("id:rw.save.rules-switch.1", ("rules", RulesWords(rules)))),
                 _ui.Words(Core.GameText.Of("id:rw.save.rules-switch.2", ("chosen", PresetWords(Behaviour.Preset)))),
                 _ui.Words("id:rw.save.rules-switch.3"),
                 _ui.Words("id:rw.notice.press-a-key"),
@@ -701,10 +716,10 @@ public sealed class DarklandsGame
         }
         else if (saved.Rules is not null)
         {
-            Log?.Invoke($"{name} keeps the rules it was started with ({Core.RulePresets.Title(rules.Preset)}{(rules.Differences().Count > 0 ? ", changed" : "")}), not those chosen now ({Core.RulePresets.Title(Behaviour.Preset)})");
+            Log?.Invoke($"{name} keeps the rules it was started with ({rules.Title}{(!rules.IsCustom && rules.Differences().Count > 0 ? ", changed" : "")}), not those chosen now ({Core.RulePresets.Title(Behaviour.Preset)})");
             new MessageBox(_ui).Notice([
                 _ui.Words("id:rw.save.rules-kept.1"),
-                _ui.Words(Core.GameText.Of("id:rw.save.rules-kept.2", ("rules", PresetWords(rules.Preset)))),
+                _ui.Words(Core.GameText.Of("id:rw.save.rules-kept.2", ("rules", RulesWords(rules)))),
                 _ui.Words("id:rw.notice.press-a-key"),
             ]);
         }
@@ -764,6 +779,12 @@ public sealed class DarklandsGame
             return new Views.RulesChanged(true, null, e.Message);
         }
     }
+
+    // a game's rules in the pack's words: its preset's name, or "Custom (Fixed, 2 switches set by hand)" with switches set by hand (loader question 7)
+    private string RulesWords(Core.OriginalBehaviour rules) => rules.IsCustom
+        ? _ui.Words(Core.GameText.Of(Views.SettingsTexts.Custom, ("rules", PresetWords(rules.Preset)),
+            ("count", rules.SetByHandIds.Count().ToString(System.Globalization.CultureInfo.InvariantCulture))))
+        : PresetWords(rules.Preset);
 
     // a preset's name in the pack's words (the settings screen's ids; the 1.2 translations); the log's stay English
     private string PresetWords(Core.RulePreset preset) => preset switch

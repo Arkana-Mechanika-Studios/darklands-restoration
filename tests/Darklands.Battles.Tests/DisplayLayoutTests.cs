@@ -19,6 +19,25 @@ public sealed class DisplayLayoutTests
     }
 
     [Fact]
+    public void AWindowLargerThanTheScreenOpensAtTheLargestScaleThatFits()
+    {
+        // a 1920x1080 screen less the task bar and the window's frame: about 1918x1000
+        var room = (1918, 1000);
+        Assert.Equal((720, 400), DisplayLayout.FitWindow((720, 400), room));     // scale 1 fits
+        Assert.Equal((1440, 800), DisplayLayout.FitWindow((1440, 800), room));   // scale 2 fits
+        Assert.Equal((1440, 800), DisplayLayout.FitWindow((2160, 1200), room));  // scale 3 does not: scale 2
+        Assert.Equal((1440, 800), DisplayLayout.FitWindow((2880, 1600), room));  // nor 4
+        // the same screen at 150 % (about 1278x666 in the program's window sizes): scale 1; a 4K screen opens scale 3 as asked
+        Assert.Equal((720, 400), DisplayLayout.FitWindow((2160, 1200), (1278, 666)));
+        Assert.Equal((2160, 1200), DisplayLayout.FitWindow((2160, 1200), (3838, 2080)));
+        // a resolution that fits stays as it is, whatever its shape; one that does not becomes the largest whole scale
+        Assert.Equal((1000, 700), DisplayLayout.FitWindow((1000, 700), room));
+        Assert.Equal((1440, 800), DisplayLayout.FitWindow((2500, 1400), (1500, 900)));
+        // a screen smaller than 720x400: 720x400 still (the smallest window the game draws in)
+        Assert.Equal((720, 400), DisplayLayout.FitWindow((1440, 800), (640, 360)));
+    }
+
+    [Fact]
     public void TheTextScreenFillsTheBaseWindowPixelForPixel()
     {
         Assert.Equal(new DisplayRectangle(0, 0, 720, 400), DisplayLayout.Text(720, 400));

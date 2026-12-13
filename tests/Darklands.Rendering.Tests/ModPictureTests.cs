@@ -187,6 +187,42 @@ public sealed class ModPictureTests
         Assert.False(HdPack.Empty.Has("mod:m/pictures/shrine.png"));
     }
 
+    private const string Shrine = "mod:wayside-shrine/pictures/shrine.png";
+
+    /// <summary>A pack replaces a mod's picture by the name docs/PACKS.md gives it: mod_&lt;id&gt;_pictures_&lt;file&gt;.png (PACKS-Q1).</summary>
+    [Fact]
+    public void APackFindsAModsPictureByItsDocumentedName()
+    {
+        var pack = Folder();
+        Png(pack, "mod_wayside-shrine_pictures_shrine.png", 8, 5, Rgb(4, 5, 6));
+        var loaded = HdPack.Load(pack);
+        Assert.Empty(loaded.Problems);
+        Assert.True(loaded.Has(Shrine));
+        Assert.Equal(Rgb(4, 5, 6), loaded.Find(Shrine)!.Argb[0]);
+        // over the mod's own large picture (the layer under the pack)
+        var own = Png(Folder(), "shrine.png", 64, 40, Rgb(1, 2, 3));
+        Assert.Equal(Rgb(4, 5, 6), loaded.WithLayer([(Shrine, own)]).Find(Shrine)!.Argb[0]);
+        Assert.Equal("MOD_WAYSIDE-SHRINE_PICTURES_SHRINE", HdPack.ModPictureKey(Shrine));
+        Assert.Null(HdPack.ModPictureKey("PICS/STARTSCR.PIC"));
+    }
+
+    /// <summary>
+    /// The name the general rule gives (/ as folders, the picture's own extension kept: mod_&lt;id&gt;/pictures/&lt;file&gt;.png.png), which
+    /// packs made before PACKS-Q1 used, still works, and the pack's problems name the documented one; with both, the documented one wins.
+    /// </summary>
+    [Fact]
+    public void TheFolderNameStillWorksAndSaysTheDocumentedOne()
+    {
+        var pack = Folder();
+        Directory.CreateDirectory(Path.Combine(pack, "mod_wayside-shrine", "pictures"));
+        Png(pack, Path.Combine("mod_wayside-shrine", "pictures", "shrine.png.png"), 8, 5, Rgb(7, 8, 9));
+        var loaded = HdPack.Load(pack);
+        Assert.Equal(Rgb(7, 8, 9), loaded.Find(Shrine)!.Argb[0]);
+        Assert.Contains(loaded.Problems, p => p.Contains("mod_wayside-shrine_pictures_shrine.png", StringComparison.Ordinal));
+        Png(pack, "mod_wayside-shrine_pictures_shrine.png", 8, 5, Rgb(4, 5, 6));
+        Assert.Equal(Rgb(4, 5, 6), HdPack.Load(pack).Find(Shrine)!.Argb[0]);
+    }
+
     private static void UsePngReader() => ModPictures.ReadImage ??= path =>
     {
         var image = PngCodec.Read(path);

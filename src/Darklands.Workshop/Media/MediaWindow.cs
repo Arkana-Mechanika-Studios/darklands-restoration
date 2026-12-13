@@ -138,6 +138,8 @@ internal sealed class MediaWindow : Window
             target = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(file)}-{n}{extension}");
         }
         File.Copy(file, target);
+        // a spec-1 mod.json names the kinds the mod now holds: pictures or sound
+        RecordsPage.ModManifestKinds.Sync(project.Folder);
         Reload();
         var name = ModFileNames.Prefix + project.Id + "/" + Path.GetRelativePath(project.Folder, target).Replace('\\', '/');
         Choose(name);

@@ -126,6 +126,13 @@ while (Option("--mod") is { } mod)
 {
     mods.Add(mod);
 }
+// the mod check (mod spec §11, release 1.3 L1): the mods named, read and checked together as the game would, then stop
+var checkMods = new List<string>();
+while (Option("--check-mod") is { } checkedMod)
+{
+    checkMods.Add(checkedMod);
+}
+var checkModJson = arguments.Remove("--json");
 var cli = new CommandLineOptions
 {
     SdlLibrary = Option("--sdl"),
@@ -150,6 +157,7 @@ var cli = new CommandLineOptions
     Filter = Option("--filter"),
     ModPictures = Option("--mod-pictures"),
     NoConsole = arguments.Remove("--no-console"),
+    Dev = arguments.Remove("--dev"),
     NoMouseWheel = arguments.Remove("--no-mouse-wheel"),
     NoCardMenuKeys = arguments.Remove("--no-card-menu-keys"),
     InterfaceMode = Option("--interface")?.Trim().ToLowerInvariant(),
@@ -189,7 +197,8 @@ var reports = ReportHost.Start(settingsPath, version, args, logIt: !soundCheck);
 new CrashHandler(reports, CrashHandler.ShowWithSdl, Console.Error.WriteLine).Install();
 var firstRun = settingsPath is null;
 GameSettings fileSettings = new();
-if (settingsPath is null && !soundCheck && translatorTemplate is null && checkLanguagePack is null && pseudoLanguagePack is null && editionPack is null && makeFontPack is null)
+if (settingsPath is null && !soundCheck && translatorTemplate is null && checkLanguagePack is null && pseudoLanguagePack is null && editionPack is null && makeFontPack is null
+    && checkMods.Count == 0)
 {
     settingsPath = SettingsFile.WriteFirstRunTemplate(Console.Error.WriteLine);
     reports.SettingsFile = settingsPath;
@@ -208,6 +217,10 @@ if (Resolve(fileSettings) is not { } settings)
     return 1;
 }
 var folder = FindGameFolder(settings.GameFolder, settingsPath);
+if (checkMods.Count > 0)
+{
+    return CheckMods(checkMods, folder, checkModJson);
+}
 if (translatorTemplate is not null || checkLanguagePack is not null || pseudoLanguagePack is not null || editionPack is not null || makeFontPack is not null)
 {
     if (folder is null)
@@ -353,14 +366,6 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     host.Curvature = settings.CrtCurvature;
     // input.mouseWheel (docs/SETTINGS.md): the wheel gives up / down where they move a selection; the game plays the same
     host.MouseWheelArrows = settings.MouseWheel;
-    if (settings.HdPack is { } hdPack)
-    {
-        // replacement graphics (docs/SETTINGS.md, display.hdPack): drawn by Darklands.Rendering, the game plays the same
-        var pack = HdPack.Load(hdPack);
-        pack.Problems.ToList().ForEach(Console.Error.WriteLine);
-        _ = pack.PreloadAsync();
-        host.Renderer = new HdRenderer(pack);
-    }
     var textFont = settings.TextFont ?? LocalPaths.Get("textfont", "DARKLANDS_TEXT_FONT");
     if (textFont is not null)
     {
@@ -378,14 +383,62 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
         // the game and the sound selection then read these words as CONFIG.DRK's
         files.OverrideConfig(config.Card, config.Port, config.Irq, config.Dma);
     }
+    // a translation pack changes the screens' words only (docs/LOCALISATION.md)
+    // a font pack (text.fontPack, --font-pack): its fonts for the slots the translation pack has none for (Not in the original)
+    var fontPack = settings.FontPack;
+    // a language pack given on the command line (--language-pack) with no font: when its letters are ones the original fonts lack
+    //   and it brings no font of its own, the HD fonts (packs/fonts/hd-fonts), said in the log (the launcher does the same, saying why)
+    if (fontPack is null && languagePackAlone && settings.LanguagePack is { } needing
+        && Darklands.Presentation.PackLetters.NeedsFonts(needing, folder) is { } needs
+        && Path.Combine(AppContext.BaseDirectory, Darklands.Platform.PackLayout.Packs, "fonts", "hd-fonts") is var hdFonts && Directory.Exists(hdFonts))
+    {
+        fontPack = hdFonts;
+        var why = $"Fonts: {needs} needs letters the original fonts don't have: HD fonts are on ({hdFonts}).";
+        reports.Log?.WriteLine(why);
+        Console.Error.WriteLine(why);
+    }
+    // the mods (docs/MODS.md): --mod or the settings file's "mods"; none: the game's own cards (Classic). Read before the packs, which
+    //   lay the played mods' pictures and sound over the settings' and take a mod's language or fonts when the settings choose none
+    //   (loader question 6)
+    var modFolders = new List<string>();
+    var mods = Darklands.Simulation.Mods.ModSet.None();
+    if (settings.Mods.Count > 0)
+    {
+        var modBase = settings.ModsFromCommandLine || settingsPath is null ? Environment.CurrentDirectory : Path.GetDirectoryName(Path.GetFullPath(settingsPath));
+        foreach (var mod in settings.Mods)
+        {
+            if (ModFolders.Find(mod, files.Root, modBase, Console.Error.WriteLine) is { } modFolder)
+            {
+                modFolders.Add(modFolder);
+            }
+            else
+            {
+                Console.Error.WriteLine($"mod {mod}: no mod folder, pack folder or zip of that name (as given, or in a mods folder next to the program, in the game folder or next to it)");
+            }
+        }
+        mods = Darklands.Simulation.Mods.ModSet.Load(modFolders.Select(ModFolders.Read), Console.Error.WriteLine, new GameAssets(files).IsGameMessageFile,
+            Darklands.Content.GameData.For(files), packs: new Darklands.Simulation.Mods.ModPackSettings(settings.LanguagePack, fontPack));
+    }
+    // replacement graphics (docs/SETTINGS.md, display.hdPack), then the played mods' pictures over them: drawn by Darklands.Rendering,
+    //   the game plays the same
+    if ((settings.HdPack is { } hdPack ? [hdPack] : Array.Empty<string>()).Concat(mods.PictureLayers).ToList() is { Count: > 0 } pictureFolders)
+    {
+        var pack = HdPack.Load(pictureFolders);
+        pack.Problems.ToList().ForEach(Console.Error.WriteLine);
+        _ = pack.PreloadAsync();
+        host.Renderer = new HdRenderer(pack);
+    }
     // DARKLANDS_AUDIO_TRACE=<file>: the requests the drivers carry out and the MIDI they send, as the headless host's trace: writes them
     var audioTrace = Environment.GetEnvironmentVariable("DARKLANDS_AUDIO_TRACE") is { Length: > 0 } tracePath
         ? TextWriter.Synchronized(new StreamWriter(tracePath) { AutoFlush = true })
         : null;
     // the pack that carries the sound pack's and the mods' music per card (docs/PACKS.md, docs/MODS.md); null without audio
     AudioPack? soundPack = null;
-    using var audioOutput = settings.NoAudio ? null : StartAudio(host, files, settings.SoundChoice, settings.Mt32Roms, settings.AudioPack, settings.SoundFont, settings.CommandLine, audioTrace,
-        settings.Mods.Count > 0, pack => soundPack = pack);
+    // the mixer that plays it (developer mode's reload gives it the pack read again)
+    PackMixer? soundMixer = null;
+    using var audioOutput = settings.NoAudio ? null : StartAudio(host, files, settings.SoundChoice, settings.Mt32Roms,
+        [.. (settings.AudioPack is { } audioPack ? [audioPack] : Array.Empty<string>()), .. mods.SoundLayers], settings.SoundFont, settings.CommandLine, audioTrace,
+        mods.Played.Count > 0, (pack, mixer) => (soundPack, soundMixer) = (pack, mixer));
     // rules.preset (docs/SETTINGS.md): the preset new games play with (Fixed by default). A recorded rule a saved game names that this
     //   program does not know is logged.
     Darklands.Core.OriginalBehaviour.ReportUnknown = Console.Error.WriteLine;
@@ -413,29 +466,18 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
         Behaviour = Darklands.Core.OriginalBehaviour.Of(NewGamesPreset(settings.RulesPreset)),
         RecordedRules = true,
     };
-    // a translation pack changes the screens' words only (docs/LOCALISATION.md)
-    // a font pack (text.fontPack, --font-pack): its fonts for the slots the translation pack has none for (Not in the original)
-    var fontPack = settings.FontPack;
-    // a language pack given on the command line (--language-pack) with no font: when its letters are ones the original fonts lack
-    //   and it brings no font of its own, the HD fonts (packs/fonts/hd-fonts), said in the log (the launcher does the same, saying why)
-    if (fontPack is null && languagePackAlone && settings.LanguagePack is { } needing
-        && Darklands.Presentation.PackLetters.NeedsFonts(needing, folder) is { } needs
-        && Path.Combine(AppContext.BaseDirectory, Darklands.Platform.PackLayout.Packs, "fonts", "hd-fonts") is var hdFonts && Directory.Exists(hdFonts))
+    // the language and the fonts: the settings' packs, else a played mod's (one of each at a time, loader question 6)
+    var languageFolder = settings.LanguagePack ?? mods.LanguageMod?.Folder;
+    var fontFolder = fontPack ?? mods.FontMod?.Folder;
+    if (languageFolder is not null || fontFolder is not null)
     {
-        fontPack = hdFonts;
-        var why = $"Fonts: {needs} needs letters the original fonts don't have: HD fonts are on ({hdFonts}).";
-        reports.Log?.WriteLine(why);
-        Console.Error.WriteLine(why);
-    }
-    if (settings.LanguagePack is { } languagePack || fontPack is not null)
-    {
-        if (settings.LanguagePack is { } translation)
+        if (languageFolder is not null)
         {
-            game.Ui.UseLanguagePack(translation, Console.Error.WriteLine);
+            game.Ui.UseLanguagePack(languageFolder, Console.Error.WriteLine);
         }
-        if (fontPack is not null)
+        if (fontFolder is not null)
         {
-            game.Ui.UseFontPack(fontPack, Console.Error.WriteLine);
+            game.Ui.UseFontPack(fontFolder, Console.Error.WriteLine);
         }
         // a TrueType font of the pack: its glyphs are drawn again at the window's resolution (the renderer's text layer)
         if (game.Ui.PackFonts.Values.Any(f => f is Darklands.Platform.IScalableFont))
@@ -464,27 +506,16 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
             Console.WriteLine(line);
         }
     };
-    // the mods (docs/MODS.md): --mod or the settings file's "mods"; none: the game's own cards (Classic)
+    // the mods read above (docs/MODS.md): their cards, records and texts
     game.Log = Console.Error.WriteLine;
     if (settings.Mods.Count > 0)
     {
-        var modBase = settings.ModsFromCommandLine || settingsPath is null ? Environment.CurrentDirectory : Path.GetDirectoryName(Path.GetFullPath(settingsPath));
-        var modFolders = new List<string>();
-        foreach (var mod in settings.Mods)
+        foreach (var modFolder in modFolders)
         {
-            if (ModFolders.Find(mod, files.Root, modBase) is { } modFolder)
-            {
-                modFolders.Add(modFolder);
-                recording.StartSettings["mods"] = (recording.StartSettings.GetValueOrDefault("mods") is { Length: > 0 } named ? named + "\u001f" : "")
-                    + Path.GetFileName(Path.TrimEndingDirectorySeparator(modFolder));
-            }
-            else
-            {
-                Console.Error.WriteLine($"mod {mod}: no folder with a mod.json found (as given, or in a mods folder next to the program, in the game folder or next to it)");
-            }
+            recording.StartSettings["mods"] = (recording.StartSettings.GetValueOrDefault("mods") is { Length: > 0 } named ? named + "\u001f" : "")
+                + Path.GetFileName(Path.TrimEndingDirectorySeparator(modFolder));
         }
-        game.Mods = Darklands.Simulation.Mods.ModSet.Load(modFolders.Select(ModFolders.Read), Console.Error.WriteLine, game.Ui.Assets.IsGameMessageFile,
-            Darklands.Content.GameData.For(files));
+        game.Mods = mods;
         // the played mods' cards that name music (a pack's own music for the same card wins)
         if (soundPack is not null && game.Mods.Music.Any())
         {
@@ -506,11 +537,21 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     }
     // F12 (the 1.3 graphics choice G4): the large picture the window shows whenever something on the screen is high resolution (a
     //   picture pack's or a mod's picture, a font pack's TrueType letters), at 4x; else the game's 320x200 frame
-    if (host.Renderer is { } windowRenderer)
+    //   (the renderer of the moment: developer mode's reload may change it)
+    if (host.Renderer is not null)
     {
-        var shots = new HdRenderer(windowRenderer.Pack);
+        HdRenderer? shots = null;
         game.Ui.ScreenshotWriter = (screen, path) =>
         {
+            if (host.Renderer is not { } windowRenderer)
+            {
+                game.Ui.SaveFrame(path);
+                return;
+            }
+            if (shots?.Pack != windowRenderer.Pack)
+            {
+                shots = new HdRenderer(windowRenderer.Pack);
+            }
             var output = new Darklands.Platform.DisplayRectangle(0, 0, 4 * Darklands.Platform.Screen.Width, 4 * Darklands.Platform.Screen.Height);
             var frame = shots.Render(screen, output);
             if (frame.Items.Count > 1)
@@ -523,7 +564,79 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
             }
         };
     }
-    using var console = settings.ConsoleEnabled ? CreateConsole(game, settings, version, reports, recording.ConsoleCommand) : null;
+    // developer mode's console "reload" (loader question 8): the packs and the played mods' pictures, sound, language and fonts read again
+    //   from their folders; a gameplay mod's cards and records are read at the start only
+    IReadOnlyList<string> Reload()
+    {
+        var lines = new List<string>();
+        // the mods read again; what the loader says of the cards it plays was said at the start: only why a mod is left out is told
+        var read = modFolders.Select(ModFolders.Read).ToList();
+        var again = read.Count == 0 ? Darklands.Simulation.Mods.ModSet.None()
+            : Darklands.Simulation.Mods.ModSet.Load(read, _ => { }, new GameAssets(files).IsGameMessageFile,
+                Darklands.Content.GameData.For(files), packs: new Darklands.Simulation.Mods.ModPackSettings(settings.LanguagePack, fontPack));
+        foreach (var mod in again.Mods.Where(m => !again.Played.Contains(m)))
+        {
+            lines.AddRange(again.WhyNotPlayed(mod).Select(why => $"{mod.Source.Id} is left out: {why}"));
+        }
+        // the pictures: the picture pack, the mods' layers over it, the gameplay mods' card pictures as at the start
+        var pictureFolders = (settings.HdPack is { } hd ? [hd] : Array.Empty<string>()).Concat(again.PictureLayers).ToList();
+        var pictures = pictureFolders.Count > 0 ? HdPack.Load(pictureFolders) : HdPack.Empty;
+        lines.AddRange(pictures.Problems);
+        var cardPictures = settings.ModPictures == Darklands.Platform.ModPictureMode.Full && game.Ui.ModPictures.All.Count > 0;
+        if (cardPictures)
+        {
+            pictures = pictures.WithLayer(game.Ui.ModPictures.All.Values.Select(p => (p.Name, p.Path)));
+        }
+        // the language and the fonts, from nothing: the settings' packs, else a played mod's
+        game.Ui.LeaveTextPacks();
+        var language = settings.LanguagePack ?? again.LanguageMod?.Folder;
+        var fonts = fontPack ?? again.FontMod?.Folder;
+        if (language is not null)
+        {
+            game.Ui.UseLanguagePack(language, lines.Add);
+        }
+        if (fonts is not null)
+        {
+            game.Ui.UseFontPack(fonts, lines.Add);
+        }
+        var scalable = game.Ui.PackFonts.Values.Any(f => f is Darklands.Platform.IScalableFont);
+        _ = pictures.PreloadAsync();
+        host.Renderer = pictureFolders.Count > 0 || cardPictures || scalable ? new HdRenderer(pictures) : null;
+        // the sound: the mixer plays the pack read again from the next cue (none at the start: a restart gives one)
+        var soundLayers = (settings.AudioPack is { } audio ? [audio] : Array.Empty<string>()).Concat(again.SoundLayers).ToList();
+        if (soundMixer is null)
+        {
+            // (with the sound off, --no-audio or sound.card "none", there is nothing to hear)
+            if (soundLayers.Count > 0 && !settings.NoAudio)
+            {
+                lines.Add("sound: no audio pack or mod sound was playing at the start; restart the game to hear them");
+            }
+        }
+        else
+        {
+            var sound = soundLayers.Count > 0 ? AudioPack.Load(soundLayers, settings.SoundFont) : AudioPack.ForMods(settings.SoundFont);
+            lines.AddRange(sound.Problems);
+            if (game.Mods.Music.Any())
+            {
+                lines.AddRange(sound.AddModMusic(game.Mods.Music));
+            }
+            if (game.Mods.Sounds.Count > 0)
+            {
+                lines.AddRange(sound.AddModSounds(game.Mods.Sounds));
+            }
+            _ = sound.PreloadAsync(soundMixer.SampleRate);
+            soundMixer.UsePack(sound);
+            soundPack = sound;
+        }
+        if (again.Played.Where(m => m.IsGameplay).Select(m => m.Source.Id).ToList() is { Count: > 0 } gameplay)
+        {
+            lines.Add($"gameplay mods are read at the start only: restart the game to read {string.Join(", ", gameplay)} again");
+        }
+        lines.Add($"read again: {pictureFolders.Count} picture layer(s), {soundLayers.Count} sound layer(s), language {(language is null ? "none" : Path.GetFileName(Path.TrimEndingDirectorySeparator(language)))}, "
+            + $"fonts {(fonts is null ? "none" : Path.GetFileName(Path.TrimEndingDirectorySeparator(fonts)))}; the screens show them as they draw again");
+        return lines;
+    }
+    using var console = settings.ConsoleEnabled ? CreateConsole(game, settings, version, reports, recording.ConsoleCommand, settings.DevMode ? Reload : null) : null;
     host.Console = console;
     // what the sound pack could not use at the start (no SoundFont for its .mid music, a mod's missing music ...) is told in the console too
     if (console is not null && soundPack is not null)
@@ -535,15 +648,20 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     }
     using var corner = new CornerText(() => game.OnStartScreen ? "v" + version : null);
     host.Corner = corner;
-#if DEV_TOOLS
-    // the developer's inspector (F9 held; Ctrl+F9 pins and copies): only in builds with the property DevTools (not in release builds)
-    using var inspector = new InspectorOverlay((x, y) => host.LastFrame is not { } frame || host.ShowingText
-        ? ["the text screen (or no frame yet): nothing recorded"]
-        : Darklands.DevTools.Inspector.Describe(frame, x, y, new Darklands.DevTools.InspectedMoment(-1, game.Ui.Inspect?.Invoke(x, y))));
+    // the developer's inspector (F9 held; Ctrl+F9 pins and copies): in developer mode only (dev.mode, --dev; loader question 8); without
+    //   it F9 goes to the game as before
+    using var inspector = settings.DevMode
+        ? new InspectorOverlay((x, y) => host.LastFrame is not { } frame || host.ShowingText
+            ? ["the text screen (or no frame yet): nothing recorded"]
+            : Darklands.DevTools.Inspector.Describe(frame, x, y, new Darklands.DevTools.InspectedMoment(-1, game.Ui.Inspect?.Invoke(x, y))))
+        : null;
     host.Inspector = inspector;
-    // its text plane (ScreenTextPlane): which key drew each letter, kept from now on
-    ScreenTextPlane.Recording = true;
-#endif
+    if (settings.DevMode)
+    {
+        // its text plane (ScreenTextPlane): which key drew each letter, kept from now on
+        ScreenTextPlane.Recording = true;
+        Console.Error.WriteLine("Developer mode: on (F9 the inspector; the console's rule and reload)");
+    }
     game.Options.Apply(settings);
     game.Ui.ScreenshotFolder = settings.ScreenshotsFolder ?? Environment.CurrentDirectory;
     // a pressed button stays long enough to be seen (the original's press lasts as long as its command's work on the machine)
@@ -631,8 +749,8 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
 }
 
 // The game's sound (chosen by Darklands.Audio.Mt32.SoundSelection, as any host does) through an SDL audio device.
-static IDisposable? StartAudio(SdlHost host, GameFiles files, string? choice, string? romFolder, string? audioPack, string? soundFont,
-    IReadOnlyList<string> commandLine, TextWriter? trace, bool modsMayHaveMusic, Action<AudioPack> onPack)
+static IDisposable? StartAudio(SdlHost host, GameFiles files, string? choice, string? romFolder, IReadOnlyList<string> audioPacks, string? soundFont,
+    IReadOnlyList<string> commandLine, TextWriter? trace, bool modsMayHaveMusic, Action<AudioPack, PackMixer> onPack)
 {
     var output = SdlAudioOutput.TryOpen(out var error);
     // a registry view's true pause stops the sound device too (SdlHost.OpenView); set below once the device is open
@@ -663,19 +781,20 @@ static IDisposable? StartAudio(SdlHost host, GameFiles files, string? choice, st
             trace.WriteLine(line);
         }
     };
-    // an audio pack (docs/PACKS.md, sound.audioPack): the device plays its mixer, which renders the drivers underneath (muted
-    // while a replacement plays); the game's calls reach the drivers unchanged and the timer stays theirs
+    // an audio pack (docs/PACKS.md, sound.audioPack), and the played mods' sound laid over it (loader question 6): the device plays
+    // its mixer, which renders the drivers underneath (muted while a replacement plays); the game's calls reach the drivers unchanged
+    // and the timer stays theirs
     PackMixer? mixer = null;
-    if (audioPack is not null)
+    if (audioPacks.Count > 0)
     {
-        var pack = AudioPack.Load(audioPack, soundFont);
+        var pack = AudioPack.Load(audioPacks, soundFont);
         pack.Problems.ToList().ForEach(p => Console.Error.WriteLine(p));
         Console.WriteLine($"Sound: audio pack {pack.Folder}, {pack.Count} replacement(s), {pack.CardMusics.Count()} card(s) with music");
         var reported = pack.Problems.Count;
         // the files that cannot be decoded are reported when the preload has tried them
         _ = pack.PreloadAsync(output.SampleRate).ContinueWith(_ => pack.Problems.Skip(reported).ToList().ForEach(p => Console.Error.WriteLine(p)), TaskScheduler.Default);
         mixer = new PackMixer(pack, output.SampleRate);
-        onPack(pack);
+        onPack(pack, mixer);
     }
     else if (modsMayHaveMusic)
     {
@@ -683,7 +802,7 @@ static IDisposable? StartAudio(SdlHost host, GameFiles files, string? choice, st
         var pack = AudioPack.ForMods(soundFont);
         pack.Problems.ToList().ForEach(p => Console.Error.WriteLine(p));
         mixer = new PackMixer(pack, output.SampleRate);
-        onPack(pack);
+        onPack(pack, mixer);
     }
     var audio = sound.Start(files, mixer is null ? output : new PackOutput(output, mixer), traced);
     IAudio played = audio;
@@ -702,6 +821,39 @@ static IDisposable? StartAudio(SdlHost host, GameFiles files, string? choice, st
 }
 
 // The settings file this first run wrote (its template, maybe with the game folder found), left without a change: removed.
+// --check-mod: the mods found as the game finds them (a folder, a name in a mods folder, a zip), read and checked together against the
+// game's files when they are found (without them, the records and the cards' text names are not checked); the exit code is 0 when
+// every mod would be played
+static int CheckMods(IReadOnlyList<string> names, string? gameFolder, bool json)
+{
+    var manifests = new List<ModManifest>();
+    var notFound = 0;
+    foreach (var name in names)
+    {
+        if (ModFolders.Find(name, gameFolder, Environment.CurrentDirectory, Console.Error.WriteLine) is { } found)
+        {
+            manifests.Add(ModFolders.Read(found));
+        }
+        else
+        {
+            Console.Error.WriteLine($"mod {name}: no folder with a mod.json found (as given, or in a mods folder next to the program, in the game folder or next to it)");
+            notFound++;
+        }
+    }
+    if (gameFolder is null)
+    {
+        Console.Error.WriteLine("The game's files were not found: the mods' record changes and their cards' names are not checked against them.");
+    }
+    var (results, log) = Darklands.Simulation.Mods.ModCheck.Run(manifests, gameFolder is null ? null : new Darklands.Content.GameFiles(gameFolder));
+    if (json)
+    {
+        Console.Out.Write(Darklands.Simulation.Mods.ModCheck.Json(results, log));
+        return notFound == 0 && results.All(r => r.Played) && results.Count > 0 ? 0 : 1;
+    }
+    var code = Darklands.Simulation.Mods.ModCheck.Print(results, Console.Out);
+    return notFound > 0 ? 1 : code;
+}
+
 static void ForgetFirstRun(string settingsPath)
 {
     try
@@ -765,7 +917,9 @@ static string? FindGameFolder(string? named, string? settingsPath)
 }
 
 /// <summary>The developer console: the game commands on the game being played, and the host's own.</summary>
-static ConsoleOverlay CreateConsole(DarklandsGame game, ResolvedSettings settings, string version, ReportService reports, Action<string>? recordCommand = null)
+// reload: developer mode's "reload" (null: developer mode is off, and neither it nor "rule" is offered)
+static ConsoleOverlay CreateConsole(DarklandsGame game, ResolvedSettings settings, string version, ReportService reports, Action<string>? recordCommand = null,
+    Func<IReadOnlyList<string>>? reload = null)
 {
     var console = new Darklands.DevConsole.GameConsole();
     // the console's lines go to the session log too; a command line goes into the input recording (R-1: a replay runs it there)
@@ -780,6 +934,13 @@ static ConsoleOverlay CreateConsole(DarklandsGame game, ResolvedSettings setting
     console.Add(new Darklands.DevConsole.ConsoleCommand("report", "report [text]  (make a problem report: a zip with the logs, settings, saves and last frame; opens its folder and the issue form; nothing is sent)",
         words => Darklands.DevConsole.ConsoleResult.Ok([.. ReportHost.Manual(reports, "console", words.Length == 0 ? null : string.Join(' ', words))])));
     Darklands.DevConsole.GameCommands.Register(console, () => game.Playing);
+    // developer mode (loader question 8): a gameplay switch set by hand (the game then plays as Custom), and the packs read again
+    if (reload is not null)
+    {
+        Darklands.DevConsole.DeveloperCommands.RegisterRule(console, () => game.Playing);
+        console.Add(new Darklands.DevConsole.ConsoleCommand("reload", "reload  (developer mode: read the packs and the played mods' pictures, sound, language and fonts again)",
+            _ => Darklands.DevConsole.ConsoleResult.Ok([.. reload()])));
+    }
     // R-1: the input recording alone, without a report (a tester's or developer's aid; the report packs the same file)
     console.Add(new Darklands.DevConsole.ConsoleCommand("recording", "recording  (write the input recording of this session now: recording.dlrec in the session's folder; nothing is sent)",
         _ => reports.Recording?.Invoke() is { } written

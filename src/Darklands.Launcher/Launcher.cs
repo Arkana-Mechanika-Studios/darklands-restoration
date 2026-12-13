@@ -23,7 +23,11 @@ public sealed class Launcher : ILauncher
             surface.Controls(screen.ControlAreas);
             surface.Present(canvas.Pixels);
             // the pointer came to a control: a short wait, then its tooltip
-            foreach (var input in screen.TooltipPending ? surface.Wait(LauncherScreen.TooltipDelay) : surface.Wait())
+            // the mod check still reading (the Mods tab): drawn again shortly, to show its result as soon as it is in
+            var wait = screen.TooltipPending ? surface.Wait(LauncherScreen.TooltipDelay)
+                : model.ModsChecking ? surface.Wait(LauncherScreen.ModsCheckDelay)
+                : surface.Wait();
+            foreach (var input in wait)
             {
                 if (screen.Handle(input) is { } choice)
                 {

@@ -54,6 +54,7 @@ public enum LauncherReason
 /// null: the launcher shows it instead of the file's.</param>
 /// <param name="NeedsFonts">A language pack's folder and the game folder → the language's name ("Russian") when the pack needs
 /// letters the original fonts lack and has no font of its own (the launcher then turns the HD fonts on, saying why); null: never.</param>
+/// <param name="Mods">The Mods tab's work on the disk (finding, checking and adding mods); null: the tab says mods are not offered.</param>
 public sealed record LauncherContext(
     GameSettings Settings,
     IReadOnlyDictionary<string, string> FixedKeys,
@@ -74,7 +75,40 @@ public sealed record LauncherContext(
     Func<string?, string?>? FindSoundFont = null,
     Func<string>? ReportProblem = null,
     IFilterPreviews? Previews = null,
-    Func<string, string?, string?>? NeedsFonts = null);
+    Func<string, string?, string?>? NeedsFonts = null,
+    ModsAccess? Mods = null);
+
+/// <summary>
+/// What the launcher's Mods tab asks of the host (docs/MODS.md "The launcher's Mods tab"): the mods in the mods folders, what the game
+/// would do with them, a dropped zip copied in, the mods folder to open, and the old unpacked copies of zips.
+/// </summary>
+/// <param name="Find">The game folder chosen (or null) → the names of the mods in the mods folders (a folder's name, a zip's id), sorted.</param>
+/// <param name="Check">The ticked mods in their order, the others, the game folder, and the language and font packs chosen (which win over
+/// a mod's: one language and one set of fonts at a time) → one line each, the ticked ones first in their order, as the game's mod check
+/// reads them (slow: the launcher asks on a thread of its own).</param>
+/// <param name="Add">A dropped zip and the game folder → the mod's name when it was copied into a mods folder and can be played, and the
+/// message for the player.</param>
+/// <param name="Folder">The game folder → the mods folder a zip goes to (made when missing), or null when none can be written.</param>
+/// <param name="OldCopies">The game folder and whether to remove them → how many unpacked copies no zip needs any more (removed, when
+/// asked), and what could not be removed.</param>
+// Not in the original: the launcher's Mods tab (release 1.3 step L2, loader question 5).
+public sealed record ModsAccess(
+    Func<string?, IReadOnlyList<string>> Find,
+    Func<IReadOnlyList<string>, IReadOnlyList<string>, string?, (string? Language, string? Fonts), IReadOnlyList<ModLine>> Check,
+    Func<string, string?, (string? Name, string Message)> Add,
+    Func<string?, string?> Folder,
+    Func<string?, bool, (int Count, string? Problem)> OldCopies);
+
+/// <summary>One line of the Mods tab: a mod as the game would read it (<see cref="ModsAccess.Check"/>).</summary>
+/// <param name="Name">The name the settings' "mods" list gives it (a folder's name, a zip's id or a folder's path).</param>
+/// <param name="Title">The mod's own name (mod.json's "name"); the name when it cannot be read.</param>
+/// <param name="Version">Its version; empty when it cannot be read.</param>
+/// <param name="Gameplay">It changes how the game plays (cards, records ...), not only its look, sound or text.</param>
+/// <param name="Ticked">It is in the settings' "mods" list.</param>
+/// <param name="Played">Ticked, and the game would play it with the others ticked.</param>
+/// <param name="Reason">Why it would not be played (the check's first problem); null when nothing stands in its way.</param>
+/// <param name="Order">Its place among the mods played (0 the first: the game may play a mod after the ones it needs); -1 when not played.</param>
+public sealed record ModLine(string Name, string Title, string Version, bool Gameplay, bool Ticked, bool Played, string? Reason, int Order = -1);
 
 /// <summary>A picture filter's preview, ready to draw: <see cref="Width"/> x <see cref="Height"/> ARGB pixels.</summary>
 /// <param name="FromGame">Made from the player's own game files (else from a pattern drawn in code).</param>
@@ -261,7 +295,8 @@ public sealed record PointerPressed(int X, int Y) : LauncherInput;
 /// <summary>The button let go: a plate (Browse…, Play …) pressed and let go over itself acts then.</summary>
 public sealed record PointerReleased(int X, int Y) : LauncherInput;
 
-public sealed record KeyPressed(LauncherKey Key, bool Shift = false, bool Control = false) : LauncherInput;
+/// <param name="Alt">Alt held (Alt+Up / Alt+Down move a mod in the Mods tab).</param>
+public sealed record KeyPressed(LauncherKey Key, bool Shift = false, bool Control = false, bool Alt = false) : LauncherInput;
 
 public sealed record TextTyped(string Text) : LauncherInput;
 

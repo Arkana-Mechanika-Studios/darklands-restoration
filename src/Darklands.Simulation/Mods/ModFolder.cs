@@ -42,7 +42,8 @@ public sealed class ModFolder
     private static readonly JsonDocumentOptions Options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private ModFolder(string folder, CardSource source, string description, IReadOnlyList<DataCardDefinition> cards, IReadOnlyList<string> problems,
-        IReadOnlyList<StateValue>? state = null, IReadOnlyList<QuestDeclaration>? quests = null, IReadOnlyCollection<string>? newItemsNamed = null)
+        IReadOnlyList<StateValue>? state = null, IReadOnlyList<QuestDeclaration>? quests = null, IReadOnlyCollection<string>? newItemsNamed = null,
+        ModInfo? info = null, IReadOnlyList<string>? warnings = null, IReadOnlyList<string>? kinds = null)
     {
         Folder = folder;
         Source = source;
@@ -52,7 +53,25 @@ public sealed class ModFolder
         State = state ?? [];
         Quests = quests ?? [];
         NewItemsNamed = newItemsNamed ?? [];
+        Info = info ?? new ModInfo { Id = source.Id, Name = source.Name, Version = source.Version, SemanticVersion = SemanticVersion.Parse(source.Version) };
+        Warnings = warnings ?? [];
+        Kinds = kinds ?? [];
     }
+
+    /// <summary>What the mod.json says about the mod itself (mod spec §3.1): spec, id, version, engine, kinds, requires, loadAfter, conflicts.</summary>
+    public ModInfo Info { get; }
+
+    /// <summary>What only the mod's author needs to know (the mod check and the Workshop show it; the mod is played).</summary>
+    public IReadOnlyList<string> Warnings { get; }
+
+    /// <summary>
+    /// The kinds of content the mod holds (mod spec §4), as its folder and its mod.json show them: a spec-1 mod declares the same
+    /// (loader question 4), a spec-0 mod is taken to declare them.
+    /// </summary>
+    public IReadOnlyList<string> Kinds { get; }
+
+    /// <summary>A gameplay mod (cards, records, rules or world): it marks the saves it plays in; a cosmetic one never does (mod spec §3.1).</summary>
+    public bool IsGameplay => Kinds.Any(ModInfo.GameplayKinds.Contains);
 
     /// <summary>
     /// The new items (release 1.3 step R5) the mod's cards name by id (<c>"wayside-shrine:pilgrim-badge"</c>), its own or another played
@@ -96,7 +115,35 @@ public sealed class ModFolder
     public static ModFolder From(ModManifest manifest, Func<string, int?>? newItemCode = null) =>
         manifest.Json is { } json
             ? Parse(manifest.Folder, manifest.Id, json, newItemCode)
-            : new ModFolder(manifest.Folder, new CardSource(manifest.Id, manifest.Id, ""), "", [], [manifest.Problem ?? $"{manifest.Id}: no {ManifestName}"]);
+            : manifest.Pack is { } pack
+                ? FromPack(manifest.Folder, manifest.Id, pack)
+                : new ModFolder(manifest.Folder, new CardSource(manifest.Id, manifest.Id, ""), "", [], [manifest.Problem ?? $"{manifest.Id}: no {ManifestName}"]);
+
+    /// <summary>
+    /// An older pack folder as a cosmetic mod (mod spec §3.2, loader question 6): its folder's name is its id, pack.json's "name" its
+    /// name; no version, no cards; its kinds are what it holds (pictures, sound, a translation, fonts). It never marks a saved game.
+    /// Its folder's name may be any (packs of 1.2 had no rule for it), as a spec-0 mod's.
+    /// </summary>
+    private static ModFolder FromPack(string folder, string id, PackContents pack)
+    {
+        var info = new ModInfo { Id = id, Name = pack.Name, Version = "" };
+        return new ModFolder(folder, new CardSource(id, pack.Name, ""), "", [], [], info: info, kinds: pack.Kinds) { Pack = pack, IsPackFolder = true };
+    }
+
+    /// <summary>
+    /// What the mod gives as a pack (null: none): an older pack folder's pictures, sound, translation or fonts, or a spec-1 mod's
+    /// without cards that holds a translation or fonts with a pack.json (mod spec §3.2; release 1.3 step L2).
+    /// </summary>
+    public PackContents? Pack { get; private init; }
+
+    /// <summary>An older pack folder, without mod.json (its pictures and sound are the folder itself, not its pictures/ and sound/).</summary>
+    public bool IsPackFolder { get; private init; }
+
+    /// <summary>The language the mod gives the game's screens (a translation pack), null for none.</summary>
+    public string? Language => Pack?.Language;
+
+    /// <summary>Whether the mod gives the game's text its fonts (a font pack, not a translation's own fonts).</summary>
+    public bool IsFontPack => Pack is { Fonts: true, Language: null };
 
     /// <summary>Reads a mod.json's text (the folder gives the mod's id).</summary>
     /// <remarks>Never throws for a bad text: JSON that cannot be read, or a value of the wrong type, is a problem line naming the mod.</remarks>
@@ -122,9 +169,11 @@ public sealed class ModFolder
         {
             return new ModFolder(folder, new CardSource(id, id, ""), "", [], [$"{id}: {ManifestName} must be an object"]);
         }
-        var name = Text(root, "name") ?? id;
-        var version = Text(root, "version") ?? "";
-        var description = Text(root, "description") ?? "";
+        var warnings = new List<string>();
+        var info = ModInfo.Read(root, id, problems, warnings);
+        var name = info.Name;
+        var version = info.Version;
+        var description = info.Description;
         var state = ReadState(root, id, problems);
         var quests = ReadQuests(root, id, problems);
         var cards = new List<DataCardDefinition>();
@@ -163,7 +212,12 @@ public sealed class ModFolder
             problems.Add($"{id}: \"cards\" in {ManifestName} must be a list");
         }
         // no "cards" list: a mod of the records only (its records folder, read by ModSet), or one with nothing to play
-        return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newItemsNamed);
+        var held = ModContents.Held(folder, root, cards);
+        ModContents.CheckFolder(folder, id, info, held, problems, warnings);
+        // a mod without cards that holds a translation or fonts, with a pack.json saying which: a language or font pack too (step L2)
+        var pack = cards.Count == 0 && (held.Contains("text") || held.Contains("fonts")) ? ModPacks.Read(folder, evenWithManifest: true) : null;
+        return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newItemsNamed,
+            info, warnings, held) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null };
     }
 
     /// <summary>

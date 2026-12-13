@@ -20,15 +20,40 @@ of records only needs no `cards`.
 
 Name the mod when the game starts:
 
-* command line: `DarklandsRP --mod wayside-shrine` (one `--mod` per mod; they load in that order);
+* the launcher's **Mods** tab (since 1.3: [below](#the-launchers-mods-tab)): tick it;
+* command line: `DarklandsRP --mod wayside-shrine` (one `--mod` per mod; they load in that order, corrected for the mods
+  each one [requires or loads after](#the-order-of-mods));
 * settings file ([SETTINGS.md](SETTINGS.md)): `"mods": ["wayside-shrine"]`;
 * headless host (for testing): the step `mod:<folder or name>`.
 
 A name is looked up as a folder first, then as a folder of that name in a `mods` folder: next to the program, in the
-game folder, or next to the game folder. The release's `mods` folder is empty but for a README; your mods go there. The
+game folder, or next to the game folder; then as a zip `<name>-<version>.zip` in one of those `mods` folders (since 1.3:
+[Zipped mods](#zipped-mods)). The release's `mods` folder is empty but for a README; your mods go there. The
 example of this guide comes with the Workshop, on its read-only shelf `Workshop/examples/example-mod-wayside-shrine`
 (since 1.1; a 1.0 install keeps its `mods/wayside-shrine`): copy that folder into `mods` **as `wayside-shrine`** (a mod's
 folder name is its id: `--mod wayside-shrine`, and its saved games name it so). It is not played unless named.
+
+### The launcher's Mods tab
+
+The launcher's third tab, **Mods** (since 1.3), lists every mod in the `mods` folders: the ticked ones first, in the order
+they are played, then the others by name. Each line shows the mod's name and version and whether it is **gameplay** (it
+changes how the game plays; its saved games name it) or **cosmetic** (only its pictures, sound or text).
+
+* Click a line, or press Enter or Space on it, to tick or untick the mod; a mod ticked is played after the ones above it.
+* The small arrows of a ticked line, or Alt+↑ / Alt+↓, move it earlier or later.
+* Under a line, in red, the reason the game would not play the mod ([the mod check](#the-mod-check)'s first problem: a mod
+  it requires is not ticked, it needs a later program, two mods change the same card ...). When the game plays a ticked mod
+  elsewhere in the order (after the mods it requires or loads after), the line under it says so.
+* Drop a mod's zip (`<id>-<version>.zip`) on the launcher's window: it is checked, copied into the `mods` folder next to the
+  program (or the first `mods` folder that can be written) and ticked.
+* **Open mods folder…** opens the `mods` folder next to the program (made when missing). **Remove old copies** removes the
+  unpacked copies of zips that are gone or changed ([Zipped mods](#zipped-mods)); the zips stay, and are unpacked again
+  when played.
+
+The ticks and their order are the settings file's `"mods"` list ([SETTINGS.md](SETTINGS.md)), written when you press Play or
+Save and quit. Mods named on the command line (`--mod`) are shown but cannot be ticked there.
+
+Under the list, the box **Developer mode (for making mods)** turns on [developer mode](#developer-mode) (the setting `dev.mode`).
 
 Keep a zip of every mod you make: deleting the game's folder deletes its `mods` folder. Unpacking a new version of the game
 over the old one leaves `mods` alone.
@@ -37,8 +62,8 @@ At the start the program writes a line for every card a mod adds or replaces, an
 reason, to the console (the error output):
 
 ```text
-card 2 (0x2): mod "The wayside shrine" 1.0 (wayside-shrine) overrides the game's card $CityG01
-card 366 (0x16E): added by mod "The wayside shrine" 1.0 (wayside-shrine) (saved games name card 2 (0x2) in its place)
+card 2 (0x2): mod "The wayside shrine" 1.3.0 (wayside-shrine) overrides the game's card $CityG01
+card 366 (0x16E): added by mod "The wayside shrine" 1.3.0 (wayside-shrine) (saved games name card 2 (0x2) in its place)
 ```
 
 ## How cards are found
@@ -48,28 +73,71 @@ The game moves from card to card: each card returns the number of the next one. 
 
 * **New cards** take numbers from 366 up (to 32767).
 * A mod card with one of the game's numbers **overrides** that card, and only when it says so (`"overrides": true`);
-  otherwise it is refused. The game's own card stays available to the override (`"next": "original"`).
+  otherwise it is refused. The card under it stays available to the override (`"next": "original"`): the game's own card,
+  or the card of a mod it [lays over](#two-mods-on-one-card-or-one-field).
 * The game's table itself is never changed: a registry holds it apart and looks a number up among the mods' cards first,
   then among the game's.
-* When two mods use the same number, the mod loaded **later wins**, and a line says which card replaced which.
+* Two mods that override the same game card **conflict**: the later one is not played, unless it names the earlier in its
+  `loadAfter` or `requires`; then it lays its card over the earlier's ([below](#two-mods-on-one-card-or-one-field)). Two
+  mods can never add the same new card. (Until 1.3 the later mod won.)
 * 12 (the map), 98 (the end of the game) and negative numbers (battles, quitting) are not cards and cannot be added or
   overridden. A card may still lead to them.
 
 ## mod.json
 
-Comments (`//`, `/* */`) and trailing commas are allowed.
+Comments (`//`, `/* */`) and trailing commas are allowed. Since 1.3 a mod.json is written for spec 1 of the
+[mod specification](modding/SPEC-DRAFT.md) (a public draft: its details may still change after the review):
 
 ```json
 {
+  "spec": 1,
+  "id": "wayside-shrine",
   "name": "The wayside shrine",
-  "version": "1.0",
+  "version": "1.3.0",
   "description": "What the mod does, in a sentence.",
+  "authors": ["..."],
+  "licence": "CC-BY-4.0",
+  "engine": ">=1.3.0 <2.0.0",
+  "kinds": ["cards", "records", "pictures", "sound"],
+  "requires": { "other-mod": ">=2.0.0" },
+  "loadAfter": ["some-mod"],
+  "conflicts": { "bad-mod": "*" },
+  "languages": ["en", "de"],
   "state": { ... },
   "cards": [ ... ]
 }
 ```
 
-`name` and `version` are shown in the log and recorded with modded saves; the mod's id is its folder's name, which may not
+* `spec` (required): 1.
+* `id` (required): the mod's id, 3 to 40 lowercase letters, digits and `-`. It must be the name of the mod's folder.
+* `name` (required), `description`: as players see them. `version` (required): a [semantic version](https://semver.org),
+  three numbers (`1.3.0`), perhaps with a pre-release (`1.3.0-beta.1`, which comes before `1.3.0`).
+* `authors`, `licence` (an SPDX id such as `CC-BY-4.0`, or `proprietary`), `homepage`: for people and sites; the mod check
+  warns when the first two are missing.
+* `engine` (required): the program versions the mod runs on, as a range (below). A program outside it does not play it.
+* `kinds` (required): what the mod holds, among `pictures`, `sound`, `fonts`, `text`, `interface`, `cards`, `records`,
+  `rules` and `world`. It must name every kind the mod holds, or the mod is not played: cards in `cards`; record changes in
+  `records/`; pictures in `pictures/` or a card's picture of the mod; sound in `sound/` or a card's `music` or `sound`; text
+  in `text/`; fonts in `fonts/` or `capitals/`; `interface/`. A kind named with nothing behind it is only a warning.
+  `rules` and `world` are not read yet: a mod that holds or names them is not played. A mod with `cards`, `records`, `rules`
+  or `world` is a *gameplay* mod: it marks the saves it plays in. The others are *cosmetic*.
+* `requires`: mods that must be played too, at the versions given; this mod is played after them. `loadAfter`: mods it is
+  played after when they are played too (nothing is required). `conflicts`: mods it is never played with, at the versions
+  given. See [The order of mods](#the-order-of-mods).
+* `languages`: the languages its own text exists in ([Translating a mod](#translating-a-mod)); the first is the one it was
+  written in.
+
+A **range** is `*` (any version) or comparisons joined by spaces, all of which must hold: `>=1.3.0 <2.0.0`, `>2.0.0`,
+`<=1.5.0`, `=1.2.0` (or `1.2.0` alone).
+
+Keys a spec-1 mod.json does not know are reported by the mod check and not read. A mod's folder may also hold `README.md`,
+`LICENSE` and `tests/` for people; files the game does not know are reported as a warning and not read.
+
+**An older mod.json** (before 1.3: no `spec`) keeps working as before: its id is its folder's name, it runs on any program,
+and its kinds are taken from what it holds. Only `name`, `version` and `description` are its own; the mod check suggests
+the upgrade. Older mods' versions need not be semantic versions.
+
+`name` and `version` are shown in the log and recorded with modded saves; the mod's id (its folder's name) may not
 be one of the kinds of record (`item`, `city`, `place`, `formula`, `saint`, `enemy`, `enemy-template`). `cards` may be left
 out by a mod that only changes records. `state` (optional) declares what the mod remembers in a game
 ([Mod state](#mod-state)).
@@ -637,9 +705,92 @@ the game starts without it:
   played only with that mod, and only when that mod is played);
 * a mistake in its `records` files (an unknown file or field, a value out of range, a record the game does not have:
   [modding/RECORDS.md](modding/RECORDS.md#changing-records-with-a-mod));
-* no cards and no record changes: nothing to play.
+* no cards and no record changes: nothing to play;
+* a spec-1 `mod.json` without its required fields, an id that is not the folder's name, a kind it holds but does not name,
+  a kind not read yet (`rules`, `world`), a `mod.json` larger than 4 MB, a mod larger than 2 GB;
+* the order: a program outside its `engine`, a mod it `requires` not played or not at a version it accepts, a conflict, a
+  cycle, the same mod named twice ([The order of mods](#the-order-of-mods));
+* a card or a record field another mod changes before it, when it does not name that mod
+  ([Two mods on one card or one field](#two-mods-on-one-card-or-one-field)).
 
 So a game with mods never reaches a card number that nothing defines.
+
+### The order of mods
+
+Mods are played in the order given (the settings file's `"mods"`, or the `--mod` options), corrected so that each mod
+comes after the mods it `requires` and after those of its `loadAfter` that are played too. Mods that say nothing of each
+other keep their order. When the order changes, a line says the order played. A mod is left out, with a line that says
+why, when:
+
+* the program's version is outside its `engine` range;
+* a mod it `requires` is not played, or not at a version in the range;
+* it conflicts with a mod played before it (its own `conflicts`, or the other's naming it);
+* it is in a cycle (two mods that each want to come after the other);
+* it is named twice (the first is played).
+
+Leaving a mod out can leave out a mod that requires it, and the line says so.
+
+### Two mods on one card or one field
+
+The game's cards and records are the bottom layer; each mod lays over the ones played before it
+([mod spec §6.2](modding/SPEC-DRAFT.md)):
+
+* Two mods that override the same game card, or change the same field of the same record, **conflict**: the later one is
+  not played, with a line naming both, unless it names the earlier one in its `loadAfter` or `requires`. Then its card or
+  value is laid over the earlier's, and a line says so.
+* An override's `"next": "original"` goes to the card under it: the earlier mod's card when it lays over one, else the
+  game's.
+* Two mods can never add the same new card, whatever they say.
+* Different fields of the same record from two mods both apply.
+
+With one mod nothing of this changes anything.
+
+### Packs as mods
+
+A folder of pictures, sound, a translation or fonts as 1.2 made them ([PACKS.md](PACKS.md)), without a `mod.json`, is a
+**cosmetic** mod since 1.3: put it in a `mods` folder and tick it on the launcher's Mods tab, or name it as any mod
+(`--mod my-pictures`). Its folder's name is its id and its `pack.json`'s `"name"` its name. A spec-1 mod's `pictures/` and
+`sound/` folders are read the same way, as the same kind of pack (a file in `sound/` named after no cue of the game is one of
+the mod's own sounds, which its cards play).
+
+* **Pictures and sound stack.** The pack the settings choose (`display.hdPack`, `sound.audioPack`) is at the bottom; each
+  played mod lays its pictures and sound over it, in the play order, the later one winning an asset or a cue. A mod's own
+  card pictures (`mod:` names) are not touched by this: the pictures of a pack still win over them by the same name.
+* **One language and one set of fonts at a time.** The language pack and the font pack the settings choose
+  (`text.languagePack`, `text.fontPack`) are played; when the settings choose none, the last mod in the order that is a
+  translation (a `pack.json` naming its `language`) or a font pack (`"fonts": true`) gives it. Any other such mod is not
+  played; the Mods tab and the mod check say why ("only one language plays at a time in 1.3, and ... gives it"). A mod's
+  own translations of its cards (`text/<language>/` beside its cards, [Translating a mod](#translating-a-mod)) are not a
+  language: they are read for the language in use, whichever gives it.
+* A cosmetic mod never marks a saved game, and the game plays the same with it or without it.
+
+Laying one translation over another key by key, or one font pack over another slot by slot, is a later possibility.
+
+### Zipped mods
+
+A mod is shared as a zip named `<id>-<version>.zip` (`wayside-shrine-1.3.0.zip`) holding one folder, `<id>/`, with the mod
+in it. Put the zip in a `mods` folder and name the mod as usual (`--mod wayside-shrine`), or name the zip itself. The
+program checks it (one folder named as the id, every path inside it, at most 2 GB, and the files its `CONTENTS.sha256`
+lists, when it has one), unpacks it once into `mods/.unpacked/<id>-<version>-<start of its checksum>/` and plays it from
+there. A changed zip is unpacked again into a new folder; the game never deletes the old ones (the launcher's Mods tab
+offers to: **Remove old copies**). When the `mods` folder
+cannot be written, the copy goes to `%LOCALAPPDATA%\DarklandsRestoration\unpacked-mods` instead. A folder of the same mod
+wins over its zip, with a line in the log. When several versions of a zip are there, the highest is played.
+
+### The mod check
+
+`DarklandsRP --check-mod <folder, name or zip>` reads and checks a mod as the game would, without starting it, then says
+whether it would be played and why not, its kinds, whether it is gameplay or cosmetic, its content hash, and warnings for
+its author (an older mod.json, a kind named with nothing behind it, files the game does not read). Name several with one
+`--check-mod` each to check them together, in that order (their order, conflicts and shared cards included); when the game
+would play them in another order (a mod after the mods it requires or loads after), a first line says that order. Add `--json`
+for the form tools read. The exit code is 0 when every mod would be played. The game's files are found as for playing;
+without them the record changes and the cards' names are not checked.
+
+```text
+mod "The wayside shrine" 1.3.0 (wayside-shrine): would be played
+  spec 1; kinds: pictures, sound, cards, records; gameplay; content hash ddf5ea3c...
+```
 
 ## Example: the wayside shrine
 
@@ -796,6 +947,20 @@ is greeted as fellow pilgrims (a branch page, `badge-seen`, before the usual gre
 "show the pilgrim your badge" (`"if": { "has": "wayside-shrine:pilgrim-badge", "who": "anyone" }`). Save a game with the
 badge and load it without the mod: the badge is an iron spike; load it with the mod again: the badge is back.
 
+## Developer mode
+
+For making mods (since 1.3): the box **Developer mode (for making mods)** under the launcher's Mods tab, `dev.mode` in the
+settings file, or `--dev` ([SETTINGS.md](SETTINGS.md#developer-mode-sdl-host)). With it on:
+
+* hold **F9** in the game to see what drew the pixel under the pointer: the picture's asset name (the name a pack or a mod's
+  `pictures/` file takes to replace it), the text's key and the card's text block; **Ctrl+F9** keeps the box and copies its lines;
+* type `reload` in the console (F11) after changing a cosmetic mod's pictures, sound, translation or fonts: they are read again
+  without restarting (a gameplay mod's cards and records need a restart);
+* type `rule <switch id> on|off` to try a gameplay switch in the game being played: the game becomes **Custom** and its saves say
+  so. Rules mods are not part of spec 1; this is how to try a rule by hand.
+
+Off, the game is as players have it.
+
 ## Saved games of a modded game
 
 A saved game stays in the original format, so the original game (and this program without the mod) loads every one:
@@ -803,10 +968,14 @@ A saved game stays in the original format, so the original game (and this progra
 * No card number above 365 goes into a `.SAV`. Where the game stands on a new card (or remembers one), the `.SAV` holds
   the card's `savesAs` instead (any other number above 365, which a played mod cannot reach, as the map, 12).
 * Beside it, `DKSAVE<n>.MODS.JSON` (the companion file) records the mods loaded when it was saved, every mod the game was
-  ever played with, the real card numbers, the kinds of record each mod changes (`"records"`), and each mod's own state
+  ever played with (each with its version and, since 1.3, its *content hash*: a checksum of its files), the real card
+  numbers, the kinds of record each mod changes (`"records"`), and each mod's own state
   (`"state"`: its values that are not at their defaults and its started [quests](#quests), under the mod's id; [Mod state](#mod-state)). It carries the SHA-256 of its `.SAV`: if the `.SAV` was replaced since
   (deleted and saved again by the original game), the file is ignored. Deleting a save in the load screen deletes it too.
 * Loaded **with** its mods, the game goes on where it was, on the mod's card.
+* Loaded with a mod at another version, or whose files changed since (another content hash), a message names it with
+  both versions ("The wayside shrine 1.3, now 1.3.0", or "..., changed" when only its files differ) and the game goes on
+  with the mod as it is now.
 * Loaded **without** them, a message names the missing mods and the game goes on from the cards the `.SAV` names (for the
   example, the gate). Nothing breaks. Their state is kept, unused, in every later save, for when they come back.
 * A game once played with a mod stays marked: its later saves get a companion file even after the mod is gone.
@@ -854,5 +1023,5 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (a quest's deadline is read when the quest is read; a card started by it may come after encounters), show a mod's quests in the game itself (the Workshop shows them), or
 change the game's own events and place flags, and add items only as [new items](#new-items) with a stand-in (a new item
-cannot be stocked by shops nor drawn by loot, nor named in an expression); expressions have no random numbers; a mod checker and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
+cannot be stocked by shops nor drawn by loot, nor named in an expression); expressions have no random numbers. A mod's own pictures are still pictures of cards only: battle
 figures and animations of a mod's own come later.

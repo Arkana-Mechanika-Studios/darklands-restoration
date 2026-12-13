@@ -273,6 +273,7 @@ internal sealed class SdlLauncherSurface : ILauncherSurface, IDisposable
                 var mod = e.Keyboard.Mod;
                 var shift = (mod & (SdlNative.KeyModLeftShift | SdlNative.KeyModRightShift)) != 0;
                 var control = (mod & (SdlNative.KeyModLeftCtrl | SdlNative.KeyModRightCtrl)) != 0;
+                var alt = (mod & SdlNative.KeyModAlt) != 0;
                 LauncherKey? key = e.Keyboard.Key switch
                 {
                     SdlNative.KeyUp => LauncherKey.Up,
@@ -290,7 +291,7 @@ internal sealed class SdlLauncherSurface : ILauncherSurface, IDisposable
                     SdlNative.KeyInsert when shift => LauncherKey.Paste,
                     _ => null,
                 };
-                return key is { } k ? new KeyPressed(k, shift, control) : null;
+                return key is { } k ? new KeyPressed(k, shift, control, alt) : null;
             default:
                 return null;
         }

@@ -52,6 +52,21 @@ public static class DisplayLayout
         return (BaseWidth, BaseHeight);
     }
 
+    /// <summary>
+    /// The window to open for <paramref name="asked"/> on a screen with <paramref name="room"/> for it (its usable part less the
+    /// window's frame): <paramref name="asked"/> when it fits, else the largest whole scale of 720×400 that fits (720×400 at
+    /// least). A display.scale larger than the screen would leave the window's edges, title bar and all, off the screen.
+    /// </summary>
+    public static (int Width, int Height) FitWindow((int Width, int Height) asked, (int Width, int Height) room)
+    {
+        if (asked.Width <= room.Width && asked.Height <= room.Height)
+        {
+            return asked;
+        }
+        var scale = Math.Max(1, Math.Min(room.Width / BaseWidth, room.Height / BaseHeight));
+        return (BaseWidth * scale, BaseHeight * scale);
+    }
+
     /// <summary>Reads <c>WIDTHxHEIGHT</c> (for example 1440x800).</summary>
     public static (int Width, int Height) ParseResolution(string text)
     {

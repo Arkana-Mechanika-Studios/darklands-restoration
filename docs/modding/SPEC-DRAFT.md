@@ -11,6 +11,7 @@ Marks used below:
 * **[now]**: works in release 1.2, the one you can play today.
 * **[v1]**: comes with the spec-1 loader in 1.3.
 * **[reserved]**: the name and place are fixed now, the capability comes later, so mods written today stay valid.
+* **[later]**: a later possibility, not in 1.3; the loader's design note keeps why and what reopening it involves.
 * **(Dn)**: a design choice, listed in §13 and open to review.
 
 Licence: this specification, its JSON schemas and the sample mods are under the MIT licence, so other tools and engines
@@ -30,8 +31,9 @@ states in `mod.json`.
 - **Rules preset**: what the game decides. The player chooses **Original** (the 1992 rules, with only the bugs that
   damage saved games and plain drawing glitches fixed), **Fixed** (the default: the original's gameplay bugs fixed too)
   or **Restored** (Fixed, plus content the original holds but never lets the player reach). Each fix and each
-  restoration is a **switch** of the rule table (`docs/faithfulness/SWITCHES.md`). A game whose switches differ from
-  its preset, set by a rules mod or by hand, plays as **Custom** **[v1]**.
+  restoration is a **switch** of the rule table (`docs/faithfulness/SWITCHES.md`). A game with a switch set by hand
+  (developer mode's `rule`, §11) plays as **Custom** **[v1]**: its preset with those switches as set. Rules mods, which
+  would set switches too, are reserved (§7.4).
 - **Interface**: how the same orders are given. **Classic** is the 1992 interface; **Comfort** (the default) adds
   conveniences that never change what the game decides (`docs/SETTINGS.md`, "The Interface switch").
 - **The reference game**: the Original rules, the Classic interface, no gameplay mod. It plays as the 1992 game, and
@@ -70,7 +72,7 @@ mods/wayside-shrine/
   capitals/  …          decorated capitals                        (fonts)
   text/<locale>/*.ftl   the game's text in a language; the mod's own text   (text)
   cards/*.json          cards, encounters, quests                 (cards)
-  records/*.json        changes to data records                   (records)    [reserved]
+  records/*.json        changes to data records                   (records)    [v1]
   rules.json            rule switches and parameters              (rules)      [reserved]
   world/     …          the world map and places                  (world)      [reserved]
   interface/ …          layouts, themes, views                    (interface)  layouts [now] in language packs; the rest [reserved]
@@ -134,7 +136,7 @@ Derived, not written: **class** = gameplay if `kinds` holds a gameplay kind, els
 | interface: layouts | cosmetic | move and size the text slots, mouse areas and lists of the screens | screen id + slot key | **[now]** in language packs (strict limits); for other mods [v1] |
 | interface: themes | cosmetic | the look of the views that are moddable | screen id | [reserved] |
 | cards | gameplay | add cards, override the game's cards, encounters, quests; effects | card number, page id | cards v0 **[now]**; vocabulary grows [reserved] |
-| records | gameplay | change fields of items, saints, formulae, cities, places, enemies; add new ones | record kind + id | [reserved] |
+| records | gameplay | change fields of items, saints, formulae, cities, places, enemies; add new ones | record kind + id | changes and new items [v1]; other new records [reserved] |
 | rules | gameplay | turn switches of the rule table on or off; rule parameters | switch id | [reserved] |
 | world | gameplay | the world map's terrain, roads, places | tile, place id | [reserved] |
 | interface: views | gameplay if it adds behaviour | new or alternative views, built only of the game's own commands | view id | [reserved] |
@@ -163,8 +165,8 @@ These names are the modding API. They are listed per release in a catalogue, and
 | a text of the game | text key (`docs/LOCALISATION.md`, "How text is identified") | `msg:$ADDCH00#3`, `exe:DS:2FF2`, `lst:item/42.name`, `cty:3.short` |
 | a text of a mod | `mod-<id>-<name>`, or derived from the card (§7.2) | `mod-wayside-shrine-card-366-shrine` |
 | a card | number; game cards 0–365, new 366–32767 | `366` |
-| a record | kind + our id | `item:42`, `saint:17`, `formula:5`, `city:3`, `place:211`, `enemy:9` [reserved] |
-| a new record | `<id>:<name>` | `wayside-shrine:pilgrim-badge` [reserved] |
+| a record | kind + our id | `item:42`, `saint:17`, `formula:5`, `city:3`, `place:211`, `enemy:9` [v1] |
+| a new record | `<id>:<name>` | `wayside-shrine:pilgrim-badge` (new items [v1]; other kinds [reserved]) |
 | a rule switch | switch id (`docs/faithfulness/SWITCHES.md`) | `fix.roster.figure-preview`, `restore.city.physician-street` |
 | a screen | view id (the view catalogue) | `CharacterCreationScreen`, `CardScreen`, `BarterScreen` |
 | a slot of a screen | screen id + slot key | `CharacterSheetScreen` + `age.column` |
@@ -178,7 +180,7 @@ renamed once released. A screen id is the name the view catalogue gives it; the 
 ### 6.1 Which mods and in which order [v1]
 
 - One ordered list: setting `"mods": [...]` **[now]**, or `--mod <name>` repeated **[now]**, or the launcher's Mods
-  row (tick, order) [v1].
+  tab (tick, order) [v1].
 - A name is found as a folder, then in `mods/` next to the program, in the game folder or beside it **[now]**; also a
   `<id>-<version>.zip` there [v1].
 - The order is the player's, then corrected so that `requires` and `loadAfter` are met (a stable sort). A cycle, a missing
@@ -190,7 +192,8 @@ The base game is the bottom layer; each mod lays over the ones before it. What "
 
 | Kind | Two mods change the same thing | Result |
 |---|---|---|
-| pictures, sound, fonts, text | same asset / cue / font slot / key | the later mod wins; a line in the log; the checker lists it as information |
+| pictures, sound | same asset / cue | the later mod wins (the pack the settings choose is the bottom one, under every mod) [v1] |
+| text, fonts | the game's language, its fonts | one language and one set of fonts at a time: the pack the settings choose, else the last mod in the order that gives one; any other is left out, with the reason in the launcher's Mods tab and the check [v1]. Per key and per font slot, the later mod winning [later] |
 | cards | same card number | **conflict** (both cards refused, the second mod left out) unless the later mod lists the earlier one in `loadAfter` or `requires`: then the later wins **(D4)** |
 | records, rules | same field of the same record / same switch | conflict, same rule as cards |
 | records, rules | different fields of the same record | both apply |
@@ -204,15 +207,15 @@ Today **[now]**, two mods with the same card number are not a conflict: the late
 mod the result is the same.
 
 A language pack and a font pack combine today: the language pack's own fonts win for their slots **[now]**. Under spec 1
-this is the general rule above: the later mod wins for the same slot.
+this stays so in 1.3 (one of each); the later mod winning for the same slot comes with per-key text [later].
 
 ### 6.3 When it happens
 
 Mods are read and checked once, before the game starts (before the opening). Gameplay mods are chosen only at the start
 of the program. Cosmetic mods may also be switched without losing the game being played: today the launcher has rows for
 the picture, sound, language and font packs, and the in-game settings screen (Alt-T) for the sound, language and font
-packs, which take effect at the next start **[now]**. Switching a cosmetic mod while playing, and reloading it in
-developer mode, come with spec 1 [v1].
+packs, which take effect at the next start **[now]**. Reloading the played cosmetic mods and packs in developer mode
+(the console's `reload`, §11) comes with spec 1 [v1]; switching a cosmetic mod while playing [later].
 
 ## 7. Content rules
 
@@ -269,7 +272,8 @@ The rules of `docs/MODS.md` stay. Spec 1 adds:
   switch: a switch is code, and a mod is data **(D2)**.
 - A switch that would break a guarantee of §2 (the data-safety fixes and the drawing fixes of every preset)
   cannot be turned off by a mod.
-- A game whose switches a rules mod sets differently from its preset plays as **Custom** (§1) **[v1]**.
+- A game whose switches a rules mod sets differently from its preset would play as **Custom** (§1), as one with switches
+  set by hand does **[v1]**.
 - The rules a game plays with are recorded in the `.SAV` itself (§8), so a game keeps its rules when it is loaded
   again.
 
@@ -291,9 +295,12 @@ it can be checked, combined and recorded **(D8)**.
 - **The rules record [now]**: a game whose rules are not Original keeps a small record of them in the spare bytes of the
   `.SAV` header, which the original game reads and ignores: the preset and the state of every switch as played
   (`docs/SAVES.md`, "The rules record"). A switch newer than the record follows the preset. A game without a record
-  loads as Original. When the switches as played differ from the preset (a rules mod or a hand-set switch), the record
-  names the preset **Custom** **[v1]**; today it names the preset chosen, and its switch states already hold the
-  difference.
+  loads as Original.
+- **Custom [v1]** (loader question 7): a game with switches set by hand keeps its base preset and every switch as played,
+  and after the record's check byte a list of the switches set by hand, which 1.2 does not read (it loads the game with
+  its switches as played, under its preset). The game is shown as "Custom (<preset>, n switches set by hand)". A later version's
+  new switches reach it as they reach its preset; the switches set by hand keep their state. In 1.3 a switch is set by
+  hand only in developer mode (§11), and never a data-safety or drawing fix.
 - **The companion file**: beside the `.SAV`, `DKSAVE<n>.MODS.JSON` **[now]** records the mods in use (id, name,
   version), every mod the game was ever played with, the real card numbers behind the stand-ins, and a checksum of the
   `.SAV` it belongs to. v1 adds: `spec`, each gameplay mod's **content hash** (of its files), and the stand-ins in use
@@ -337,8 +344,11 @@ it can be checked, combined and recorded **(D8)**.
   language or card choices; expectations), run headless [v1].
 - **The impact check** [v1]: our standard recorded sessions replayed with the mod loaded. A cosmetic mod must show no
   difference (otherwise it is not cosmetic and is refused as such); a gameplay mod gets the list of moments it changes.
-- **Developer mode** [v1]: an inspector that names what is under the pointer (the picture's asset name, the text's
-  key, the slot), and reloading a cosmetic mod without restarting.
+- **Developer mode** [v1] (loader question 8): the launcher's box "Developer mode (for making mods)", `dev.mode` or
+  `--dev`, off by default. With it on: an inspector that names what is under the pointer (F9: the picture's asset name,
+  the text's key, the slot), the console's `reload` (the played cosmetic mods and packs read again without restarting;
+  a gameplay mod needs a restart) and `rule <id> on|off` (a gameplay switch set by hand: the game plays as Custom, §8).
+  The session log and problem reports say it was on.
 
 ## 12. Packaging and rights
 

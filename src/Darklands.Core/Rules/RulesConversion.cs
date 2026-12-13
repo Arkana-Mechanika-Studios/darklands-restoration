@@ -46,6 +46,12 @@ public static class RulesConversion
         {
             target.Set(id, on);
         }
+        // the switches set by hand (developer mode, loader question 7) stay set by hand: the game stays Custom on its new preset
+        foreach (var id in current.SetByHandIds)
+        {
+            target.Set(id, current.IsOn(id));
+            target.MarkSetByHand(id);
+        }
         return target;
     }
 

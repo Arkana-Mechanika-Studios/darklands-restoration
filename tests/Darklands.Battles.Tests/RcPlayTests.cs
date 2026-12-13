@@ -689,6 +689,60 @@ public sealed class RcPlayTests
         Assert.Equal(recorded && startedWith != chosenNow ? 1 : 0, log.Count(l => l.Contains("keeps the rules", StringComparison.Ordinal)));
     }
 
+    /// <summary>
+    /// A Custom game (a gameplay switch set by hand in developer mode, loader question 7) is saved with its list of switches set by hand
+    /// and loads again Custom, whatever is chosen now: the log and the notice name it "Custom (Fixed, 1 switch set by hand)". With
+    /// DARKLANDS_RULES_SHOTS set the notice is saved as a picture.
+    /// </summary>
+    [Fact]
+    public void ACustomGameLoadsAgainCustomWithANoticeNamingIt()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var saves = TempFolder("custom");
+        var gameplay = RuleTable.Flags.First(r => r.Class == "gameplay").Id;
+        var host = new RcHost(["k:q", "w:80", "c:1F00", "w:30", "k:enter", "w:60", "k:esc", "w:40"]);
+        var game = NewGame(files, host, saves, behaviour: OriginalBehaviour.Of(RulePreset.Fixed));
+        game.RecordedRules = true;
+        // as developer mode's console "rule <id> off" does, once the game is being played
+        host.EveryFrame = _ =>
+        {
+            if (game.Playing is { Behaviour.IsCustom: false } playing)
+            {
+                Assert.Null(playing.Behaviour.SetByHand(gameplay, !playing.Behaviour.IsOn(gameplay)));
+            }
+        };
+        game.Run();
+
+        var log = new List<string>();
+        var loadHost = new RcHost(["k:t", "w:40", "k:l", "w:60", "k:space", "w:40"]);
+        var loader = NewGame(files, loadHost, saves, behaviour: OriginalBehaviour.Of(RulePreset.Restored));
+        loader.RecordedRules = true;
+        loader.Log = log.Add;
+        OriginalBehaviour? loaded = null;
+        var sinceNotice = -1;
+        var shots = Environment.GetEnvironmentVariable("DARKLANDS_RULES_SHOTS");
+        loadHost.EveryFrame = _ =>
+        {
+            loaded ??= loader.Playing?.Behaviour;
+            if (sinceNotice < 0 && log.Any(l => l.Contains("keeps the rules", StringComparison.Ordinal)))
+            {
+                sinceNotice = 0;
+            }
+            if (sinceNotice >= 0 && ++sinceNotice == 20 && !string.IsNullOrEmpty(shots))
+            {
+                ShootTheScreen(loadHost, Path.Combine(shots, "notice-custom-fixed-save-with-restored-chosen.png"));
+            }
+        };
+        loader.Run();
+        Assert.NotNull(loaded);
+        Assert.Equal(RulePreset.Fixed, loaded.Preset);
+        Assert.Equal([gameplay], loaded.SetByHandIds);
+        Assert.Contains(log, l => l.Contains("keeps the rules it was started with (Custom (Fixed, 1 switch set by hand))", StringComparison.Ordinal));
+    }
+
     // the screen the host shows now, three times the game's size (each pixel a 3x3 block), as a PNG (nothing before the first frame)
     private static void ShootTheScreen(RcHost host, string file)
     {

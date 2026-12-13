@@ -66,7 +66,7 @@ public sealed class CornerTextTests
     {
         SdlNative.SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SdlNative.SDL_RenderClear(renderer);
-        corner.Draw(renderer, Width, Height);
+        corner.Draw(renderer, new Darklands.Platform.DisplayRectangle(0, 0, Width, Height));
         SdlNative.SDL_FlushRenderer(renderer);
         var pixels = new int[Width * Height];
         Assert.True(SdlNative.ReadPixels(renderer, pixels, Width, Height));

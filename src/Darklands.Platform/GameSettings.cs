@@ -96,6 +96,12 @@ public sealed class GameSettings
     /// <summary>The developer console (a host feature, outside the game): on unless false.</summary>
     public bool? ConsoleEnabled { get; set; }
 
+    /// <summary>
+    /// Developer mode, for making mods (dev.mode, --dev; loader question 8): the inspector (F9), the console's <c>rule</c> and <c>reload</c>.
+    /// Off unless true.
+    /// </summary>
+    public bool? DevMode { get; set; }
+
     /// <summary>The console's TrueType font file (default: the bundled DejaVu Sans Mono).</summary>
     public string? ConsoleFont { get; set; }
 

@@ -182,8 +182,17 @@ public sealed class SettingsModel
         }
         var choices = presets.Select(c => new SettingChoice(c.Item1, c.Item2)).ToList();
         var current = choices.FindIndex(c => c.Value == Core.RulePresets.Name(rules.Preset));
+        // a game with switches set by hand (developer mode) shows as Custom on its preset's choice, the note saying how many (the value
+        //   column is too narrow for the whole name); another preset keeps them set by hand
+        var note = _gameRulesNote;
+        if (rules.IsCustom)
+        {
+            var count = ("count", (object)rules.SetByHandIds.Count().ToString(System.Globalization.CultureInfo.InvariantCulture));
+            choices[current] = choices[current] with { Label = _ui.Words(Core.GameText.Of(SettingsTexts.CustomRow, ("rules", choices[current].Label))) };
+            note ??= _ui.Words(Core.GameText.Of(SettingsTexts.CustomNote, count));
+        }
         // a refusal (a battle, a screen where saving is off) is told at once, as the note of the row; it still asks, so the player sees why
-        yield return new SettingRow("game.rules", label, choices, current, SettingApplies.ThisGame, Note: _gameRulesNote);
+        yield return new SettingRow("game.rules", label, choices, current, SettingApplies.ThisGame, Note: note);
     }
 
     private SettingRow Row(string key, string label, IEnumerable<(string Value, string Label)> choices, SettingApplies applies, string? fixedKey = null)

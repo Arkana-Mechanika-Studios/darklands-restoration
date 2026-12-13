@@ -73,6 +73,10 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
         {
             throw new SdlHostException("SDL_CreateWindow failed: " + SdlNative.GetErrorText());
         }
+        if (!fullscreen && !frameless)
+        {
+            FitOnScreen(width, height, scale);
+        }
         // SDL's choice of the graphics card's renderers, else its software one (SDL_RENDER_DRIVER names one); the screen's refresh
         // paces a graphics card's presents, as SDL2's SDL_RENDERER_PRESENTVSYNC did (the software renderer never waited)
         // a picture filter of the shaders (docs/SETTINGS.md display.filter): SDL's GPU renderer, told the program brings DXIL
@@ -223,10 +227,10 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
     public CornerText? Corner { get; set; }
 
     /// <summary>
-    /// The developer's inspector (null: none, and F9 goes to the game as before). Program.cs sets it in developer builds only
-    /// (DEV_TOOLS): F9 held shows it at the pointer, Ctrl+F9 pins it there and copies its lines, Ctrl+F9 again lets it go.
+    /// The developer's inspector (null: none, and F9 goes to the game as before). Program.cs sets it in developer mode only
+    /// (dev.mode, --dev): F9 held shows it at the pointer, Ctrl+F9 pins it there and copies its lines, Ctrl+F9 again lets it go.
     /// </summary>
-    // Host feature, developer builds only: no code of the original acts on F9 (checked for I-1: its key tables and handlers), so
+    // Host feature, developer mode only: no code of the original acts on F9 (checked for I-1: its key tables and handlers), so
     //   taking it loses the game nothing; the headless host's scripted F9 still reaches the game.
     internal InspectorOverlay? Inspector { get; set; }
 
@@ -521,15 +525,17 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
     private void FinishFrame()
     {
         SdlNative.SDL_GetRenderOutputSize(_renderer, out var w, out var h);
-        Corner?.Draw(_renderer, w, h);
+        // the corner line, the console and the inspector keep to the window's part on the screen (a window larger than it is cut there)
+        var seen = SeenPart(w, h);
+        Corner?.Draw(_renderer, seen);
         if (Console is { Console.IsOpen: true } overlay)
         {
-            overlay.Draw(_renderer, w, h);
+            overlay.Draw(_renderer, seen);
         }
         if (Inspector is { Visible: true } inspector && !_showingText)
         {
             var (x, y) = inspector.Target(_mouse.X, _mouse.Y);
-            inspector.Draw(_renderer, w, h, Graphics, x, y);
+            inspector.Draw(_renderer, w, h, seen, Graphics, x, y);
         }
         SdlNative.SDL_RenderPresent(_renderer);
         _framePresented = true;
@@ -955,6 +961,71 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
             return null;
         }
         return Usable(SdlNative.SDL_GetPrimaryDisplay());
+    }
+
+    /// <summary>
+    /// The part of the drawable (<paramref name="w"/>×<paramref name="h"/>) on the screen the window is on: all of it, unless
+    /// the window is larger than the screen (a large display.scale) and the screen cuts it; the whole drawable when SDL cannot say.
+    /// </summary>
+    private DisplayRectangle SeenPart(int w, int h)
+    {
+        var whole = new DisplayRectangle(0, 0, w, h);
+        var display = SdlNative.SDL_GetDisplayForWindow(_window);
+        if (display == 0 || !SdlNative.SDL_GetDisplayBounds(display, out var screen)
+            || !SdlNative.SDL_GetWindowPosition(_window, out var wx, out var wy)
+            || !SdlNative.SDL_GetWindowSize(_window, out var ww, out var wh) || ww <= 0 || wh <= 0)
+        {
+            return whole;
+        }
+        return SeenPart(whole, new DisplayRectangle(wx, wy, ww, wh), new DisplayRectangle(screen.X, screen.Y, screen.Width, screen.Height));
+    }
+
+    /// <summary>
+    /// The window's part on the screen (both in the screen's coordinates), in the drawable's pixels (the drawable may be
+    /// larger than the window on a screen at more than 100 %); the whole drawable when none of the window is on the screen.
+    /// </summary>
+    internal static DisplayRectangle SeenPart(DisplayRectangle drawable, DisplayRectangle window, DisplayRectangle screen)
+    {
+        var left = Math.Max(window.X, screen.X) - window.X;
+        var top = Math.Max(window.Y, screen.Y) - window.Y;
+        var right = Math.Min(window.X + window.Width, screen.X + screen.Width) - window.X;
+        var bottom = Math.Min(window.Y + window.Height, screen.Y + screen.Height) - window.Y;
+        if (right <= left || bottom <= top)
+        {
+            return drawable;
+        }
+        int Across(int v) => v * drawable.Width / window.Width;
+        int Down(int v) => v * drawable.Height / window.Height;
+        return new DisplayRectangle(Across(left), Down(top), Across(right) - Across(left), Down(bottom) - Down(top));
+    }
+
+    /// <summary>
+    /// The window just made, smaller when it is larger than its screen's usable part with its frame (a display.scale too large
+    /// for this screen): the largest whole scale that fits (<see cref="DisplayLayout.FitWindow"/>), centred, said in the log.
+    /// The settings keep the size asked for: a larger screen opens it.
+    /// </summary>
+    private void FitOnScreen(int width, int height, float scale)
+    {
+        var display = SdlNative.SDL_GetDisplayForWindow(_window);
+        if (display == 0 || !SdlNative.SDL_GetDisplayUsableBounds(display, out var usable))
+        {
+            return;
+        }
+        if (!SdlNative.SDL_GetWindowBordersSize(_window, out var top, out var left, out var bottom, out var right))
+        {
+            (top, left, bottom, right) = (0, 0, 0, 0);
+        }
+        var room = ((int)((usable.Width - left - right) / scale), (int)((usable.Height - top - bottom) / scale));
+        var (w, h) = DisplayLayout.FitWindow((width, height), room);
+        if ((w, h) == (width, height))
+        {
+            return;
+        }
+        SdlNative.SDL_SetWindowSize(_window, Scaled(w, scale), Scaled(h, scale));
+        SdlNative.SDL_SetWindowPosition(_window, SdlNative.WindowCentered | (int)display, SdlNative.WindowCentered | (int)display);
+        SdlNative.SDL_SyncWindow(_window);
+        System.Console.Error.WriteLine($"Window: {width}x{height} is larger than this screen ({room.Item1}x{room.Item2} with the frame); "
+            + $"opened at {w}x{h}, scale {w / DisplayLayout.BaseWidth} (the setting is kept: a larger screen opens it)");
     }
 
     /// <summary>The usable part of the screen the window is on (without the task bar), or null.</summary>

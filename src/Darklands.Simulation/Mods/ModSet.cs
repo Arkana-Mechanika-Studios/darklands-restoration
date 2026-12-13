@@ -20,6 +20,13 @@ namespace Darklands.Simulation.Mods;
 /// New items (release 1.3 step R5) are numbered from 200 in the played mods' load order, once the played mods are known; a mod whose
 /// cards name new items is then read again with their numbers, and those are the cards registered.
 /// </para>
+/// <para>
+/// The spec-1 loader (release 1.3 step L1, mod spec §6): the mods are first put in their order (<see cref="ModOrder"/>: requires,
+/// loadAfter, conflicts, engine). Two mods that change the same game card, or the same field of the same record, conflict: the later
+/// one is left out, unless it names the earlier in its <c>loadAfter</c> or <c>requires</c>, and then it lays its change over the
+/// earlier's (D4). Two mods can never add the same new card. A card override's <c>"next": "original"</c> reaches the layer below it:
+/// the earlier mod's card, or the game's (D5).
+/// </para>
 /// </remarks>
 public sealed class ModSet
 {
@@ -28,15 +35,40 @@ public sealed class ModSet
     private readonly List<MessageFile> _texts = [];
     private readonly List<string> _log = [];
     private readonly List<ModRecords> _records = [];
+    private readonly Dictionary<string, string> _hashes = new(StringComparer.Ordinal);
+    private readonly Dictionary<ModFolder, List<string>> _why = [];
+
+    /// <summary>Why a mod read is not played, one line each (empty for a played mod): what the mod check shows.</summary>
+    public IReadOnlyList<string> WhyNotPlayed(ModFolder mod) => _why.TryGetValue(mod, out var lines) ? lines : [];
+
+    private void LeaveOut(ModFolder mod, string line) => (_why.TryGetValue(mod, out var lines) ? lines : _why[mod] = []).Add(line);
 
     /// <summary>The cards: the game's and the played mods'.</summary>
     public CardRegistry Cards { get; }
 
-    /// <summary>The mods read, in load order (also those left out).</summary>
+    /// <summary>The mods read, in the order given (also those left out).</summary>
     public IReadOnlyList<ModFolder> Mods => _mods;
 
     /// <summary>The mods played (their cards registered), in load order.</summary>
     public IReadOnlyList<ModFolder> Played => _played;
+
+    /// <summary>
+    /// The folders the played mods' pictures are read from, in load order (the later wins an asset): an older pack folder itself, a
+    /// mod's <c>pictures/</c> (loader question 6), for each mod that holds pictures. A host lays them over the picture pack the settings choose.
+    /// </summary>
+    // Not in the original: packs as mods (release 1.3 step L2).
+    public IReadOnlyList<string> PictureLayers =>
+        [.. _played.Where(m => m.Kinds.Contains("pictures")).Select(m => ModPacks.PictureLayer(m.Folder, m.IsPackFolder)).OfType<string>()];
+
+    /// <summary>The folders the played mods' music and sounds are read from, in load order (the later wins a cue): as <see cref="PictureLayers"/>.</summary>
+    public IReadOnlyList<string> SoundLayers =>
+        [.. _played.Where(m => m.Kinds.Contains("sound")).Select(m => ModPacks.SoundLayer(m.Folder, m.IsPackFolder)).OfType<string>()];
+
+    /// <summary>The played mod that gives the game's language (a translation pack), null for none: at most one is played.</summary>
+    public ModFolder? LanguageMod => _played.LastOrDefault(m => m.Language is not null);
+
+    /// <summary>The played mod that gives the game's text its fonts (a font pack), null for none: at most one is played.</summary>
+    public ModFolder? FontMod => _played.LastOrDefault(m => m.IsFontPack);
 
     /// <summary>The message files of the registered data cards (the card screen finds a card's texts by its name).</summary>
     public IReadOnlyList<MessageFile> Texts => _texts;
@@ -57,10 +89,11 @@ public sealed class ModSet
     /// and registers the cards of the others (a later mod wins a number an earlier one took). <paramref name="isGameMessageFile"/>
     /// tells whether the game's files hold a message file of that name (a mod card's texts may not take one); <paramref name="log"/>
     /// receives each line as it is written. <paramref name="game"/> is the game's data layer the mods' record changes are checked
-    /// against (its records without mods); without it a mod's records folder is not read.
+    /// against (its records without mods); without it a mod's records folder is not read. <paramref name="packs"/>: the language and
+    /// font packs the settings choose, which win over a mod's (one language and one set of fonts at a time, loader question 6).
     /// </summary>
     public static ModSet Load(IEnumerable<ModManifest> manifests, Action<string>? log = null, Func<string, bool>? isGameMessageFile = null,
-        GameData? game = null)
+        GameData? game = null, SemanticVersion? program = null, ModPackSettings? packs = null)
     {
         var set = new ModSet(new CardRegistry());
         void Write(string line)
@@ -68,7 +101,7 @@ public sealed class ModSet
             set._log.Add(line);
             log?.Invoke(line);
         }
-        var candidates = new List<ModFolder>();
+        var sound = new List<ModFolder>();
         // each mod's checked record changes and new items (none for a mod without a records folder), and the manifest it was read from
         var changes = new Dictionary<ModFolder, RecordFiles>();
         var manifestOf = new Dictionary<ModFolder, ModManifest>();
@@ -92,17 +125,54 @@ public sealed class ModSet
                 foreach (var problem in problems)
                 {
                     Write(problem);
+                    set.LeaveOut(mod, problem);
                 }
                 Write($"{mod.Source} is not played: {problems.Count} problem(s) above");
                 continue;
             }
-            if (mod.Cards.Count == 0 && patches.Count == 0 && files.NewItems.Count == 0)
+            changes[mod] = files;
+            sound.Add(mod);
+        }
+        // the order (mod spec §6.1): the order given, corrected for requires and loadAfter; a mod whose requirements fail is left out
+        var (order, leftOut) = ModOrder.Arrange(sound, program);
+        foreach (var (mod, why) in leftOut)
+        {
+            Write(why);
+            set.LeaveOut(mod, why);
+            Write($"{mod.Source} is not played: 1 problem above");
+        }
+        // one language and one set of fonts at a time (loader question 6): the settings' pack, else the last mod in the order that gives one
+        var languageMod = packs?.Language is null ? order.LastOrDefault(m => m.Language is not null) : null;
+        var fontMod = packs?.Fonts is null ? order.LastOrDefault(m => m.IsFontPack) : null;
+        var candidates = new List<ModFolder>();
+        foreach (var mod in order)
+        {
+            var (patches, _) = changes[mod];
+            // (without the game's data the records are not read: a mod that holds records is not judged empty then; pictures, sound,
+            //   a translation or fonts are something to play: a cosmetic mod, as an older pack folder is)
+            if (mod.Cards.Count == 0 && patches.Count == 0 && changes[mod].NewItems.Count == 0 && (game is not null || !mod.Kinds.Contains("records"))
+                && !mod.Kinds.Any(ModInfo.CosmeticKinds.Contains))
             {
                 Write($"{mod.Source} has no cards and changes no record: nothing to play");
+                set.LeaveOut(mod, $"{mod.Source.Id}: has no cards and changes no record: nothing to play");
                 continue;
             }
-            changes[mod] = files;
+            if (mod.Language is not null && mod != languageMod || mod.IsFontPack && mod != fontMod)
+            {
+                var what = mod.Language is not null ? "language" : "set of fonts";
+                var chosen = (mod.Language is not null ? packs?.Language : packs?.Fonts) is { } setting
+                    ? $"the {(mod.Language is not null ? "language" : "font")} pack chosen in the settings ({Path.GetFileName(Path.TrimEndingDirectorySeparator(setting))})"
+                    : $"{(mod.Language is not null ? languageMod : fontMod)!.Source}, later in the order,";
+                var why = $"only one {what} plays at a time in 1.3, and {chosen} gives it (mod spec 6.2)";
+                Write($"{mod.Source} is not played: {why}");
+                set.LeaveOut(mod, $"{mod.Source.Id}: {why}");
+                continue;
+            }
             candidates.Add(mod);
+        }
+        if (!order.Select(m => m.Source.Id).SequenceEqual(sound.Where(order.Contains).Select(m => m.Source.Id)))
+        {
+            Write($"mods played in the order {string.Join(", ", candidates.Select(m => m.Source.Id))} (after the mods each requires or loads after)");
         }
         // the check, repeated until the mods kept are sound together (leaving one out can break another's links)
         while (true)
@@ -125,12 +195,13 @@ public sealed class ModSet
                 }
                 list.Add(why);
             }
-            // the new items (step R5): each one a card names must be added by a played mod, and the mods may add 55 in all
+            // the new items (step R5): each one a card names must be added by a played mod, and the mods may add 55 in all (without
+            //   the game's data the records, and so the new items, are not read: the mod check without the game's files)
             var added = candidates.SelectMany(m => changes[m].NewItems).Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
             var numbered = 0;
             foreach (var mod in candidates)
             {
-                foreach (var id in mod.NewItemsNamed.Where(id => !added.Contains(id)).Order(StringComparer.Ordinal))
+                foreach (var id in mod.NewItemsNamed.Where(id => game is not null && !added.Contains(id)).Order(StringComparer.Ordinal))
                 {
                     Bad(mod, $"its cards name the item \"{id}\", which no played mod adds");
                 }
@@ -145,10 +216,36 @@ public sealed class ModSet
                 }
             }
             var names = new Dictionary<string, ModFolder>(StringComparer.OrdinalIgnoreCase);
+            // D4: who changed each card, and each field of a record, before (the later mod lays over it only when it says so)
+            var cardOwners = new Dictionary<int, ModFolder>();
+            var fieldOwners = new Dictionary<(string, int, int?, string), ModFolder>();
             foreach (var mod in candidates)
             {
+                foreach (var patch in changes[mod].Patches)
+                {
+                    var key = (patch.Kind, patch.Index, patch.Variant, patch.Field);
+                    if (fieldOwners.TryGetValue(key, out var earlier) && earlier != mod && !mod.Info.Declares(earlier.Source.Id))
+                    {
+                        Bad(mod, $"{patch.Id} {patch.Field}: {earlier.Source}, played before it, changes this field too; name \"{earlier.Source.Id}\" in "
+                            + "its \"loadAfter\" (or \"requires\") to lay its value over it (mod spec 6.2, D4)");
+                    }
+                    fieldOwners[key] = mod;
+                }
                 foreach (var definition in mod.Cards)
                 {
+                    if (cardOwners.TryGetValue(definition.Number, out var earlier) && earlier != mod)
+                    {
+                        if (definition.Number > CardRegistry.LastOriginalCard)
+                        {
+                            Bad(mod, $"card {definition.Number}: {earlier.Source} adds a new card of this number too; two mods cannot add the same new card (mod spec 6.2)");
+                        }
+                        else if (!mod.Info.Declares(earlier.Source.Id))
+                        {
+                            Bad(mod, $"card {definition.Number}: {earlier.Source}, played before it, overrides this card too; name \"{earlier.Source.Id}\" in "
+                                + "its \"loadAfter\" (or \"requires\") to lay its card over it (mod spec 6.2, D4)");
+                        }
+                    }
+                    cardOwners[definition.Number] = mod;
                     refused.Clear();
                     if (!probe.Register(Card(definition, probe), mod.Source, definition.Overrides, definition.SavesAs))
                     {
@@ -187,6 +284,7 @@ public sealed class ModSet
                 foreach (var line in why.Distinct())
                 {
                     Write($"{mod.Source}: {line}");
+                    set.LeaveOut(mod, $"{mod.Source.Id}: {line}");
                 }
                 Write($"{mod.Source} is not played: {why.Distinct().Count()} problem(s) above");
                 candidates.Remove(mod);
@@ -230,13 +328,22 @@ public sealed class ModSet
                 Write($"{mod.Source} {(line.StartsWith("adds ", StringComparison.Ordinal) ? "" : "changes ")}{line}");
             }
             set._played.Add(mod);
+            // the content hash of a gameplay mod, for the saves it plays in (mod spec §8)
+            if (ModLimits.ContentHashIfOnDisk(mod.Folder) is { Length: > 0 } hash)
+            {
+                set._hashes[mod.Source.Id] = hash;
+            }
         }
         return set;
     }
 
+    /// <summary>
+    /// A mod's card as the dispatcher runs it. An override's <c>"next": "original"</c> reaches the card below it (D5): the card of the
+    /// mod played before it that it lays over, else the game's. Read before the card is registered, so the registry still holds it.
+    /// </summary>
     private static DataCard Card(DataCardDefinition definition, CardRegistry registry) =>
         new(definition.Number, definition.Name, definition.Picture, definition.Pages, definition.Texts,
-            definition.Overrides ? registry.OriginalOf(definition.Number) : null);
+            definition.Overrides ? registry.Find(definition.Number) : null);
 
     /// <summary>Everywhere a page leads: its options' ways on, its own next and otherwise, the ways on when an item finds no room, and a battle's results.</summary>
     public static IEnumerable<CardTarget> Targets(DataPage page) =>
@@ -270,8 +377,12 @@ public sealed class ModSet
             .Select(e => e.Sound).OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-    /// <summary>The played mods' marks for a saved game (id, name, version), one per played mod (its cards, its record changes or both), in load order.</summary>
-    public IReadOnlyList<Core.ModMark> Marks => _played.Select(m => new Core.ModMark(m.Source.Id, m.Source.Name, m.Source.Version)).ToList();
+    /// <summary>
+    /// The played mods' marks for a saved game (id, name, version and content hash), one per played gameplay mod (its cards, its record
+    /// changes or both), in load order; a cosmetic mod (pictures, sound, text) never marks a save (mod spec §3.1).
+    /// </summary>
+    public IReadOnlyList<Core.ModMark> Marks =>
+        _played.Where(m => m.IsGameplay).Select(m => new Core.ModMark(m.Source.Id, m.Source.Name, m.Source.Version) { Hash = _hashes.GetValueOrDefault(m.Source.Id) ?? "" }).ToList();
 
     /// <summary>
     /// The values each played mod declares in its <c>state</c>, by mod id, as the companion file records them (a mod that declares
@@ -292,3 +403,9 @@ public sealed class ModSet
     /// <summary>The played mods change something the saved game must record (a card or a record): its companion file is written.</summary>
     public bool Modded => Cards.HasModCards || _records.Count > 0;
 }
+
+/// <summary>
+/// The language and font packs the settings choose (text.languagePack, text.fontPack), null for none: they win over a mod's, as only one
+/// language and one set of fonts play at a time in 1.3 (loader question 6).
+/// </summary>
+public sealed record ModPackSettings(string? Language, string? Fonts);
