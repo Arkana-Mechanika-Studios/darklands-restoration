@@ -57,6 +57,10 @@ public sealed class ModBattleTests
     [Fact]
     public void ABattlePageFightsTheBandOnItsFieldAsTheGamesCardsCallTheirs()
     {
+        if (!CardHarness.Available)
+        {
+            return; // needs the game files (DARKLANDS_DIR); the CI machines have none
+        }
         var (next, calls, _) = Run(Card(BattlePage(Bandits)), _ => 0);
         Assert.Equal(10, next);
         var call = Assert.Single(calls);
@@ -74,6 +78,10 @@ public sealed class ModBattleTests
     [InlineData(7, 11)]
     public void EachResultLeadsToItsPage(int result, int card)
     {
+        if (!CardHarness.Available)
+        {
+            return; // needs the game files (DARKLANDS_DIR); the CI machines have none
+        }
         Assert.Equal(card, Run(Card(BattlePage(Bandits)), _ => result).Next);
     }
 
@@ -84,12 +92,20 @@ public sealed class ModBattleTests
     [InlineData(0, 10)]
     public void AMissingFledOrSurrenderedLeadsWhereBeatenDoes(int result, int card)
     {
+        if (!CardHarness.Available)
+        {
+            return; // needs the game files (DARKLANDS_DIR); the CI machines have none
+        }
         Assert.Equal(card, Run(Card(BattlePage(Bandits, """ "won": 10, "beaten": 12 """)), _ => result).Next);
     }
 
     [Fact]
     public void TheNamedFieldsAndANumberGoToTheBattleCall()
     {
+        if (!CardHarness.Available)
+        {
+            return; // needs the game files (DARKLANDS_DIR); the CI machines have none
+        }
         foreach (var (name, field) in DataBattle.NamedFields)
         {
             var battle = $$"""{ "field": "{{name}}", "foes": [ { "enemy": "enemy:7", "count": 1 } ] }""";
@@ -105,6 +121,10 @@ public sealed class ModBattleTests
     [Fact]
     public void ARangeIsRolledByTheGamesGeneratorAndAnExpressionReadsTheParty()
     {
+        if (!CardHarness.Available)
+        {
+            return; // needs the game files (DARKLANDS_DIR); the CI machines have none
+        }
         var card = Card(BattlePage("""{ "foes": [ { "enemy": "enemy:7", "count": { "from": 3, "to": 5 }, "quality": "lore / 4 + 1" } ] }"""));
         var seen = new HashSet<int>();
         for (var seed = 1; seed <= 40; seed++)
@@ -127,6 +147,10 @@ public sealed class ModBattleTests
     [Fact]
     public void ValuesAnExpressionGivesOutsideTheLimitsAreKeptWithinThem()
     {
+        if (!CardHarness.Available)
+        {
+            return; // needs the game files (DARKLANDS_DIR); the CI machines have none
+        }
         // quality 1..9, a group 1..8, at most 8 foes in all: the third group gets what is left, a fourth would get none
         var card = Card(BattlePage("""
             { "foes": [ { "enemy": "enemy:7", "count": "size * 10", "quality": "0 - size" },
@@ -153,6 +177,10 @@ public sealed class ModBattleTests
     [Fact]
     public void RejoinBringsTheMembersAwayBackAndDropAwayLetsThemGo()
     {
+        if (!CardHarness.Available)
+        {
+            return; // needs the game files (DARKLANDS_DIR); the CI machines have none
+        }
         var pages = $$"""
             {{BattlePage(Bandits, """ "won": 10, "fled": "{0}", "beaten": 12 """)}},
             { "id": "back", "text": "x", "do": { "rejoin": true }, "next": 11 },
@@ -171,6 +199,10 @@ public sealed class ModBattleTests
     [Fact]
     public void MembersTheCardLeavesAwayComeBackAsItEnds()
     {
+        if (!CardHarness.Available)
+        {
+            return; // needs the game files (DARKLANDS_DIR); the CI machines have none
+        }
         var pages = $$"""{{BattlePage(Bandits, """ "won": 10, "fled": "after", "beaten": 12 """)}}, { "id": "after", "text": "x", "next": 11 }""";
         var (next, _, state) = Run(Card(pages), SecondMemberLeaves);
         Assert.Equal(11, next);
@@ -210,6 +242,10 @@ public sealed class ModBattleTests
     [Fact]
     public void LoreIsAnExpressionsNameForThePartysLoreLevel()
     {
+        if (!CardHarness.Available)
+        {
+            return; // needs the game files (DARKLANDS_DIR); the CI machines have none
+        }
         var state = CardHarness.NewGame(location: 3);
         var lore = Core.Rules.PartyQueries.LoreLevel(state);
         var expression = CardExpression.Parse("lore", condition: false, out var problem);
