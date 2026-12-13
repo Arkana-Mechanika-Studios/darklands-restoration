@@ -88,7 +88,7 @@ The mod system and its tools, built so that the mod format is fixed only once:
 
 ### Later
 What modders find missing; more of Restored as each item is researched; more platforms as they become ready
-(Linux and the Steam Deck are experimental today).
+(Linux is tested; the Steam Deck still needs testers).
 
 ## What you can do now
 

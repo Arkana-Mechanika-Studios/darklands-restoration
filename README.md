@@ -1,8 +1,8 @@
 # Darklands Restoration Project
 
 *Darklands* — MicroProse's 1992 role-playing game of 15th-century Germany, its saints, alchemy,
-witches and robber knights — rebuilt to run on today's Windows (and, experimentally, Linux and the Steam
-Deck), without DOSBox, and to play exactly like the original.
+witches and robber knights — rebuilt to run on today's Windows and Linux (the Steam Deck still needs
+testers), without DOSBox, and to play exactly like the original.
 
 **[Download the latest release](https://arkana-mechanika-labs.github.io/download/)** · [Website](https://arkana-mechanika-labs.github.io/) · [Discord](https://discord.gg/HjzWvmHhqZ)
 
