@@ -22,7 +22,7 @@ namespace Darklands.Content;
 /// <para>
 /// This is the one place that decodes them (an architecture test fails on a decoder call anywhere else). Release 1.3 builds
 /// moddable data on it (code/local/post-1.0/DESIGN-data-seam-2026-12-10.md): the played mods' changes to the records
-/// (<see cref="ModRecords"/>: the items', the cities' and the enemies' fields) are laid over the files' records here, in load order, so every
+/// (<see cref="ModRecords"/>: the items', the cities', the enemies', the formulae's and the saints' fields) are laid over the files' records here, in load order, so every
 /// reader sees the same values. The game files themselves are never written: a changed file is a copy in memory.
 /// </para>
 /// <para>
@@ -58,7 +58,8 @@ public sealed class GameData
         }
         ItemCopiesChanged = Patches.Where(p => p.Kind == "item" && p.Field is "type" or "weight").Select(p => p.Index).ToHashSet();
         _world = new(() => DecodeWorld(files, FileBytes));
-        _formulas = new(() => FormulaBook.Build(AlchemyDecoder.DecodeBytes(files.Read("DARKLAND.ALC"), "DARKLAND.ALC"), World));
+        // through the layer (step R4): a mod's formula numbers reach the alchemy screen and the brewing; without one, the file as it is
+        _formulas = new(() => FormulaBook.Build(AlchemyDecoder.DecodeBytes(FileBytes("DARKLAND.ALC"), "DARKLAND.ALC"), World));
         // through the layer (step R3): a mod's enemy sheets reach the battles; without one, the file's bytes as they are
         _enemies = new(() => EnemyCatalogueDecoder.Decode(FileBytes("DARKLAND.ENM")));
         _saintTexts = new(() => files.Exists("DARKLAND.SNT") ? SaintsDecoder.DecodeBytes(files.Read("DARKLAND.SNT"), "DARKLAND.SNT") : null);
@@ -134,12 +135,13 @@ public sealed class GameData
         {
             return patched.Value;
         }
-        // a file no mod changes is read once and kept (the Workshop reads a record's fields one by one)
+        // a file no mod changes is read once and kept (the Workshop reads a record's fields one by one); the saints' numbers are the
+        // program's own table written as bytes (SaintNumbers), as no game file holds them
         lock (_readFiles)
         {
             if (!_readFiles.TryGetValue(name, out var bytes))
             {
-                _readFiles[name] = bytes = Files.Read(name);
+                _readFiles[name] = bytes = name == SaintNumbers.Name ? SaintNumbers.Bytes(SaintTable.All) : Files.Read(name);
             }
             return bytes;
         }
@@ -161,7 +163,8 @@ public sealed class GameData
 
     /// <summary>The saints' numbers (feast day, favor and virtue limits, base chance, use), in saint order.</summary>
     /// <remarks>They are not in a data file: the original keeps them in its code, and so does <see cref="SaintTable"/>, pinned by the
-    /// oracle tests. The layer serves them as a table like the other records.</remarks>
+    /// oracle tests. The layer serves them as a table like the other records, written as bytes (<see cref="SaintNumbers"/>) so a mod's
+    /// changes are laid over them as over a file's records (step R4).</remarks>
     public IReadOnlyList<SaintInfo> Saints => World.Saints;
 
     /// <summary>A saint's description for the prayer screen (DARKLAND.SNT), "" when there is none or no file.</summary>
@@ -177,6 +180,6 @@ public sealed class GameData
         files.Exists("DARKLAND.DSC")
             ? new DarklandDescriptionsDecoder().Decode(files.Read("DARKLAND.DSC"), "DARKLAND.DSC")
             : new DarklandDescriptions("DARKLAND.DSC", []),
-        SaintTable.All,
+        SaintNumbers.Read(read(SaintNumbers.Name)),
         new Lazy<Formats.Text.Strings.OriginalWords>(() => Formats.Text.Strings.OriginalWords.Load(files)));
 }

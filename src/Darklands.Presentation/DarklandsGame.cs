@@ -409,7 +409,8 @@ public sealed class DarklandsGame
                 screens.Camp(0);
                 break;
             case "SaintPrayerScreen" when state.Party.Slots.Count > 0:
-                var saint = Enumerable.Range(0, 160).FirstOrDefault(state.Party.Slots[0].Saints.Contains);
+                // a scenario's saint (the Records page's prayer Try), else the first the member knows
+                var saint = at.Scenario?.Saints is [var asked, ..] ? asked : Enumerable.Range(0, 160).FirstOrDefault(state.Party.Slots[0].Saints.Contains);
                 new SaintPrayerScreen(_ui, panel).Pray(state, 0, saint, Core.Rules.PrayerMode.ForMember, Core.Rules.SaintEffects.Instance);
                 break;
             case "PartyRosterScreen":

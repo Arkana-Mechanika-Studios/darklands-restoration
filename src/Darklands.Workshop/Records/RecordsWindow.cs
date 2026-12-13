@@ -255,7 +255,8 @@ internal sealed partial class RecordsWindow : Window
             {
                 ToolTip.SetTip(name, field.Note);
             }
-            var value = Project is not null && _kind.CanPatch && field.CanPatch ? field.Spot!.IsItem ? ItemEditor(row.Index, field) : Editor(row.Index, field)
+            var value = Project is not null && _kind.CanPatch && field.CanPatch
+                ? field.Spot!.IsItem ? ItemEditor(row.Index, field) : IngredientField(field) ? ItemEditor(row.Index, field, Ingredients) : Editor(row.Index, field)
                 : new StackPanel { Children = { Words(row.Values[f], 12.5) } };
             if (field.Note.Length > 0)
             {
@@ -295,6 +296,11 @@ internal sealed partial class RecordsWindow : Window
                 top.Children.Add(battles);
             }
         }
+        // a formula: its page as the alchemy screen draws it; a saint: its feast day and the prayer's chance (release 1.3 step R4)
+        if (_detail.Content is StackPanel above && (FormulaeShown ? FormulaPanel(row.Index) : SaintsShown ? SaintPanel(row.Index) : null) is { } panel)
+        {
+            above.Children.Add(panel);
+        }
         if (_detail.Content is StackPanel list)
         {
             list.Children.Add(Panel(_kind.Title, fields, $"{_kind.Fields.Count} fields"));
@@ -302,7 +308,8 @@ internal sealed partial class RecordsWindow : Window
         if (Project is not null && _kind.CanPatch && _detail.Content is StackPanel page)
         {
             page.Children.Add(ManyPanel());
-            page.Children.Add(EnemiesShown ? EnemyTryPanel(row.Index) : TryPanel(row.Index));
+            page.Children.Add(EnemiesShown ? EnemyTryPanel(row.Index) : FormulaeShown ? FormulaTryPanel(row.Index) : SaintsShown ? SaintTryPanel(row.Index)
+                : TryPanel(row.Index));
         }
     }
 

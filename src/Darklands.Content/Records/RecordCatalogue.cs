@@ -107,6 +107,13 @@ public sealed record RecordFile(string GameFile, string PatchFile, int HeaderSiz
 
     /// <summary>The starts of the records a change to record <paramref name="index"/> writes into: its sheets (variant 1 first), else the record itself.</summary>
     public IReadOnlyList<int> Targets(byte[] file, int index) => Sheets?.Invoke(file, index) ?? [Start(index)];
+
+    /// <summary>
+    /// For a kind whose fields must agree with each other (a formula's ingredients end at the first empty slot; a saint's least
+    /// favor is not above its most): the problems of one record as a mod leaves it, given a reader of its fields' values (the game's
+    /// value where the mod sets none). Each problem names the field it is about. Null: every field stands alone.
+    /// </summary>
+    public Func<Func<string, long>, IEnumerable<(string Field, string Message)>>? Whole { get; init; }
 }
 
 /// <summary>One record as the Workshop shows it: its id, its title and one value per field of its kind, as text.</summary>
@@ -175,7 +182,8 @@ public sealed class RecordKind
 /// <summary>
 /// The record catalogue: every kind of the game's records with its fields, as the data layer serves them. It is the modding API of
 /// the records (docs/modding/RECORDS.md lists the same kinds and fields; a test keeps the two together) and what the Workshop's
-/// Records page shows. Release 1.3: a mod changes the fields that have a <see cref="RecordSpot"/> (the items', the cities' and, from step R3, the enemies' sheets).
+/// Records page shows. Release 1.3: a mod changes the fields that have a <see cref="RecordSpot"/> (the items', the cities', from step R3 the enemies' sheets, and
+/// from step R4 the formulae's and the saints' numbers).
 /// </summary>
 public static class RecordCatalogue
 {
@@ -320,7 +328,7 @@ public static class RecordCatalogue
         ]);
 
     private static RecordKind Formulae() => Kind<Core.Items.Formula>("formula", "Formulae", "DARKLAND.ALC, names in DARKLAND.LST",
-        "A member's known formulae, one bit each (room for exactly 66).",
+        "A member's known formulae, one bit each (room for exactly 66); a brew in progress keeps the formula's number and its chance.",
         d => d.Formulas, f => f.Index, f => f.Name,
         new Column<Core.Items.Formula>[]
         {
@@ -329,10 +337,49 @@ public static class RecordCatalogue
             C<Core.Items.Formula>("description", "Description", "text", FieldEffect.Text, f => f.Description),
             C<Core.Items.Formula>("potion", "Makes", "fixed", FieldEffect.Unknown,
                 f => $"item {Core.Items.Potions.FirstPotion + f.Index / 3}, grade {f.Index % 3 + 1}", "formula f makes potion item 95 + f / 3 at grade f % 3; set by its number"),
-            C<Core.Items.Formula>("mysticNumber", "Mystic number", Word, FieldEffect.RunningGame, f => f.MysticNumber),
-            C<Core.Items.Formula>("risk", "Risk", Word, FieldEffect.RunningGame, f => f.Risk, "0 low, 1 medium, 2 high"),
-        }.Concat(Enumerable.Range(0, 5).Select(k => C<Core.Items.Formula>($"ingredient{k + 1}", $"Ingredient {k + 1}", "count and item number",
-            FieldEffect.RunningGame, f => k < f.Slots.Count && f.Slots[k].Count != 0 ? $"{f.Slots[k].Count} x item {f.Slots[k].Item}" : ""))));
+            // 0 to 255 (the user's decision, 1.3 R4 question 2): above 255 every alchemist's chance is already 0; the file's word holds more
+            C<Core.Items.Formula>("mysticNumber", "Mystic number", "0 to 255", FieldEffect.RunningGame, f => f.MysticNumber,
+                "taken from the brewing chance: 100 + Intelligence + Alchemy − mystic number (+ the philosopher's stone)",
+                new RecordSpot(Formats.World.AlchemyDecoder.MysticalNumberOffset, 2, 0, 255)),
+            // the three risks whose effect is known; the file's word holds more, which the screen shows as "high"
+            C<Core.Items.Formula>("risk", "Risk", "0 to 2", FieldEffect.RunningGame, f => f.Risk, "0 low, 1 medium, 2 high: how badly a failed brew goes",
+                new RecordSpot(Formats.World.AlchemyDecoder.RiskFactorOffset, 2, 0, 2)),
+        }.Concat(Enumerable.Range(0, Formats.World.AlchemyDecoder.IngredientCount).SelectMany(k => new[]
+        {
+            // a slot is two fields, its count and its item (the user's decision, 1.3 R4 question 1); the whole formula is checked below
+            C<Core.Items.Formula>($"ingredient{k + 1}Count", $"Ingredient {k + 1}: count", "0 to 99", FieldEffect.RunningGame,
+                f => k < f.Slots.Count ? f.Slots[k].Count : 0, "how many a batch takes; 0: the slot is empty, and the ingredients end there",
+                new RecordSpot(IngredientAt(k), 2, 0, 99)),
+            C<Core.Items.Formula>($"ingredient{k + 1}Item", $"Ingredient {k + 1}: item", $"{Core.Rules.BrewingBench.FirstIngredient} to {Core.Rules.BrewingBench.LastIngredient}",
+                FieldEffect.RunningGame, f => k < f.Slots.Count && f.Slots[k].Count != 0 ? f.Slots[k].Item : "",
+                "one of the ingredients (Pure Gold to Melancholic Base): the bench counts only those in the packs",
+                new RecordSpot(IngredientAt(k) + 2, 2, Core.Rules.BrewingBench.FirstIngredient, Core.Rules.BrewingBench.LastIngredient)),
+        })),
+        new RecordFile("DARKLAND.ALC", "formulae.json", 1, Formats.World.AlchemyDecoder.FormulaRecordSize) { Whole = FormulaProblems });
+
+    // where ingredient slot k (0 to 4) starts in a formula's record: its count word, then its item word (AlchemyDecoder)
+    private static int IngredientAt(int k) => Formats.World.AlchemyDecoder.IngredientsOffset + k * Formats.World.AlchemyDecoder.IngredientSize;
+
+    /// <summary>
+    /// A formula's ingredients as a mod leaves them: at least one, and none after an empty slot (the bench reads them up to the first
+    /// empty one, so a later slot would never be used).
+    /// </summary>
+    private static IEnumerable<(string Field, string Message)> FormulaProblems(Func<string, long> value)
+    {
+        var counts = Enumerable.Range(1, Formats.World.AlchemyDecoder.IngredientCount).Select(k => value($"ingredient{k}Count")).ToList();
+        if (counts[0] == 0)
+        {
+            yield return ("ingredient1Count", "a formula needs at least one ingredient: the first slot's count cannot be 0");
+            yield break;
+        }
+        var empty = counts.IndexOf(0);
+        if (empty >= 0 && counts.Skip(empty).Any(c => c != 0))
+        {
+            var later = counts.FindIndex(empty, c => c != 0);
+            yield return ($"ingredient{later + 1}Count",
+                $"ingredient {empty + 1} is empty, so the ingredients end there and ingredient {later + 1} would never be used; fill the slots in order");
+        }
+    }
 
     private static RecordKind Saints() => Kind<(int Index, SaintInfo Info, string Name, string Description)>("saint", "Saints",
         "names in DARKLAND.LST, descriptions in DARKLAND.SNT, numbers in the program",
@@ -342,19 +389,38 @@ public static class RecordCatalogue
         [
             C<(int Index, SaintInfo Info, string Name, string Description)>("name", "Name", "text", FieldEffect.Text, s => s.Name),
             C<(int Index, SaintInfo Info, string Name, string Description)>("description", "Description", "text", FieldEffect.Text, s => s.Description),
-            C<(int Index, SaintInfo Info, string Name, string Description)>("feastDay", "Feast day", "0 to 365", FieldEffect.RunningGame, s => s.Info.FeastDay,
-                "the day of the year"),
+            // 1 to 364: the prayer screen turns the day into a date with the original's year-day split, which shows day 1 as 1 January and
+            // day 364 as 30 December, but 365 (and 0) as "January 0": 31 December cannot be shown (1.3 R4 question 3)
+            C<(int Index, SaintInfo Info, string Name, string Description)>("feastDay", "Feast day", "1 to 364", FieldEffect.RunningGame, s => s.Info.FeastDay,
+                "the day of the year (1: 1 January, 364: 30 December), shown on the saint's prayer screen; in the Restored rules a prayer on it gives back half the favor offered", SaintWord(SaintNumbers.FeastDayAt, 1, 364)),
             C<(int Index, SaintInfo Info, string Name, string Description)>("background", "Picture", "0 to 13", FieldEffect.RunningGame, s => s.Info.Background,
                 "the prayer screen's picture"),
-            C<(int Index, SaintInfo Info, string Name, string Description)>("minFavor", "Least Divine Favor", Byte, FieldEffect.RunningGame, s => s.Info.MinFavor),
-            C<(int Index, SaintInfo Info, string Name, string Description)>("maxFavor", "Most Divine Favor", Byte, FieldEffect.RunningGame, s => s.Info.MaxFavor),
-            C<(int Index, SaintInfo Info, string Name, string Description)>("minVirtue", "Least Virtue", Byte, FieldEffect.RunningGame, s => s.Info.MinVirtue),
-            C<(int Index, SaintInfo Info, string Name, string Description)>("baseChance", "Base chance", "0 to 100", FieldEffect.RunningGame, s => s.Info.BaseChance),
+            // 0 to 99: the most a member's Divine Favor and Virtue can be, so a higher limit could never be met (1.3 R4 question 3)
+            C<(int Index, SaintInfo Info, string Name, string Description)>("minFavor", "Least Divine Favor", "0 to 99", FieldEffect.RunningGame, s => s.Info.MinFavor,
+                "a prayer spends at least this much; a member with less cannot pray to the saint", SaintWord(SaintNumbers.MinFavorAt, 0, 99)),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("maxFavor", "Most Divine Favor", "0 to 99", FieldEffect.RunningGame, s => s.Info.MaxFavor,
+                "a prayer spends at most this much; not below the least", SaintWord(SaintNumbers.MaxFavorAt, 0, 99)),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("minVirtue", "Least Virtue", "0 to 99", FieldEffect.RunningGame, s => s.Info.MinVirtue,
+                "a member with less Virtue cannot reach the saint", SaintWord(SaintNumbers.MinVirtueAt, 0, 99)),
+            C<(int Index, SaintInfo Info, string Name, string Description)>("baseChance", "Base chance", "0 to 100", FieldEffect.RunningGame, s => s.Info.BaseChance,
+                "the chance: (Virtue − least Virtue) / 2 + base chance + favor spent − least favor", SaintWord(SaintNumbers.BaseChanceAt, 0, 100)),
             // a bit mask (SaintUse; read only by SaintPrayer): where the player may choose the member the saint is prayed for
             C<(int Index, SaintInfo Info, string Name, string Description)>("use", "Member chosen", "1, 2 or 3", FieldEffect.RunningGame,
                 s => (int)s.Info.Use switch { 1 => "sheet", 2 => "card", 3 => "sheet and card", var u => u.ToString(CultureInfo.InvariantCulture) },
                 "bits: 1 from the character sheet, 2 from a card's saint pop-up; St. Charity alone has 3, every other saint 1"),
-        ]);
+        ], new RecordFile(SaintNumbers.Name, "saints.json", 1, SaintNumbers.RecordSize) { Whole = SaintProblems });
+
+    // a saint's number a mod may change: a word of its record in the saints' bytes (SaintNumbers)
+    private static RecordSpot SaintWord(int offset, long min, long max) => new(offset, 2, min, max);
+
+    /// <summary>A saint's numbers as a mod leaves them: a prayer's least favor is not above its most.</summary>
+    private static IEnumerable<(string Field, string Message)> SaintProblems(Func<string, long> value)
+    {
+        if (value("minFavor") > value("maxFavor"))
+        {
+            yield return ("minFavor", $"the least Divine Favor ({value("minFavor")}) is above the most ({value("maxFavor")}): a prayer spends between the two");
+        }
+    }
 
     // ---- enemies (1.3 step R3): a type's record changes the sheets of the kind it fights with (EnemySheets) ----
 

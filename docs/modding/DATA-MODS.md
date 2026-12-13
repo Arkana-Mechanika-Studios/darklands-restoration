@@ -1,9 +1,9 @@
 # Data mods: writing a card
 
 For writers. A data mod adds to what the game does: a new **card** (a scene with a picture, a text and choices), a
-different card in place of one of the game's, or different values for the game's **items, cities and enemies** (prices,
-weights, shops, a tougher band of foes; see [Changing the game's items and cities](#changing-the-games-items-and-cities)
-and [Enemies](#enemies)). Unlike a picture or sound pack, a data mod changes the game itself, so a game
+different card in place of one of the game's, or different values for the game's **items, cities, enemies, formulae and
+saints** (prices, weights, shops, a tougher band of foes, a cheaper potion, an easier saint; see [Changing the game's items
+and cities](#changing-the-games-items-and-cities), [Enemies](#enemies) and [Formulae and saints](#formulae-and-saints)). Unlike a picture or sound pack, a data mod changes the game itself, so a game
 played with one is *modded* and no longer plays as the 1992 game would. This page is a short, friendly introduction.
 The full reference, with every key and rule, is [MODS.md](../MODS.md). The game's records (items, cities, places, formulae, saints,
 enemies), with every field and which ones a mod may change, are listed in [RECORDS.md](RECORDS.md).
@@ -322,6 +322,42 @@ mod in a battle on the road against a band of that enemy, the same band each tim
 
 The example is [`docs/mods/tougher-band`](../mods/tougher-band/mod.json) (in a release: `Workshop/examples/example-mod-tougher-band`).
 
+## Formulae and saints
+
+A mod can change an alchemical formula's numbers, in `records/formulae.json`, and a saint's, in `records/saints.json`:
+
+```json
+// records/formulae.json: Solomon's Eater Water, easier and with fewer ingredients
+{
+  "formula:12": { "mysticNumber": 97, "ingredient1Count": 1, "ingredient5Count": 0 }
+}
+// records/saints.json: St.Christopher, reached with less Virtue
+{
+  "saint:22": { "minVirtue": 10 }
+}
+```
+
+* **A formula** has a mystic number (the lower, the likelier a brew succeeds: the chance is 100 + Intelligence + Alchemy −
+  mystic number for one batch), a risk (0 low, 1 medium, 2 high: how badly a failed brew goes) and up to five ingredients,
+  each a count and an item. The items are the 23 the brewing bench counts, Pure Gold to Melancholic Base. A count of 0
+  empties a slot, and the ingredients end at the first empty one: the Check refuses a filled slot after an empty one, and a
+  formula with none. Which potion a formula makes, and at which grade, stays the game's: it follows from its number.
+* **A saint** has a feast day (the day of the year, shown on the prayer screen; in the Restored rules a prayer on it gives
+  back half the favor offered: [the saint's own day](../restored/saint-day-refund.md)), the least and the most Divine Favor a
+  prayer spends, the least Virtue that reaches the saint, and a base chance. The chance is (Virtue − least Virtue) / 2 +
+  base chance + favor spent − least favor. The saint's picture, and what a prayer does, stay the game's.
+* **At once.** The bench and the prayer screen read the mod's numbers. A brew already started keeps its chance.
+
+**In the Workshop.** On the Records page, *Formulae* shows the formula's page as the alchemy screen draws it (mystic number,
+risk, ingredients, the chance of an alchemist with Intelligence and Alchemy 30), the game's beside the mod's; the ingredients
+are picked by name. *Try in the game* → *Open the alchemy bench* starts the game with the mod at the bench, the first member
+knowing the formula and carrying its ingredients. *Saints* shows the feast day as the prayer screen does and the prayer's
+"Success" for members of Virtue 20 to 80; *Pray at the church* starts the game at a city's church, the first member praying
+to the saint, on its feast day if asked.
+
+The example is [`docs/mods/feast-and-brew`](../mods/feast-and-brew/mod.json) (in a release: `Workshop/examples/example-mod-feast-and-brew`):
+formula 12 cheaper, with four ingredients, and St. Edward the Confessor's feast day on 5 January.
+
 ## Saved games
 
 A saved game stays in the original format. A new card is never written into the `.SAV`; its `savesAs` card is. Beside it,
@@ -333,8 +369,8 @@ A game once played with a mod stays marked, even after the mod is gone.
 
 Data cards cannot yet fight a battle kept on the disk (a card's own battle they can: [MODS.md](../MODS.md#battles)), start
 a card at a date or when time passes, show a mod's [quests](../MODS.md#quests) in the game itself (the Workshop shows
-them), or change the game's own events and place flags, and give or take only the game's own items. A mod cannot yet add new items, cities or enemy types, set how
-many foes a band has, or change places, formulae or saints (only look at them on the Records page). A mod's own
+them), or change the game's own events and place flags, and give or take only the game's own items. A mod cannot yet add new items, cities, enemy types, formulae or
+saints, set how many foes a band has, or change places (only look at them on the Records page). A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:
 [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md). The program does not load compiled code from mod folders.

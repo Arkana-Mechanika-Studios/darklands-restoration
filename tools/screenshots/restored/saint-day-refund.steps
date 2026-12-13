@@ -1,0 +1,26 @@
+# The saint's-day refund: a Quick Start game at the church of city 3 on 30 November, St. Andrew's feast day (the scenario beside this
+#   file); the first member, Gretchen, offers 20 Divine Favor of her 99, prays, and the church card follows
+rules:restored
+scenario:saint-day-refund.scenario.json
+key:enter
+wait:200
+key:m
+key:m
+key:m
+key:m
+key:m
+key:m
+key:m
+key:m
+key:m
+key:m
+key:m
+key:m
+key:m
+key:m
+key:m
+wait:100
+shot:1-offer
+key:p
+wait:300
+shot:2-after-the-prayer

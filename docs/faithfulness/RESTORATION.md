@@ -234,6 +234,7 @@ original's own menu (`F<block>.<line>` runs) and replayed by the C#.
 | R-d1c1d4 | `restore.city.guard-training` | weapons training with the city guard in the council hall; once asked, again from the second 5 o'clock in the morning (25 to 48 hours) |
 | R-e0e0ff | `restore.city.cloth-guild-shop` | the clothmakers' guild sells its non-metal armour by day too |
 | R-b3f475 | `restore.city.prison-rescue` | in the prison, a working bribe or a won fight frees the companion through card 288 (483.04-.06); the attack shows the guards-of-every-floor text first; a lost fight or flight frees nobody |
+| R-3d8065 | `restore.prayer.saint-day-refund` | a prayer on the saint's feast day gives back half of the Divine Favor offered (the manual and the clue book promise it; no code of the game reads the day). Nothing of the original runs differently, so there was nothing to force in its menu: the original was checked to spend the whole offer on the saint's day (the prayer's code, the same in every release) |
 
 Built and held out: R-13ad91 (`restore.travel.hussite-road-encounter`, the Hussite band on the roads near the five Bohemian
 cities, 483.04-.06, and through it their wartime state) is in no preset for 1.2, by the user's decision of 2026-11-29: the war

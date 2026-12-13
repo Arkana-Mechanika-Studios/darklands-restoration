@@ -928,4 +928,14 @@ public sealed class OriginalBehaviour
     /// </summary>
     // orig: R053+0x0EC4 sets option 0 hidden (Z-cb3c75); handler R053+0x117E (barter, shop 8, categories 0x04000000), the same in 483.04 to 483.07
     public bool RestoreClothGuildShop { get => _on[RuleTable.RestoreClothGuildShop]; set => _on[RuleTable.RestoreClothGuildShop] = value; }
+
+    /// <summary>
+    /// A prayer on the saint's own feast day costs the same Divine Favor as on any other day: no code of the game reads the day, which
+    /// only the prayer screen shows. The manual says the cost is much less on that day, the clue book that a significant part of the
+    /// favor is refunded. Restored: half of the favor offered (rounded down) comes back after the prayer, on success or failure; the
+    /// extra loss of a bad failure is not refunded. Restoration R-3d8065.
+    /// </summary>
+    // orig: saint-prayer R034+0x0102 spends the whole offer on any day (SaintPrayer.Pray); the feast day is read only by the screen's
+    //   date line (R034, SaintPrayerScreen)
+    public bool RestoreSaintDayRefund { get => _on[RuleTable.RestoreSaintDayRefund]; set => _on[RuleTable.RestoreSaintDayRefund] = value; }
 }

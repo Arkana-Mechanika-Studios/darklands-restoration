@@ -33,7 +33,7 @@ to a field does not always reach a game already being played. Each field below s
 
 A mod changes records with one file per kind in a folder `records` of its own folder: `records/items.json` for the items,
 `records/cities.json` for the cities, `records/enemies.json` for the enemies ([Enemy types](#enemy-types) says how an
-enemy's record works). Each file names records by their id and, for each, the fields the mod sets and the
+enemy's record works), `records/formulae.json` for the formulae and `records/saints.json` for the saints' numbers. Each file names records by their id and, for each, the fields the mod sets and the
 value each one gets:
 
 ```json
@@ -53,7 +53,11 @@ value each one gets:
 * **Values are whole numbers** in the field's range (the tables below). Bit fields (`kinds`, `tradeBits`, `contents`) may
   also be written `"0x…"`. An enemy's weapons and armour are item numbers (the Workshop picks them by name).
 * **Not every field can be changed**: words are a language pack's; a field marked *not known yet* is refused until it is
-  understood; a city's `docks` cannot be changed in this version.
+  understood; a city's `docks`, a saint's `background` and `use`, and which potion a formula makes cannot be changed in
+  this version.
+* **Some fields must agree.** A formula's ingredients end at its first empty slot, so a mod may not leave a gap, and a
+  formula keeps at least one ingredient; a saint's least Divine Favor may not be above its most. The check takes the
+  record as the mod leaves it: the game's values with the mod's changes.
 * **No new records yet.** An id must be one of the game's own records; a mod cannot add an item or a city.
 * **Two mods setting the same field**: the mod loaded later wins, and the game's log says which mod's value was replaced.
 * **The check.** When the game starts with a mod, it checks the files first. A mistake (an unknown field, a value out of
@@ -144,9 +148,17 @@ with room for exactly 66.
 | `shortName` | Short name | text | words: a language pack |
 | `description` | Description | text | words: a language pack |
 | `potion` | Makes: formula *f* makes potion item 95 + *f* / 3, at grade *f* % 3; it follows from the number | fixed | not known yet |
-| `mysticNumber` | Mystic number | 0 to 65535 | at once |
-| `risk` | Risk: 0 low, 1 medium, 2 high | 0 to 65535 | at once |
-| `ingredient1` … `ingredient5` | Ingredient 1 to 5: how many of which item | count and item number | at once |
+| `mysticNumber` | Mystic number: taken from the brewing chance, 100 + Intelligence + Alchemy − mystic number (+ the philosopher's stone), kept in 0 to 99. The game's run from 80 to 210; above 255 every alchemist's chance is already 0 | 0 to 255 | at once |
+| `risk` | Risk: 0 low, 1 medium, 2 high, how badly a failed brew goes. The file holds more, but no other value's effect is known | 0 to 2 | at once |
+| `ingredient1Count` … `ingredient5Item` | Ingredient 1 to 5, each two fields: `ingredient1Count`, how many a batch takes (0: the slot is empty, and the ingredients end there; the game's use 1 to 5), and `ingredient1Item`, which ingredient: one of the items 72 (Pure Gold) to 94 (Melancholic Base), the only ones the brewing bench counts in the packs | count 0 to 99, item 72 to 94 | at once |
+
+Formula *f* makes potion item 95 + *f* / 3 at grade *f* % 3 + 1; a mod changes what a formula takes, never what it makes,
+and the game keeps its 66 formulae. A brew already started keeps the chance it was started with.
+
+```json
+// records/formulae.json: a formula needing one Pure Gold less, and easier
+{ "formula:12": { "mysticNumber": 90, "ingredient1Count": 1 } }
+```
 
 ## Saints
 
@@ -158,13 +170,21 @@ does is written in the program's code, not in a record.
 |------|-------|-------|-----------------------|
 | `name` | Name | text | words: a language pack |
 | `description` | Description | text | words: a language pack |
-| `feastDay` | Feast day: the day of the year | 0 to 365 | at once |
+| `feastDay` | Feast day: the day of the year, shown as a date on the saint's prayer screen (1: 1 January, 32: 1 February, 364: 30 December). The screen's date cannot show 31 December: day 365 (and 0) show as "January 0". The game's saints use 1 to 351. In the Restored rules a prayer on that day gives back half of the Divine Favor offered ([the saint's own day](../restored/saint-day-refund.md)) | 1 to 364 | at once |
 | `background` | Picture: the prayer screen's picture | 0 to 13 | at once |
-| `minFavor` | Least Divine Favor | 0 to 255 | at once |
-| `maxFavor` | Most Divine Favor | 0 to 255 | at once |
-| `minVirtue` | Least Virtue | 0 to 255 | at once |
-| `baseChance` | Base chance | 0 to 100 | at once |
+| `minFavor` | Least Divine Favor: a prayer spends at least this much, and a member with less cannot pray to the saint | 0 to 99 | at once |
+| `maxFavor` | Most Divine Favor: a prayer spends at most this much; not below the least | 0 to 99 | at once |
+| `minVirtue` | Least Virtue: a member with less cannot reach the saint | 0 to 99 | at once |
+| `baseChance` | Base chance: a prayer's chance is (Virtue − least Virtue) / 2 + base chance + favor spent − least favor | 0 to 100 | at once |
 | `use` | Member chosen: a set of bits saying where the player picks the member a saint is prayed for. 1: when praying from the character sheet; 2: also when a card's saint pop-up asks (otherwise the leader). In the game's files St. Charity (20) has 3, every other saint 1; none has 2 | 1, 2 or 3 | at once |
+
+The limits stop at 99, the most a member's Divine Favor and Virtue can be, so a higher one could never be met. What a
+prayer does when it is heard is the program's code, the same for every saint's numbers.
+
+```json
+// records/saints.json: a saint easier to reach
+{ "saint:22": { "minVirtue": 10, "baseChance": 40 } }
+```
 
 ## Enemy types
 

@@ -1,0 +1,6 @@
+// Fields this mod sets on the game's formulae, by formula number (docs/modding/RECORDS.md "Formulae"). Provisional format.
+// "formula:12": a lower mystic number, so a likelier brew (the chance is 100 + Intelligence + Alchemy − mystic number for one
+// batch); a count of 0 empties the fifth ingredient's slot, so the formula needs four ingredients. The potion it makes stays.
+{
+  "formula:12": { "mysticNumber": 97, "ingredient5Count": 0 }
+}

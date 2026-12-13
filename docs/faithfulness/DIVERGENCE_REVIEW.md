@@ -661,7 +661,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R029+0x1260` (0E76:1260, draft)  
   divergence: who >= 5 returns whatever AX holds in the original; here that slot is empty (false).  
   deterministic: **n/a** (checked against the original); action: **document** - member-flag-bit's who>=5 path jumps to the epilogue with AX still = 0x80>>(bit&7) (computed at entry), i.e. non-zero = 'true', not arbitrary; but all callers (R043 seg 150B loop members, R060/s086/s089 with -2) pass -2 or 0..4, so who>=5 does not occur. If ever wanted: return true.
-- **D-f3db18** `undefined-memory` - `src/Darklands.Core/Rules/Saints.cs:93` `Saints.ChanceLow`  
+- **D-f3db18** `undefined-memory` - `src/Darklands.Core/Rules/Saints.cs:100` `Saints.ChanceLow`  
   original: `R029+0x20C6` (0E76:20C6, draft)  
   divergence: the original indexes the records with who as given (−1 reads before the party); callers resolve it.  
   deterministic: **n/a** (checked against the original); action: **document** - saint-odds-low (20c6) is called with menu-owner-member (DS:EE6C) = (table byte)/4, i.e. 0..4, from the ~120 saint cards (R044..R135), never -1; saint-screen-entry/saint-wrap-up pass the praying member ch. party[-1] would be the unrelated DS:9BE9.. area. Keep callers resolving.

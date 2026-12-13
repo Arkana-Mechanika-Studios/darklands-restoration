@@ -107,7 +107,7 @@ public sealed class RecordPatchTests
     [InlineData("cities.json", """{ "city:3": { "shopBlacksmith": -1 } }""", "city:3 shopBlacksmith: is -1; it must be from 0 to 127")]
     [InlineData("cities.json", """{ "city:3": { "shopBlacksmith": 128 } }""", "city:3 shopBlacksmith: is 128; it must be from 0 to 127")]
     [InlineData("cities.json", """{ "city:3": { "docks": 1 } }""", "city:3 docks: cannot be changed by a mod in this version")]
-    [InlineData("saints.json", """{ }""", "records/saints.json: no kind of record is changed by this file in this version (the record files are items.json, cities.json and enemies.json)")]
+    [InlineData("places.json", """{ }""", "records/places.json: no kind of record is changed by this file in this version (the record files are items.json, cities.json, formulae.json, saints.json and enemies.json)")]
     [InlineData("items.json", """[ 1 ]""", "records/items.json: must be an object")]
     [InlineData("items.json", """{ "item:3": { "weight": 1 } """, "records/items.json: is not readable JSON")]
     public void TheCheckSaysWhatIsWrong(string file, string text, string expected)

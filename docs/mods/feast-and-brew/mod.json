@@ -1,0 +1,9 @@
+// The example formula-and-saint mod of docs/modding/DATA-MODS.md ("Formulae and saints"): no new cards, one formula made
+// cheaper and one saint's feast day moved.
+// Play with it: DarklandsRP --mod feast-and-brew (or "mods": ["feast-and-brew"] in the settings file).
+// The format of the records files is provisional (release 1.3, beta): it may still change before the mod format is final.
+{
+  "name": "A cheaper brew and St. Edward's day",
+  "version": "1.0",
+  "description": "Formula 12 is easier to brew and needs one ingredient less. St. Edward the Confessor's feast day is 5 January, the day of his death, instead of the day of his translation in October."
+}

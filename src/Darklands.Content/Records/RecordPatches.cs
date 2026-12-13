@@ -38,7 +38,7 @@ public sealed record ModRecords(string ModId, string ModName, string ModVersion,
 
 /// <summary>
 /// A mod's record files (docs/modding/RECORDS.md, docs/modding/DATA-MODS.md "Changing the game's records"): <c>records/items.json</c>,
-/// <c>records/cities.json</c> and <c>records/enemies.json</c> in the mod's folder. Each holds one object per record it changes, named by
+/// <c>records/cities.json</c>, <c>records/enemies.json</c>, <c>records/formulae.json</c> and <c>records/saints.json</c> in the mod's folder. Each holds one object per record it changes, named by
 /// the record's id, with the fields it sets:
 /// <code>{ "item:42": { "value": 120, "weight": 3 }, "item:43": { "rarity": 5 } }</code>
 /// An enemy type's record changes the sheets of the kind it fights with: every variant, or one with <c>"variant": n</c>
@@ -154,6 +154,7 @@ public static class RecordPatchFiles
                         continue;
                     }
                 }
+                var first = patches.Count;
                 foreach (var field in record.Value.EnumerateObject().Where(f => f.Name != VariantKey))
                 {
                     if (FieldValue(kind, field, game, out var problem) is { } value)
@@ -163,6 +164,14 @@ public static class RecordPatchFiles
                     else
                     {
                         findings.Add(new RecordFinding(file, $"{record.Name} {field.Name}", problem!));
+                    }
+                }
+                // fields that must agree (a formula's ingredient slots, a saint's favor limits): the record as the mod leaves it
+                if (kind.File.Whole is { } whole && patches.Count > first)
+                {
+                    foreach (var (field, message) in WholeProblems(kind, game, index, patches.GetRange(first, patches.Count - first), whole))
+                    {
+                        findings.Add(new RecordFinding(file, $"{record.Name} {field}", message));
                     }
                 }
             }
@@ -196,6 +205,18 @@ public static class RecordPatchFiles
             return null;
         }
         return index;
+    }
+
+    /// <summary>
+    /// The problems of record <paramref name="index"/> once <paramref name="changes"/> (one mod's, all of that record) are laid over the
+    /// game's record: <paramref name="whole"/> reads each field from the changed copy, the game's value where the mod sets none.
+    /// </summary>
+    private static IEnumerable<(string Field, string Message)> WholeProblems(RecordKind kind, GameData game, int index, IReadOnlyList<RecordPatch> changes,
+        Func<Func<string, long>, IEnumerable<(string Field, string Message)>> whole)
+    {
+        var changed = RecordPatchLayers.Apply(game.FileBytes(kind.File!.GameFile), kind, changes);
+        var record = changed.AsSpan(kind.File.Start(index), kind.File.RecordSize).ToArray();
+        return whole(name => kind.Field(name)!.Spot!.Read(record)).ToList();
     }
 
     private static string Article(string title) => "one of the " + title.ToLowerInvariant();

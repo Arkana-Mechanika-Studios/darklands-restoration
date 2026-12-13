@@ -83,9 +83,16 @@ public static class Saints
         {
             return 0;
         }
-        var virtue = s.Party.Slot(who)[Skill.Virtue];
-        return info.MinVirtue <= virtue && info.MinFavor <= favor ? (virtue - info.MinVirtue) / 2 - info.MinFavor + info.BaseChance + favor : 0;
+        return ChanceOf(info, s.Party.Slot(who)[Skill.Virtue], favor);
     }
+
+    /// <summary>
+    /// The chance of <see cref="Chance"/> for a member of Virtue <paramref name="virtue"/> spending <paramref name="favor"/>, from the saint's
+    /// numbers alone (no party: the Workshop's saint form reads it too). Saint 2's need of an able woman is the caller's.
+    /// </summary>
+    // the arithmetic of Chance above (R039+0x1FA0), unchanged: Chance calls it
+    public static int ChanceOf(SaintInfo info, int virtue, int favor) =>
+        info.MinVirtue <= virtue && info.MinFavor <= favor ? (virtue - info.MinVirtue) / 2 - info.MinFavor + info.BaseChance + favor : 0;
 
     /// <summary>The chance when the least favor is spent; 0 if the member's Divine Favor is lower (<c>saint-odds-low</c>).</summary>
     // orig: saint-odds-low R029+0x20C6 (0E76:20C6) matched; tests: PracticeAndItemsTests

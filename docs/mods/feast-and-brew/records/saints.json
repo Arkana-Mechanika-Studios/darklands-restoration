@@ -1,0 +1,6 @@
+// Fields this mod sets on the game's saints, by saint number (docs/modding/RECORDS.md "Saints"). Provisional format.
+// "saint:41", St. Edward the Confessor: his feast day becomes day 5 of the year, 5 January (day 1 is 1 January). The prayer
+// screen shows the new date, and in the Restored rules a prayer on that day gives back half the favor offered.
+{
+  "saint:41": { "feastDay": 5 }
+}

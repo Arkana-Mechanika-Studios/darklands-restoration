@@ -11,8 +11,8 @@ reference the restoration is checked against.
 A mod is data: one `mod.json` file in a folder of its own, with texts, choices and a few effects. Reading a mod never
 runs anything from its folder, so a mod cannot harm your computer or your saved games.
 
-A mod may also change fields of the game's items, cities and enemies, with `records/items.json`, `records/cities.json` and
-`records/enemies.json` in its folder (release 1.3, beta; the format is provisional): see [modding/RECORDS.md](modding/RECORDS.md#changing-records-with-a-mod)
+A mod may also change fields of the game's items, cities, enemies, formulae and saints, with `records/items.json`,
+`records/cities.json`, `records/enemies.json`, `records/formulae.json` and `records/saints.json` in its folder (release 1.3, beta; the format is provisional): see [modding/RECORDS.md](modding/RECORDS.md#changing-records-with-a-mod)
 for the rules and [modding/DATA-MODS.md](modding/DATA-MODS.md#changing-the-games-items-and-cities) for an introduction. A mod
 of records only needs no `cards`.
 

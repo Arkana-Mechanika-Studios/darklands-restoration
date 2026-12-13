@@ -1,0 +1,15 @@
+{
+  "format": "darklands-scenario/1",
+  "title": "a prayer to St. Andrew on his feast day, 30 November, at the church of city 3",
+  "card": 19,
+  "place": 3,
+  "hour": 12,
+  "dayOfYear": 334,
+  "screen": "SaintPrayerScreen",
+  "saints": [
+    7
+  ],
+  "notes": [
+    "The Restored page's saint's-day refund (docs/restored/saint-day-refund.md): the first member, who knows St. Andrew, prays to him on his feast day."
+  ]
+}

@@ -91,6 +91,42 @@ internal static class RecordsTry
         Notes = ["Started by the Workshop's Records page (Try): the mod's card with its quest set as chosen; the cards before were skipped."],
     };
 
+    /// <summary>
+    /// The scenario of a formula (release 1.3 step R4): the game opens on the map with the alchemy bench of the first member, who knows
+    /// the formula and carries its ingredients for <paramref name="batches"/> batches (<paramref name="ingredients"/>: the formula's
+    /// slots as the mod leaves them), so brewing it shows the mod's mystic number, risk and ingredients.
+    /// </summary>
+    public static GameScenario Alchemy(int formula, IReadOnlyList<Darklands.Core.Items.Ingredient> ingredients, int batches, string mod) => new()
+    {
+        Title = $"the alchemy bench with formula {formula} and its ingredients, with the mod {mod}",
+        Card = Darklands.Simulation.CardDispatcher.OverlandMap,
+        Hour = 12,
+        Screen = "AlchemyScreen",
+        Formulas = [formula],
+        Items = [.. ingredients.Where(i => i.Count != 0).GroupBy(i => i.Item).Select(g => new ScenarioItem { Item = g.Key, Count = g.Sum(i => i.Count) * batches })],
+        Notes = ["Started by the Workshop's Records page (Try): the first member knows the formula and carries its ingredients."],
+    };
+
+    /// <summary>
+    /// The scenario of a saint (release 1.3 step R4): the game opens at the church of city <paramref name="city"/> by day, with the
+    /// first member knowing the saint and praying to it; on the saint's feast day when <paramref name="feastDay"/> is given (the day of
+    /// the year, as the mod leaves it).
+    /// </summary>
+    public static GameScenario Prayer(int saint, int city, int? feastDay, string mod) => new()
+    {
+        Title = $"a prayer to saint {saint} at the church of city {city}{(feastDay is { } d ? $" on day {d} of the year" : "")}, with the mod {mod}",
+        Card = ChurchDistrict,
+        Place = city,
+        Hour = 12,
+        DayOfYear = feastDay,
+        Screen = "SaintPrayerScreen",
+        Saints = [saint],
+        Notes = ["Started by the Workshop's Records page (Try): the first member knows the saint and prays to it at the church."],
+    };
+
+    /// <summary>The church district of a city by day (card 0x13), where the prayer Try opens.</summary>
+    public const int ChurchDistrict = 0x13;
+
     /// <summary>Where a scenario's quest stands, in words: "active, 12 days left", "past its deadline", "done".</summary>
     public static string QuestWords(ScenarioQuest quest) => quest.Status switch
     {

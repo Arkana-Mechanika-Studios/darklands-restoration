@@ -62,7 +62,8 @@ public sealed class RulePresetsTests
         var restorations = RuleTable.Flags.Where(r => r.Class == "restoration").Select(r => r.Id).ToList();
         var heldOut = RuleTable.Flags.Where(r => r.Class == "restoration" && !r.Restored).Select(r => r.Id).ToList();
         Assert.Equal(["restore.travel.hussite-road-encounter"], heldOut);
-        Assert.Equal(4, restorations.Count - heldOut.Count);
+        // the four of 1.2, and the saint's-day refund of 1.3 (R-3d8065)
+        Assert.Equal(5, restorations.Count - heldOut.Count);
         var restored = OriginalBehaviour.Of(RulePresets.ForNewGames(RulePreset.Restored));
         Assert.Equal(RulePreset.Restored, restored.Preset);
         Assert.All(restorations, id => Assert.Equal(!heldOut.Contains(id), restored.IsOn(id)));

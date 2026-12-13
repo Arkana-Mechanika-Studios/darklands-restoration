@@ -205,6 +205,8 @@ public sealed class StartAt
             Reached = true,
             Notice = scenario.ShortNotice,
             Scenario = scenario,
+            // a screen over the card (the Records page's alchemy and prayer Try, step R4): one of the screens a start may open
+            Screen = scenario.Screen is { } named && Screens.TryGetValue(named, out var screen) ? screen : null,
         };
     }
 

@@ -202,9 +202,19 @@ public sealed class SaintPrayer
         {
             announce?.Invoke(CallFails);
         }
-        MemberRules.AddAttribute(_state, Member, (int)Attribute.DivineFavor, -Favor);
+        // Not in the original: on the saint's feast day the Restored rules give back half of the offer (restoration R-3d8065), in the same
+        //   call as the spending, so the favor is kept in its range once; with the switch off the call is the original's
+        MemberRules.AddAttribute(_state, Member, (int)Attribute.DivineFavor, -(Favor - FeastDayRefund));
         return success;
     }
+
+    /// <summary>
+    /// The favor a prayer gives back (restoration R-3d8065, the Restored rules): half of the offer, rounded down, when the game's day of
+    /// the year is the saint's feast day; else 0, as in the original. The feast days run from 1 (1 January) to 364 (30 December) and the
+    /// game's days from 1 to 365, so a day matches one date only; 31 December is no saint's day.
+    /// </summary>
+    public int FeastDayRefund =>
+        Listed && _state.Behaviour.RestoreSaintDayRefund && _state.Date.DayOfYear == _state.Data.Saint(Saint).FeastDay ? Favor / 2 : 0;
 
     /// <summary>What the prayer screen returns to its caller after praying.</summary>
     // orig: saint-prayer-party returns 1/0; saint-prayer returns 0 either way (its caller learns nothing)

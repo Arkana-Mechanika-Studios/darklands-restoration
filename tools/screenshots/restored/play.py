@@ -5,7 +5,8 @@ usage: python -I -B tools/screenshots/restored/play.py <game folder> <work folde
 
 <game folder> holds the English game (DARKLAND.EXE and its files). <work folder> receives each run's own output; it must not hold a
 run of the same name (nothing is overwritten there). Without path files, every *.steps file beside this script is played. The page
-is the path file's name up to the first dot (prison-rescue.bribe.steps: docs/screenshots/restored/prison-rescue/). A path whose
+is the path file's name up to the first dot (prison-rescue.bribe.steps: docs/screenshots/restored/prison-rescue/). A scenario
+named by its file name (scenario:saint-day-refund.scenario.json) is the one beside this script. A path whose
 comments name a community save (fixtures/saves/... of the project folder, DARKLANDS_ROOT) gets that save copied into its saves
 folder first, its names in capitals. The headless host is the
 Release build (dotnet build src/Darklands.Host.Headless -c Release).
@@ -79,6 +80,9 @@ def write_png_scaled(path, image, n):
 def play(game, work, steps_file):
     text = steps_file.read_text(encoding="utf-8")
     steps = [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    # a scenario named by its file name is the one beside this script (saint-day-refund.scenario.json)
+    steps = ["scenario:" + str(HERE / s[len("scenario:"):]) if s.startswith("scenario:") and not Path(s[len("scenario:"):]).is_absolute() else s
+             for s in steps]
     run = work / steps_file.stem
     if run.exists():
         raise SystemExit(f"{run} exists: a run is never overwritten")

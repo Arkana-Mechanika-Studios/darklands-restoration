@@ -37,6 +37,11 @@ console, it says so. What Restored adds:
   must fall before the cells can be searched, and a lost fight or a flight frees nobody (the last release, 483.07, frees the
   companion at once, even before a fight the party then loses).
 
+## Saints
+
+- [A prayer on the saint's own day](restored/saint-day-refund.md): a prayer on the saint's feast day gives back half of the Divine
+  Favor offered, as the manual and the clue book promise (the game never did).
+
 ## Held out of 1.2
 
 [The Hussite band on the road](restored/hussite-band.md) is built but not in 1.2's Restored: meeting the band marks its city as

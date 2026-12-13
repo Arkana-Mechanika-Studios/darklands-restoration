@@ -107,6 +107,33 @@ public sealed record GameScenario
     [JsonPropertyName("modValues")]
     public List<ScenarioValue>? ModValues { get; init; }
 
+    /// <summary>
+    /// A screen opened over the card as the game opens (the Records page's formula and saint Try, release 1.3 step R4): "AlchemyScreen",
+    /// the first member's alchemy bench, or "SaintPrayerScreen", the first member praying to the first of <see cref="Saints"/>. When it
+    /// is closed the game goes on at <see cref="Card"/>. Null: none.
+    /// </summary>
+    [JsonPropertyName("screen")]
+    public string? Screen { get; init; }
+
+    /// <summary>
+    /// The day of the year the game opens on (1: 1 January, 364: 30 December, as a saint's feast day counts them: Quests.MonthOf and
+    /// DayOfMonth), the year and the hour kept. The prayer Try opens on the saint's feast day. Null: the Quick Start's day.
+    /// </summary>
+    [JsonPropertyName("dayOfYear")]
+    public int? DayOfYear { get; init; }
+
+    /// <summary>The formulae the first member knows besides the Quick Start's (formula numbers). Null: none added.</summary>
+    [JsonPropertyName("formulas")]
+    public List<int>? Formulas { get; init; }
+
+    /// <summary>The saints the first member knows besides the Quick Start's (saint numbers). Null: none added.</summary>
+    [JsonPropertyName("saints")]
+    public List<int>? Saints { get; init; }
+
+    /// <summary>Items the first member carries besides the Quick Start's (a formula's ingredients). Null: none added.</summary>
+    [JsonPropertyName("items")]
+    public List<ScenarioItem>? Items { get; init; }
+
     // indented, the words as written (a shared file is read by people)
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -176,6 +203,10 @@ public sealed record GameScenario
         {
             state.Date = state.Date with { Hour = (short)Math.Clamp(hour, 0, 23) };
         }
+        if (DayOfYear is int day)
+        {
+            state.Date = state.Date with { Month = (short)Core.Rules.Quests.MonthOf(day), Day = (short)Core.Rules.Quests.DayOfMonth(day) };
+        }
         // facts and plain events before quests: a fact scan also sees the quests (EventLog.Next, the original's), and a quest of
         //   type 0 would answer a group's fact 0 before the fact set here
         foreach (var e in Events.OrderBy(e => e.Kind == EventKinds.Quest ? 1 : 0))
@@ -196,6 +227,23 @@ public sealed record GameScenario
         foreach (var v in ModValues ?? [])
         {
             ModStates.Of(state, v.Mod).Write(v.Name, v.Place, v.Value, null);
+        }
+        // what the first member knows and carries (a formula and its ingredients, a saint): the Records page's alchemy and prayer Try
+        if (state.Party.Slots.Count > 0)
+        {
+            var first = state.Party.Slots[0];
+            foreach (var formula in Formulas ?? [])
+            {
+                first.Formulas.Add(formula);
+            }
+            foreach (var saint in Saints ?? [])
+            {
+                first.Saints.Add(saint);
+            }
+            foreach (var item in Items ?? [])
+            {
+                Core.Rules.Inventory.AddMany(state, 0, item.Item, item.Count);
+            }
         }
         state.CurrentCard = Card;
     }
@@ -316,6 +364,16 @@ public sealed record ScenarioValue
 }
 
 /// <summary>An event, fact or quest a scenario creates (the event log's fields; <see cref="Here"/>: at the scenario's place).</summary>
+/// <summary>An item a scenario's first member carries: <see cref="Count"/> of item <see cref="Item"/>, of the item's own quality.</summary>
+public sealed record ScenarioItem
+{
+    [JsonPropertyName("item")]
+    public int Item { get; init; }
+
+    [JsonPropertyName("count")]
+    public int Count { get; init; } = 1;
+}
+
 public sealed record ScenarioEvent
 {
     [JsonPropertyName("kind")]

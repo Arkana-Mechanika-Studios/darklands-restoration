@@ -154,15 +154,19 @@ internal sealed partial class RecordsWindow
         return Panel("The enemy's sheet", body);
     }
 
-    // a field that holds an item on the sheet: the item chosen by its name from the player's items (the file keeps its number)
-    private StackPanel ItemEditor(int index, RecordField field)
+    // a field that holds an item: the item chosen by its name from the player's items (the file keeps its number); on an enemy's sheet
+    //   any item a sheet can hold, or none; for a formula's ingredient one of <paramref name="only"/>
+    private StackPanel ItemEditor(int index, RecordField field, IReadOnlyList<long>? only = null)
     {
         var project = Project!;
         var items = _data.Original.World.Items.Items;
         var game = project.GameValue(_kind, index, field);
         var mod = project.Value(_kind, index, field);
-        var codes = new List<long> { -1 };
-        codes.AddRange(items.Where(i => RecordPatchFiles.ItemProblem(_data.Original, i.Code) is null).Select(i => (long)i.Code));
+        var codes = only is not null ? [.. only] : new List<long> { -1 };
+        if (only is null)
+        {
+            codes.AddRange(items.Where(i => RecordPatchFiles.ItemProblem(_data.Original, i.Code) is null).Select(i => (long)i.Code));
+        }
         string Named(long code) => code < 0 ? "(none)" : code < items.Count ? $"{items[(int)code].Name}  ·  {code}" : code.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var pick = new ComboBox
         {
