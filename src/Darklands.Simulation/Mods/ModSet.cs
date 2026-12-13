@@ -13,9 +13,13 @@ namespace Darklands.Simulation.Mods;
 /// <remarks>
 /// A mod is played whole or not at all: any problem in it (a card that cannot be read, a card the registry refuses, a text name
 /// another card or the game's files already use, a link to a card no script and no played mod defines, a record change the check
-/// refuses) leaves the whole mod
-/// out, with a line that says why. Leaving one out can break another mod that leads to its cards, so the check repeats until
-/// every played mod is sound. A game with mods therefore never reaches a card number that nothing defines.
+/// refuses, a new item no played mod adds, new items past the limit) leaves the whole mod
+/// out, with a line that says why. Leaving one out can break another mod that leads to its cards or names its new items, so the check
+/// repeats until every played mod is sound. A game with mods therefore never reaches a card number that nothing defines.
+/// <para>
+/// New items (release 1.3 step R5) are numbered from 200 in the played mods' load order, once the played mods are known; a mod whose
+/// cards name new items is then read again with their numbers, and those are the cards registered.
+/// </para>
 /// </remarks>
 public sealed class ModSet
 {
@@ -65,15 +69,18 @@ public sealed class ModSet
             log?.Invoke(line);
         }
         var candidates = new List<ModFolder>();
-        // each mod's checked record changes (none for a mod without a records folder)
-        var changes = new Dictionary<ModFolder, IReadOnlyList<RecordPatch>>();
+        // each mod's checked record changes and new items (none for a mod without a records folder), and the manifest it was read from
+        var changes = new Dictionary<ModFolder, RecordFiles>();
+        var manifestOf = new Dictionary<ModFolder, ModManifest>();
         foreach (var manifest in manifests)
         {
             var mod = ModFolder.From(manifest);
             set._mods.Add(mod);
-            var (patches, findings) = game is not null && mod.Problems.Count == 0
-                ? RecordPatchFiles.Read(mod.Folder, game.Original)
-                : ([], []);
+            manifestOf[mod] = manifest;
+            var files = game is not null && mod.Problems.Count == 0
+                ? RecordPatchFiles.Read(mod.Folder, game.Original, mod.Source.Id)
+                : new RecordFiles([], [], []);
+            var (patches, findings) = files;
             var problems = mod.Problems.Concat(findings.Select(f => $"{mod.Source.Id}: {f}")).ToList();
             // the kinds' words are reserved: a mod named "item" would make "item:42" mean two things (mod spec §5)
             if (RecordCatalogue.Kind(mod.Source.Id) is not null)
@@ -89,12 +96,12 @@ public sealed class ModSet
                 Write($"{mod.Source} is not played: {problems.Count} problem(s) above");
                 continue;
             }
-            if (mod.Cards.Count == 0 && patches.Count == 0)
+            if (mod.Cards.Count == 0 && patches.Count == 0 && files.NewItems.Count == 0)
             {
                 Write($"{mod.Source} has no cards and changes no record: nothing to play");
                 continue;
             }
-            changes[mod] = patches;
+            changes[mod] = files;
             candidates.Add(mod);
         }
         // the check, repeated until the mods kept are sound together (leaving one out can break another's links)
@@ -117,6 +124,25 @@ public sealed class ModSet
                     bad[mod] = list = [];
                 }
                 list.Add(why);
+            }
+            // the new items (step R5): each one a card names must be added by a played mod, and the mods may add 55 in all
+            var added = candidates.SelectMany(m => changes[m].NewItems).Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
+            var numbered = 0;
+            foreach (var mod in candidates)
+            {
+                foreach (var id in mod.NewItemsNamed.Where(id => !added.Contains(id)).Order(StringComparer.Ordinal))
+                {
+                    Bad(mod, $"its cards name the item \"{id}\", which no played mod adds");
+                }
+                var adds = changes[mod].NewItems.Count;
+                if (numbered + adds > NewItems.MaxCount)
+                {
+                    Bad(mod, NewItems.TooMany(numbered, adds));
+                }
+                else
+                {
+                    numbered += adds;
+                }
             }
             var names = new Dictionary<string, ModFolder>(StringComparer.OrdinalIgnoreCase);
             foreach (var mod in candidates)
@@ -166,6 +192,20 @@ public sealed class ModSet
                 candidates.Remove(mod);
             }
         }
+        // the played mods' new items numbered (from 200, in load order); a mod whose cards name one is read again with the numbers
+        var codes = NewItems.Place(candidates.Select(m => new ModRecords(m.Source.Id, "", "", []) { NewItems = changes[m].NewItems }))
+            .ToDictionary(n => n.Item.Id, n => n.Code, StringComparer.Ordinal);
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            if (candidates[i].NewItemsNamed.Count > 0)
+            {
+                var read = candidates[i];
+                var numberedMod = ModFolder.From(manifestOf[read], id => codes.TryGetValue(id, out var code) ? code : null);
+                changes[numberedMod] = changes[read];
+                set._mods[set._mods.IndexOf(read)] = numberedMod;
+                candidates[i] = numberedMod;
+            }
+        }
         set.Cards.Logger = Write;
         foreach (var mod in candidates)
         {
@@ -174,12 +214,20 @@ public sealed class ModSet
                 set.Cards.Register(Card(definition, set.Cards), mod.Source, definition.Overrides, definition.SavesAs);
                 set._texts.Add(definition.Texts);
             }
-            if (changes[mod] is { Count: > 0 } patches)
+            var (patches, _) = changes[mod];
+            var records = new ModRecords(mod.Source.Id, mod.Source.Name, mod.Source.Version, patches) { NewItems = changes[mod].NewItems };
+            if (records.ChangesRecords)
             {
-                var records = new ModRecords(mod.Source.Id, mod.Source.Name, mod.Source.Version, patches);
                 set._records.Add(records);
-                Write($"{mod.Source} changes " + string.Join(", ", records.Kinds.Select(kind =>
-                    $"{patches.Where(p => p.Kind == kind).Select(p => p.Index).Distinct().Count()} {RecordCatalogue.Kind(kind)!.Title.ToLowerInvariant()}")));
+                var changed = records.Kinds.Select(kind => (kind, n: patches.Where(p => p.Kind == kind).Select(p => p.Index).Distinct().Count()))
+                    .Where(k => k.n > 0).Select(k => $"{k.n} {RecordCatalogue.Kind(k.kind)!.Title.ToLowerInvariant()}");
+                var line = string.Join(", ", changed);
+                if (records.NewItems.Count > 0)
+                {
+                    line += (line.Length > 0 ? " and adds " : "adds ") + $"{records.NewItems.Count} new item(s): "
+                        + string.Join(", ", records.NewItems.Select(n => $"{n.Id} ({codes[n.Id]})"));
+                }
+                Write($"{mod.Source} {(line.StartsWith("adds ", StringComparison.Ordinal) ? "" : "changes ")}{line}");
             }
             set._played.Add(mod);
         }

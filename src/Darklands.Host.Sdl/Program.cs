@@ -141,6 +141,7 @@ var cli = new CommandLineOptions
     SoundFont = Option("--soundfont"),
     NoBanner = arguments.Remove("--no-banner"),
     NoIntro = arguments.Remove("--no-intro"),
+    NoMods = arguments.Remove("--no-mods"),
     Scale = Option("--scale"),
     Resolution = Option("--resolution"),
     Fullscreen = arguments.Remove("--fullscreen"),

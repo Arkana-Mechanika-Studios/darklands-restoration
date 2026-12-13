@@ -358,10 +358,37 @@ to the saint, on its feast day if asked.
 The example is [`docs/mods/feast-and-brew`](../mods/feast-and-brew/mod.json) (in a release: `Workshop/examples/example-mod-feast-and-brew`):
 formula 12 cheaper, with four ingredients, and St. Edward the Confessor's feast day on 5 January.
 
+## New items
+
+A mod can add items of its own, in `records/items.json`: each is one of the game's items, its stand-in, under the mod's
+own name and fields. It keeps the stand-in's type and kinds (a new item standing in as a dagger fights as a dagger):
+
+```json
+// records/items.json of the wayside shrine: the pilgrim's badge
+{
+  "wayside-shrine:pilgrim-badge": { "standIn": "item:60", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true }
+}
+```
+
+* **The id** is the mod's id, a colon, and a name of lower-case letters, digits and `-`. `standIn` and `name` are required;
+  `shortName`, `value`, `weight`, `quality`, `rarity` and `notTraded` are the stand-in's when not written.
+* **Not every item can stand in**: the ropes, the lockpick, the horse, the ingredients, the potions, the guilds' papers,
+  the quest items and the relics are tested by their number, so the check refuses them (the Workshop greys them, with
+  the reason).
+* **Cards give it by its id**: `{ "giveItem": "wayside-shrine:pilgrim-badge" }`, and test it with `has`. Shops never stock
+  a new item and loot never draws one.
+* **55 at most** in all the played mods (numbered 200 on, in load order).
+* **A saved game** holds the stand-in, and its companion file where the new item was: loaded without the mod, the badge
+  is an iron spike; with it, the badge is back.
+
+The example is the wayside shrine's pilgrim's badge, which the pilgrim gives when the pilgrimage is done.
+[MODS.md](../MODS.md#new-items) has every field and rule; on the Records page, *Items* ends with the mod's **New items**.
+
 ## Saved games
 
 A saved game stays in the original format. A new card is never written into the `.SAV`; its `savesAs` card is. Beside it,
-`DKSAVE<n>.MODS.JSON` records the mods, the real card numbers, which kinds of record each mod changes and each mod's own state. Loaded with its mods, the game goes on where it was;
+`DKSAVE<n>.MODS.JSON` records the mods, the real card numbers, which kinds of record each mod changes, each mod's own state
+and where its new items are (the `.SAV` holds their stand-ins). Loaded with its mods, the game goes on where it was;
 loaded without them, a message names the missing mods and the game carries on from the card the `.SAV` names. Nothing breaks.
 A game once played with a mod stays marked, even after the mod is gone.
 
@@ -369,7 +396,7 @@ A game once played with a mod stays marked, even after the mod is gone.
 
 Data cards cannot yet fight a battle kept on the disk (a card's own battle they can: [MODS.md](../MODS.md#battles)), start
 a card at a date or when time passes, show a mod's [quests](../MODS.md#quests) in the game itself (the Workshop shows
-them), or change the game's own events and place flags, and give or take only the game's own items. A mod cannot yet add new items, cities, enemy types, formulae or
+them), or change the game's own events and place flags. A mod adds items only as [new items](#new-items) with a stand-in; it cannot yet add cities, enemy types, formulae or
 saints, set how many foes a band has, or change places (only look at them on the Records page). A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:

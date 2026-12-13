@@ -305,6 +305,11 @@ internal sealed partial class RecordsWindow : Window
         {
             list.Children.Add(Panel(_kind.Title, fields, $"{_kind.Fields.Count} fields"));
         }
+        // the items the mod adds (release 1.3 R5), under the game's items
+        if (Project is not null && _kind.Word == "item" && _detail.Content is StackPanel added)
+        {
+            added.Children.Add(NewItemsPanel(row.Index));
+        }
         if (Project is not null && _kind.CanPatch && _detail.Content is StackPanel page)
         {
             page.Children.Add(ManyPanel());
@@ -345,7 +350,7 @@ internal sealed partial class RecordsWindow : Window
         Project = project;
         _onlyChanged.IsVisible = true;
         ModButtons();
-        Say(project.OpenFindings.Count == 0 ? [($"Opened {project.Folder}: {project.Patches.Count} field(s) changed.", WorkshopTheme.Muted)]
+        Say(project.OpenFindings.Count == 0 ? [($"Opened {project.Folder}: {project.Patches.Count} field(s) changed{NewItemWords(project)}.", WorkshopTheme.Muted)]
             : [($"Opened {project.Folder}. Some of its record files could not be read; saving writes what the page shows:", WorkshopTheme.Warn),
                 .. project.OpenFindings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
         ShowKind(_kind.CanPatch ? _kind : RecordCatalogue.Kind("item")!);
@@ -597,7 +602,7 @@ internal sealed partial class RecordsWindow : Window
         try
         {
             project.Save();
-            Say([($"Saved: {project.Patches.Count} field(s) in {Path.Combine(project.Folder, RecordPatchFiles.Folder)}.", WorkshopTheme.Muted)]);
+            Say([($"Saved: {project.Patches.Count} field(s){NewItemWords(project)} in {Path.Combine(project.Folder, RecordPatchFiles.Folder)}.", WorkshopTheme.Muted)]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -704,6 +709,10 @@ internal sealed partial class RecordsWindow : Window
         FieldEffect.Text => WorkshopTheme.ChipOption,
         _ => WorkshopTheme.Faint,
     };
+
+    // ", 1 new item" after the fields a mod changes (nothing when it adds none)
+    private static string NewItemWords(RecordsProject project) =>
+        project.AddedItems.Count == 0 ? "" : $", {project.AddedItems.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} new item(s)";
 
     // ---- small layout helpers ----
 

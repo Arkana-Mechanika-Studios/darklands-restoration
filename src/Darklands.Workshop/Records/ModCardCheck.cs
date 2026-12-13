@@ -26,7 +26,7 @@ internal static class ModCardCheck
     /// </summary>
     public static IReadOnlyList<string> Uses(ModFolder mod, GameData game)
     {
-        string Item(int code) => $"item:{code} ({(code < game.World.Items.Items.Count ? game.World.Items.Items[code].Name : "?")})";
+        string Item(int code) => $"item:{code} ({(code >= 0 && code < game.World.Items.Items.Count ? game.World.Items.Items[code].Name : "?")})";
         string Saint(int saint) => $"saint:{saint} ({(saint < game.World.Items.Saints.Count ? game.World.Items.Saints[saint].FullName : "?")})";
         string Place(CardPlace place) => place.Index < 0
             ? "here (the place shown; on the road the nearest city)"
@@ -331,7 +331,7 @@ internal static class ModCardCheck
     /// The English template of the mod's text keys (Copy keys): one Fluent message per page text and option line, its value the mod's
     /// own words in the written form of a card text, to paste into <c>text/&lt;language&gt;/cards.ftl</c> and translate.
     /// </summary>
-    public static string KeyTemplate(ModFolder mod)
+    public static string KeyTemplate(ModFolder mod, IReadOnlyList<Darklands.Content.Records.NewItem>? newItems = null)
     {
         var text = new StringBuilder();
         text.Append("# ").Append(mod.Source.Name).Append(' ').Append(mod.Source.Version)
@@ -344,6 +344,14 @@ internal static class ModCardCheck
             }
             text.Append("\n# ").Append(where).Append('\n')
                 .Append(KeyMangling.ToFluentId(key)).Append(" =").Append(TranslatorTemplate.CardValueOf(words)).Append('\n');
+        }
+        // the names of the mod's new items (release 1.3 R5): the item's name and short name
+        foreach (var item in newItems ?? [])
+        {
+            text.Append("\n# new item \"").Append(item.Id).Append("\", name\n")
+                .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewItems.NameKey(item.Id))).Append(" = ").Append(item.Name).Append('\n');
+            text.Append("\n# new item \"").Append(item.Id).Append("\", short name\n")
+                .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewItems.ShortNameKey(item.Id))).Append(" = ").Append(item.ShownShortName).Append('\n');
         }
         return text.ToString();
     }

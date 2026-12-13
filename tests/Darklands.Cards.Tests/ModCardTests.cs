@@ -198,11 +198,11 @@ public sealed class ModCardTests
         Assert.False(shrine.PictureFile.LightText);
         var shrinePage = shrine.Pages.Single(p => p.Id == "shrine");
         Assert.EndsWith("bell.wav", shrinePage.Options[1].Effects.Sound);
-        // seventeen pages with text (shrine, gift, no-room, saint, vigil, prayer, blessed, again, heard, friend, the pilgrimage's ask,
-        // promised, first, second, fulfilled and late, then cold), seven "if" pages (time, visit, known, cool, light, counted, count)
-        // and a chance page (road)
-        Assert.Equal(17, shrine.Texts.Blocks.Count);
-        Assert.Equal(17, shrine.Texts.TextKeys!.Count);
+        // twenty-one pages with text (shrine, gift, no-room, saint, vigil, prayer, blessed, again, heard, friend, the pilgrimage's ask,
+        // promised, first, second and fulfilled; the pilgrim's badge (1.3 R5): badge, badge-no-room, fellow and show; then late and
+        // cold), eight "if" pages (time, visit, badge-seen, known, cool, light, counted, count) and a chance page (road)
+        Assert.Equal(21, shrine.Texts.Blocks.Count);
+        Assert.Equal(21, shrine.Texts.TextKeys!.Count);
         // the prayer is a Religion test by the member best at it (1.3 V2), practised by default
         var prayer = shrinePage.Options[1].Test!;
         Assert.Equal("Religion", prayer.Measure.ToString());
@@ -212,9 +212,9 @@ public sealed class ModCardTests
         Assert.Equal("mod:wayside-shrine/card-366-shrine-option-4", shrine.Texts.TextKeys[0][4]);
         var first = shrine.Texts.Blocks[0];
         Assert.Equal((ModFolder.DefaultX, ModFolder.DefaultY, ModFolder.DefaultWidth), (first.X, first.Y, first.Width));
-        // seven option lines (the prayer twice: before and after a blessing; the pilgrimage's two), each a line of its own starting
-        // with the option marker 0x15
-        Assert.Equal(7, first.Text.Count(b => b == 0x15));
+        // eight option lines (the prayer twice: before and after a blessing; the badge shown (1.3 R5); the pilgrimage's two), each a
+        // line of its own starting with the option marker 0x15
+        Assert.Equal(8, first.Text.Count(b => b == 0x15));
         Assert.All(Enumerable.Range(0, first.Text.Length).Where(i => first.Text[i] == 0x15), i => Assert.Equal((byte)'\n', first.Text[i - 1]));
         Assert.DoesNotContain(first.Text, b => b is < 0x20 and not (byte)'\n' and not 0x15 || b > 0x7E);
         // the robbers on the road (1.3 V5): a battle against 3 to 5 bandits on the road, a page for each result, saved as the gate
@@ -241,7 +241,9 @@ public sealed class ModCardTests
     private static ModFolder Parse(string json) => ModFolder.Parse("x", "test-mod", json);
 
     /// <summary>The mods of these folders, read as the hosts read them.</summary>
-    private static ModSet LoadMods(params string[] folders) => ModSet.Load(folders.Select(ModFolders.Read));
+    // with the game's data when the game files are there, so a mod's records (the example's new item, release 1.3 R5) are read too
+    private static ModSet LoadMods(params string[] folders) =>
+        ModSet.Load(folders.Select(ModFolders.Read), game: CardHarness.Assets is { } assets ? Content.GameData.For(assets.Files) : null);
 
     /// <summary>A mod folder holding this mod.json.</summary>
     private static string ModWith(string json, string name = "test-mod")
@@ -620,8 +622,9 @@ public sealed class ModCardTests
         // the second visit: the pilgrim knows the party; at the same city the prayer line is the one without a test, no second rise
         (_, screen) = RunCard(shrine, state, option: 2, roll: 0);
         Assert.Equal("text 7", screen.Log[1]);
-        // (1.3 V6: a party the pilgrim knows may ask where his road leads; the pilgrimage's prayer is hidden until it is promised)
-        Assert.Equal([OptionState.Shown, OptionState.Hidden, OptionState.Enabled, OptionState.Hidden, OptionState.Enabled, OptionState.Hidden, OptionState.Enabled], screen.LastOptions);
+        // (1.3 V6: a party the pilgrim knows may ask where his road leads; the pilgrimage's prayer is hidden until it is promised;
+        // 1.3 R5: the badge's line is hidden, as nobody carries one)
+        Assert.Equal([OptionState.Shown, OptionState.Hidden, OptionState.Enabled, OptionState.Hidden, OptionState.Hidden, OptionState.Enabled, OptionState.Hidden, OptionState.Enabled], screen.LastOptions);
         Assert.Equal("text 8", screen.Log[^1]);
         Assert.Equal(standing, state.Locations[3].Reputation);
         Assert.Equal(2, values.Read("visits", null, Now()));
@@ -688,8 +691,8 @@ public sealed class ModCardTests
         var state = CardHarness.NewGame();
         state.Party.Purse = Core.Economy.Money.Zero;
         var (next, screen) = RunCard(set.Cards.Find(366)!, state, option: 0);
-        // the gift greyed without money; the prayer after a blessing and the candle left out (not blessed, nobody carries one)
-        Assert.Equal([OptionState.Shown, OptionState.Enabled, OptionState.Hidden, OptionState.Hidden, OptionState.Hidden, OptionState.Hidden, OptionState.Enabled], screen.LastOptions);
+        // the gift greyed without money; the prayer after a blessing, the candle and the badge left out (not blessed, nobody carries one)
+        Assert.Equal([OptionState.Shown, OptionState.Enabled, OptionState.Hidden, OptionState.Hidden, OptionState.Hidden, OptionState.Hidden, OptionState.Hidden, OptionState.Enabled], screen.LastOptions);
         Assert.Equal(Core.Economy.Money.Zero, state.Party.Purse);
         Assert.NotEqual("text 1", screen.Log[^1]);
         Assert.Equal(2, next);

@@ -53,7 +53,8 @@ public static class CharacterRecords
     private const int SaintBytes = 0x14;
     private const int FormulasAt = 0x94;
     private const int FormulaBytes = 0x16;
-    private const int PackAt = 0xAA;
+    /// <summary>Where a record's 64 pack entries start (6 bytes each: the item word, type, quality, count and weight).</summary>
+    public const int PackAt = 0xAA;
     private const int ItemSize = 6;
 
     public static Character Read(ReadOnlySpan<byte> r)

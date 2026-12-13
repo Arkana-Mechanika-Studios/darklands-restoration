@@ -14,7 +14,9 @@ namespace Darklands.Workshop.RecordsPage;
 /// A mod being made on the Records page (release 1.3 step 2, beta): its folder, its mod.json, and the record fields it sets. The
 /// page edits the values here; <see cref="Save"/> writes them into the mod's records/items.json, records/cities.json and
 /// records/enemies.json, in the form the game reads (RecordPatchFiles). An enemy type's record changes every variant of its kind's
-/// sheets, or the one it names (<see cref="Variant"/>). It never writes into the game folder and never copies a game file into the mod.
+/// sheets, or the one it names (<see cref="Variant"/>). The mod's new items (release 1.3 R5: a game item, its stand-in, under the mod's
+/// own name and fields) are kept beside the fields and written into the same items.json. It never writes into the game folder and never
+/// copies a game file into the mod.
 /// </summary>
 // Not in the original: the Workshop's Records page.
 internal sealed class RecordsProject
@@ -24,6 +26,9 @@ internal sealed class RecordsProject
 
     // the one variant an enemy type's record changes (absent: every variant of its kind)
     private readonly Dictionary<(string Kind, int Index), int> _variants = [];
+
+    // the items the mod adds (release 1.3 R5), in its file's order
+    private readonly List<NewItem> _newItems = [];
 
     private RecordsProject(string folder, GameData game)
     {
@@ -60,8 +65,9 @@ internal sealed class RecordsProject
     public static RecordsProject Open(string folder, GameData game)
     {
         var project = new RecordsProject(Path.GetFullPath(folder), game);
-        var (patches, findings) = RecordPatchFiles.Read(project.Folder, project.Game);
-        foreach (var patch in patches)
+        var files = RecordPatchFiles.Read(project.Folder, project.Game, project.Id);
+        project._newItems.AddRange(files.NewItems);
+        foreach (var patch in files.Patches)
         {
             project._values[(patch.Kind, patch.Index, patch.Field)] = patch.Value;
             if (patch.Variant is { } variant)
@@ -69,7 +75,7 @@ internal sealed class RecordsProject
                 project._variants[(patch.Kind, patch.Index)] = variant;
             }
         }
-        project.OpenFindings = findings;
+        project.OpenFindings = files.Findings;
         return project;
     }
 
@@ -173,7 +179,7 @@ internal sealed class RecordsProject
     /// The game's records with the mod's changes laid over them, as the game will read them (the page's view of an enemy's sheet as
     /// the battle's information screen shows it). Not saved first: the values the page holds.
     /// </summary>
-    public GameData Layered => GameData.With(Game.Files, [new ModRecords(Id, About.Name, About.Version, Patches)]);
+    public GameData Layered => GameData.With(Game.Files, [new ModRecords(Id, About.Name, About.Version, Patches) { NewItems = _newItems }]);
 
     /// <summary>True when the mod sets any field of the record.</summary>
     public bool Changes(RecordKind kind, int index) => _values.Keys.Any(k => k.Kind == kind.Word && k.Index == index);
@@ -202,12 +208,106 @@ internal sealed class RecordsProject
     public IReadOnlyList<RecordPatch> Patches => [.. _values.Select(v => new RecordPatch(v.Key.Kind, v.Key.Index, v.Key.Field, v.Value) { Variant = Variant(RecordCatalogue.Kind(v.Key.Kind)!, v.Key.Index) })
         .OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Index).ThenBy(p => p.Field, StringComparer.Ordinal)];
 
+    /// <summary>The items the mod adds (release 1.3 R5), in its file's order: numbered 200 on in the game, in load order.</summary>
+    public IReadOnlyList<NewItem> AddedItems => _newItems;
+
+    /// <summary>
+    /// Adds a new item standing in as game item <paramref name="standIn"/>, named <paramref name="name"/>; its id is the mod's id and
+    /// the name in lower case with hyphens (<c>wayside-shrine:pilgrim-badge</c>), numbered when another has it. Returns the item, or
+    /// why it was refused (the check's words): an item the game would not take is never added.
+    /// </summary>
+    public (NewItem? Item, string? Refused) AddNewItem(string name, int standIn)
+    {
+        name = name.Trim();
+        var plain = new string([.. name.ToLowerInvariant().Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
+        plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
+        if (plain.Length == 0 || !char.IsAsciiLetterLower(plain[0]))
+        {
+            plain = "item-" + plain;
+        }
+        var local = plain;
+        for (var n = 2; _newItems.Any(i => i.LocalName == local); n++)
+        {
+            local = $"{plain}-{n.ToString(CultureInfo.InvariantCulture)}";
+        }
+        var item = new NewItem($"{Id}:{local}", standIn, name);
+        if (NewItems.Problems(item) is { Count: > 0 } problems)
+        {
+            return (null, problems[0].Where + ": " + problems[0].Message);
+        }
+        if (_newItems.Count >= NewItems.MaxCount)
+        {
+            return (null, $"a mod adds {NewItems.MaxCount.ToString(CultureInfo.InvariantCulture)} new items at most");
+        }
+        _newItems.Add(item);
+        Dirty = true;
+        return (item, null);
+    }
+
+    /// <summary>
+    /// Sets a field of new item <paramref name="id"/> to the text typed: the stand-in ("item:60" or 60), the name, the short name, a
+    /// number for value, weight, quality and rarity, true or false for notTraded; empty: the stand-in's (for the stand-in and the name,
+    /// which have none, refused). Returns why it was refused (the check's words), or null.
+    /// </summary>
+    public string? SetNewItem(string id, string field, string text)
+    {
+        var at = _newItems.FindIndex(i => i.Id == id);
+        if (at < 0)
+        {
+            return $"the mod adds no item {id}";
+        }
+        var item = _newItems[at];
+        text = text.Trim();
+        var empty = text.Length == 0;
+        int? Number() => empty ? null : Parse(text) is { } v && v is >= int.MinValue and <= int.MaxValue ? (int)v : throw new FormatException();
+        NewItem changed;
+        try
+        {
+            changed = field switch
+            {
+                NewItems.StandInField when !empty => item with { StandIn = (int)(Parse(text.StartsWith("item:", StringComparison.Ordinal) ? text[5..] : text) ?? throw new FormatException()) },
+                NewItems.NameField when !empty => item with { Name = text },
+                NewItems.ShortNameField => item with { ShortName = empty ? null : text },
+                NewItems.ValueField => item with { Value = Number() },
+                NewItems.WeightField => item with { Weight = Number() },
+                NewItems.QualityField => item with { Quality = Number() },
+                NewItems.RarityField => item with { Rarity = Number() },
+                NewItems.NotTradedField => item with { NotTraded = empty ? null : bool.Parse(text) },
+                NewItems.StandInField or NewItems.NameField => throw new ArgumentException($"a new item needs its {field}"),
+                _ => throw new ArgumentException($"a new item has no field \"{field}\""),
+            };
+        }
+        catch (FormatException)
+        {
+            return field == NewItems.NotTradedField ? "type true or false" : "type a whole number";
+        }
+        catch (ArgumentException e)
+        {
+            return e.Message;
+        }
+        if (NewItems.Problems(changed) is { Count: > 0 } problems)
+        {
+            return problems[0].Message;
+        }
+        _newItems[at] = changed;
+        Dirty = true;
+        return null;
+    }
+
+    /// <summary>Takes new item <paramref name="id"/> out of the mod (saved games that hold it keep its stand-in). False: the mod has none.</summary>
+    public bool RemoveNewItem(string id)
+    {
+        var removed = _newItems.RemoveAll(i => i.Id == id) > 0;
+        Dirty |= removed;
+        return removed;
+    }
+
     /// <summary>Writes the changes into the mod's record files (one per kind; a kind it no longer changes gets an empty file if it had one).</summary>
     public void Save()
     {
         foreach (var kind in RecordPatchFiles.PatchableKinds)
         {
-            RecordPatchFiles.Write(Folder, kind, Patches);
+            RecordPatchFiles.Write(Folder, kind, Patches, _newItems);
         }
         Dirty = false;
         OpenFindings = [];
@@ -216,9 +316,9 @@ internal sealed class RecordsProject
     /// <summary>True when the mod's record files on disk read back as exactly the fields the page holds (and read without a finding).</summary>
     public bool SavedFilesMatch()
     {
-        var (patches, findings) = RecordPatchFiles.Read(Folder, Game);
+        var (patches, findings, newItems) = RecordPatchFiles.Read(Folder, Game, Id);
         return findings.Count == 0 && patches.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Index).ThenBy(p => p.Field, StringComparer.Ordinal)
-            .SequenceEqual(Patches);
+            .SequenceEqual(Patches) && newItems.SequenceEqual(_newItems);
     }
 
     /// <summary>
@@ -234,8 +334,13 @@ internal sealed class RecordsProject
         {
             findings.Add(new RecordFinding(ModFolders.ManifestName, "", $"the folder's name \"{Id}\" is a kind of record, which no mod may take as its id; rename the folder"));
         }
-        findings.AddRange(RecordPatchFiles.Read(Folder, Game).Findings);
-        if (findings.Count == 0 && mod.Cards.Count == 0 && _values.Count == 0)
+        findings.AddRange(RecordPatchFiles.Read(Folder, Game, Id).Findings);
+        // a card that names a new item the mod does not add (the game leaves such a mod out, unless another played mod adds it)
+        foreach (var named in mod.NewItemsNamed.Where(n => _newItems.All(i => i.Id != n)))
+        {
+            findings.Add(new RecordFinding(ModFolders.ManifestName, named, "the cards name this new item, which the mod does not add: the game plays the mod only with a mod that adds it"));
+        }
+        if (findings.Count == 0 && mod.Cards.Count == 0 && _values.Count == 0 && _newItems.Count == 0)
         {
             findings.Add(new RecordFinding(ModFolders.ManifestName, "", "the mod has no cards and changes no record: the game would not play it"));
         }
@@ -252,10 +357,14 @@ internal sealed class RecordsProject
     /// The notes of the mod's cards (ModCardCheck): a take no <c>has</c> guards, a page that cannot be translated, a translation's
     /// missing or unused keys. They do not stop the mod or its packing.
     /// </summary>
-    public IReadOnlyList<RecordFinding> CardNotes() => ModCardCheck.Notes(ModFolder.From(ModFolders.Read(Folder)), Id, Folder, Game);
+    public IReadOnlyList<RecordFinding> CardNotes() => ModCardCheck.Notes(Cards(), Id, Folder, Layered);
 
     /// <summary>What the mod's cards give, take, test and teach, with the names from the player's files (shown only).</summary>
-    public IReadOnlyList<string> CardUses() => ModCardCheck.Uses(ModFolder.From(ModFolders.Read(Folder)), Game);
+    public IReadOnlyList<string> CardUses() => ModCardCheck.Uses(Cards(), Layered);
+
+    // the mod's cards, their new items numbered as when the mod is played alone (200 on, in the order the mod adds them)
+    private ModFolder Cards() => ModFolder.From(ModFolders.Read(Folder),
+        id => _newItems.FindIndex(i => i.Id == id) is >= 0 and var at ? NewItems.FirstCode + at : null);
 
     /// <summary>The mod's state and quests as its mod.json declares them, and its cards' numbers (release 1.3 V6: State and quests).</summary>
     public (IReadOnlyList<StateValue> State, IReadOnlyList<QuestDeclaration> Quests, IReadOnlyList<int> Cards) Declared()
@@ -270,7 +379,7 @@ internal sealed class RecordsProject
             .Select(p => (card.Number, p.Id, p.Battle!, p.Results!)))];
 
     /// <summary>The English template of the mod's text keys, to paste into a translation's .ftl file (Copy keys).</summary>
-    public string TextKeyTemplate() => ModCardCheck.KeyTemplate(ModFolder.From(ModFolders.Read(Folder)));
+    public string TextKeyTemplate() => ModCardCheck.KeyTemplate(ModFolder.From(ModFolders.Read(Folder)), _newItems);
 
     /// <summary>
     /// The changes in words, one line each: with the game's values ("item:20 value: 100 → 150") for the page, which reads them from
@@ -287,6 +396,12 @@ internal sealed class RecordsProject
             var id = patch.Variant is { } variant ? $"{patch.Id} variant {variant.ToString(CultureInfo.InvariantCulture)}" : patch.Id;
             lines.Add(withGameValues ? $"{id} {field.Name}: {spot.Show(GameValue(kind, patch.Index, field))} → {spot.Show(patch.Value)}"
                 : $"{id} {field.Name}: {spot.Show(patch.Value)}");
+        }
+        // the new items: the mod's own record, and on the page the game item each stands in for (named from the player's files)
+        foreach (var item in _newItems)
+        {
+            lines.Add(withGameValues ? $"new item {NewItems.Text(item)}, standing in for {Game.World.Items.Items[item.StandIn].Name}"
+                : $"new item {NewItems.Text(item)}");
         }
         return lines;
     }

@@ -58,7 +58,9 @@ value each one gets:
 * **Some fields must agree.** A formula's ingredients end at its first empty slot, so a mod may not leave a gap, and a
   formula keeps at least one ingredient; a saint's least Divine Favor may not be above its most. The check takes the
   record as the mod leaves it: the game's values with the mod's changes.
-* **No new records yet.** An id must be one of the game's own records; a mod cannot add an item or a city.
+* **New items only.** An id must be one of the game's own records, except a mod's new item in `records/items.json`: an
+  id of the mod's own (`wayside-shrine:pilgrim-badge`) with a stand-in, one of the game's items whose type and kinds it
+  keeps ([MODS.md](../MODS.md#new-items)). A mod cannot add a city or any other record.
 * **Two mods setting the same field**: the mod loaded later wins, and the game's log says which mod's value was replaced.
 * **The check.** When the game starts with a mod, it checks the files first. A mistake (an unknown field, a value out of
   range, an id the game does not have, a city in the items' file …) is written in the log, with the file and the record,

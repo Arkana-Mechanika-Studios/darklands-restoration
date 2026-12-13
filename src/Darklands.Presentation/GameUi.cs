@@ -184,6 +184,7 @@ public sealed class GameUi
     /// A name of the data files (<see cref="DataNames"/>: an item, a saint, a place ...) as the screens show it: the translation pack's
     /// words for its key when the pack has them, else <paramref name="original"/> (no pack: the original's, as always). With
     /// <paramref name="english"/> given (a name a save keeps, such as a place's), only a name still equal to the data file's is translated.
+    /// A mod's new item (release 1.3 R5) has a mod key: the pack's words for it, else the mod's own translation's (<see cref="ModTexts"/>).
     /// </summary>
     // Not in the original: the 1.1 translations (the data files' names); the rules and the saves keep the original's names.
     public string Name(string key, string original, string? english = null)
@@ -194,7 +195,10 @@ public sealed class GameUi
         {
             return original;
         }
-        var words = Language is { } pack && pack.Localizer.IsTranslated(key) ? Darklands.Core.TextCodes.FromTags(pack.Localizer.Get(key)) : original;
+        var translated = Language is not { } pack ? null
+            : Darklands.Simulation.Mods.ModTextKeys.ModOf(key) is not null ? ModTexts.Get(pack, key)
+            : pack.Localizer.IsTranslated(key) ? pack.Localizer.Get(key) : null;
+        var words = translated is null ? original : Darklands.Core.TextCodes.FromTags(translated);
         RememberLaid(words, key);
         return ScreenTextPlane.Recording ? ScreenTextPlane.Keyed(words, key) : words;
     }

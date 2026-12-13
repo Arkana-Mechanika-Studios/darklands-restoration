@@ -210,13 +210,16 @@ public sealed class StartAt
         };
     }
 
-    /// <summary>The start state: a Quick Start party (always the same), with the variant's changes and the card to start at.</summary>
-    public GameState NewState(WorldData world, Func<uint>? clockSeed = null)
+    /// <summary>
+    /// The start state: a Quick Start party (always the same), with the variant's changes and the card to start at.
+    /// <paramref name="newItemCode"/>: the played mods' new items by id, for a scenario that gives one (release 1.3 R5).
+    /// </summary>
+    public GameState NewState(WorldData world, Func<uint>? clockSeed = null, Func<string, int?>? newItemCode = null)
     {
         if (Scenario is { } scenario)
         {
             var state = NewGame.TranslationTest(world, scenario.Seed ?? Seed, 0, scenario.Card, clockSeed);
-            scenario.Apply(state);
+            scenario.Apply(state, newItemCode);
             return state;
         }
         return NewState(world, Variant, Card, clockSeed);

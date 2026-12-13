@@ -413,7 +413,9 @@ public sealed class RcPlayTests
         return Path.Combine(folder.FullName, "docs", "mods", "wayside-shrine");
     }
 
-    private static ModSet LoadExampleMod(List<string> log) => ModSet.Load([ModFolders.Read(ExampleMod())], log.Add);
+    // with the game's records: the example adds a new item (1.3 R5), which its cards name
+    private static ModSet LoadExampleMod(List<string> log) =>
+        ModSet.Load([ModFolders.Read(ExampleMod())], log.Add, game: GameFolder.Files is { } files ? GameData.For(files) : null);
 
     private static int[] HeaderCards(byte[] sav) =>
         OriginalSaves.CardFieldOffsets.Select(at => (int)(short)(sav[at] | sav[at + 1] << 8)).ToArray();

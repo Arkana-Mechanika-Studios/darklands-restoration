@@ -200,7 +200,24 @@ public sealed class SaveFolder(string path)
     {
         var cards = ModdedSaves.CardsOf(state);
         var rules = RecordRules && RulesRecord.Records(state.Behaviour) ? state.Behaviour : null;
-        var (sav, bsv) = OriginalSaves.Write(state, comment, music, soundEffects, inBattle, Mods?.SavedCardOf, rules);
+        // DIVERGENCE: no original: a mod's new item is written as its stand-in, in the battle file's loot and in the .SAV (release 1.3
+        //   R5); the companion file lists where. Without new items the files are written exactly as before.
+        var newItems = Mods?.NewItems ?? [];
+        var stoodIn = new List<StoodIn>();
+        var putBack = newItems.Count > 0 ? NewItemSaves.InBattleFile(state.BattleFile, newItems, stoodIn) : () => { };
+        byte[] sav, bsv;
+        try
+        {
+            (sav, bsv) = OriginalSaves.Write(state, comment, music, soundEffects, inBattle, Mods?.SavedCardOf, rules);
+        }
+        finally
+        {
+            putBack();
+        }
+        if (newItems.Count > 0)
+        {
+            sav = NewItemSaves.InSave(sav, newItems, stoodIn);
+        }
         File.WriteAllBytes(System.IO.Path.Combine(folder, name.ToUpperInvariant()), sav);
         var battle = BattleFileOf(name);
         File.WriteAllBytes(FindIgnoringCase(folder, battle) ?? System.IO.Path.Combine(folder, battle.ToUpperInvariant()), bsv);
@@ -212,7 +229,7 @@ public sealed class SaveFolder(string path)
         var companion = FindIgnoringCase(folder, ModdedSaves.CompanionOf(name));
         if (ModdedSaves.ModsUsed(state).Count > 0)
         {
-            File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, Mods?.Records, Mods?.State));
+            File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, Mods?.Records, Mods?.State, stoodIn));
         }
         else if (companion is not null)
         {

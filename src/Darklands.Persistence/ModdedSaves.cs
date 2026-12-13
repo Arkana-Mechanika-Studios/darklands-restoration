@@ -30,6 +30,9 @@ public sealed class SaveMods
 
     /// <summary>The quests each loaded mod declares, by mod id (release 1.3 V6; a mod that declares none is not listed).</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<ModQuestDeclaration>> Quests { get; init; } = new Dictionary<string, IReadOnlyList<ModQuestDeclaration>>();
+
+    /// <summary>The loaded mods' new items (release 1.3 step R5): a save writes their stand-ins, a load puts them back (<see cref="NewItemSaves"/>).</summary>
+    public IReadOnlyList<SavedNewItem> NewItems { get; init; } = [];
 }
 
 /// <summary>What a saved game's companion file changed while it loaded, and what it could not do.</summary>
@@ -106,9 +109,10 @@ public static class ModdedSaves
     /// <param name="active">The mods loaded now.</param>
     /// <param name="records">The kinds of record each loaded mod changes (a mod that changes none is not listed).</param>
     /// <param name="declared">The values each loaded mod declares (<see cref="SaveMods.State"/>), written beside its state.</param>
+    /// <param name="items">Where the .SAV holds a stand-in for a new item (<see cref="NewItemSaves"/>), written as <c>items</c>.</param>
     public static string Write(GameState state, byte[] sav, string savName, int[] cards, IReadOnlyList<ModMark> active,
         IReadOnlyList<(string Mod, IReadOnlyList<string> Kinds)>? records = null,
-        IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>>? declared = null)
+        IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>>? declared = null, IReadOnlyList<StoodIn>? items = null)
     {
         var header = SaveFile.Parse(sav).Header;
         var saved = new JsonObject();
@@ -141,6 +145,11 @@ public static class ModdedSaves
                 changed[mod] = new JsonArray(kinds.Select(k => (JsonNode)JsonValue.Create(k)!).ToArray());
             }
             file["records"] = changed;
+        }
+        // the new items the .SAV holds as their stand-ins (release 1.3 R5; only when there is one)
+        if (items is { Count: > 0 })
+        {
+            file["items"] = NewItemSaves.ToJson(items);
         }
         // the mods' own state (only when a mod holds a value: a card mod without state writes the file as before)
         if (StateToJson(state, active, declared) is { Count: > 0 } kept)
@@ -376,6 +385,11 @@ public static class ModdedSaves
                 {
                     ModStates.KeepDormant(state, mod, one.ToJsonString());
                 }
+            }
+            // the new items of the mods loaded now come back where the .SAV holds their stand-ins (release 1.3 R5)
+            if (file["items"] is JsonArray items && mods?.NewItems is { Count: > 0 } newItems)
+            {
+                NewItemSaves.Restore(items, state, newItems, notes);
             }
             if (file["cards"] is JsonObject cards)
             {

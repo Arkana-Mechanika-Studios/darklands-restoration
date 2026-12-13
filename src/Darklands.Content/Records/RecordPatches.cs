@@ -32,8 +32,29 @@ public sealed record RecordFinding(string File, string Where, string Message)
 /// <summary>The record changes of one played mod, in its load order (its marks for the saved game: id, name, version).</summary>
 public sealed record ModRecords(string ModId, string ModName, string ModVersion, IReadOnlyList<RecordPatch> Patches)
 {
-    /// <summary>The kinds the mod changes, in the catalogue's order ("item", "city"): what a saved game's companion file records.</summary>
-    public IReadOnlyList<string> Kinds => [.. RecordCatalogue.Kinds.Select(k => k.Word).Where(w => Patches.Any(p => p.Kind == w))];
+    /// <summary>The items the mod adds (release 1.3 step R5), in its file's order; none for most mods.</summary>
+    public IReadOnlyList<NewItem> NewItems { get; init; } = [];
+
+    /// <summary>The mod changes or adds records (a mod with neither leaves the data layer as the files hold it).</summary>
+    public bool ChangesRecords => Patches.Count > 0 || NewItems.Count > 0;
+
+    /// <summary>The kinds the mod changes or adds to, in the catalogue's order ("item", "city"): what a saved game's companion file records.</summary>
+    public IReadOnlyList<string> Kinds => [.. RecordCatalogue.Kinds.Select(k => k.Word)
+        .Where(w => Patches.Any(p => p.Kind == w) || w == "item" && NewItems.Count > 0)];
+}
+
+/// <summary>What a mod's record files hold once read and checked: its changes to the game's records, its new items, and the problems.</summary>
+/// <param name="Patches">Every change that is sound.</param>
+/// <param name="Findings">A finding for every problem (a mod with any is not played).</param>
+/// <param name="NewItems">The items it adds, in file order (release 1.3 step R5).</param>
+public sealed record RecordFiles(IReadOnlyList<RecordPatch> Patches, IReadOnlyList<RecordFinding> Findings, IReadOnlyList<NewItem> NewItems)
+{
+    /// <summary>The changes and the findings (most readers have no new item to look at).</summary>
+    public void Deconstruct(out IReadOnlyList<RecordPatch> patches, out IReadOnlyList<RecordFinding> findings)
+    {
+        patches = Patches;
+        findings = Findings;
+    }
 }
 
 /// <summary>
@@ -43,6 +64,8 @@ public sealed record ModRecords(string ModId, string ModName, string ModVersion,
 /// <code>{ "item:42": { "value": 120, "weight": 3 }, "item:43": { "rarity": 5 } }</code>
 /// An enemy type's record changes the sheets of the kind it fights with: every variant, or one with <c>"variant": n</c>
 /// (<c>{ "enemy:7": { "variant": 3, "attributeStrength": 30 } }</c>).
+/// The mod's items.json may also add new items, named by ids of the mod's own (release 1.3 step R5, <see cref="NewItem"/>):
+/// <c>{ "wayside-shrine:pilgrim-badge": { "standIn": "item:60", "name": "Pilgrim's badge" } }</c>.
 /// The format is provisional until the mod spec's review closes (design note, question 10). Comments and trailing commas are
 /// allowed, as in mod.json.
 /// </summary>
@@ -64,19 +87,21 @@ public static class RecordPatchFiles
 
     /// <summary>
     /// Reads and checks a mod's record files against the game's records (<paramref name="game"/>: the layer without mods): every
-    /// change that is sound, and a finding for every problem. A mod with any finding is not played (it is played whole or not at
-    /// all), so the caller decides what to do with the patches. No records folder: nothing, and no finding. Never throws for a bad
-    /// file.
+    /// change that is sound, every new item, and a finding for every problem. A mod with any finding is not played (it is played whole
+    /// or not at all), so the caller decides what to do with the patches. No records folder: nothing, and no finding. Never throws for
+    /// a bad file. <paramref name="modId"/> is the mod's id, which its new items' ids start with (by default the folder's name).
     /// </summary>
-    public static (IReadOnlyList<RecordPatch> Patches, IReadOnlyList<RecordFinding> Findings) Read(string modFolder, GameData game)
+    public static RecordFiles Read(string modFolder, GameData game, string? modId = null)
     {
         var patches = new List<RecordPatch>();
         var findings = new List<RecordFinding>();
+        var newItems = new List<NewItem>();
         var folder = Path.Combine(modFolder, Folder);
         if (!Directory.Exists(folder))
         {
-            return (patches, findings);
+            return new(patches, findings, newItems);
         }
+        modId ??= Path.GetFileName(Path.TrimEndingDirectorySeparator(modFolder));
         var known = PatchableKinds.ToDictionary(k => k.File!.PatchFile, StringComparer.OrdinalIgnoreCase);
         foreach (var path in Directory.EnumerateFiles(folder).Order(StringComparer.Ordinal))
         {
@@ -97,13 +122,17 @@ public static class RecordPatchFiles
                 findings.Add(new RecordFinding(Shown(name), "", "cannot be read: " + e.Message));
                 continue;
             }
-            ReadKind(Shown(name), text, kind, game, patches, findings);
+            ReadKind(Shown(name), text, kind, game, patches, findings, modId, newItems);
         }
-        return (patches, findings);
+        return new(patches, findings, newItems);
     }
 
-    /// <summary>Reads one kind's file: its records and fields, each checked (the id exists, the field may be changed, the value is in range).</summary>
-    internal static void ReadKind(string file, string text, RecordKind kind, GameData game, List<RecordPatch> patches, List<RecordFinding> findings)
+    /// <summary>
+    /// Reads one kind's file: its records and fields, each checked (the id exists, the field may be changed, the value is in range). In
+    /// the items' file, a record named by an id of the mod's own (<paramref name="modId"/>) is a new item, read into <paramref name="newItems"/>.
+    /// </summary>
+    internal static void ReadKind(string file, string text, RecordKind kind, GameData game, List<RecordPatch> patches, List<RecordFinding> findings,
+        string? modId = null, List<NewItem>? newItems = null)
     {
         JsonDocument document;
         try
@@ -124,8 +153,23 @@ public static class RecordPatchFiles
             }
             var count = kind.File!.Count(game.FileBytes(kind.File.GameFile));
             var seen = new HashSet<int>();
+            var newIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var record in document.RootElement.EnumerateObject())
             {
+                // a new item (release 1.3 step R5): an id of the mod's own in the items' file
+                if (kind.Word == "item" && modId is not null && newItems is not null && Records.NewItems.IsNewId(record.Name)
+                    && RecordCatalogue.Kind(record.Name[..record.Name.IndexOf(':', StringComparison.Ordinal)]) is null)
+                {
+                    if (!newIds.Add(record.Name))
+                    {
+                        findings.Add(new RecordFinding(file, record.Name, "is named twice in this file; name each new item once, with all its fields"));
+                    }
+                    else if (Records.NewItems.Read(record, modId, file, findings) is { } item)
+                    {
+                        newItems.Add(item);
+                    }
+                    continue;
+                }
                 if (RecordIndex(record.Name, kind, count, file, findings) is not { } index)
                 {
                     continue;
@@ -178,7 +222,7 @@ public static class RecordPatchFiles
         }
     }
 
-    // the record a key names ("item:42"), or null with a finding: another kind, a new record (a later step of 1.3), a number out of range
+    // the record a key names ("item:42"), or null with a finding: another kind, a new record of a kind that cannot have them yet, a number out of range
     private static int? RecordIndex(string key, RecordKind kind, int count, string file, List<RecordFinding> findings)
     {
         var colon = key.IndexOf(':', StringComparison.Ordinal);
@@ -189,7 +233,8 @@ public static class RecordPatchFiles
             var other = RecordCatalogue.Kind(word);
             findings.Add(new RecordFinding(file, key, other is null
                 ? colon < 0 ? $"is not a record id; an id is the kind and the number, as \"{kind.Word}:42\""
-                    : $"a new record (an id of the mod's own) cannot be added yet: this version changes the game's records only, as \"{kind.Word}:42\""
+                    : kind.Word == "item" ? $"a new item is named by an id of the mod's own, its id then a name, as \"<mod>:pilgrim-badge\""
+                    : $"a new record (an id of the mod's own) cannot be added to {kind.Title.ToLowerInvariant()} yet: this version adds new items only"
                 : other.CanPatch ? $"is not {Article(kind.Title)}; it belongs in {Shown(other.File!.PatchFile)}"
                 : $"is not {Article(kind.Title)}; a mod cannot change {other.Title.ToLowerInvariant()} in this version"));
             return null;
@@ -310,23 +355,26 @@ public static class RecordPatchFiles
 
     /// <summary>
     /// Writes a kind's changes into the mod's file for it, in record order and the catalogue's field order, so the file reads the
-    /// same way each time. No change of that kind: an existing file is emptied ({}), and none is made.
+    /// same way each time; the items' file then lists the mod's new items (<paramref name="newItems"/>), in their order. Nothing of that
+    /// kind: an existing file is emptied ({}), and none is made.
     /// </summary>
-    public static void Write(string modFolder, RecordKind kind, IEnumerable<RecordPatch> patches)
+    public static void Write(string modFolder, RecordKind kind, IEnumerable<RecordPatch> patches, IReadOnlyList<NewItem>? newItems = null)
     {
         var path = PathOf(modFolder, kind);
         var mine = patches.Where(p => p.Kind == kind.Word).ToList();
-        if (mine.Count == 0 && !File.Exists(path))
+        var added = kind.Word == "item" ? newItems ?? [] : [];
+        if (mine.Count == 0 && added.Count == 0 && !File.Exists(path))
         {
             return;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, Text(kind, mine));
+        File.WriteAllText(path, Text(kind, mine, added));
     }
 
     /// <summary>A kind's file as <see cref="Write"/> writes it.</summary>
-    public static string Text(RecordKind kind, IEnumerable<RecordPatch> patches)
+    public static string Text(RecordKind kind, IEnumerable<RecordPatch> patches, IReadOnlyList<NewItem>? newItems = null)
     {
+        newItems ??= [];
         var order = kind.Fields.Select((f, i) => (f.Name, i)).ToDictionary(x => x.Name, x => x.i);
         var text = new StringBuilder();
         text.Append("// ").Append(kind.Title).Append(" this mod changes: \"").Append(kind.Word)
@@ -348,7 +396,11 @@ public static class RecordPatchFiles
             })));
             text.Append(" }");
         }
-        return text.Append(records.Count > 0 ? "\n}\n" : "}\n").ToString();
+        for (var i = 0; i < newItems.Count; i++)
+        {
+            text.Append(records.Count + i == 0 ? "\n" : ",\n").Append("  ").Append(Records.NewItems.Text(newItems[i]));
+        }
+        return text.Append(records.Count + newItems.Count > 0 ? "\n}\n" : "}\n").ToString();
     }
 }
 

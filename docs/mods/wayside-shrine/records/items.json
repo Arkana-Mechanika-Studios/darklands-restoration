@@ -1,0 +1,9 @@
+// A new item (docs/modding/DATA-MODS.md "New items"): the pilgrim's badge, which the old pilgrim gives a party that has made the
+// pilgrimage to three shrines. It is named by an id of the mod's own, the mod's id then a name.
+// "standIn" is the game item it stands for: the iron spike (item:60), an ordinary item the game never tests by its number. The badge
+// takes the spike's type and kind bits, so it behaves in play as a spike does, under its own name, value and weight; a saved game
+// holds the spike in its place, so the original game (or this one without the mod) loads it, and finds an iron spike in the pack.
+// It keeps the spike's weight (1); "notTraded": a keepsake, which no merchant buys.
+{
+  "wayside-shrine:pilgrim-badge": { "standIn": "item:60", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true }
+}

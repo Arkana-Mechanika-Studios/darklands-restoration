@@ -42,7 +42,7 @@ public sealed class ModFolder
     private static readonly JsonDocumentOptions Options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private ModFolder(string folder, CardSource source, string description, IReadOnlyList<DataCardDefinition> cards, IReadOnlyList<string> problems,
-        IReadOnlyList<StateValue>? state = null, IReadOnlyList<QuestDeclaration>? quests = null)
+        IReadOnlyList<StateValue>? state = null, IReadOnlyList<QuestDeclaration>? quests = null, IReadOnlyCollection<string>? newItemsNamed = null)
     {
         Folder = folder;
         Source = source;
@@ -51,7 +51,20 @@ public sealed class ModFolder
         Problems = problems;
         State = state ?? [];
         Quests = quests ?? [];
+        NewItemsNamed = newItemsNamed ?? [];
     }
+
+    /// <summary>
+    /// The new items (release 1.3 step R5) the mod's cards name by id (<c>"wayside-shrine:pilgrim-badge"</c>), its own or another played
+    /// mod's: the mod is played only when a played mod adds each (<see cref="ModSet.Load"/>).
+    /// </summary>
+    public IReadOnlyCollection<string> NewItemsNamed { get; }
+
+    /// <summary>
+    /// The item number a card holds for a new item read without its number (<see cref="From"/> without the played mods' items): such a
+    /// mod is read again with the numbers before its cards are played.
+    /// </summary>
+    public const int UnnumberedNewItem = -1;
 
     public string Folder { get; }
 
@@ -75,19 +88,23 @@ public sealed class ModFolder
     /// <summary>The quests the mod declares in its <c>quests</c> (docs/MODS.md "Quests", release 1.3 V6), in the order written.</summary>
     public IReadOnlyList<QuestDeclaration> Quests { get; }
 
-    /// <summary>A mod from its manifest as read from disk (Content's ModFolders.Read): parsed, or the read problem.</summary>
-    public static ModFolder From(ModManifest manifest) =>
+    /// <summary>
+    /// A mod from its manifest as read from disk (Content's ModFolders.Read): parsed, or the read problem. <paramref name="newItemCode"/>
+    /// gives the number of a played mod's new item by its id (null when no played mod adds it); without it, a card naming a new item holds
+    /// <see cref="UnnumberedNewItem"/> (enough to check the mod, not to play it).
+    /// </summary>
+    public static ModFolder From(ModManifest manifest, Func<string, int?>? newItemCode = null) =>
         manifest.Json is { } json
-            ? Parse(manifest.Folder, manifest.Id, json)
+            ? Parse(manifest.Folder, manifest.Id, json, newItemCode)
             : new ModFolder(manifest.Folder, new CardSource(manifest.Id, manifest.Id, ""), "", [], [manifest.Problem ?? $"{manifest.Id}: no {ManifestName}"]);
 
     /// <summary>Reads a mod.json's text (the folder gives the mod's id).</summary>
     /// <remarks>Never throws for a bad text: JSON that cannot be read, or a value of the wrong type, is a problem line naming the mod.</remarks>
-    public static ModFolder Parse(string folder, string id, string json)
+    public static ModFolder Parse(string folder, string id, string json, Func<string, int?>? newItemCode = null)
     {
         try
         {
-            return ParseOrThrow(folder, id, json);
+            return ParseOrThrow(folder, id, json, newItemCode);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
@@ -95,9 +112,10 @@ public sealed class ModFolder
         }
     }
 
-    private static ModFolder ParseOrThrow(string folder, string id, string json)
+    private static ModFolder ParseOrThrow(string folder, string id, string json, Func<string, int?>? newItemCode)
     {
         var problems = new List<string>();
+        var newItemsNamed = new HashSet<string>(StringComparer.Ordinal);
         using var document = JsonDocument.Parse(json, Options);
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
@@ -115,7 +133,7 @@ public sealed class ModFolder
             var index = 0;
             foreach (var element in list.EnumerateArray())
             {
-                var reader = new CardReader(id, index++, folder, state, quests);
+                var reader = new CardReader(id, index++, folder, state, quests, newItemCode, newItemsNamed);
                 if (reader.Read(element) is { } card)
                 {
                     if (cards.Any(c => c.Number == card.Number))
@@ -145,7 +163,7 @@ public sealed class ModFolder
             problems.Add($"{id}: \"cards\" in {ManifestName} must be a list");
         }
         // no "cards" list: a mod of the records only (its records folder, read by ModSet), or one with nothing to play
-        return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values]);
+        return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newItemsNamed);
     }
 
     /// <summary>
@@ -308,7 +326,7 @@ public sealed class ModFolder
 
     /// <summary>Reads one card, collecting its problems; a card with any problem is not returned.</summary>
     private sealed class CardReader(string mod, int index, string folder, IReadOnlyDictionary<string, StateValue> state,
-        IReadOnlyDictionary<string, QuestDeclaration> quests)
+        IReadOnlyDictionary<string, QuestDeclaration> quests, Func<string, int?>? newItemCode, HashSet<string> newItemsNamed)
     {
         public List<string> Problems { get; } = [];
 
@@ -895,10 +913,15 @@ public sealed class ModFolder
 
         /// <summary>
         /// A game record's id: <c>"item:58"</c>, <c>"saint:22"</c> (the record's number in the game's list, spec §5). The names are
-        /// not written: they are the game's text, in the player's language.
+        /// not written: they are the game's text, in the player's language. An item may also be a mod's new item, by its id
+        /// (<c>"wayside-shrine:pilgrim-badge"</c>, release 1.3 step R5).
         /// </summary>
         private int? ReadId(JsonElement value, string kind, int count, string where)
         {
+            if (kind == "item" && value.ValueKind == JsonValueKind.String && value.GetString() is { } named && Content.Records.NewItems.IsNewId(named))
+            {
+                return NewItem(named, where);
+            }
             var prefix = kind + ":";
             if (value.ValueKind == JsonValueKind.String && value.GetString() is { } id && id.StartsWith(prefix, StringComparison.Ordinal)
                 && int.TryParse(id.AsSpan(prefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
@@ -906,7 +929,24 @@ public sealed class ModFolder
             {
                 return number;
             }
-            return FailNumber($"{where} must be one of the game's {(kind == "city" ? "cities" : kind + "s")} by its id, \"{kind}:0\" to \"{kind}:{count - 1}\"");
+            return FailNumber($"{where} must be one of the game's {(kind == "city" ? "cities" : kind + "s")} by its id, \"{kind}:0\" to \"{kind}:{count - 1}\""
+                + (kind == "item" ? ", or a mod's new item by its id, as \"wayside-shrine:pilgrim-badge\"" : ""));
+        }
+
+        /// <summary>A new item named by its id: its number among the played mods' items, or <see cref="UnnumberedNewItem"/> when read without them.</summary>
+        private int? NewItem(string id, string where)
+        {
+            var colon = id.IndexOf(':', StringComparison.Ordinal);
+            if (!Content.Records.NewItems.IsPlainName(id[(colon + 1)..]))
+            {
+                return FailNumber($"{where}: \"{id}\" is not an item's id: a new item is its mod's id, then a name of lower-case letters, digits and \"-\"");
+            }
+            newItemsNamed.Add(id);
+            if (newItemCode is null)
+            {
+                return UnnumberedNewItem;
+            }
+            return newItemCode(id) is { } code ? code : FailNumber($"{where}: no played mod adds the item \"{id}\"");
         }
 
         /// <summary>

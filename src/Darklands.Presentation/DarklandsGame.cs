@@ -143,8 +143,14 @@ public sealed class DarklandsGame
             Records = [.. _mods.Records.Select(r => (r.ModId, r.Kinds))],
             State = _mods.State,
             Quests = _mods.Quests,
+            NewItems = SavedNewItems(GameData.For(_files)),
         }
         : null;
+
+    /// <summary>The played mods' new items as a save writes their stand-ins (release 1.3 R5): numbers, ids, and both items' weights from the layer.</summary>
+    public static IReadOnlyList<Persistence.SavedNewItem> SavedNewItems(GameData layer) =>
+        [.. layer.NewItems.Select(n => new Persistence.SavedNewItem(n.Code, n.Item.Id, n.Item.StandIn,
+            layer.World.Items.Items[n.Item.StandIn].Weight, layer.World.Items.Items[n.Code].Weight))];
 
     /// <summary>The card numbers a saved game's header takes for the mods' new cards (the headless host's state writer), null without mods.</summary>
     public Func<int, int?>? SavedCardOf => SaveMods?.SavedCardOf;
@@ -325,7 +331,7 @@ public sealed class DarklandsGame
                 break;
             default:
                 // the same clock as the search had, so the planned steps meet the same draws
-                var state = at.NewState(World);
+                var state = at.NewState(World, newItemCode: GameData.For(_files).NewItemCode);
                 state.BattleFile = ProgramBattleFile();
                 _starting = at;
                 PlayFrom(state);

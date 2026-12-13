@@ -33,6 +33,7 @@ internal static class CommandLineUsage
           --soundfont <file>         the SoundFont for the pack's .mid music (default: the first .sf2 in SOUNDFONT next to the program)
           --hd-pack <folder>         replace the pictures
           --mod <folder or name>     play a mod; once per mod (docs/MODS.md)
+          --no-mods                  play without mods, whatever the settings file lists
           --scale <N> | --resolution <WxH>    the window's size
           --fullscreen               full screen
           --clean-drawing            the cleaner drawing of 0.9.5

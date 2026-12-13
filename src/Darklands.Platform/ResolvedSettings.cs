@@ -45,6 +45,9 @@ public sealed class CommandLineOptions
 
     public bool NoIntro { get; set; }
 
+    /// <summary>--no-mods: play without the settings file's mods (the Workshop's Try of a saved game without its mod, release 1.3 R5).</summary>
+    public bool NoMods { get; set; }
+
     /// <summary>The words after "--" (null without the "--").</summary>
     public IReadOnlyList<string>? GameCommandLine { get; set; }
 
@@ -117,6 +120,7 @@ public sealed class CommandLineOptions
         By("rules.preset", Given(RulesPreset), "--rules");
         By("startup.commandLine", GameCommandLine is not null, "--");
         By("mods", Mods.Count > 0, "--mod");
+        By("mods", NoMods, "--no-mods");
         return fixedKeys;
     }
 }
@@ -302,8 +306,8 @@ public sealed class ResolvedSettings
             LanguagePack = FirstGiven(cli.LanguagePack, "DARKLANDS_LANGUAGE_PACK", file.LanguagePack),
             FontPack = FirstGiven(cli.FontPack, "DARKLANDS_FONT_PACK", file.FontPack),
             ConfigDrk = file.ConfigDrk,
-            Mods = cli.Mods.Count > 0 ? cli.Mods.ToList() : file.Mods?.Where(m => !string.IsNullOrWhiteSpace(m)).ToList() ?? [],
-            ModsFromCommandLine = cli.Mods.Count > 0,
+            Mods = cli.NoMods ? [] : cli.Mods.Count > 0 ? cli.Mods.ToList() : file.Mods?.Where(m => !string.IsNullOrWhiteSpace(m)).ToList() ?? [],
+            ModsFromCommandLine = cli.Mods.Count > 0 || cli.NoMods,
             ShowBanner = !cli.NoBanner && (file.Banner ?? true),
             PlayIntro = !cli.NoIntro && (file.Intro ?? true),
             CommandLine = cli.GameCommandLine ?? file.CommandLine ?? [],

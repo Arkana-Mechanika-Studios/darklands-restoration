@@ -312,6 +312,55 @@ cards lose such an item without a word; a mod's never does.)
 **$ItemName.** After a `giveItem`, a `takeItem` or a `has`, the text may say `$ItemName`: the item's name in the
 player's language. A saint has no such name: write it in the mod's own words.
 
+### New items
+
+A mod can add items of its own, in its `records/items.json` beside any changes to the game's items. A new item is one of
+the game's items, its **stand-in**, under the mod's own name and fields. It keeps the stand-in's type and kind bits: what
+it is (a weapon of a kind, an armour, a tool), and what it does in a battle or on a member. Its id is the mod's id, a
+colon and a name of lower-case letters, digits and `-`:
+
+```json
+// records/items.json of the wayside shrine
+{
+  "wayside-shrine:pilgrim-badge": { "standIn": "item:60", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true }
+}
+```
+
+| field | | |
+|---|---|---|
+| `standIn` | required | the game item it stands in for, `"item:<number>"` |
+| `name` | required | 20 letters at most |
+| `shortName` | | 10 letters at most; without it, the name's first 10 |
+| `value`, `weight`, `quality`, `rarity` | | as the game's items ([RECORDS.md](modding/RECORDS.md#items)); without them, the stand-in's |
+| `notTraded` | | `true`: shops neither buy nor sell it; `false`: they do; without it, as the stand-in |
+
+* **Not every item can stand in.** The game and its cards test some items by their number: the ropes (15 and 59), the
+  lockpick (64), the horse (67), the alchemy ingredients (72 to 94), the potions (95 to 116), the guilds' papers (120 to
+  128), the quest items (129 to 149) and the relics (150 to 171); 172 to 199 are empty slots. A new item has its own
+  number, so it would never do what they do, and without the mod the stand-in would suddenly start doing it: the check
+  refuses them. Every other item can stand in. (A mod cannot set a new item's `type`, `kinds` or `tradeBits`: those are
+  the stand-in's.)
+* **Its number.** The game numbers new items from 200 on, in the played mods' load order, 55 in all at most (the game's
+  item list holds 255). A mod whose new items would pass 55 is left out whole, with a line in the log.
+* **Its cards.** Cards name it by its id: `{ "giveItem": "wayside-shrine:pilgrim-badge" }`, `{ "has": "wayside-shrine:pilgrim-badge", "who": "anyone" }`,
+  `takeItem`. A card may name another mod's new item; the mod is then played only with that mod before it. An
+  [expression](#expressions) cannot name a new item yet (`has(anyone, item:58)` takes only the game's items): use `has` in an `if`.
+* **Where it is found.** Only the mod's cards give it (and the Workshop's Try): shops never stock a new item and random loot
+  never draws one. Once given it is an item like any: it can be carried, dropped, stored, sold (unless not traded), used
+  in a battle as its stand-in is, and lost.
+* **Its name in other languages.** The name and short name are texts of the mod: `mod-<mod>-item-<name>-name` and
+  `-short` in the mod's translation (`mod-wayside-shrine-item-pilgrim-badge-name = …`); the Workshop's *Copy keys* lists them.
+* **Saved games.** A `.SAV` holds the stand-in wherever the new item is (a pack, a city's store, a battle's loot), and the
+  companion file where the new item is. Loaded with the mod, the new item is back; without it, the stand-in is there (the
+  badge is an iron spike), and the game plays on ([Saved games of a modded game](#saved-games-of-a-modded-game)).
+
+**In the Workshop.** On the Records page, with the mod open, *Items* ends with **New items**: each of the mod's new items
+with its fields (empty: the stand-in's), its stand-in picked by name (the items that cannot stand in are greyed, with the
+reason), *Remove*, and *Carry it there*, which starts the game with the first member carrying it at a city's gate or at one
+of the mod's cards. *Add a new item* makes one standing in as the item shown. *Load a saved game without the mod* and
+*…with the mod* open the game's load screen on the Try's saved games, so a game saved while carrying the item can be
+loaded both ways.
+
 ### Conditions (`if`)
 
 An option's `if` and an `if` page ask what the party has. An `if` is an object, whose keys must all hold, or an
@@ -730,13 +779,22 @@ party, and the city's view of it and the party's fame rise.
 ...
 { "id": "counted", "if": "state.shrines >= 3", "next": "fulfilled", "otherwise": "count" },
 { "id": "fulfilled", "text": "At the third shrine, before the gate of $PlaceName, the old pilgrim weeps for joy ...",
-  "do": [ { "endQuest": "pilgrimage", "outcome": "done", "entry": "done" }, { "reputation": [2, 4] }, { "fame": 2 } ], "next": 2 }
+  "do": [ { "endQuest": "pilgrimage", "outcome": "done", "entry": "done" }, { "reputation": [2, 4] }, { "fame": 2 },
+          { "giveItem": "wayside-shrine:pilgrim-badge" } ],
+  "next": "badge", "ifNoRoom": "badge-no-room" }
 ```
 
 After forty days the quest reads as expired. At the next gate the pilgrim is waiting (card 2 goes to 366 once more), and
 says it is too late: the journal moves to "late", and a flag (`toldLate`) keeps him from saying it again. The quest stays
 expired; it is taken once per game. The Workshop's **State and quests** shows the quest as the saved games of a Try hold
 it, and **Try a quest** starts card 366 with the quest active, past its deadline or done.
+
+**6. The pilgrim's badge.** At the third shrine the pilgrim also gives the party a pilgrim's badge, the mod's
+[new item](#new-items) (`records/items.json`): the game's iron spike (`item:60`) as its stand-in, under its own name,
+worth 8 and never traded. With full packs the pilgrim keeps it (`badge-no-room`). From then on, a party carrying the badge
+is greeted as fellow pilgrims (a branch page, `badge-seen`, before the usual greeting), and the shrine has one more line,
+"show the pilgrim your badge" (`"if": { "has": "wayside-shrine:pilgrim-badge", "who": "anyone" }`). Save a game with the
+badge and load it without the mod: the badge is an iron spike; load it with the mod again: the badge is back.
 
 ## Saved games of a modded game
 
@@ -769,6 +827,13 @@ A stack of an item in a pack keeps copies of the item's type and weight in the `
 them, the stacks of those items take the mod's values (the console says how many); loaded without it, they keep the values
 saved. The other items' stacks are never touched.
 
+A mod's [new item](#new-items) is never written into a `.SAV`: where it is (a member's pack, a city's store, a battle's
+loot), the `.SAV` holds its stand-in, with the stand-in's weight, and the companion file lists each place (`"items"`:
+where, the new item's id, the stand-in's number). Loaded with the mod, each new item is back in its place, with its own
+weight; a place where the stand-in is no longer found is left as it is, with a line in the log. Loaded without the mod, the
+stand-ins stay: the original game, and this program without the mod, see the iron spike. A game loaded without the mod and
+saved again keeps the stand-ins for good (the companion file no longer lists them).
+
 ## Cards in C#
 
 The game's own cards are C# classes (`src/Darklands.Cards/Scripts`, one per card, subclasses of `Card`); a data card
@@ -788,6 +853,6 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 ## Not yet
 
 Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (a quest's deadline is read when the quest is read; a card started by it may come after encounters), show a mod's quests in the game itself (the Workshop shows them), or
-change the game's own events and place flags, and give or take only the game's own items (a mod's own items come
-later); expressions have no random numbers; a mod checker and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
+change the game's own events and place flags, and add items only as [new items](#new-items) with a stand-in (a new item
+cannot be stocked by shops nor drawn by loot, nor named in an expression); expressions have no random numbers; a mod checker and a launcher row for mods are planned after 1.0. A mod's own pictures are still pictures of cards only: battle
 figures and animations of a mod's own come later.

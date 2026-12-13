@@ -124,6 +124,36 @@ internal static class RecordsTry
         Notes = ["Started by the Workshop's Records page (Try): the first member knows the saint and prays to it at the church."],
     };
 
+    /// <summary>The city gate by day (card 2), where the new item Try opens by default: the first card a city shows.</summary>
+    public const int CityGate = 2;
+
+    /// <summary>
+    /// The scenario of a mod's new item (release 1.3 R5): the game starts at <paramref name="card"/> (the city gate, or one of the
+    /// mod's cards) of city <paramref name="city"/> by day, the first member carrying the item, named by its id, so its name, value and
+    /// weight show in the pack, and the shops buy it unless it is not traded.
+    /// </summary>
+    public static GameScenario NewItem(string id, int card, int city, string mod) => new()
+    {
+        Title = $"carrying the new item {id} at card {card} of city {city}, with the mod {mod}",
+        Card = card,
+        Place = city,
+        Hour = 12,
+        Items = [new ScenarioItem { NewItem = id }],
+        Notes = ["Started by the Workshop's Records page (Try): the first member carries the mod's new item. Save, then load the save with and without the mod."],
+    };
+
+    /// <summary>
+    /// The scenario of the Try's saved games (release 1.3 R5): the game opens at its load screen on the Try folder's saves, with the mod
+    /// or without it, so a save that holds a new item can be loaded both ways (without the mod, the stand-in is in its place).
+    /// </summary>
+    public static GameScenario SavedGames(string mod, bool withMod) => new()
+    {
+        Title = withMod ? $"the saved games of Try, with the mod {mod}" : $"the saved games of Try, without the mod {mod}",
+        Card = Darklands.Simulation.CardDispatcher.OverlandMap,
+        Screen = "LoadGameScreen",
+        Notes = ["Started by the Workshop's Records page (Try): the load screen on the Try folder's saved games."],
+    };
+
     /// <summary>The church district of a city by day (card 0x13), where the prayer Try opens.</summary>
     public const int ChurchDistrict = 0x13;
 
@@ -143,9 +173,10 @@ internal static class RecordsTry
 
     /// <summary>
     /// Starts the game beside the Workshop at <paramref name="scenario"/> with the mod in <paramref name="modFolder"/> (its saves in the
-    /// Try folder, so the player's own saved games are untouched). Returns what happened, in words.
+    /// Try folder, so the player's own saved games are untouched); <paramref name="withMod"/> false: with no mod at all (a saved game
+    /// loaded without its mod). Returns what happened, in words.
     /// </summary>
-    public static string Start(GameScenario scenario, string modFolder, string? gameFolder)
+    public static string Start(GameScenario scenario, string modFolder, string? gameFolder, bool withMod = true)
     {
         var program = WorkshopApp.GameProgram;
         if (StartProcessForTests is null && !File.Exists(program))
@@ -159,10 +190,11 @@ internal static class RecordsTry
         try
         {
             Directory.CreateDirectory(Path.Combine(Folder, "saves"));
-            var file = Path.Combine(Folder, scenario.Battle is { } battle ? $"try-battle-{battle.Type}.json" : $"try-{scenario.Card:X2}-{scenario.Place ?? 0}.json");
+            var file = Path.Combine(Folder, scenario.Battle is { } battle ? $"try-battle-{battle.Type}.json"
+                : scenario.Screen == "LoadGameScreen" ? "try-saved-games.json" : $"try-{scenario.Card:X2}-{scenario.Place ?? 0}.json");
             File.WriteAllText(file, scenario.ToJson());
             var start = new ProcessStartInfo(program) { UseShellExecute = false };
-            foreach (var argument in Arguments(file, modFolder, gameFolder))
+            foreach (var argument in Arguments(file, withMod ? modFolder : null, gameFolder))
             {
                 start.ArgumentList.Add(argument);
             }
@@ -175,7 +207,11 @@ internal static class RecordsTry
         }
     }
 
-    /// <summary>The game's command line for a Try: the scenario, the Try folder's saves, the mod, the game folder.</summary>
-    public static IReadOnlyList<string> Arguments(string scenarioFile, string modFolder, string? gameFolder) =>
-        ["--scenario", scenarioFile, "--saves", Path.Combine(Folder, "saves"), "--mod", modFolder, .. gameFolder is null ? Array.Empty<string>() : [gameFolder]];
+    /// <summary>
+    /// The game's command line for a Try: the scenario, the Try folder's saves, the mod (null: <c>--no-mods</c>, the game without any
+    /// mod, whatever its settings file lists), the game folder.
+    /// </summary>
+    public static IReadOnlyList<string> Arguments(string scenarioFile, string? modFolder, string? gameFolder) =>
+        ["--scenario", scenarioFile, "--saves", Path.Combine(Folder, "saves"), .. modFolder is null ? ["--no-mods"] : new[] { "--mod", modFolder },
+            .. gameFolder is null ? Array.Empty<string>() : [gameFolder]];
 }

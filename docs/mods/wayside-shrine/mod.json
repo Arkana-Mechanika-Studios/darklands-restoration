@@ -58,7 +58,9 @@
         // forty days passed on the pilgrimage: the pilgrim says so, once
         { "id": "time", "if": "quest.pilgrimage.expired and not state.toldLate", "next": "late", "otherwise": "visit" },
         // the pilgrim knows a party he has met before, at any gate, and remembers what it did when the robbers came (card 367)
-        { "id": "visit", "if": "state.visits >= 1", "next": "known", "otherwise": "shrine" },
+        { "id": "visit", "if": "state.visits >= 1", "next": "badge-seen", "otherwise": "shrine" },
+        // a party that carries the pilgrim's badge (records/items.json, a new item) is greeted as fellow pilgrims
+        { "id": "badge-seen", "if": { "has": "wayside-shrine:pilgrim-badge", "who": "anyone" }, "next": "fellow", "otherwise": "known" },
         { "id": "known", "if": "state.rescued", "next": "friend", "otherwise": "cool" },
         { "id": "cool", "if": "state.abandoned", "next": "cold", "otherwise": "again" },
         {
@@ -99,6 +101,12 @@
               "if": { "has": "item:58", "who": "anyone" },
               "do": { "takeItem": "item:58", "from": "anyone" },
               "next": "light"
+            },
+            // only shown while someone in the party carries the pilgrim's badge, the mod's own item
+            {
+              "text": "...show the pilgrim your badge.",
+              "if": { "has": "wayside-shrine:pilgrim-badge", "who": "anyone" },
+              "next": "show"
             },
             // the pilgrimage: a party he has met before may ask about his road (once per game, unless it came too late)
             {
@@ -207,8 +215,30 @@
         },
         {
           "id": "fulfilled",
-          "text": "At the third shrine, before the gate of $PlaceName, the old pilgrim weeps for joy. He blesses the party in a loud voice and tells everyone in the line at the gate what you have done.",
-          "do": [ { "endQuest": "pilgrimage", "outcome": "done", "entry": "done" }, { "reputation": [2, 4] }, { "fame": 2 } ],
+          "text": "At the third shrine, before the gate of $PlaceName, the old pilgrim weeps for joy. He blesses the party in a loud voice and tells everyone in the line at the gate what you have done. Then he rummages in his bag.",
+          // the pilgrim's badge goes to the leader (or the next member with room); with every pack full, "ifNoRoom" leads to "badge-no-room"
+          "do": [ { "endQuest": "pilgrimage", "outcome": "done", "entry": "done" }, { "reputation": [2, 4] }, { "fame": 2 }, { "giveItem": "wayside-shrine:pilgrim-badge" } ],
+          "next": "badge",
+          "ifNoRoom": "badge-no-room"
+        },
+        {
+          "id": "badge",
+          "text": "He presses a little pewter badge into your hand: a scallop shell on a pin, the sign of a pilgrim. \"Wear it, friends, and every shrine on the road will know you.\"",
+          "next": 2
+        },
+        {
+          "id": "badge-no-room",
+          "text": "He holds out a little pewter badge, a scallop shell on a pin, but your packs are full to the brim. He laughs and pins it to his own hat instead.",
+          "next": 2
+        },
+        {
+          "id": "fellow",
+          "text": "The old pilgrim is sitting by his shrine again, this time before the gate of $PlaceName. He spies the pewter scallop at once and raises his stick in greeting. \"Fellow pilgrims! The road is shorter in good company.\"",
+          "next": "shrine"
+        },
+        {
+          "id": "show",
+          "text": "You show the old man the pewter scallop. He turns it over in his fingers, polishes it on his sleeve and gives it back. \"A badge like this has walked further than either of us, friends. Mind you keep it.\"",
           "next": 2
         },
         {

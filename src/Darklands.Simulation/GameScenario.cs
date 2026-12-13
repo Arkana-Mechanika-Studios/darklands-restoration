@@ -185,8 +185,12 @@ public sealed record GameScenario
         _ => drawn,
     };
 
-    /// <summary>Sets <paramref name="state"/> as the scenario says (the Quick Start party's state, before the game opens at the card).</summary>
-    public void Apply(GameState state)
+    /// <summary>
+    /// Sets <paramref name="state"/> as the scenario says (the Quick Start party's state, before the game opens at the card).
+    /// <paramref name="newItemCode"/> gives the number of a played mod's new item by its id (release 1.3 R5), for an item the
+    /// scenario names by id; null, or an id no played mod adds: that item is not given.
+    /// </summary>
+    public void Apply(GameState state, Func<string, int?>? newItemCode = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (Place is int place && place >= 0 && place < state.Locations.Count)
@@ -242,7 +246,12 @@ public sealed record GameScenario
             }
             foreach (var item in Items ?? [])
             {
-                Core.Rules.Inventory.AddMany(state, 0, item.Item, item.Count);
+                // a mod's new item by its id (the Records page's Try of a new item), else the game's item by number
+                var code = item.NewItem is { } id ? newItemCode?.Invoke(id) : item.Item;
+                if (code is { } given)
+                {
+                    Core.Rules.Inventory.AddMany(state, 0, given, item.Count);
+                }
             }
         }
         state.CurrentCard = Card;
@@ -364,11 +373,18 @@ public sealed record ScenarioValue
 }
 
 /// <summary>An event, fact or quest a scenario creates (the event log's fields; <see cref="Here"/>: at the scenario's place).</summary>
-/// <summary>An item a scenario's first member carries: <see cref="Count"/> of item <see cref="Item"/>, of the item's own quality.</summary>
+/// <summary>
+/// An item a scenario's first member carries: <see cref="Count"/> of item <see cref="Item"/>, of the item's own quality; or of a
+/// played mod's new item named by its id in <see cref="NewItem"/> (release 1.3 R5: "wayside-shrine:pilgrim-badge").
+/// </summary>
 public sealed record ScenarioItem
 {
     [JsonPropertyName("item")]
     public int Item { get; init; }
+
+    /// <summary>A mod's new item by its id, given instead of <see cref="Item"/> (null: the game's item <see cref="Item"/>).</summary>
+    [JsonPropertyName("newItem")]
+    public string? NewItem { get; init; }
 
     [JsonPropertyName("count")]
     public int Count { get; init; } = 1;

@@ -14,11 +14,23 @@ public static class DataNames
 {
     private static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>An item's name (DARKLAND.LST, 20 bytes) and its short name (10 bytes).</summary>
-    public static string Item(int code) => $"lst:item/{N(code)}.name";
+    /// <summary>
+    /// An item's name (DARKLAND.LST, 20 bytes) and its short name (10 bytes). A played mod's new item (release 1.3 step R5) is named by
+    /// its own key instead, which the mod's translations give (<see cref="Records.NewItems.NameKey"/>).
+    /// </summary>
+    public static string Item(int code) => NewItemId(code) is { } id ? Records.NewItems.NameKey(id) : $"lst:item/{N(code)}.name";
 
     /// <inheritdoc cref="Item"/>
-    public static string ItemShort(int code) => $"lst:item/{N(code)}.short";
+    public static string ItemShort(int code) => NewItemId(code) is { } id ? Records.NewItems.ShortNameKey(id) : $"lst:item/{N(code)}.short";
+
+    // the new items of the played mods, by number from 200 (GameData.Use installs them with the mods' other records)
+    private static IReadOnlyList<string> _newItemIds = [];
+
+    /// <summary>Makes the played mods' new items (their ids, numbered from 200 in this order) the ones whose names <see cref="Item"/> keys.</summary>
+    internal static void UseNewItems(IReadOnlyList<string> ids) => _newItemIds = ids;
+
+    private static string? NewItemId(int code) =>
+        code - Records.NewItems.FirstCode is var k && k >= 0 && k < _newItemIds.Count ? _newItemIds[k] : null;
 
     /// <summary>A saint's full name and short name (DARKLAND.LST).</summary>
     public static string Saint(int index) => $"lst:saint/{N(index)}.name";

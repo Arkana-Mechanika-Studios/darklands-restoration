@@ -326,7 +326,9 @@ public sealed class ModQuestTests
         }
         Assert.NotNull(folder);
         var lines = new List<string>();
-        var set = ModSet.Load([ModFolders.Read(Path.Combine(folder.FullName, "docs", "mods", "wayside-shrine"))], lines.Add);
+        // with the game's data, so the sample's new item (records/items.json, release 1.3 R5) is read with its cards
+        var set = ModSet.Load([ModFolders.Read(Path.Combine(folder.FullName, "docs", "mods", "wayside-shrine"))], lines.Add,
+            game: CardHarness.Assets is { } assets ? Content.GameData.For(assets.Files) : null);
         Assert.True(set.Cards.HasModCards, string.Join("\n", lines));
         return set;
     }
@@ -390,6 +392,8 @@ public sealed class ModQuestTests
         }
         var set = Sample();
         var state = Game();
+        // the game's records with the sample's: its new item, the pilgrim's badge (1.3 R5)
+        state.Data = Content.GameData.With(CardHarness.Assets!.Files, set.Records).World;
         var mod = ModStates.Of(state, "wayside-shrine");
         mod.Write("visits", null, 1, null);
         // asked at Thorn (3): the quest starts, and Thorn counts as a shrine the party cannot pray at
@@ -412,6 +416,13 @@ public sealed class ModQuestTests
         Assert.True(state.Party.Fame > fame);
         Assert.True(state.Locations[7].Reputation >= standing);
         Assert.Equal(3, mod.Read("shrines", null, ModStates.HourNumber(state.Date)));
+        // the pilgrim gives the party the pilgrim's badge, the sample's new item (1.3 R5, number 200), and greets it as pilgrims after
+        Assert.Equal(1, Core.Rules.Inventory.PartyTotal(state, 200));
+        Assert.Equal("Pilgrim's badge", state.Item(200).Name);
+        // (the shrine card's text blocks: 17 the greeting of fellow pilgrims, 18 the badge shown)
+        var (_, screen) = Shrine(set, state, 8, "show the pilgrim your badge");
+        Assert.Contains("text 17", screen.Log);
+        Assert.Equal("text 18", screen.Log[^1]);
     }
 
     [Fact]

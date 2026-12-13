@@ -50,11 +50,18 @@ public sealed class GameData
         _original = original;
         Mods = mods ?? [];
         Patches = RecordPatchLayers.Resolve(Mods, log);
+        NewItems = Records.NewItems.Place(Mods);
         foreach (var kind in RecordPatchFiles.PatchableKinds.Where(k => Patches.Any(p => p.Kind == k.Word)))
         {
             // an item's number on an enemy's sheet takes the item's type from this layer's items (a mod may change an item's type too)
             _patchedFiles[kind.File!.GameFile] = new(() => RecordPatchLayers.Apply(Original.FileBytes(kind.File.GameFile), kind, Patches,
                 code => World.Items.Items[code].Type));
+        }
+        if (NewItems.Count > 0)
+        {
+            // the new items (step R5) follow the game's in the item list, each its stand-in's record as the mods leave it, under its own name
+            var list = _patchedFiles.TryGetValue(ItemList, out var changed) ? changed : new Lazy<byte[]>(() => Original.FileBytes(ItemList));
+            _patchedFiles[ItemList] = new(() => Records.NewItems.AddTo(list.Value, NewItems));
         }
         ItemCopiesChanged = Patches.Where(p => p.Kind == "item" && p.Field is "type" or "weight").Select(p => p.Index).ToHashSet();
         _world = new(() => DecodeWorld(files, FileBytes));
@@ -81,6 +88,8 @@ public sealed class GameData
     {
         var layer = With(files, mods, log);
         Built.AddOrUpdate(files, layer);
+        // the new items' names are keyed by their own ids (DataNames.Item), so a mod's translations name them
+        DataNames.UseNewItems([.. layer.NewItems.Select(n => n.Item.Id)]);
         return layer;
     }
 
@@ -91,7 +100,7 @@ public sealed class GameData
     public static GameData With(GameFiles files, IReadOnlyList<ModRecords> mods, Action<string>? log = null)
     {
         var original = For(files).Original;
-        return mods.Any(m => m.Patches.Count > 0) ? new GameData(files, mods, original, log) : original;
+        return mods.Any(m => m.ChangesRecords) ? new GameData(files, mods, original, log) : original;
     }
 
     /// <summary>
@@ -118,6 +127,22 @@ public sealed class GameData
 
     /// <summary>The changes laid over the files' records: one per changed field, the later mod's value where two set it.</summary>
     public IReadOnlyList<RecordPatch> Patches { get; }
+
+    /// <summary>
+    /// The mods' new items (release 1.3 step R5) with their numbers, 200 and up in load order: they follow the game's items in
+    /// <see cref="World"/>'s list, so every reader sees them as items. None without such a mod.
+    /// </summary>
+    public IReadOnlyList<PlacedNewItem> NewItems { get; }
+
+    /// <summary>The new item of number <paramref name="code"/>, or null (a game item, or no such number).</summary>
+    public PlacedNewItem? NewItem(int code) => code >= Records.NewItems.FirstCode && code - Records.NewItems.FirstCode < NewItems.Count
+        ? NewItems[code - Records.NewItems.FirstCode] : null;
+
+    /// <summary>The number of the new item <paramref name="id"/> ("wayside-shrine:pilgrim-badge"), or null when no played mod adds it.</summary>
+    public int? NewItemCode(string id) => NewItems.FirstOrDefault(n => n.Item.Id == id)?.Code;
+
+    // the item list's file, which new items are added to
+    private const string ItemList = "DARKLAND.LST";
 
     /// <summary>
     /// The items whose type or weight a mod changes: the copies a saved game's pack stacks hold of them are refreshed on load in a

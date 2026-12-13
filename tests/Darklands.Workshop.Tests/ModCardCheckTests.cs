@@ -46,9 +46,10 @@ public sealed class ModCardCheckTests
             Assert.Contains("\nmod-wayside-shrine-card-366-shrine-option-4 =\n    ...light a candle at the shrine.", template, StringComparison.Ordinal);
             Assert.Contains("gives you a gift for the road: $ItemName.", template, StringComparison.Ordinal);
             Assert.Contains("# card 366, page \"no-room\"", template, StringComparison.Ordinal);
-            // forty texts: the shrine's seventeen pages and its nine option lines (the shrine's seven, the pilgrim's question's two); the
-            // robbers' six pages and two option lines (1.3 V5); the pilgrimage's title and five journal entries (1.3 V6)
-            Assert.Equal(40, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
+            // forty-five texts: the shrine's twenty-one pages and its ten option lines (the shrine's eight, the pilgrim's question's two);
+            // the robbers' six pages and two option lines (1.3 V5); the pilgrimage's title and five journal entries (1.3 V6); the
+            // badge's four pages and its option line are among the shrine's (1.3 R5)
+            Assert.Equal(45, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
             Assert.Contains("\nmod-wayside-shrine-quest-pilgrimage-title =\n    A pilgrimage to three shrines", template, StringComparison.Ordinal);
             Assert.Contains("# quest \"pilgrimage\", journal entry \"late\"", template, StringComparison.Ordinal);
             Assert.Contains("\nmod-wayside-shrine-card-366-again =\n    The old pilgrim is sitting by his shrine again", template, StringComparison.Ordinal);
@@ -218,7 +219,8 @@ public sealed class ModCardCheckTests
                 Assert.NotNull(template);
                 Assert.Contains("mod-wayside-shrine-card-366-saint =", template, StringComparison.Ordinal);
                 Assert.DoesNotContain(item, template, StringComparison.Ordinal);
-                Assert.Contains(window.Status, l => l.StartsWith("Copied 40 text key(s) in English", StringComparison.Ordinal));
+                // the cards' 45 texts and the pilgrim's badge's name and short name (1.3 R5)
+                Assert.Contains(window.Status, l => l.StartsWith("Copied 47 text key(s) in English", StringComparison.Ordinal));
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (shots is { Length: > 0 })
                 {
