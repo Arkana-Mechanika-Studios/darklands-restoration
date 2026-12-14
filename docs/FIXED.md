@@ -937,6 +937,23 @@ the original.
 *Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.2.0 (wrong since 1.0.0). *Register:* faithfulness round
 court-progress (the recorded sessions `court-return` and `court-gate` check it against the original).
 
+### A burnt village on the map
+
+Some events change a place while you play: the cult burns a village, the dragon ravages the villages near its lair, a
+cleared mine or a dead dragon's lair is closed. In the 1992 game the world map draws each place as it is now every time the
+party comes back to the map, so a burnt village shows the ruined village's icon at once. Our program laid the map's place
+icons only once, the first time the map opened after the program started, so a burnt village kept its old icon (and a
+closed place stayed on the map) until you quit and started the program again. This was a mistake of our program, there
+since 0.9.0, and it is fixed in 1.3.0.
+
+**Now:** every time the party comes back to the map, the places are drawn as they are, as in the original.
+
+**To see it:** after the dragon's tidings (the villages near its lair are ravaged) or a cult village burnt down, leave for the
+map: the village shows the ruined village's icon straight away, without starting the program again.
+
+*Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.3.0 (wrong since 0.9.0). *Register:* found and fixed with
+release 1.3 step R6 (the test `AVillageBurntSinceTheLastVisitShowsItsNewIconAtTheNextVisit`).
+
 ## In every rule set: our own HD fonts and language packs
 
 Under **To see it**, each entry says how you notice it in play.

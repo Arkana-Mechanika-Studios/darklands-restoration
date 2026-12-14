@@ -530,7 +530,6 @@ public sealed class DarklandsGame
         }
         _session = null;
         _map = null;
-        _mapPlaces = null;
         _mapMemory = new OverlandMemory();
         _battleViewCentre = default;
         _cardVariables = CardVariables.ProgramStart();
@@ -870,17 +869,8 @@ public sealed class DarklandsGame
     // orig: world-map-entry R030+0x0000 (1462:0000) draft (bytes match): from a city (location-now < 92) the party starts at the city's exit point, from another place at its position, in the wilderness where it is; then `if (event-begun-flag(0x47)) return following-card = 0xf1;` and `if (!event-begun-flag(0x63)) { copy-protection-overlay-entry(); event-here-test(0x63, 0x3e80); }` before world-map-start
     private int Travel(GameState state, PartyPanel panel, Action<int> sheet, Action<int> camp, Cards.CardContext context)
     {
-        // the map's place icons follow the game being played: laid again when another game's places come into play (a new game, a
-        //   loaded one; release 1.3 R6: a places mod moves a village in the games started with it only); the buffers stay the program's
-        if (_map is null)
-        {
-            _map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(_ui.Assets.Files.Read("DARKLAND.MAP")), state.Locations);
-        }
-        else if (!ReferenceEquals(_mapPlaces, state.Locations))
-        {
-            _map.LayIcons(state.Locations);
-        }
-        _mapPlaces = state.Locations;
+        // the map's buffers are the program's; its place icons are laid at every visit from the game being played (OverlandScreen)
+        _map ??= new WorldMap(Content.Formats.Maps.WorldMapData.Decode(_ui.Assets.Files.Read("DARKLAND.MAP")), state.Locations);
         if (state.InCity && World.Cities.Find(state.CurrentLocation) is { } city)
         {
             state.MapPosition = new Core.World.MapPosition(city.Data.ExitX, city.Data.ExitY);
@@ -929,9 +919,6 @@ public sealed class DarklandsGame
     private const int CopyProtectionHours = 0x3E80;
 
     private WorldMap? _map;
-
-    /// <summary>The places whose icons the map has laid (a game's own list: another game's list lays them again).</summary>
-    private List<Core.World.Location>? _mapPlaces;
 
     /// <summary>The world map screen's program globals (DS:290E): one for the program, kept over every map visit and load.</summary>
     private OverlandMemory _mapMemory = new();

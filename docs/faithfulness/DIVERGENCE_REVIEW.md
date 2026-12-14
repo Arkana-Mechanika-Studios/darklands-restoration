@@ -19,7 +19,7 @@ id); this file is generated from it. Nothing here changes behaviour.
 
 ## Summary
 
-- Part A (not-modelled, deliberate-fix, other in core logic): 60 entries; recommendations: document: 2, justify: 43, keep: 15.
+- Part A (not-modelled, deliberate-fix, other in core logic): 59 entries; recommendations: document: 2, justify: 42, keep: 15.
 - Part B (undefined-memory in core logic): 163 entries; determinism: deterministic: 1, n/a: 83, no: 62, partly: 12, yes: 5.
 - Entries without a recommendation yet: 0.
 
@@ -376,9 +376,9 @@ Each is a core-logic divergence where the C# does something the original does no
   divergence: if the party knows all 0x88 saints the original's search never ends (the game hangs); saint 0 here too.  
   recommendation: **keep** (checked against the original) - R089+0x0C5C loops while member-flag-bit(-2, s) answers 1, s = (location-now-query(0x21) + 0x88) % 0x88 counting up and wrapping at 0x88: when the party knows all 0x88 saints it never returns and the game hangs (card oracle: the skilled start state stops at its instruction budget in R029+0x1260). A hang is not reproduced; the C# goes on with saint 0, the value the loop leaves in every other case.
 
-### travel (3)
+### travel (2)
 
-#### other (3)
+#### other (2)
 
 - **D-554b54** `other` - `src/Darklands.Simulation/Overland/OverlandTravel.cs:34` `OverlandTravel`  
   original: `R030+0x1300` (1462:1300, draft), `R030+0x0C44` (1462:0C44, draft), `R030+0x02C0` (1462:02C0, draft)  
@@ -388,10 +388,6 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R030+0x0C44` (1462:0C44, draft)  
   divergence: the city record and description are not read here: GameState.City loads the working copy for the current location on first use, and TextVariables takes the description from WorldData.  
   recommendation: **justify** - The city record and description are loaded lazily when first used instead of at arrival; the only observable difference is the stale record between arrival and first use, which GameState.City models by loading for the current location.
-- **D-ec5b71** `other` - `src/Darklands.Simulation/Overland/WorldMap.cs:36` `WorldMap.LayIcons`  
-  original: `R030+0x1C76` (1462:1C76, draft)  
-  divergence: no original: the original lays the icons at every map visit (R030+0x1C76 from world-map-start); this program lays them when the map is made and again for another game's places (release 1.3 R6: a places mod's moved village, a game started without it): the icons follow the game being played.  
-  recommendation: **justify** (checked against the original) - The original lays the icon list at every map visit (R030+0x1C76 from world-map-start, world-map-start R030+0x022B). This program built it once per run; since 1.3 R6 it lays it again when another game's places come into play (a places mod moves a village in the games started with it). Within one game the icons are as before; the per-visit laying is the faithful fix that follows (found with R6).
 
 ### battles (18)
 

@@ -170,6 +170,9 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         PlaceParty(state);
         // orig: world-map-start R030+0x022B: R030+0x1C76 allocates the row buffer and reads the rows from DS:286E (R030+0x1DD4(file, DS:286E, -1)),
         //   then R030+0x1F30 the pictures
+        // C: 1C76 also lays the place icons from the locations as they are now (WorldMap.LayIcons): a village a card burnt down since
+        //   the last visit shows its new icon
+        map.LayIcons(state.Locations);
         map.Rows.Open(_viewTop);
         LoadPictures();
         // orig: world-map-start R030+0x0242: pointer-shape-set(5, 0, DS:9C42) after the pictures: the map's gauntlet stands 5 pixels left of the

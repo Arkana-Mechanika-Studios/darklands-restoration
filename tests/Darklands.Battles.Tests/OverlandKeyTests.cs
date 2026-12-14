@@ -59,6 +59,39 @@ public sealed class OverlandKeyTests
         }
     }
 
+    /// <summary>
+    /// The place icons are laid at every map visit, from the places as they are (R030+0x1C76 from world-map-start): a village a card
+    /// burnt down since the last visit (icon 9, as the cult and the dragon leave it) shows the ruined village's icon on the map, and
+    /// a place whose card closed it (0x62) shows none. Before 1.3 the icons were laid once per run of the program.
+    /// </summary>
+    [Fact]
+    public void AVillageBurntSinceTheLastVisitShowsItsNewIconAtTheNextVisit()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var world = WorldData.Load(files);
+        var state = NewGame.Quickstart(world, 1, () => 1);
+        state.Data = world;
+        var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
+        // Glogau (128) and Beuthen (335), villages; laid when the map was made, as the game had them
+        var (burnt, closed) = (state.Locations[128], state.Locations[335]);
+        Assert.Equal(Core.World.Terrain.PlaceIconCode(8), map.Cell(burnt.X, burnt.Y));
+        Assert.Equal(Core.World.Terrain.PlaceIconCode(8), map.Cell(closed.X, closed.Y));
+        burnt.Icon = 9;
+        closed.ArrivalCard = CardDispatcher.EndOfCards;
+        try
+        {
+            new OverlandScreen(new GameUi(new KeyHost([]), new GameAssets(files)), new PartyPanel(new GameAssets(files)), map).Travel(state);
+        }
+        catch (QuitGameException)
+        {
+        }
+        Assert.Equal(Core.World.Terrain.PlaceIconCode(9), map.Cell(burnt.X, burnt.Y));
+        Assert.Equal(map.TerrainCell(closed.X, closed.Y), map.Cell(closed.X, closed.Y));
+    }
+
     [Fact]
     public void TheTwoPressesAHeldArrowLeavesMakeOneStep()
     {
