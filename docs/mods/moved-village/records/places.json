@@ -1,0 +1,8 @@
+// The places this mod changes (docs/modding/RECORDS.md, "Places"), by number: a city does not move, a moved place stands on
+// land. Every field the mod does not name keeps the game's value.
+{
+  // Glogau, a village at (266, 415): three columns east, and its own arrival card (mod.json, card 380)
+  "place:128": { "x": 269, "arrivalCard": 380 },
+  // the castle of Sagan: more dangerous to travel near (danger 1 in the game)
+  "place:332": { "danger": 6 }
+}

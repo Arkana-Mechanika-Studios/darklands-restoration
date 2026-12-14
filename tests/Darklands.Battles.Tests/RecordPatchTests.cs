@@ -95,7 +95,7 @@ public sealed class RecordPatchTests
     [Theory]
     [InlineData("items.json", """{ "item:999": { "value": 1 } }""", "item:999: the game has no such record: its items are numbered 0 to")]
     [InlineData("items.json", """{ "city:2": { "size": 1 } }""", "city:2: is not one of the items; it belongs in records/cities.json")]
-    [InlineData("items.json", """{ "place:2": { "x": 1 } }""", "place:2: is not one of the items; a mod cannot change places in this version")]
+    [InlineData("items.json", """{ "place:2": { "x": 1 } }""", "place:2: is not one of the items; it belongs in records/places.json")]
     [InlineData("items.json", """{ "shrine:badge": { "value": 1 } }""", "shrine:badge: a new item's id starts with the id of the mod that adds it: \"checked:badge\"")]
     [InlineData("items.json", """{ "item:01": { "value": 1 } }""", "item:01: the number after \"item:\" must be a record number")]
     [InlineData("items.json", """{ "item:3": { "name": "x" } }""", "item:3 name: is words: a language pack changes it, not a data mod")]
@@ -107,7 +107,7 @@ public sealed class RecordPatchTests
     [InlineData("cities.json", """{ "city:3": { "shopBlacksmith": -1 } }""", "city:3 shopBlacksmith: is -1; it must be from 0 to 127")]
     [InlineData("cities.json", """{ "city:3": { "shopBlacksmith": 128 } }""", "city:3 shopBlacksmith: is 128; it must be from 0 to 127")]
     [InlineData("cities.json", """{ "city:3": { "docks": 1 } }""", "city:3 docks: cannot be changed by a mod in this version")]
-    [InlineData("places.json", """{ }""", "records/places.json: no kind of record is changed by this file in this version (the record files are items.json, cities.json, formulae.json, saints.json and enemies.json)")]
+    [InlineData("towns.json", """{ }""", "records/towns.json: no kind of record is changed by this file in this version (the record files are items.json, cities.json, places.json, formulae.json, saints.json and enemies.json)")]
     [InlineData("items.json", """[ 1 ]""", "records/items.json: must be an object")]
     [InlineData("items.json", """{ "item:3": { "weight": 1 } """, "records/items.json: is not readable JSON")]
     public void TheCheckSaysWhatIsWrong(string file, string text, string expected)

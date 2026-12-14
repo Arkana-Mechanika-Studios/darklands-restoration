@@ -96,8 +96,11 @@ public sealed record RecordFile(string GameFile, string PatchFile, int HeaderSiz
     /// <summary>The number of records when the file holds no count (DARKLAND.ENM: 82 enemy types); null: the file's first byte.</summary>
     public int? FixedCount { get; init; }
 
-    /// <summary>How many records the file holds: DARKLAND.LST and .CTY start with their count byte; DARKLAND.ENM's are fixed.</summary>
-    public int Count(byte[] file) => FixedCount ?? file[0];
+    /// <summary>The file starts with its count as a word, not a byte (DARKLAND.LOC: 414 places).</summary>
+    public bool CountIsWord { get; init; }
+
+    /// <summary>How many records the file holds: DARKLAND.LST and .CTY start with their count byte, DARKLAND.LOC with a word; DARKLAND.ENM's are fixed.</summary>
+    public int Count(byte[] file) => FixedCount ?? (CountIsWord ? file[0] | file[1] << 8 : file[0]);
 
     /// <summary>
     /// For a kind whose fields live in other records of the file (an enemy type's fields are its kind's sheets): the starts of the
@@ -114,6 +117,13 @@ public sealed record RecordFile(string GameFile, string PatchFile, int HeaderSiz
     /// value where the mod sets none). Each problem names the field it is about. Null: every field stands alone.
     /// </summary>
     public Func<Func<string, long>, IEnumerable<(string Field, string Message)>>? Whole { get; init; }
+
+    /// <summary>
+    /// For a kind whose rules depend on the record and the rest of the game (a place: which place it is, the map under it): the
+    /// problems of record <c>index</c> as a mod leaves it, given the game, the fields the mod sets and a reader of the changed record's
+    /// fields. Each problem names the field it is about. Null: none beyond <see cref="Whole"/>.
+    /// </summary>
+    public Func<GameData, int, IReadOnlyCollection<string>, Func<string, long>, IEnumerable<(string Field, string Message)>>? Check { get; init; }
 }
 
 /// <summary>One record as the Workshop shows it: its id, its title and one value per field of its kind, as text.</summary>
@@ -226,6 +236,7 @@ public static class RecordCatalogue
     private static RecordSpot ByteAt(int offset) => new(offset, 1, 0, 255);
     private static RecordSpot WordAt(int offset) => new(offset, 2, 0, 65535);
     private static RecordSpot SignedWordAt(int offset) => new(offset, 2, -32768, 32767, Signed: true);
+    private static RecordSpot SignedByteAt(int offset) => new(offset, 1, -128, 127, Signed: true);
 
     // A shop's quality is a signed byte in DARKLAND.CTY, but the game's own cities hold only 0 (no such shop) to 53. A negative
     // quality has no meaning the documents give, so a mod is held to 0..127 (the user's decision, 1.3 step 2); the game's own
@@ -310,22 +321,30 @@ public static class RecordCatalogue
     private const int CityData = 0x40;
     private const int CityContents = 0x5E;
 
+    // A mod changes the game's places for new games only (release 1.3 step R6): a saved game holds its own 414. The name is words (a
+    // language pack's); the flags hold the game's events' marks (a destroyed village); both stay. PlaceRules says which place may
+    // change what (a city does not move, the lairs stay the game's own) and that a moved place stands on land.
     private static RecordKind Places() => Kind<Location>("place", "Places", "DARKLAND.LOC",
         "All 414 places in full: a saved game never reads the file again, so a change reaches new games only.",
         d => d.World.CreateLocations(), p => p.Index, p => p.Name,
         [
             C<Location>("name", "Name", "20 letters", FieldEffect.Text, p => p.Name),
-            C<Location>("icon", "Map icon", Word, FieldEffect.NewGamesOnly, p => p.Icon),
-            C<Location>("x", "Map column", Word, FieldEffect.NewGamesOnly, p => p.X),
-            C<Location>("y", "Map row", Word, FieldEffect.NewGamesOnly, p => p.Y),
-            C<Location>("noticeRange", "Notice range", Word, FieldEffect.NewGamesOnly, p => p.NoticeRange, "how far away a travelling party notices it"),
-            C<Location>("danger", "Danger", Word, FieldEffect.NewGamesOnly, p => p.Danger, "added to the weight of encounters near it"),
-            C<Location>("arrivalCard", "Arrival card", Word, FieldEffect.NewGamesOnly, p => p.ArrivalCard, "the card shown when the party arrives"),
-            C<Location>("encounterCard", "Encounter card", Word, FieldEffect.NewGamesOnly, p => p.EncounterCard),
-            C<Location>("size", "Size", SignedByte, FieldEffect.NewGamesOnly, p => p.Size),
-            C<Location>("reputation", "Reputation", SignedWord, FieldEffect.NewGamesOnly, p => p.Reputation, "the party's standing there at the start"),
-            C<Location>("flags", "Flags", Byte, FieldEffect.NewGamesOnly, p => Hex(p.Flags, 2)),
-        ]);
+            C<Location>("icon", "Map icon", "an icon of the game's places", FieldEffect.NewGamesOnly, p => p.Icon, "how the map draws it; not a city's", WordAt(0x00)),
+            C<Location>("x", "Map column", Word, FieldEffect.NewGamesOnly, p => p.X, "where it stands, on land; a city stays where the map has it", WordAt(0x04)),
+            C<Location>("y", "Map row", Word, FieldEffect.NewGamesOnly, p => p.Y, "where it stands, on land; a city stays where the map has it", WordAt(0x06)),
+            C<Location>("noticeRange", "Notice range", Word, FieldEffect.NewGamesOnly, p => p.NoticeRange, "how far away a travelling party notices it", WordAt(0x08)),
+            C<Location>("danger", "Danger", Word, FieldEffect.NewGamesOnly, p => p.Danger, "added to the weight of encounters near it", WordAt(0x0A)),
+            C<Location>("arrivalCard", "Arrival card", PlaceCard, FieldEffect.NewGamesOnly, p => p.ArrivalCard, "the card shown when the party arrives", WordAt(0x0C)),
+            C<Location>("encounterCard", "Encounter card", PlaceCard, FieldEffect.NewGamesOnly, p => p.EncounterCard, "", WordAt(0x0E)),
+            C<Location>("size", "Size", SignedByte, FieldEffect.NewGamesOnly, p => p.Size, "", SignedByteAt(0x11)),
+            C<Location>("reputation", "Reputation", SignedWord, FieldEffect.NewGamesOnly, p => p.Reputation, "the party's standing there at the start", SignedWordAt(0x12)),
+            C<Location>("flags", "Flags", Byte, FieldEffect.NewGamesOnly, p => Hex(p.Flags, 2), "the game's events' marks (a destroyed village): no mod sets them"),
+        ],
+        new RecordFile("DARKLAND.LOC", "places.json", Formats.World.DarklandLocationsDecoder.RecordsOffset, Formats.World.DarklandLocationsDecoder.LocationRecordSize) { CountIsWord = true, Check = PlaceRules.Problems });
+
+    // a place's card: one of the game's cards (0 to 365), or one of the mod's own new cards that names the game card a save holds
+    // (its savesAs; the mod loader checks that, as it knows the mod's cards)
+    private const string PlaceCard = "a card number";
 
     private static RecordKind Formulae() => Kind<Core.Items.Formula>("formula", "Formulae", "DARKLAND.ALC, names in DARKLAND.LST",
         "A member's known formulae, one bit each (room for exactly 66); a brew in progress keeps the formula's number and its chance.",

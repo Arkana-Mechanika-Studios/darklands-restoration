@@ -295,6 +295,16 @@ public static class RecordPatchFiles
                         findings.Add(new RecordFinding(file, $"{record.Name} {field}", message));
                     }
                 }
+                // rules of the record in the game (a place: which place it is, the map under it; release 1.3 R6)
+                if (kind.File.Check is { } check && patches.Count > first)
+                {
+                    var changes = patches.GetRange(first, patches.Count - first);
+                    var changed = changes.Select(c => c.Field).ToList();
+                    foreach (var (field, message) in WholeProblems(kind, game, index, changes, read => check(game, index, changed, read)))
+                    {
+                        findings.Add(new RecordFinding(file, $"{record.Name} {field}", message));
+                    }
+                }
             }
         }
     }

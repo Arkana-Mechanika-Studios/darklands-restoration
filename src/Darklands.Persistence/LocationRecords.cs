@@ -13,6 +13,10 @@ public static class LocationRecords
 {
     public const int Size = 0x3A;
 
+    /// <summary>Where the place's arrival card and encounter card sit in its record.</summary>
+    public const int ArrivalCardAt = 0x0C;
+    public const int EncounterCardAt = 0x0E;
+
     private const int NameAt = 0x26;
     private const int NameLength = 20;
 
@@ -27,8 +31,8 @@ public static class LocationRecords
             Y = UWord(r, 0x06),
             NoticeRange = UWord(r, 0x08),
             Danger = UWord(r, 0x0A),
-            ArrivalCard = UWord(r, 0x0C),
-            EncounterCard = UWord(r, 0x0E),
+            ArrivalCard = UWord(r, ArrivalCardAt),
+            EncounterCard = UWord(r, EncounterCardAt),
             Size = (sbyte)r[0x11],
             Reputation = Word(r, 0x12),
             Flags = r[0x14],
@@ -52,8 +56,8 @@ public static class LocationRecords
         PutWord(r, 0x06, l.Y);
         PutWord(r, 0x08, l.NoticeRange);
         PutWord(r, 0x0A, l.Danger);
-        PutWord(r, 0x0C, l.ArrivalCard);
-        PutWord(r, 0x0E, l.EncounterCard);
+        PutWord(r, ArrivalCardAt, l.ArrivalCard);
+        PutWord(r, EncounterCardAt, l.EncounterCard);
         r[0x11] = (byte)l.Size;
         PutWord(r, 0x12, l.Reputation);
         r[0x14] = (byte)l.Flags;

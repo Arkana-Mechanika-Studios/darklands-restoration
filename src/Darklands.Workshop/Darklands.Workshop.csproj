@@ -74,6 +74,7 @@
     <None Include="..\..\docs\mods\dearer-roads\**\*" Link="examples\example-mod-dearer-roads\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\docs\mods\tougher-band\**\*" Link="examples\example-mod-tougher-band\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\docs\mods\feast-and-brew\**\*" Link="examples\example-mod-feast-and-brew\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\docs\mods\moved-village\**\*" Link="examples\example-mod-moved-village\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- the sample translation packs (docs/language-samples: short excerpts of the opening, a deliberate exception to the project

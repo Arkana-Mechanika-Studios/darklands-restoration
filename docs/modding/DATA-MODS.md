@@ -531,11 +531,35 @@ The example is the wayside shrine's pilgrim's draught, taught to the best alchem
 robbers. [MODS.md](../MODS.md#new-potions) has every field and rule; on the Records page, *Formulae* ends with the mod's
 **New potions**, with *Open the alchemy bench* for each.
 
+## Moving a place
+
+A mod can change the game's places too, in `records/places.json`: move a village, castle or other site to another square,
+give it another icon, make it more dangerous, or have it lead to a card of the mod's own. A saved game holds its own
+places, so these changes reach **new games only**: start a new game with the mod to see them.
+
+```json
+// records/places.json: Glogau, a village, three columns east, arriving at the mod's card 380; Sagan's castle more dangerous
+{
+  "place:128": { "x": 269, "arrivalCard": 380 },
+  "place:332": { "danger": 6 }
+}
+```
+
+Card 380 is in the mod's `mod.json` with `"savesAs": 133`, the village square, which a saved game holds in the village's
+record. The check refuses what would break a place: a city cannot move (its square is part of the world map itself), the
+dragon lairs stay the game's, and a moved place stands on land inside the map. It warns when a moved place stands next to
+another, as the party arriving there may enter either. A place's name is words, changed by a language pack.
+
+On the Records page, *Places* shows a piece of the map around each place: click a square to put the place there; the check
+of that square is shown below it, and *New game at this place* starts a game with the mod standing there. The example is
+[`docs/mods/moved-village`](../mods/moved-village/mod.json); [RECORDS.md](RECORDS.md#places) has every field and rule.
+
 ## Saved games
 
 A saved game stays in the original format. A new card is never written into the `.SAV`; its `savesAs` card is. Beside it,
 `DKSAVE<n>.MODS.JSON` records the mods, the real card numbers, which kinds of record each mod changes, each mod's own state,
-where its new items are (the `.SAV` holds their stand-ins), who knows its new saints and formulae, and when its encounters were last met. Loaded with its mods, the game goes on where it was;
+where its new items are (the `.SAV` holds their stand-ins), who knows its new saints and formulae, when its encounters were last met,
+and the places mods the game was started with (a game started without one keeps the game's places, and is told so). Loaded with its mods, the game goes on where it was;
 loaded without them, a message names the missing mods and the game carries on from the card the `.SAV` names. Nothing breaks.
 A game once played with a mod stays marked, even after the mod is gone.
 
@@ -544,7 +568,7 @@ A game once played with a mod stays marked, even after the mod is gone.
 Data cards cannot yet fight a battle kept on the disk (a card's own battle they can: [MODS.md](../MODS.md#battles)), start
 a card at a date or when time passes, be met on a river trip, in a street at night or in camp (only on the map), add a line on the map or in camp (only on the six ways in), show a mod's [quests](../MODS.md#quests) in the game itself (the Workshop shows
 them), or change the game's own events and place flags. A mod adds items only as [new items](#new-items) with a stand-in, enemy types as [new types](#new-enemy-types) on a
-game type, saints as [new saints](#new-saints) on a game saint, and formulae as [new potions](#new-potions) on a game potion; it cannot yet add cities, set how many foes a band has, or change places (only look at them on the Records page). A mod's own
+game type, saints as [new saints](#new-saints) on a game saint, and formulae as [new potions](#new-potions) on a game potion; it cannot yet add cities, set how many foes a band has, or add places (it [moves and changes](#moving-a-place) the game's own, for new games). A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:
 [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md). The program does not load compiled code from mod folders.
@@ -555,6 +579,7 @@ and a launcher row for mods are planned for release 1.3, the mods release ([SPEC
 * A complete small mod with comments: [`docs/mods/wayside-shrine`](../mods/wayside-shrine/mod.json) (in a release: the Workshop's `Workshop/examples/example-mod-wayside-shrine`; copy it into `mods` as `wayside-shrine`).
 * A mod that only changes records: [`docs/mods/dearer-roads`](../mods/dearer-roads/mod.json) (in a release: `Workshop/examples/example-mod-dearer-roads`; copy it into `mods` as `dearer-roads`).
 * A mod that only changes enemies: [`docs/mods/tougher-band`](../mods/tougher-band/mod.json) (in a release: `Workshop/examples/example-mod-tougher-band`; copy it into `mods` as `tougher-band`).
+* A mod that moves a village: [`docs/mods/moved-village`](../mods/moved-village/mod.json) (in a release: `Workshop/examples/example-mod-moved-village`; copy it into `mods` as `moved-village`).
 * Every record and field: [RECORDS.md](RECORDS.md).
 * Packs for the same game, which change only how it looks and sounds: [GRAPHICS.md](GRAPHICS.md), [AUDIO.md](AUDIO.md).
 

@@ -1,0 +1,36 @@
+// The example places mod of docs/modding/DATA-MODS.md ("Moving a place"): one village of the game moved a few squares, with a
+// new card of its own where the party arrives, and one castle made more dangerous. Places reach new games only: a saved game
+// holds its own places. Play with it: DarklandsRP --mod moved-village, then start a new game.
+// The format of the records files is provisional (release 1.3, beta): it may still change before the mod format is final.
+{
+  "spec": 1,
+  "id": "moved-village",
+  "name": "The moved village",
+  "version": "1.0.0",
+  "description": "The village of Glogau has moved three squares east, to a new well; the castle of Sagan is more dangerous.",
+  "authors": ["Darklands Restoration Project contributors"],
+  "licence": "MIT",
+  "engine": ">=1.3.0 <2.0.0",
+  "kinds": ["cards", "records"],
+  "cards": [
+    {
+      // the village's new arrival card (records/places.json). Numbered 380, clear of the wayside shrine's 366 to 368, so the two
+      // samples play together. A saved game holds the village square (card 133, 0x85) in the village's record, so a game
+      // loaded without the mod arrives at the village as the game has it.
+      "number": 380,
+      "name": "$NewWell",
+      "savesAs": 133,
+      "picture": "village",
+      "pages": [
+        {
+          "text": "The village of $PlaceName has moved: its folk left their old houses by the marsh and built anew around a fresh well, three fields to the east. The well's stones are still white, and the women draw water and talk.",
+          // "previous" is the map the party came from; a page leading to 133 goes on into the village square
+          "options": [
+            { "text": "...walk on into the village.", "next": 133 },
+            { "text": "...leave the village.", "next": "previous" }
+          ]
+        }
+      ]
+    }
+  ]
+}

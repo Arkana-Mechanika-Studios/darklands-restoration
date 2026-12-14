@@ -32,7 +32,7 @@ to a field does not always reach a game already being played. Each field below s
 ## Changing records with a mod
 
 A mod changes records with one file per kind in a folder `records` of its own folder: `records/items.json` for the items,
-`records/cities.json` for the cities, `records/enemies.json` for the enemies ([Enemy types](#enemy-types) says how an
+`records/cities.json` for the cities, `records/places.json` for the places ([Places](#places) says what may change), `records/enemies.json` for the enemies ([Enemy types](#enemy-types) says how an
 enemy's record works), `records/formulae.json` for the formulae and `records/saints.json` for the saints' numbers. Each file names records by their id and, for each, the fields the mod sets and the
 value each one gets:
 
@@ -53,14 +53,14 @@ value each one gets:
 * **Values are whole numbers** in the field's range (the tables below). Bit fields (`kinds`, `tradeBits`, `contents`) may
   also be written `"0x…"`. An enemy's weapons and armour are item numbers (the Workshop picks them by name).
 * **Not every field can be changed**: words are a language pack's; a field marked *not known yet* is refused until it is
-  understood; a city's `docks`, a saint's `background` and `use`, and which potion a formula makes cannot be changed in
+  understood; a city's `docks`, a place's `flags`, a saint's `background` and `use`, and which potion a formula makes cannot be changed in
   this version.
 * **Some fields must agree.** A formula's ingredients end at its first empty slot, so a mod may not leave a gap, and a
   formula keeps at least one ingredient; a saint's least Divine Favor may not be above its most. The check takes the
   record as the mod leaves it: the game's values with the mod's changes.
 * **New items only.** An id must be one of the game's own records, except a mod's new item in `records/items.json`: an
   id of the mod's own (`wayside-shrine:pilgrim-badge`) with a stand-in, one of the game's items whose type and kinds it
-  keeps ([MODS.md](../MODS.md#new-items)). A mod cannot add a city or any other record.
+  keeps ([MODS.md](../MODS.md#new-items)). A mod cannot add a city, a place or any other record.
 * **Two mods setting the same field** conflict (since 1.3, mod spec §6.2, D4): the later one is not played, unless it names
   the earlier in its `loadAfter` or `requires`; then its value wins, and the game's log says which mod's value was replaced.
 * **The check.** When the game starts with a mod, it checks the files first. A mistake (an unknown field, a value out of
@@ -123,22 +123,43 @@ party is in, and reads the city again whenever it loads. A mod may change every 
 
 ## Places
 
-From `DARKLAND.LOC`. A saved game holds all 414 places in full and never reads the file again, so a change to a place
-reaches new games only.
+From `DARKLAND.LOC`: the 414 places of the map, the cities (0 to 91) first, then the villages, castles, monasteries, mines
+and other sites. A saved game holds all 414 places in full and never reads the file again, so a change to a place reaches
+**new games only** (since 1.3, `records/places.json`). A game started without the mod keeps the game's places when it is
+loaded with it, and the player is told so once; a game started with it keeps the mod's places when it is loaded without it.
 
 | Name | Field | Range | A change takes effect |
 |------|-------|-------|-----------------------|
 | `name` | Name | 20 letters | words: a language pack |
-| `icon` | Map icon | 0 to 65535 | new games only |
-| `x` | Map column | 0 to 65535 | new games only |
-| `y` | Map row | 0 to 65535 | new games only |
+| `icon` | Map icon: how the map draws it (not a city's) | an icon of the game's places: 1 to 6, 8, 9, 13, 16 to 26 | new games only |
+| `x` | Map column: where it stands, on land (not a city) | 1 to 325 | new games only |
+| `y` | Map row: where it stands, on land (not a city) | 1 to 929 | new games only |
 | `noticeRange` | Notice range: how far away a travelling party notices it | 0 to 65535 | new games only |
 | `danger` | Danger: added to the weight of encounters near it | 0 to 65535 | new games only |
-| `arrivalCard` | Arrival card: the card shown when the party arrives | 0 to 65535 | new games only |
-| `encounterCard` | Encounter card | 0 to 65535 | new games only |
+| `arrivalCard` | Arrival card: the card shown when the party arrives | a game card (0 to 365) or one of the mod's own | new games only |
+| `encounterCard` | Encounter card | a game card (0 to 365) or one of the mod's own | new games only |
 | `size` | Size | -128 to 127 | new games only |
 | `reputation` | Reputation: the party's standing there at the start | -32768 to 32767 | new games only |
-| `flags` | Flags | 0 to 255 | new games only |
+| `flags` | Flags: the marks the game's events leave (a destroyed village) | 0 to 255 | cannot be changed |
+
+What the check refuses, and why:
+
+* **A city does not move.** A city's square is part of the world map itself (`DARKLAND.MAP`): moved, it would still be
+  drawn and entered at its old square. A city's `x`, `y` and `icon` stay; its other fields may change.
+* **The dragon lairs stay the game's** (places 131 to 138, hidden from the map): the game's dragon events use them.
+* **A moved place stands on land**, inside the map: not on sea, a river, a ford or bridge, or a city's square. The map
+  draws it there with its icon, and the party enters it there.
+* **A place leading to one of the mod's own cards** (366 and up) needs the card to name a `savesAs`: a saved game holds
+  that game card in the place's record, and the companion file the mod's number, which comes back when the game is loaded
+  with the mod. If a game card later changes the place's card (a village burnt down), the game's change stands.
+
+The check also warns, without refusing: when such a card saves as another card than the one the place shows in the game
+(a game loaded without the mod shows the `savesAs` there), and when a moved place stands next to another: arriving, the
+game enters the first place by number within a square of the party, so two places that close share their arrivals.
+
+No place is found by its position in the game's code: its events find places by their records (their icon, their
+distance), so a moved village is found where it stands. A mod cannot add a place: the game and its saved games hold
+exactly 414.
 
 ## Formulae
 

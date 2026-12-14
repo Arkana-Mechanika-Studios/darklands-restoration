@@ -58,7 +58,7 @@ public sealed class ModFolder
         Quests = quests ?? [];
         NewRecordsNamed = newRecordsNamed ?? [];
         Info = info ?? new ModInfo { Id = source.Id, Name = source.Name, Version = source.Version, SemanticVersion = SemanticVersion.Parse(source.Version) };
-        Warnings = warnings ?? [];
+        _warnings = [.. warnings ?? []];
         Kinds = kinds ?? [];
     }
 
@@ -66,7 +66,21 @@ public sealed class ModFolder
     public ModInfo Info { get; }
 
     /// <summary>What only the mod's author needs to know (the mod check and the Workshop show it; the mod is played).</summary>
-    public IReadOnlyList<string> Warnings { get; }
+    public IReadOnlyList<string> Warnings => _warnings;
+
+    private readonly List<string> _warnings;
+
+    /// <summary>
+    /// Adds a warning found once the mod is read against the game (a place's records, release 1.3 R6: the mod's folder alone does not
+    /// know the game's places): the mod loader adds them, so the mod check shows them with the others.
+    /// </summary>
+    internal void Warn(string warning)
+    {
+        if (!_warnings.Contains(warning))
+        {
+            _warnings.Add(warning);
+        }
+    }
 
     /// <summary>
     /// The kinds of content the mod holds (mod spec §4), as its folder and its mod.json show them: a spec-1 mod declares the same

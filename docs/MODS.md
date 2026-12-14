@@ -11,8 +11,8 @@ reference the restoration is checked against.
 A mod is data: one `mod.json` file in a folder of its own, with texts, choices and a few effects. Reading a mod never
 runs anything from its folder, so a mod cannot harm your computer or your saved games.
 
-A mod may also change fields of the game's items, cities, enemies, formulae and saints, with `records/items.json`,
-`records/cities.json`, `records/enemies.json`, `records/formulae.json` and `records/saints.json` in its folder (release 1.3, beta; the format is provisional): see [modding/RECORDS.md](modding/RECORDS.md#changing-records-with-a-mod)
+A mod may also change fields of the game's items, cities, places, enemies, formulae and saints, with `records/items.json`,
+`records/cities.json`, `records/places.json`, `records/enemies.json`, `records/formulae.json` and `records/saints.json` in its folder (release 1.3, beta; the format is provisional): see [modding/RECORDS.md](modding/RECORDS.md#changing-records-with-a-mod)
 for the rules and [modding/DATA-MODS.md](modding/DATA-MODS.md#changing-the-games-items-and-cities) for an introduction. A mod
 of records only needs no `cards`.
 
@@ -1293,6 +1293,16 @@ with the mod, each member knows the saint again (by its number in this game, wha
 the member does not know it, the log says so, and later saves keep the list, so the saint is known again once the mod is
 back.
 
+A mod's changes to the game's places (`records/places.json`, [modding/RECORDS.md](modding/RECORDS.md#places)) reach new
+games only: the `.SAV` holds all 414 places, and a saved game keeps its own. The companion file names the places mods the
+game was started with (`"placesFrom"`). A game started without such a mod and loaded with it keeps the game's places, and
+a message says so once ("This game was started without the places of this mod"); a game started with it keeps the mod's
+places when loaded without it (a moved village stays where it moved). A place leading to one of the mod's own cards holds
+the card's `savesAs` in the `.SAV`, and the companion file the mod's number (`"placeCards"`: by place, `arrivalCard` or
+`encounterCard`), which comes back when the game is loaded with the mod; without it, the place shows the `savesAs` card,
+with a line in the log. A game card that later changes the place's card (a village burnt down) wins: the companion file
+no longer lists it.
+
 A mod's [new potion](#new-potions) is in a `.SAV` as its base, as a new item is as its stand-in. Its formulae are never in a
 `.SAV`: the companion file lists who knows which (`"formulae"`: the character's record, the potion's id and the grade), and
 a brew under way of a new potion is written as its base's formula of the same grade, the companion file noting it
@@ -1320,6 +1330,6 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (a quest's deadline is read when the quest is read; a card started by it may come later),
 be met on a river trip, in a street at night or in camp (only on the travel map: [encounters](#encounters)), add a line on the travel map or in camp (only on the six [ways in](#attachments)), show a mod's quests in the game itself (the Workshop shows them), or
-change the game's own events and place flags, and add items only as [new items](#new-items) with a stand-in (a new item
+change the game's own events and place flags, add places (it changes the game's own, for new games: [modding/RECORDS.md](modding/RECORDS.md#places)), and add items only as [new items](#new-items) with a stand-in (a new item
 cannot be stocked by shops nor drawn by loot, nor named in an expression); expressions have no random numbers. A mod's own pictures are still pictures of cards only: battle
 figures and animations of a mod's own come later.

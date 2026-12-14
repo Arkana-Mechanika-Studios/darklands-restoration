@@ -278,6 +278,7 @@ public sealed class DarklandsGame
                         var quickstart = NewGame.Quickstart(World, Seed(), Seed, PartyTicks(), Parameters);
                         quickstart.CurrentCard = QuickstartCard ?? quickstart.CurrentCard;
                         quickstart.BattleFile = ProgramBattleFile();
+                        StartedWithPlaces(quickstart);
                         PlayFrom(quickstart);
                         break;
                     // orig: R037+0x9DB2 case 0x1454/0x1474: DS:E89A = 1; if (R037+0x81B2()) return 0x11b (play); else the start screen again
@@ -287,6 +288,7 @@ public sealed class DarklandsGame
                         break;
                     case StartChoice.CreateCharacters when new CharacterCreationScreen(_ui, World, Seed, PartyTicks) { MadeUpName = name => _cardVariables.Named[0] = name, Behaviour = Behaviour }.Run() is { } created:
                         created.BattleFile = ProgramBattleFile();
+                        StartedWithPlaces(created);
                         PlayFrom(created);
                         break;
                     default:
@@ -322,6 +324,7 @@ public sealed class DarklandsGame
                 if (new CharacterCreationScreen(_ui, World, Seed, PartyTicks) { MadeUpName = name => _cardVariables.Named[0] = name, Behaviour = Behaviour }.Run() is { } created)
                 {
                     created.BattleFile = ProgramBattleFile();
+                    StartedWithPlaces(created);
                     PlayFrom(created);
                 }
                 break;
@@ -335,6 +338,7 @@ public sealed class DarklandsGame
                 // the same clock as the search had, so the planned steps meet the same draws
                 var state = at.NewState(World, newRecordNumber: GameData.For(_files).NewRecordCode);
                 state.BattleFile = ProgramBattleFile();
+                StartedWithPlaces(state);
                 _starting = at;
                 PlayFrom(state);
                 break;
@@ -442,6 +446,14 @@ public sealed class DarklandsGame
     /// <summary>The game last in memory (the program start's until one is played): what a load from the start screen reads over.</summary>
     private GameState? _session;
 
+    /// <summary>
+    /// Marks a new game as started with the places of the mods loaded now that change places (release 1.3 R6): its saves keep those
+    /// places, and the companion file names the mods, so a game loaded later with another places mod is told it keeps its own.
+    /// Nothing for a game without such a mod.
+    /// </summary>
+    public void StartedWithPlaces(GameState state) =>
+        ModStates.SetPlacesFrom(state, _mods.Records.Where(r => r.Kinds.Contains("place")).Select(r => r.ModId));
+
     /// <summary>The program start's game (NewGame.StartUp) with the program's battle file, made on first use.</summary>
     private GameState StartUpSession()
     {
@@ -518,6 +530,7 @@ public sealed class DarklandsGame
         }
         _session = null;
         _map = null;
+        _mapPlaces = null;
         _mapMemory = new OverlandMemory();
         _battleViewCentre = default;
         _cardVariables = CardVariables.ProgramStart();
@@ -652,6 +665,20 @@ public sealed class DarklandsGame
                 : [.. updated.Take(2).Select(c => c.NoticeLine), _ui.Words(Core.GameText.Of("id:rw.save.mods-missing.more", ("count", updated.Count - 2)))]);
             lines.Add(_ui.Words(one ? "id:rw.save.mods-changed.one-end.1" : "id:rw.save.mods-changed.many-end.1"));
             lines.Add(_ui.Words(one ? "id:rw.save.mods-changed.one-end.2" : "id:rw.save.mods-changed.many-end.2"));
+            box.Notice(lines);
+        }
+        // a mod that changes places, loaded now, that the game was not started with (release 1.3 R6): the game keeps its own places;
+        //   the log has said so (the notes above), and the player is told once
+        if (loaded.Mods.PlacesLater is { Count: > 0 } placesLaterIds)
+        {
+            // named as the missing mods' notice names them: name and version
+            var placesLater = placesLaterIds.Select(id => _mods.Marks.FirstOrDefault(m => m.Id == id)?.ToString() ?? id).ToList();
+            var one = placesLater.Count == 1;
+            var lines = new List<string> { _ui.Words(one ? "id:rw.save.mods-places.one" : "id:rw.save.mods-places.many") };
+            lines.AddRange(placesLater.Count <= 3 ? placesLater
+                : [.. placesLater.Take(2), _ui.Words(Core.GameText.Of("id:rw.save.mods-missing.more", ("count", placesLater.Count - 2)))]);
+            lines.Add(_ui.Words(one ? "id:rw.save.mods-places.one-end.1" : "id:rw.save.mods-places.many-end.1"));
+            lines.Add(_ui.Words("id:rw.save.mods-places.end.2"));
             box.Notice(lines);
         }
         if (loaded.Mods.MissingMods is { Count: > 0 } missing)
@@ -843,7 +870,17 @@ public sealed class DarklandsGame
     // orig: world-map-entry R030+0x0000 (1462:0000) draft (bytes match): from a city (location-now < 92) the party starts at the city's exit point, from another place at its position, in the wilderness where it is; then `if (event-begun-flag(0x47)) return following-card = 0xf1;` and `if (!event-begun-flag(0x63)) { copy-protection-overlay-entry(); event-here-test(0x63, 0x3e80); }` before world-map-start
     private int Travel(GameState state, PartyPanel panel, Action<int> sheet, Action<int> camp, Cards.CardContext context)
     {
-        _map ??= new WorldMap(Content.Formats.Maps.WorldMapData.Decode(_ui.Assets.Files.Read("DARKLAND.MAP")), state.Locations);
+        // the map's place icons follow the game being played: laid again when another game's places come into play (a new game, a
+        //   loaded one; release 1.3 R6: a places mod moves a village in the games started with it only); the buffers stay the program's
+        if (_map is null)
+        {
+            _map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(_ui.Assets.Files.Read("DARKLAND.MAP")), state.Locations);
+        }
+        else if (!ReferenceEquals(_mapPlaces, state.Locations))
+        {
+            _map.LayIcons(state.Locations);
+        }
+        _mapPlaces = state.Locations;
         if (state.InCity && World.Cities.Find(state.CurrentLocation) is { } city)
         {
             state.MapPosition = new Core.World.MapPosition(city.Data.ExitX, city.Data.ExitY);
@@ -892,6 +929,9 @@ public sealed class DarklandsGame
     private const int CopyProtectionHours = 0x3E80;
 
     private WorldMap? _map;
+
+    /// <summary>The places whose icons the map has laid (a game's own list: another game's list lays them again).</summary>
+    private List<Core.World.Location>? _mapPlaces;
 
     /// <summary>The world map screen's program globals (DS:290E): one for the program, kept over every map visit and load.</summary>
     private OverlandMemory _mapMemory = new();

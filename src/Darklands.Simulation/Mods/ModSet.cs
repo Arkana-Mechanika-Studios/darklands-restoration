@@ -115,6 +115,17 @@ public sealed class ModSet
                 : new RecordFiles([], [], []);
             var (patches, findings) = files;
             var problems = mod.Problems.Concat(findings.Select(f => $"{mod.Source.Id}: {f}")).ToList();
+            // a place leading to a card of the mod's own, which a save holds as its savesAs (release 1.3 R6); and what its author
+            // should know once its places are laid on the game's (a place's card saved as another, a place next to another)
+            problems.AddRange(ModPlaces.Problems(mod, patches));
+            if (game is not null && findings.Count == 0)
+            {
+                foreach (var warning in ModPlaces.Warnings(mod, game.Original, patches))
+                {
+                    mod.Warn(warning);
+                    Write(warning);
+                }
+            }
             // the kinds' words are reserved: a mod named "item" would make "item:42" mean two things (mod spec §5)
             if (RecordCatalogue.Kind(mod.Source.Id) is not null)
             {

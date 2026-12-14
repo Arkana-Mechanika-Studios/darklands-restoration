@@ -300,6 +300,11 @@ internal sealed partial class RecordsWindow : Window
                 top.Children.Add(battles);
             }
         }
+        // a place: the piece of the map around it, where a click puts it (release 1.3 step R6)
+        if (PlacesShown && _detail.Content is StackPanel mapped)
+        {
+            mapped.Children.Add(PlacePickerPanel(row.Index));
+        }
         // a formula: its page as the alchemy screen draws it; a saint: its feast day and the prayer's chance (release 1.3 step R4)
         if (_detail.Content is StackPanel above && (FormulaeShown ? FormulaPanel(row.Index) : SaintsShown ? SaintPanel(row.Index) : null) is { } panel)
         {
@@ -333,7 +338,7 @@ internal sealed partial class RecordsWindow : Window
         {
             page.Children.Add(ManyPanel());
             page.Children.Add(EnemiesShown ? EnemyTryPanel(row.Index) : FormulaeShown ? FormulaTryPanel(row.Index) : SaintsShown ? SaintTryPanel(row.Index)
-                : TryPanel(row.Index));
+                : PlacesShown ? PlaceTryPanel(row.Index) : TryPanel(row.Index));
         }
     }
 

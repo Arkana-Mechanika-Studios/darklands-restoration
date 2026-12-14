@@ -56,6 +56,12 @@ public sealed record ModdedLoad(IReadOnlyList<ModMark> MissingMods, string? Prob
 {
     public static readonly ModdedLoad None = new([], null);
 
+    /// <summary>
+    /// The places mods loaded now that the game was not started with (release 1.3 R6): a saved game keeps its own places, so theirs
+    /// reach new games only; the player is told once as the game loads.
+    /// </summary>
+    public IReadOnlyList<string> PlacesLater { get; init; } = [];
+
     /// <summary>The lines of <see cref="StateNotes"/> (none when null).</summary>
     public IReadOnlyList<string> Notes => StateNotes ?? [];
 
@@ -226,7 +232,94 @@ public static class ModdedSaves
         {
             file["encounterUnderWay"] = true;
         }
+        // the mods whose places the game was started with, and the places leading to a mod's new card, which the .SAV holds as the
+        // card's savesAs (release 1.3 R6; only when there is one)
+        if (ModStates.PlacesFrom(state) is { Count: > 0 } placesFrom)
+        {
+            file["placesFrom"] = new JsonArray([.. placesFrom.Select(m => (JsonNode)JsonValue.Create(m)!)]);
+        }
+        if (PlaceCardsToJson(state) is { Count: > 0 } placeCards)
+        {
+            file["placeCards"] = placeCards;
+        }
         return file.ToJsonString(IndentedJson);
+    }
+
+    /// <summary>
+    /// The places whose arrival or encounter card is a mod's new card (above 365), by place number: <c>{ "12": { "arrivalCard": 366 } }</c>.
+    /// A game card that later writes the field replaces the number in play, so the entry is gone at the next save (R6 Q18).
+    /// </summary>
+    private static JsonObject PlaceCardsToJson(GameState state)
+    {
+        var all = new JsonObject();
+        foreach (var place in state.Locations)
+        {
+            var one = new JsonObject();
+            if (place.ArrivalCard > OriginalSaves.LastOriginalCard)
+            {
+                one[ArrivalCardKey] = place.ArrivalCard;
+            }
+            if (place.EncounterCard > OriginalSaves.LastOriginalCard)
+            {
+                one[EncounterCardKey] = place.EncounterCard;
+            }
+            if (one.Count > 0)
+            {
+                all[place.Index.ToString(System.Globalization.CultureInfo.InvariantCulture)] = one;
+            }
+        }
+        return all;
+    }
+
+    /// <summary>The mods loaded now that change places (release 1.3 R6) but are not among those the game was started with.</summary>
+    public static IReadOnlyList<string> PlacesLater(SaveMods? mods, IReadOnlyCollection<string> placesFrom) =>
+        [.. (mods?.Records ?? []).Where(r => r.Kinds.Contains("place") && !placesFrom.Contains(r.Mod)).Select(r => r.Mod)];
+
+    /// <summary>The log line for a places mod the game was not started with.</summary>
+    public static string PlacesLaterNote(string mod) => $"{mod}: its places reach new games only; this game was started without them and keeps the game's places";
+
+    private const string ArrivalCardKey = "arrivalCard";
+    private const string EncounterCardKey = "encounterCard";
+
+    /// <summary>
+    /// Puts back the places' new cards the companion file lists, where the card can run now (its mod is loaded); a place whose card
+    /// cannot keeps the game card the .SAV holds, its savesAs. Returns a note for each one left so.
+    /// </summary>
+    private static void RestorePlaceCards(JsonObject placeCards, GameState state, Func<int, bool> hasCard, List<string> notes)
+    {
+        foreach (var (key, value) in placeCards)
+        {
+            if (!int.TryParse(key, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
+                || index < 0 || index >= state.Locations.Count || value is not JsonObject one)
+            {
+                continue;
+            }
+            var place = state.Locations[index];
+            foreach (var field in new[] { ArrivalCardKey, EncounterCardKey })
+            {
+                if (one[field]?.GetValueKind() != JsonValueKind.Number)
+                {
+                    continue;
+                }
+                var card = (int)one[field]!;
+                if (card > OriginalSaves.LastOriginalCard && hasCard(card))
+                {
+                    if (field == ArrivalCardKey)
+                    {
+                        place.ArrivalCard = card;
+                    }
+                    else
+                    {
+                        place.EncounterCard = card;
+                    }
+                }
+                else
+                {
+                    notes.Add($"place {index} ({place.Name}) led to card {card}, which no mod loaded now has: it shows card "
+                        + $"{(field == ArrivalCardKey ? place.ArrivalCard : place.EncounterCard)} as the saved game holds");
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -497,6 +590,16 @@ public static class ModdedSaves
             {
                 NewFormulaSaves.RestoreBrews(brews, state, mods?.NewPotions ?? [], active, notes);
             }
+            // the places mods the game was started with; a places mod loaded now that it was not started with reaches new games only
+            // (release 1.3 R6: a saved game keeps its own places)
+            var placesFrom = file["placesFrom"] is JsonArray started ? started.Select(m => (string?)m).OfType<string>().ToList() : [];
+            ModStates.SetPlacesFrom(state, placesFrom);
+            var placesLater = PlacesLater(mods, placesFrom);
+            notes.AddRange(placesLater.Select(PlacesLaterNote));
+            if (file["placeCards"] is JsonObject placeCards)
+            {
+                RestorePlaceCards(placeCards, state, mods?.HasCard ?? (n => n <= OriginalSaves.LastOriginalCard), notes);
+            }
             if (file["cards"] is JsonObject cards)
             {
                 var hasCard = mods?.HasCard ?? (n => n <= OriginalSaves.LastOriginalCard);
@@ -519,7 +622,7 @@ public static class ModdedSaves
                     state.PreviousCard = previous;
                 }
             }
-            return new ModdedLoad(missing, null, notes) { ChangedMods = changed };
+            return new ModdedLoad(missing, null, notes) { ChangedMods = changed, PlacesLater = placesLater };
         }
         catch (Exception e) when (e is InvalidOperationException or FormatException or JsonException or OverflowException)
         {

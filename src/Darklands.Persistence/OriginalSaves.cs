@@ -69,6 +69,9 @@ public static class OriginalSaves
     /// <summary>The map's card (0x0C): what a modded game's save names for a card number above 365 that no mod knows.</summary>
     public const int MapCard = 0x0C;
 
+    /// <summary>A place's card that leads nowhere (0x62, a closed place): what a save holds for a mod's card on a place that no mod knows.</summary>
+    public const int ClosedPlaceCard = 0x62;
+
     /// <summary>The header offsets of the card, the two remembered cards and the previous card (ModdedSaves.CardsOf's order).</summary>
     public static readonly int[] CardFieldOffsets = [CardAt, SavedCardAt, SavedCard2At, PreviousCardAt];
     private const int BankNotesAt = 0x8C;
@@ -364,6 +367,10 @@ public static class OriginalSaves
             : savedCardOf(number) is { } saved && saved is >= 0 and <= LastOriginalCard ? saved
             : MapCard;
         var cards = (Card(state.CurrentCard), Card(state.SavedCard), Card(state.SavedCard2), Card(state.PreviousCard));
+        int PlaceCard(int number) =>
+            number <= LastOriginalCard ? number
+            : savedCardOf!(number) is { } saved && saved is >= 0 and <= LastOriginalCard ? saved
+            : ClosedPlaceCard;
         if (inBattle is not null)
         {
             state.Events.Reload();
@@ -501,9 +508,18 @@ public static class OriginalSaves
             state.Events.ReleaseAfterSave();
         }
         // DIVERGENCE: the original always writes 414 records; a state with another number of places (tests) writes what it has.
+        // DIVERGENCE: no original: a place leading to a mod's new card (release 1.3 R6) holds the game card the card saves as (or
+        //   0x62, no card, for one no mod knows), so the original game loads the file; the companion file keeps the mod's number.
+        //   Without mods every number is a game card's and is written as it is.
         foreach (var l in state.Locations)
         {
-            file.Locations.Add(LocationRecords.Write(l));
+            var record = LocationRecords.Write(l);
+            if (savedCardOf is not null && (l.ArrivalCard > LastOriginalCard || l.EncounterCard > LastOriginalCard))
+            {
+                RecordBytes.PutWord(record, LocationRecords.ArrivalCardAt, PlaceCard(l.ArrivalCard));
+                RecordBytes.PutWord(record, LocationRecords.EncounterCardAt, PlaceCard(l.EncounterCard));
+            }
+            file.Locations.Add(record);
         }
         file.Cache = CacheFile.Write(state.ItemStores);
         // C: a program that has fought no battle and loaded no battle file writes its start globals (BattleFile.ProgramStartVariables: no

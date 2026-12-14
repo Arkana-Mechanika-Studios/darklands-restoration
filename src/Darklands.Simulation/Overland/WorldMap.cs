@@ -24,13 +24,27 @@ public sealed class WorldMap
     public WorldMap(WorldMapData terrain, IEnumerable<Location> places)
     {
         _terrain = terrain;
+        LayIcons(places);
+        Buffer = new CellBuffer(this);
+        Rows = new RowBuffer(terrain);
+    }
+
+    /// <summary>
+    /// Lays the place icons of <paramref name="places"/> over the terrain, in place of those laid before; the row and cell buffers
+    /// stay as they are. The game host lays them again when another game's places come into play (a new game, a loaded one).
+    /// </summary>
+    // DIVERGENCE: no original: the original lays the icons at every map visit (R030+0x1C76 from world-map-start); this program lays them
+    //   when the map is made and again for another game's places (release 1.3 R6: a places mod's moved village, a game started
+    //   without it): the icons follow the game being played.
+    public void LayIcons(IEnumerable<Location> places)
+    {
+        _icons.Clear();
+        _iconList.Clear();
         foreach (var place in places.Where(p => !p.IsCity && p.ArrivalCard != CardDispatcher.EndOfCards && p.Icon != 15))
         {
             _icons[(place.X, place.Y)] = Terrain.PlaceIconCode(place.Icon);
             _iconList.Add((place.X, place.Y, Terrain.PlaceIconCode(place.Icon)));
         }
-        Buffer = new CellBuffer(this);
-        Rows = new RowBuffer(terrain);
     }
 
     /// <summary>The place icons in the order of the original's list (R136+0x10168), which is the order the map drawing writes them into the cell buffer.</summary>

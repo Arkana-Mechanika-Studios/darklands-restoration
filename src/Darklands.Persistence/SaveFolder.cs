@@ -158,6 +158,11 @@ public sealed class SaveFolder(string path)
             }
             return loaded with { Mods = ModdedSaves.Apply(text, sav, loaded.State, Mods) };
         }
+        // a game saved without mods, loaded with a mod that changes places: it keeps its own places (release 1.3 R6)
+        if (ModdedSaves.PlacesLater(Mods, []) is { Count: > 0 } placesLater)
+        {
+            return loaded with { Mods = new ModdedLoad([], null, [.. placesLater.Select(ModdedSaves.PlacesLaterNote)]) { PlacesLater = placesLater } };
+        }
         return loaded;
     }
 

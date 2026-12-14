@@ -214,6 +214,8 @@ public static class ModStates
         public Dictionary<string, string> Dormant { get; } = new(StringComparer.Ordinal);
 
         public bool EncounterUnderWay { get; set; }
+
+        public List<string> PlacesFrom { get; } = [];
     }
 
     private static readonly ConditionalWeakTable<GameState, Store> Stores = new();
@@ -246,6 +248,25 @@ public static class ModStates
     /// the party is put in the wilderness first, as the game's own road cards do. False in a game without mod encounters.
     /// </summary>
     public static bool EncounterUnderWay(GameState state) => Stores.TryGetValue(state, out var store) && store.EncounterUnderWay;
+
+    /// <summary>
+    /// The mods whose place changes this game was started with, by id (release 1.3 R6): a saved game keeps its own places, so a
+    /// places mod reaches only the games started with it. Empty for a game started without one.
+    /// </summary>
+    public static IReadOnlyList<string> PlacesFrom(GameState state) =>
+        Stores.TryGetValue(state, out var store) ? store.PlacesFrom : [];
+
+    /// <summary>Records the mods whose place changes this game was started with (<see cref="PlacesFrom"/>): at a new game, and on load from the companion file.</summary>
+    public static void SetPlacesFrom(GameState state, IEnumerable<string> mods)
+    {
+        var list = mods.Distinct(StringComparer.Ordinal).ToList();
+        if (list.Count > 0 || Stores.TryGetValue(state, out _))
+        {
+            var kept = Stores.GetValue(state, _ => new Store()).PlacesFrom;
+            kept.Clear();
+            kept.AddRange(list);
+        }
+    }
 
     /// <summary>Marks (or clears) a mod's encounter as under way (<see cref="EncounterUnderWay"/>).</summary>
     public static void SetEncounterUnderWay(GameState state, bool underWay)

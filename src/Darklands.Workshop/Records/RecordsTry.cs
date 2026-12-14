@@ -37,6 +37,19 @@ internal static class RecordsTry
         Notes = ["Started by the Workshop's Records page (Try): the shop as the mod makes it."],
     };
 
+    /// <summary>
+    /// The scenario of a new game at place <paramref name="place"/> (release 1.3 step R6): the party stands at the place by day, on its
+    /// arrival card as <paramref name="game"/> (the layer with the mod) has it, so a moved village is where the mod puts it.
+    /// </summary>
+    public static GameScenario Place(int place, GameData game, string mod) => new()
+    {
+        Title = $"a new game at place {place}, with the mod {mod}",
+        Card = game.World.CreateLocations()[place].ArrivalCard,
+        Place = place,
+        Hour = 12,
+        Notes = ["Started by the Workshop's Records page (Try): a new game, the place as the mod makes it (places reach new games only)."],
+    };
+
     /// <summary>The scenario of arriving in a city: its arrival card, by day.</summary>
     public static GameScenario Arrive(int city, GameData game, string mod) => new()
     {

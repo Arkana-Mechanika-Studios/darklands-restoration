@@ -430,7 +430,7 @@ public sealed class ModLoaderTests
         Assert.Equal("The wayside shrine 1.3, changed", new Darklands.Persistence.ChangedMod(saved, saved with { Hash = "bbbb" }).NoticeLine);
     }
 
-    /// <summary>The four sample mods are spec-1 mods that play together without a conflict.</summary>
+    /// <summary>The five sample mods are spec-1 mods that play together without a conflict.</summary>
     [Fact]
     public void TheSampleModsAreSpec1AndPlayTogether()
     {
@@ -439,7 +439,7 @@ public sealed class ModLoaderTests
         {
             root = root.Parent;
         }
-        var samples = new[] { "wayside-shrine", "dearer-roads", "feast-and-brew", "tougher-band" }
+        var samples = new[] { "wayside-shrine", "dearer-roads", "feast-and-brew", "tougher-band", "moved-village" }
             .Select(m => ModFolders.Read(Path.Combine(root!.FullName, "docs", "mods", m))).ToList();
         foreach (var mod in samples.Select(m => ModFolder.From(m)))
         {
