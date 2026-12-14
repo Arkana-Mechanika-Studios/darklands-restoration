@@ -299,8 +299,12 @@ public sealed class CardMenu
     {
         // C: a line the card does not list has no action (its switch has no case) and the handler left in card-option-handler[k].
         MenuLine Line(int k) => k < lines.Length ? lines[k] : MenuLine.Missing;
+        // Not in the original: a mod's line drawn after the card's own (release 1.3 V8), by its option number; null for the card's lines
+        AttachedLine? Attached(int k) => _c.AttachedLines is { } added && _c.AttachedFrom >= 0 && k >= _c.AttachedFrom && k - _c.AttachedFrom < added.Count
+            ? added[k - _c.AttachedFrom] : null;
         // C: a null card-option-handler entry (no card installed one since start-up) would be called through a null pointer; "screwed up." here.
-        OptionHint Handler(int k) => (_c.OptionHandlers[k] ?? MenuLine.ScrewedUp)();
+        // Not in the original: a mod's line answers with its own hint (no card handler is asked for it)
+        OptionHint Handler(int k) => Attached(k) is { } attached ? attached.Hint : (_c.OptionHandlers[k] ?? MenuLine.ScrewedUp)();
 
         while (_c.Next == _stayOn)
         {
@@ -317,9 +321,22 @@ public sealed class CardMenu
             }
             // C: a Shift hint in a box asks card-option-handler[member * 4 + slot], which is then the box's table: the box's handler for the slot.
             _c.MenuBox = PopupBox.None;
+            // Not in the original: the mods' lines for this card (release 1.3 V8; none without a mod), drawn by the screen after the
+            //   card's own; only a menu that draws its text offers them
+            _c.AttachedLines = DrawsOptions ? _c.Attachments?.Invoke(_stayOn) : null;
+            _c.AttachedFrom = -1;
             var choice = DrawsOptions
                 ? _c.Screen.Choose(Block, states, Handler, k => BoxHint(_c.MenuBox, Line(k)), AfterOptions)
                 : _c.Screen.ChooseOnLastLayout(states, Handler, k => BoxHint(_c.MenuBox, Line(k)));
+            var chosenAttached = Attached(choice);
+            _c.AttachedLines = null;
+            _c.AttachedFrom = -1;
+            if (chosenAttached is not null)
+            {
+                // the mod's line: on to its card; nothing is rated and no time passes (the mod's card passes its own)
+                _c.Next = chosenAttached.Card;
+                break;
+            }
             var line = Line(choice);
             if (_c.MenuBox != PopupBox.None)
             {

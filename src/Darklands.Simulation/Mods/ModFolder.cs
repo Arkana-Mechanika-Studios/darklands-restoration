@@ -44,8 +44,11 @@ public sealed class ModFolder
 
     private ModFolder(string folder, CardSource source, string description, IReadOnlyList<DataCardDefinition> cards, IReadOnlyList<string> problems,
         IReadOnlyList<StateValue>? state = null, IReadOnlyList<QuestDeclaration>? quests = null, IReadOnlyCollection<NewRecordId>? newRecordsNamed = null,
-        ModInfo? info = null, IReadOnlyList<string>? warnings = null, IReadOnlyList<string>? kinds = null)
+        ModInfo? info = null, IReadOnlyList<string>? warnings = null, IReadOnlyList<string>? kinds = null, IReadOnlyList<EncounterEntry>? encounters = null,
+        IReadOnlyList<AttachmentEntry>? attachments = null)
     {
+        Encounters = encounters ?? [];
+        Attachments = attachments ?? [];
         Folder = folder;
         Source = source;
         Description = description;
@@ -111,6 +114,18 @@ public sealed class ModFolder
 
     /// <summary>The quests the mod declares in its <c>quests</c> (docs/MODS.md "Quests", release 1.3 V6), in the order written.</summary>
     public IReadOnlyList<QuestDeclaration> Quests { get; }
+
+    /// <summary>The mod's encounters on the road (docs/MODS.md "Encounters", release 1.3 V7), in the order written.</summary>
+    public IReadOnlyList<EncounterEntry> Encounters { get; }
+
+    /// <summary>The most encounters one mod may have.</summary>
+    public const int MaxEncounters = 32;
+
+    /// <summary>The mod's lines on the game's menus (docs/MODS.md "Attachments", release 1.3 V8), in the order written.</summary>
+    public IReadOnlyList<AttachmentEntry> Attachments { get; }
+
+    /// <summary>The most attachments one mod may have.</summary>
+    public const int MaxAttachments = 32;
 
     /// <summary>
     /// A mod from its manifest as read from disk (Content's ModFolders.Read): parsed, or the read problem. <paramref name="newRecordNumber"/>
@@ -217,12 +232,288 @@ public sealed class ModFolder
             problems.Add($"{id}: \"cards\" in {ManifestName} must be a list");
         }
         // no "cards" list: a mod of the records only (its records folder, read by ModSet), or one with nothing to play
+        var encounters = ReadEncounters(root, id, cards, new CardReader(id, -1, folder, state, quests, newRecordNumber, newRecordsNamed), problems, warnings);
+        var attachments = ReadAttachments(root, id, cards, new CardReader(id, -1, folder, state, quests, newRecordNumber, newRecordsNamed), problems, warnings);
         var held = ModContents.Held(folder, root, cards);
         ModContents.CheckFolder(folder, id, info, held, problems, warnings);
         // a mod without cards that holds a translation or fonts, with a pack.json saying which: a language or font pack too (step L2)
         var pack = cards.Count == 0 && (held.Contains("text") || held.Contains("fonts")) ? ModPacks.Read(folder, evenWithManifest: true) : null;
         return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newRecordsNamed,
-            info, warnings, held) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null };
+            info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null };
+    }
+
+    /// <summary>
+    /// The mod's <c>encounters</c> (release 1.3 V7, docs/MODS.md "Encounters"): a list of
+    /// <c>{ "card": 366, "terrain": ["road", "woods"], "when": "day", "weight": 2, "if": ..., "notAgainDays": 7 }</c>, each naming one
+    /// of the mod's own new cards. A problem line for each one that cannot be used. A card that saves as anything but the map (12) is
+    /// a warning (V7+V8 Q8): a game saved in it and loaded without the mod wakes there, away from the road.
+    /// </summary>
+    private static List<EncounterEntry> ReadEncounters(JsonElement root, string id, IReadOnlyList<DataCardDefinition> cards, CardReader conditions,
+        List<string> problems, List<string> warnings)
+    {
+        var encounters = new List<EncounterEntry>();
+        if (!root.TryGetProperty("encounters", out var list))
+        {
+            return encounters;
+        }
+        if (list.ValueKind != JsonValueKind.Array)
+        {
+            problems.Add($"{id}: \"encounters\" in {ManifestName} must be a list, e.g. [{{ \"card\": 366, \"terrain\": [\"road\"], \"weight\": 1 }}]");
+            return encounters;
+        }
+        var index = 0;
+        foreach (var e in list.EnumerateArray())
+        {
+            var where = $"{id}: encounter #{++index}";
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                problems.Add($"{where} must be an object");
+                continue;
+            }
+            if (e.EnumerateObject().Select(p => p.Name).FirstOrDefault(n => n is not ("card" or "placement" or "terrain" or "when" or "weight" or "if" or "notAgainDays" or "//"))
+                is { } unknown)
+            {
+                problems.Add($"{where} knows card, placement, terrain, when, weight, if and notAgainDays, not \"{unknown}\"");
+                continue;
+            }
+            if (!e.TryGetProperty("card", out var c) || !WholeNumber(c, out var number) || cards.FirstOrDefault(d => d.Number == number) is not { } card)
+            {
+                problems.Add($"{where} needs a \"card\": the number of one of the mod's own cards");
+                continue;
+            }
+            if (card.Number <= CardRegistry.LastOriginalCard)
+            {
+                problems.Add($"{where}: card {card.Number} is a game card; an encounter starts one of the mod's new cards ({CardRegistry.LastOriginalCard + 1} and up)");
+                continue;
+            }
+            if (e.TryGetProperty("placement", out var placement) && (placement.ValueKind != JsonValueKind.String || placement.GetString() != EncounterEntry.Road))
+            {
+                problems.Add($"{where}: \"placement\" is \"road\" (the travel map's roll; the only one for now)");
+                continue;
+            }
+            if (ReadTerrains(e, where, problems) is not { } terrains)
+            {
+                continue;
+            }
+            var when = EncounterTime.Any;
+            if (e.TryGetProperty("when", out var w))
+            {
+                switch (w.ValueKind == JsonValueKind.String ? w.GetString() : null)
+                {
+                    case "day": when = EncounterTime.Day; break;
+                    case "night": when = EncounterTime.Night; break;
+                    case "any": break;
+                    default:
+                        problems.Add($"{where}: \"when\" is \"day\", \"night\" or \"any\"");
+                        continue;
+                }
+            }
+            var weight = 1;
+            if (e.TryGetProperty("weight", out var wt) && (!WholeNumber(wt, out weight) || weight < 1 || weight > EncounterEntry.MaxWeight))
+            {
+                problems.Add($"{where}: \"weight\" is a whole number from 1 to {EncounterEntry.MaxWeight}, counted in entries of the game's table for the terrain");
+                continue;
+            }
+            int? notAgain = null;
+            if (e.TryGetProperty("notAgainDays", out var na))
+            {
+                if (!WholeNumber(na, out var days) || days < 1 || days > EncounterEntry.MaxNotAgainDays)
+                {
+                    problems.Add($"{where}: \"notAgainDays\" is a whole number of days from 1 to {EncounterEntry.MaxNotAgainDays}");
+                    continue;
+                }
+                notAgain = days;
+            }
+            CardCondition? condition = null;
+            if (e.TryGetProperty("if", out var asked))
+            {
+                var before = conditions.Problems.Count;
+                condition = conditions.Condition(asked, $"{where}, \"if\"");
+                problems.AddRange(conditions.Problems.Skip(before));
+                if (condition is null)
+                {
+                    continue;
+                }
+            }
+            if (encounters.Count == MaxEncounters)
+            {
+                problems.Add($"{id}: a mod has at most {MaxEncounters} encounters");
+                break;
+            }
+            if (card.SavesAs != CardDispatcher.OverlandMap)
+            {
+                warnings.Add($"{where}: card {card.Number} saves as card {card.SavesAs}; a game saved in it and loaded without the mod wakes there, "
+                    + $"away from the road: \"savesAs\": {CardDispatcher.OverlandMap} (the map) wakes it where the party stood");
+            }
+            encounters.Add(new EncounterEntry(id, card.Number, terrains, when, weight, condition, notAgain));
+        }
+        return encounters;
+    }
+
+    /// <summary>
+    /// The mod's <c>attachments</c> (release 1.3 V8, docs/MODS.md "Attachments"): a list of
+    /// <c>{ "at": "cityGate", "when": "day", "card": 366, "text": "...visit the shrine.", "if": ..., "hint": "..." }</c>, each a line on
+    /// a way in's menu leading to one of the mod's own new cards. A problem line for each one that cannot be used. Warnings: a card
+    /// that saves as none of the way in's cards (a game saved in it and loaded without the mod would wake elsewhere, V7+V8 Q12), and a
+    /// line past the 3 a card's menu holds (left out).
+    /// </summary>
+    private static List<AttachmentEntry> ReadAttachments(JsonElement root, string id, IReadOnlyList<DataCardDefinition> cards, CardReader conditions,
+        List<string> problems, List<string> warnings)
+    {
+        var attachments = new List<AttachmentEntry>();
+        if (!root.TryGetProperty("attachments", out var list))
+        {
+            return attachments;
+        }
+        if (list.ValueKind != JsonValueKind.Array)
+        {
+            problems.Add($"{id}: \"attachments\" in {ManifestName} must be a list, e.g. [{{ \"at\": \"cityGate\", \"card\": 366, \"text\": \"...visit the shrine.\" }}]");
+            return attachments;
+        }
+        var ways = string.Join(", ", WayIn.All.Select(w => w.Name));
+        var index = 0;
+        foreach (var e in list.EnumerateArray())
+        {
+            var where = $"{id}: attachment #{++index}";
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                problems.Add($"{where} must be an object");
+                continue;
+            }
+            if (e.EnumerateObject().Select(p => p.Name).FirstOrDefault(n => n is not ("at" or "when" or "card" or "text" or "if" or "hint" or "//"))
+                is { } unknown)
+            {
+                problems.Add($"{where} knows at, when, card, text, if and hint, not \"{unknown}\"");
+                continue;
+            }
+            if (!e.TryGetProperty("at", out var at) || at.ValueKind != JsonValueKind.String || WayIn.Named(at.GetString()!) is not { } way)
+            {
+                problems.Add($"{where} needs an \"at\": one of {ways}");
+                continue;
+            }
+            var when = AttachmentTime.Any;
+            if (e.TryGetProperty("when", out var w))
+            {
+                switch (w.ValueKind == JsonValueKind.String ? w.GetString() : null)
+                {
+                    case "day": when = AttachmentTime.Day; break;
+                    case "night" when way.NightCard is not null: when = AttachmentTime.Night; break;
+                    case "night":
+                        problems.Add($"{where}: the {way.Name} has one card, by day and night; leave \"when\" out");
+                        continue;
+                    case "any": break;
+                    default:
+                        problems.Add($"{where}: \"when\" is \"day\" (card {way.DayCard}), \"night\" (card {way.NightCard}) or \"any\" (both)");
+                        continue;
+                }
+            }
+            if (!e.TryGetProperty("card", out var c) || !WholeNumber(c, out var number) || cards.FirstOrDefault(d => d.Number == number) is not { } card
+                || card.Number <= CardRegistry.LastOriginalCard)
+            {
+                problems.Add($"{where} needs a \"card\": the number of one of the mod's own new cards ({CardRegistry.LastOriginalCard + 1} and up)");
+                continue;
+            }
+            if (Line(e, "text", where, problems) is not { } text)
+            {
+                if (!e.TryGetProperty("text", out _))
+                {
+                    problems.Add($"{where} needs a \"text\": the line's words, as \"...visit the shrine.\"");
+                }
+                continue;
+            }
+            string? hint = null;
+            if (e.TryGetProperty("hint", out _) && (hint = Line(e, "hint", where, problems)) is null)
+            {
+                continue;
+            }
+            CardCondition? condition = null;
+            if (e.TryGetProperty("if", out var asked))
+            {
+                var before = conditions.Problems.Count;
+                condition = conditions.Condition(asked, $"{where}, \"if\"");
+                problems.AddRange(conditions.Problems.Skip(before));
+                if (condition is null)
+                {
+                    continue;
+                }
+            }
+            if (attachments.Count == MaxAttachments)
+            {
+                problems.Add($"{id}: a mod has at most {MaxAttachments} attachments");
+                break;
+            }
+            var wayCards = way.Cards(AttachmentTime.Any).ToList();
+            if (card.SavesAs is not { } savedAs || !wayCards.Contains(savedAs))
+            {
+                // the card that matches the line's time (the day card for "any"): a day card loaded at night shows its day text (Q12)
+                var advised = way.Cards(when == AttachmentTime.Night ? when : AttachmentTime.Day).First();
+                var saved = card.SavesAs is { } n ? $"saves as card {n}; a game saved in it and loaded without the mod wakes there, away from the {way.Name}"
+                    : "names no \"savesAs\"; a game saved in it cannot be loaded without the mod";
+                warnings.Add($"{where}: card {card.Number} {saved}: \"savesAs\": {advised} wakes it where the party was");
+            }
+            var nth = attachments.Count(a => a.At == way && a.Card == card.Number) + 1;
+            attachments.Add(new AttachmentEntry(id, way, when, card.Number, System.Text.Encoding.ASCII.GetBytes(text),
+                ModTextKeys.Attachment(id, way.Name, card.Number, nth), condition, hint));
+        }
+        ModAttachments.Kept(attachments, out var dropped);
+        foreach (var (entry, droppedOn) in dropped)
+        {
+            warnings.Add($"{id}: its line on the {entry.At.Name} (card {droppedOn}) to card {entry.Card} is left out: a card's menu holds at most "
+                + $"{AttachmentEntry.MostPerCard} mods' lines");
+        }
+        return attachments;
+    }
+
+    // an attachment's "text" or "hint": one line of printable ASCII, at most AttachmentEntry.MaxText characters; null (with a problem) if not
+    private static string? Line(JsonElement e, string key, string where, List<string> problems)
+    {
+        if (!e.TryGetProperty(key, out var v))
+        {
+            return null;
+        }
+        var text = v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
+        if (text.Length == 0 || text.Length > AttachmentEntry.MaxText || text.AsSpan().IndexOfAnyExceptInRange(' ', '~') >= 0)
+        {
+            problems.Add($"{where}: \"{key}\" is one line of printable ASCII, 1 to {AttachmentEntry.MaxText} characters");
+            return null;
+        }
+        return text;
+    }
+
+    // a JSON whole number (TryGetInt32 alone throws on a text or a list)
+    private static bool WholeNumber(JsonElement e, out int value)
+    {
+        value = 0;
+        return e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out value);
+    }
+
+    // an encounter's "terrain": a list of the game's terrain words and numbers (0 to 29); at least one
+    private static HashSet<int>? ReadTerrains(JsonElement e, string where, List<string> problems)
+    {
+        var words = string.Join(", ", ModEncounters.TerrainWords.Keys);
+        if (!e.TryGetProperty("terrain", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+        {
+            problems.Add($"{where} needs a \"terrain\": a list of {words} or terrain numbers 0 to {ModEncounters.LastTerrain}");
+            return null;
+        }
+        var terrains = new HashSet<int>();
+        foreach (var t in list.EnumerateArray())
+        {
+            if (t.ValueKind == JsonValueKind.String && ModEncounters.TerrainWords.TryGetValue(t.GetString()!, out var codes))
+            {
+                terrains.UnionWith(codes);
+            }
+            else if (WholeNumber(t, out var code) && code is >= 0 and <= ModEncounters.LastTerrain)
+            {
+                terrains.Add(code);
+            }
+            else
+            {
+                problems.Add($"{where}: the terrain {t.GetRawText()} is none of {words} or a terrain number 0 to {ModEncounters.LastTerrain}");
+                return null;
+            }
+        }
+        return terrains;
     }
 
     /// <summary>
@@ -390,6 +681,9 @@ public sealed class ModFolder
         public List<string> Problems { get; } = [];
 
         private string _where = $"{mod}: card #{index + 1}";
+
+        /// <summary>An encounter's <c>if</c> (release 1.3 V7): read as a page's, its problems in <see cref="Problems"/>.</summary>
+        public CardCondition? Condition(JsonElement condition, string where) => ReadCondition(condition, where);
 
         /// <summary>Where the card first names <c>chosen</c> (null: nowhere), and whether it ever picks a member (a test, best, worst).</summary>
         private string? _chosenAt;

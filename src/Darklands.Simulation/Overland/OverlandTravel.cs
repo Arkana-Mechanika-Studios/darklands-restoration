@@ -326,8 +326,38 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
         {
             return 0x126;
         }
+        // Not in the original: the played mods' encounters on the road (release 1.3 V7) share the terrain's roll; null without them
+        if (ModEncounters?.Roll(PartyTerrain, GameTableSize(PartyTerrain)) is { } modEncounter)
+        {
+            return modEncounter.Card;
+        }
         return TerrainEncounter();
     }
+
+    /// <summary>
+    /// The played mods' encounters on the road (release 1.3 V7, docs/MODS.md "Encounters"), or null: without them nothing is asked and
+    /// nothing drawn, and the roll is the original's.
+    /// </summary>
+    // Not in the original: the 1.3 mods' encounters.
+    public Mods.ModEncounters? ModEncounters { get; set; }
+
+    /// <summary>
+    /// How many entries the game's table for <paramref name="terrain"/> has (the n of its roll in <see cref="TerrainEncounter"/>), or 0
+    /// for a terrain where the game meets nothing: what a mod encounter's weight counts against.
+    /// </summary>
+    // Not in the original: read off TerrainEncounter's arms (a test compares the two on every terrain).
+    public static int GameTableSize(int terrain) => terrain switch
+    {
+        4 => 9,
+        5 or 6 or 7 => 17,
+        8 or 9 => 26,
+        10 or 11 => 17,
+        >= 12 and <= 17 => 16,
+        >= 18 and <= 21 => 15,
+        22 or 23 => 9,
+        Terrain.Road => 29,
+        _ => 0,
+    };
 
     private const int DragonQuest = 4;
     private const int NightHuntQuest = 7;

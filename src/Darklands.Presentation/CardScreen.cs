@@ -773,6 +773,11 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
             OptionMode = TextMode.Xor,
             DropCap = DropCap,
         };
+        // Not in the original: the mods' lines added to a game card's menu (release 1.3 V8); none without a mod
+        if (c.AttachedLines is { Count: > 0 } added && options.Count > 0)
+        {
+            return DrawWithAttached(b, c, added, translated, codes, laid, settings, layout);
+        }
         // a pack's text that runs past the foot of the card's window: in pages (Not in the original: the 1.1 translations)
         if ((ui.Language is not null || laid is not null) && (codes is not null || translated is not null || laid is not null))
         {
@@ -795,6 +800,50 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     }
 
     private Content.Formats.Graphics.IndexedImage? DropCap(byte letter) => DropCaps.Get(ui.Assets, letter);
+
+    // Not in the original: the 1.3 mods' lines added to a game card's menu (release 1.3 V8, docs/MODS.md "Attachments").
+    // The block's text as the paths above draw it (the game's bytes, a translation's codes, a font pack's laid codes), then each mod's
+    //   line after it as a mod card writes an option line (a line break, the option marker 0x15, the words: a translation's when the pack
+    //   or the mod's own translation has them). The lines get the numbers after the block's own option lines (the menu learns the first
+    //   from AttachedFrom) and are shown enabled; at most up to the menu's 20 lines. A text that then runs past the window's foot is
+    //   drawn in pages, as a long translation is: the option lines on the last page.
+    private List<OptionArea> DrawWithAttached(MessageBlock b, CardContext c, IReadOnlyList<AttachedLine> added, byte[]? translated,
+        int[]? codes, int[]? laid, CardTextLayout.Settings settings, CardTextLayout layout)
+    {
+        // the game's bytes as drawn without a pack; else the codes the pack's paths draw
+        var bytes = laid is null && codes is null ? TextVariables.Expand(translated ?? b.Text, c) : null;
+        var expanded = laid ?? (codes is not null ? TextVariables.Expand(codes, c) : Darklands.Core.TextCodes.OfBytes(bytes!));
+        var first = CardTextLayout.OptionNumbers(expanded, settings.Conditions);
+        var count = Math.Min(added.Count, CardMenu.MaxLines - first);
+        var states = Enumerable.Range(0, Math.Max(settings.Options.Count, first + Math.Max(count, 0)))
+            .Select(k => k >= first && k < first + count ? OptionState.Enabled : k < settings.Options.Count ? settings.Options[k] : OptionState.Hidden)
+            .ToArray();
+        var allBytes = bytes is null ? null : new List<byte>(bytes);
+        var allCodes = new List<int>(expanded);
+        for (var j = 0; j < count; j++)
+        {
+            var translatedLine = ui.Language is { } pack ? ui.ModTexts.Get(pack, added[j].Key) : null;
+            int[] lineCodes = translatedLine is not null
+                ? TextVariables.Expand(Darklands.Core.TextCodes.OfText(translatedLine.Trim()), c)
+                : Darklands.Core.TextCodes.OfBytes(TextVariables.Expand(added[j].Text, c));
+            allCodes.AddRange([0x0A, CardTextLayout.PlainOption, .. lineCodes]);
+            allBytes?.AddRange([0x0A, CardTextLayout.PlainOption, .. TextVariables.Expand(added[j].Text, c)]);
+        }
+        var withLines = settings.WithOptions(states);
+        _options = states;
+        c.AttachedFrom = count > 0 ? first : -1;
+        if (Paging([.. allCodes], b, withLines) is { } paging)
+        {
+            return DrawPage(paging, b, withLines, layout);
+        }
+        _pageCount = 1;
+        _lastPageOptionsOnly = false;
+        var areas = allBytes is not null
+            ? layout.Draw(_canvas, allBytes.ToArray(), WindowX + b.X + 5, b.Y + 5, b.Width - 10, withLines)
+            : layout.Draw(_canvas, allCodes.ToArray(), WindowX + b.X + 5, b.Y + 5, b.Width - 10, withLines);
+        _choosing = new OptionLayout(areas, WindowX + b.X + 5, b.Width - 10);
+        return _lastAreas = areas;
+    }
 
     // ---------------------------------------------------------------- pages (Not in the original: the 1.1 translations)
     // A pack's card text too long for the card's window is shown in pages: each but the last ends with the "more" prompt and waits as

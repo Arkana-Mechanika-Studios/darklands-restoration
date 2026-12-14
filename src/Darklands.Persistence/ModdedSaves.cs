@@ -221,6 +221,11 @@ public static class ModdedSaves
         {
             file["state"] = kept;
         }
+        // a game saved in the cards a mod's encounter on the road started (release 1.3 V7): back on the map, the party is in the wilderness
+        if (ModStates.EncounterUnderWay(state))
+        {
+            file["encounterUnderWay"] = true;
+        }
         return file.ToJsonString(IndentedJson);
     }
 
@@ -263,6 +268,12 @@ public static class ModdedSaves
             if (values.Quests.Count > 0)
             {
                 one["quests"] = QuestsToJson(values);
+            }
+            // when its encounters with a "notAgainDays" were last met, by card (release 1.3 V7): only once one was met
+            if (values.EncountersMet.Count > 0)
+            {
+                one["encountersMet"] = new JsonObject(values.EncountersMet.OrderBy(m => m.Key)
+                    .Select(m => KeyValuePair.Create(m.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), (JsonNode?)JsonValue.Create(m.Value))));
             }
             all[mod] = one;
         }
@@ -349,6 +360,16 @@ public static class ModdedSaves
         var hour = ModStates.HourNumber(state.Date);
         var until = saved["until"] as JsonObject ?? [];
         QuestsFromJson(values, mod, saved["quests"] as JsonObject ?? [], quests, version, notes);
+        // the hours its encounters were last met (release 1.3 V7); one that cannot be read is dropped (the encounter can be met at once)
+        foreach (var (card, node) in saved["encountersMet"] as JsonObject ?? [])
+        {
+            if (int.TryParse(card, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
+                && node?.GetValueKind() == JsonValueKind.Number && int.TryParse(node.ToJsonString(), System.Globalization.NumberStyles.AllowLeadingSign,
+                    System.Globalization.CultureInfo.InvariantCulture, out var met))
+            {
+                values.EncountersMet[number] = met;
+            }
+        }
         void Take(string name, int? place, JsonNode? node)
         {
             var declared = now.FirstOrDefault(d => d.Name == name);
@@ -455,6 +476,8 @@ public static class ModdedSaves
                     ModStates.KeepDormant(state, mod, one.ToJsonString());
                 }
             }
+            // saved in the cards of a mod's encounter on the road (release 1.3 V7): still under way
+            ModStates.SetEncounterUnderWay(state, file["encounterUnderWay"]?.GetValueKind() == JsonValueKind.True);
             // the new items of the mods loaded now come back where the .SAV holds their stand-ins (release 1.3 R5)
             if (file["items"] is JsonArray items && mods?.NewItems is { Count: > 0 } newItems)
             {

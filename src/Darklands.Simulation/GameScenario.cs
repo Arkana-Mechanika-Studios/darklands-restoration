@@ -108,6 +108,13 @@ public sealed record GameScenario
     public List<ScenarioValue>? ModValues { get; init; }
 
     /// <summary>
+    /// The card opens as a mod's encounter just met on the road (the Workshop's encounter Try, release 1.3 V7): leading back to the
+    /// map, the party is in the open country (ModEncounters.AfterCard). Null (no) is not written to the file.
+    /// </summary>
+    [JsonPropertyName("modEncounter")]
+    public bool? ModEncounter { get; init; }
+
+    /// <summary>
     /// A screen opened over the card as the game opens (the Records page's formula and saint Try, release 1.3 step R4): "AlchemyScreen",
     /// the first member's alchemy bench, or "SaintPrayerScreen", the first member praying to the first of <see cref="Saints"/>. When it
     /// is closed the game goes on at <see cref="Card"/>. Null: none.
@@ -245,6 +252,10 @@ public sealed record GameScenario
         foreach (var v in ModValues ?? [])
         {
             ModStates.Of(state, v.Mod).Write(v.Name, v.Place, v.Value, null);
+        }
+        if (ModEncounter is true)
+        {
+            ModStates.SetEncounterUnderWay(state, true);
         }
         // what the first member knows and carries (a formula and its ingredients, a saint): the Records page's alchemy and prayer Try
         if (state.Party.Slots.Count > 0)

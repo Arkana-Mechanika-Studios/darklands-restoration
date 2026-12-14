@@ -362,6 +362,10 @@ public sealed class ModQuestTests
         public void PassTime(int hours) => Log.Add($"time {hours}");
     }
 
+    /// <summary>The words of the sample's lines on the gate's menu by day (card 2) now.</summary>
+    private static List<string> GateLines(ModSet set, CardContext context) =>
+        [.. new ModAttachments(set.Attachments, context).At(2)!.Select(l => System.Text.Encoding.ASCII.GetString(l.Text))];
+
     /// <summary>
     /// Plays the sample's card 366 at city <paramref name="city"/>, taking at the shrine the option whose text holds
     /// <paramref name="line"/>, then the first line of any later menu (the promise, when asked).
@@ -369,6 +373,8 @@ public sealed class ModQuestTests
     private static (int Next, ChoicesScreen Screen) Shrine(ModSet set, GameState state, int city, string line, int? roll = null)
     {
         state.CurrentLocation = city;
+        // reached from the gate's line (release 1.3 V8): "previous" leads back to the gate
+        state.PreviousCard = 2;
         var card = (DataCard)set.Cards.Find(366)!;
         var shrine = card.Pages.First(p => p.Id == "shrine");
         var option = shrine.Options.ToList().FindIndex(o => o.Text.Contains(line, StringComparison.Ordinal));
@@ -439,12 +445,9 @@ public sealed class ModQuestTests
         Shrine(set, state, 3, "ask the pilgrim");
         Shrine(set, state, 5, "pray at this shrine, as the pilgrim asked");
         state.Date = state.Date.AddHours(40 * 24);
-        // the gate (card 2) sends the party to the pilgrim, who says it is too late
-        var gate = set.Cards.Find(2)!;
-        state.PreviousCard = 0;
+        // at the gate by day the pilgrim waves the party over (the second line, in place of the shrine's), and says it is too late
         var context = new CardContext(state, CardHarness.World!, new ScriptedScreen(-1)) { PersonalNames = CardHarness.PersonalNames };
-        state.CurrentCard = 2;
-        Assert.Equal(366, gate.Run(context));
+        Assert.Equal(["...go to the old pilgrim, who is waving to you."], GateLines(set, context));
         var (next, screen) = Shrine(set, state, 6, "nod back");
         Assert.Equal(2, next);
         Assert.Contains(screen.Log, l => l.StartsWith("text ", StringComparison.Ordinal));
@@ -452,7 +455,8 @@ public sealed class ModQuestTests
         Assert.Equal(QuestStatus.Expired, quest.StatusAt(ModStates.HourNumber(state.Date)));
         Assert.Equal("late", quest.Entry);
         Assert.Equal(1, mod.Read("toldLate", null, ModStates.HourNumber(state.Date)));
-        // once: met again, the pilgrim greets the party as usual, and the quest stays expired at "late"
+        // once: the gate offers the shrine again; met again, the pilgrim greets the party as usual, and the quest stays expired at "late"
+        Assert.Equal(["...stop at the old pilgrim's shrine by the road."], GateLines(set, context));
         var entries = quest.Entries.Count;
         Shrine(set, state, 7, "nod back");
         Assert.Equal(entries, quest.Entries.Count);

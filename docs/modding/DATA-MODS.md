@@ -148,6 +148,34 @@ A new card needs two more things: `savesAs`, the game's own card that a saved ga
 the original game can still load the save), and usually a `picture` (a number or name from `src/Darklands.Cards/PictureNames.cs`;
 4 is a city gate).
 
+## Met on the road
+
+A mod's card can be met on the travel map, as the game's own road encounters are. List it in `encounters`, beside `cards`:
+
+```json
+"encounters": [ { "card": 366, "terrain": ["road", "woods"], "when": "day", "weight": 2, "notAgainDays": 7 } ]
+```
+
+How often the party meets something stays the game's own; the mod only adds to what may be met. `weight` counts entries of
+the terrain's own table (the road has 29: weight 2 is met 2 times in 31), the game's own encounters keep their odds between
+them, and with no mod encounter that applies the game draws exactly as before. When the encounter's cards lead back to the
+map (`"next": 12`), the party is back in the open country. Give such a card `"savesAs": 12`. The full rules are in
+[MODS.md](../MODS.md#encounters).
+
+## A line on the game's menus
+
+A mod can add a line to one of the game's menus, leaving the card's own lines as they are: at the city gate, the city
+square, the main street, the inn, the city's church or a village's square, by day or night. List it in `attachments`:
+
+```json
+"attachments": [ { "at": "cityGate", "when": "day", "card": 366, "text": "...stop at the old pilgrim's shrine by the road." } ]
+```
+
+The line comes after the card's own, in their colour; an `if` shows it only while something holds. Choosing it moves on to
+your card, and `"previous"` leads back: the game's card runs again from its start. Give such a card the way in's card as
+`"savesAs"` (2 for the gate). At most 3 mods' lines fit on one card; a card that grows too long is shown in pages. The full
+rules are in [MODS.md](../MODS.md#attachments).
+
 ## A first mod: a card of your own
 
 Here is a small card that nothing leads to yet, and then the card that leads to it. Save it as `mods/my-first-mod/mod.json`:
@@ -507,14 +535,14 @@ robbers. [MODS.md](../MODS.md#new-potions) has every field and rule; on the Reco
 
 A saved game stays in the original format. A new card is never written into the `.SAV`; its `savesAs` card is. Beside it,
 `DKSAVE<n>.MODS.JSON` records the mods, the real card numbers, which kinds of record each mod changes, each mod's own state,
-where its new items are (the `.SAV` holds their stand-ins) and who knows its new saints and formulae. Loaded with its mods, the game goes on where it was;
+where its new items are (the `.SAV` holds their stand-ins), who knows its new saints and formulae, and when its encounters were last met. Loaded with its mods, the game goes on where it was;
 loaded without them, a message names the missing mods and the game carries on from the card the `.SAV` names. Nothing breaks.
 A game once played with a mod stays marked, even after the mod is gone.
 
 ## What a data mod cannot do yet
 
 Data cards cannot yet fight a battle kept on the disk (a card's own battle they can: [MODS.md](../MODS.md#battles)), start
-a card at a date or when time passes, show a mod's [quests](../MODS.md#quests) in the game itself (the Workshop shows
+a card at a date or when time passes, be met on a river trip, in a street at night or in camp (only on the map), add a line on the map or in camp (only on the six ways in), show a mod's [quests](../MODS.md#quests) in the game itself (the Workshop shows
 them), or change the game's own events and place flags. A mod adds items only as [new items](#new-items) with a stand-in, enemy types as [new types](#new-enemy-types) on a
 game type, saints as [new saints](#new-saints) on a game saint, and formulae as [new potions](#new-potions) on a game potion; it cannot yet add cities, set how many foes a band has, or change places (only look at them on the Records page). A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods

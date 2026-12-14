@@ -17,7 +17,7 @@ namespace Darklands.Cards.Tests;
 public sealed class OverlandTests
 {
     /// <summary>A DARKLAND.MAP image: big-endian size, row offsets, then runs of up to 7 equal cells per row.</summary>
-    private static WorldMap MapOf(int width, int height, Func<int, int, int> terrain) =>
+    internal static WorldMap MapOf(int width, int height, Func<int, int, int> terrain) =>
         new(Data(width, height, terrain), []);
 
     private static WorldMapData Data(int width, int height, Func<int, int, int> terrain)

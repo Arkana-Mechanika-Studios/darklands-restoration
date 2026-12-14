@@ -105,6 +105,35 @@ internal static class RecordsTry
     };
 
     /// <summary>
+    /// The scenario of a mod's encounter on the road (release 1.3 V7): the game opens on the encounter's card as if the party had just
+    /// met it on the map beside city <paramref name="city"/> (the place nearest, which <c>$PlaceName</c> names), at noon or at ten at
+    /// night; leading back to the map, the party is in the open country there.
+    /// </summary>
+    public static GameScenario Encounter(int card, int city, bool night, string mod) => new()
+    {
+        Title = $"card {card} of the mod {mod}, met on the road by {(night ? "night" : "day")} near city {city}",
+        Card = card,
+        PreviousCard = Darklands.Simulation.CardDispatcher.OverlandMap,
+        Place = city,
+        Hour = night ? 22 : 12,
+        ModEncounter = true,
+        Notes = ["Started by the Workshop's Records page (Try): the mod's encounter, as if met on the map; the roll before was skipped."],
+    };
+
+    /// <summary>
+    /// The scenario of a way in (release 1.3 V8): the game opens on the game's card <paramref name="card"/> (a city gate, square, street,
+    /// inn or church) in city <paramref name="city"/>, at noon or at ten at night, where the mod's line is shown with the card's own.
+    /// </summary>
+    public static GameScenario WayIn(int card, int city, bool night, string mod) => new()
+    {
+        Title = $"card {card} in city {city} by {(night ? "night" : "day")}, with the lines of the mod {mod}",
+        Card = card,
+        Place = city,
+        Hour = night ? 22 : 12,
+        Notes = ["Started by the Workshop's Records page (Try): the game's card with the mod's line; the cards before were skipped."],
+    };
+
+    /// <summary>
     /// The scenario of a formula (release 1.3 step R4): the game opens on the map with the alchemy bench of the first member, who knows
     /// the formula and carries its ingredients for <paramref name="batches"/> batches (<paramref name="ingredients"/>: the formula's
     /// slots as the mod leaves them), so brewing it shows the mod's mystic number, risk and ingredients.

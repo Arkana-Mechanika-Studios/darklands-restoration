@@ -183,11 +183,13 @@ public sealed class ModCardTests
         Assert.Equal(["visits (a counter)", "blessed (a flag per place)", "rescued (a flag)", "abandoned (a flag)",
             "prayed (a flag per place)", "shrines (a counter)", "toldLate (a flag)"], mod.State.Select(v => v.ToString()));
         Assert.Equal(["pilgrimage (\"A pilgrimage to three shrines\", 5 journal entries)"], mod.Quests.Select(q => q.ToString()));
-        Assert.Equal([2, 366, 367], mod.Cards.Select(c => c.Number));
-        var gate = mod.Cards[0];
-        Assert.True(gate.Overrides);
-        Assert.Empty(gate.Texts.Blocks);
-        var shrine = mod.Cards[1];
+        // no game card overridden: the gate's two lines lead to the shrine (release 1.3 V8), the road to the pilgrim (V7)
+        Assert.Equal([366, 367, 368], mod.Cards.Select(c => c.Number));
+        Assert.Equal(["...stop at the old pilgrim's shrine by the road.", "...go to the old pilgrim, who is waving to you."],
+            mod.Attachments.Select(a => System.Text.Encoding.ASCII.GetString(a.Text)));
+        Assert.All(mod.Attachments, a => Assert.Equal(("cityGate", AttachmentTime.Day, 366), (a.At.Name, a.When, a.Card)));
+        Assert.Equal([368], mod.Encounters.Select(e => e.Card));
+        var shrine = mod.Cards[0];
         Assert.False(shrine.Overrides);
         Assert.Equal(2, shrine.SavesAs);
         // the shrine's own picture (1.3), with the city gate's as its fallback, and its bell on the prayer option
@@ -219,7 +221,7 @@ public sealed class ModCardTests
         Assert.DoesNotContain(first.Text, b => b is < 0x20 and not (byte)'\n' and not 0x15 || b > 0x7E);
         // the robbers on the road (1.3 V5): a battle against 3 to 5 road robbers on the road, a page for each result, saved as the gate;
         //   the robbers are the mod's own enemy type (1.3 R5a), named by its id: read alone, the mod's cards hold no number for it yet
-        var robbers = mod.Cards[2];
+        var robbers = mod.Cards[1];
         Assert.Equal(2, robbers.SavesAs);
         var fight = robbers.Pages.Single(p => p.Battle is not null);
         Assert.Equal(DataBattle.RoadField, fight.Battle!.Field);
@@ -236,10 +238,11 @@ public sealed class ModCardTests
         var set = LoadMods(ExampleMod());
         Assert.True(set.Cards.HasModCards);
         Assert.Equal(2, set.Cards.SavedNumberOf(366));
-        Assert.IsType<DataCard>(set.Cards.Find(2));
-        Assert.IsType<CityGate>(((DataCard)set.Cards.Find(2)!).OriginalCard);
+        Assert.IsType<CityGate>(set.Cards.Find(2));
         Assert.Equal(2, set.Cards.SavedNumberOf(367));
-        Assert.Equal(["$ShrGt00", "$Shrin00", "$Robbr00"], set.Texts.Select(t => t.Name));
+        Assert.Equal(12, set.Cards.SavedNumberOf(368));
+        Assert.Equal(2, set.Attachments.Count);
+        Assert.Equal(["$Shrin00", "$Robbr00", "$PilgR00"], set.Texts.Select(t => t.Name));
         Assert.Equal([new Core.ModMark("wayside-shrine", "The wayside shrine", "1.3.0")], set.Marks.Select(m => m with { Hash = "" }));
         Assert.DoesNotContain(set.Log, l => l.Contains("refused") || l.Contains("left out") || l.Contains("no script"));
         // played, the robbers are the first new enemy type, 82, and the card's battle fights them
@@ -549,6 +552,11 @@ public sealed class ModCardTests
             Rolls = roll is { } fixedRoll ? (_, _) => fixedRoll : null,
         };
         state.CurrentCard = card.Number;
+        // the sample's shrine is reached from the gate's line (release 1.3 V8): "previous" leads back to the gate
+        if (card.Number == 366)
+        {
+            state.PreviousCard = 2;
+        }
         return (card.Run(context), screen);
     }
 
@@ -736,31 +744,22 @@ public sealed class ModCardTests
     }
 
     [Fact]
-    public void AtTheGateThePilgrimIsMetSometimes()
+    public void TheGateByDayOffersTheShrineAndTheGatesOwnCardStays()
     {
         if (!CardHarness.Available)
         {
             return;
         }
         var set = LoadMods(ExampleMod());
-        var met = 0;
-        for (uint seed = 1; seed <= 40; seed++)
-        {
-            var state = CardHarness.NewGame();
-            state.PreviousCard = CardDispatcher.OverlandMap;
-            state.Random.Seed(seed);
-            var (next, screen) = RunCard(set.Cards.Find(2)!, state, option: 6);
-            if (next == 366)
-            {
-                met++;
-                Assert.Empty(screen.Log);
-            }
-            else
-            {
-                Assert.StartsWith("show $CityG01", screen.Log[0]);
-            }
-        }
-        Assert.InRange(met, 1, 39);
+        var state = CardHarness.NewGame();
+        var context = new CardContext(state, CardHarness.World!, new ScriptedScreen(-1));
+        var lines = new ModAttachments(set.Attachments, context);
+        // by day, one line to the shrine (the waving pilgrim only after a late pilgrimage); none at night nor elsewhere
+        var gate = Assert.Single(lines.At(2)!);
+        Assert.Equal(("...stop at the old pilgrim's shrine by the road.", 366), (System.Text.Encoding.ASCII.GetString(gate.Text), gate.Card));
+        Assert.Null(lines.At(3));
+        Assert.Null(lines.At(6));
+        Assert.IsType<CityGate>(set.Cards.Find(2));
     }
 
     [Fact]
@@ -775,7 +774,7 @@ public sealed class ModCardTests
         {
             assets.AddMessages(texts);
         }
-        Assert.Same(set.Texts[1], assets.Messages("$Shrin00"));
+        Assert.Same(set.Texts[0], assets.Messages("$Shrin00"));
         Assert.Throws<ArgumentException>(() => assets.AddMessages(new Content.MessageFile("$CityG01", [])));
         Assert.NotEmpty(assets.Messages("$CityG01").Blocks);
     }

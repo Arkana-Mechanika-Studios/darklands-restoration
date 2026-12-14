@@ -36,8 +36,14 @@ public sealed class ModState
     /// <summary>The quests the mod started in this game, by the quest's id (a quest never started, or forgotten, is not held).</summary>
     public Dictionary<string, ModQuest> Quests { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Whether it holds nothing (every value at its default, no quest started).</summary>
-    public bool IsEmpty => Game.Count == 0 && Places.Values.All(p => p.Count == 0) && Quests.Count == 0;
+    /// <summary>
+    /// The absolute hour (<see cref="ModStates.HourNumber"/>) each of the mod's encounters with a <c>notAgainDays</c> was last met,
+    /// by the card it starts (release 1.3 V7, docs/MODS.md "Encounters"): kept by the engine, never by a card. Empty until one is met.
+    /// </summary>
+    public Dictionary<int, int> EncountersMet { get; } = [];
+
+    /// <summary>Whether it holds nothing (every value at its default, no quest started, no encounter met).</summary>
+    public bool IsEmpty => Game.Count == 0 && Places.Values.All(p => p.Count == 0) && Quests.Count == 0 && EncountersMet.Count == 0;
 
     /// <summary>The value now: its default (0) when not held, or when its time ran out at <paramref name="hour"/>.</summary>
     public int Read(string name, int? place, int hour)
@@ -206,6 +212,8 @@ public static class ModStates
         public Dictionary<string, ModState> Mods { get; } = new(StringComparer.Ordinal);
 
         public Dictionary<string, string> Dormant { get; } = new(StringComparer.Ordinal);
+
+        public bool EncounterUnderWay { get; set; }
     }
 
     private static readonly ConditionalWeakTable<GameState, Store> Stores = new();
@@ -232,6 +240,21 @@ public static class ModStates
     /// </summary>
     public static IReadOnlyDictionary<string, string> Dormant(GameState state) =>
         Stores.TryGetValue(state, out var store) ? store.Dormant : new Dictionary<string, string>();
+
+    /// <summary>
+    /// Whether the cards running now were started by a mod's encounter on the road (release 1.3 V7): when they lead back to the map,
+    /// the party is put in the wilderness first, as the game's own road cards do. False in a game without mod encounters.
+    /// </summary>
+    public static bool EncounterUnderWay(GameState state) => Stores.TryGetValue(state, out var store) && store.EncounterUnderWay;
+
+    /// <summary>Marks (or clears) a mod's encounter as under way (<see cref="EncounterUnderWay"/>).</summary>
+    public static void SetEncounterUnderWay(GameState state, bool underWay)
+    {
+        if (underWay || Stores.TryGetValue(state, out _))
+        {
+            Stores.GetValue(state, _ => new Store()).EncounterUnderWay = underWay;
+        }
+    }
 
     /// <summary>Keeps a mod's state as the companion file has it (the mod is not loaded now).</summary>
     public static void KeepDormant(GameState state, string mod, string json) => Stores.GetValue(state, _ => new Store()).Dormant[mod] = json;

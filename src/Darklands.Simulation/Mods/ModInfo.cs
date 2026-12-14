@@ -32,7 +32,7 @@ public sealed record ModInfo
     private static readonly HashSet<string> KnownKeys = new(StringComparer.Ordinal)
     {
         "spec", "id", "name", "version", "description", "authors", "licence", "homepage", "engine", "kinds", "requires", "loadAfter",
-        "conflicts", "languages", "cards", "state", "quests",
+        "conflicts", "languages", "cards", "state", "quests", "encounters", "attachments",
     };
 
     /// <summary>An id: lowercase letters, digits and <c>-</c>, 3 to 40 characters (mod spec §3.1).</summary>

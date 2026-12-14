@@ -409,10 +409,19 @@ internal static class ModCardCheck
 
     /// <summary>
     /// Every text key of the mod's cards, where it is, and the mod's own words in the written form; then each quest's title and
-    /// journal entries (release 1.3 V6).
+    /// journal entries (release 1.3 V6), and each line the mod adds to a game menu with its hint (release 1.3 V8).
     /// </summary>
     private static IEnumerable<(string Key, string Where, string Words)> Keys(ModFolder mod)
     {
+        foreach (var line in mod.Attachments)
+        {
+            var where = $"line on the {line.At.Name} to card {line.Card}";
+            yield return (line.Key, where, System.Text.Encoding.ASCII.GetString(line.Text));
+            if (line.Hint is { } hint)
+            {
+                yield return (line.Key + "-hint", where + ", hint", hint);
+            }
+        }
         foreach (var quest in mod.Quests)
         {
             yield return (ModTextKeys.QuestTitle(mod.Source.Id, quest.Id), $"quest \"{quest.Id}\", title", quest.Title);

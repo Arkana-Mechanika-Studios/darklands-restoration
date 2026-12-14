@@ -147,6 +147,13 @@ public sealed class GameUi
     public string Words(Darklands.Core.GameText text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        // Not in the original: a mod's own words (an attached line's hint, release 1.3 V8): its translation's when the pack's language
+        //   has one (ModTexts), else the mod's, given as the argument "text"
+        if (Darklands.Simulation.Mods.ModTextKeys.ModOf(text.Id) is not null)
+        {
+            var own = text.Args.TryGetValue("text", out var given) ? given as string ?? "" : "";
+            return Language is { } language && ModTexts.Get(language, text.Id) is { } modWords ? Darklands.Core.TextCodes.FromTags(modWords) : own;
+        }
         // a translation pack's words for the keys it has; the original's for every other (and with no pack: the original's, as always)
         var translated = Language is { } pack && pack.Localizer.IsTranslated(text.Id);
         if (!translated && !ScreenTextPlane.Recording)

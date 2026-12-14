@@ -48,8 +48,12 @@ public sealed class ModCardCheckTests
             Assert.Contains("# card 366, page \"no-room\"", template, StringComparison.Ordinal);
             // forty-five texts: the shrine's twenty-one pages and its ten option lines (the shrine's eight, the pilgrim's question's two);
             // the robbers' six pages and two option lines (1.3 V5); the pilgrimage's title and five journal entries (1.3 V6); the
-            // badge's four pages and its option line are among the shrine's (1.3 R5)
-            Assert.Equal(45, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
+            // badge's four pages and its option line are among the shrine's (1.3 R5); the pilgrim on the road's five pages and four
+            // option lines (1.3 V7); the gate's two lines (1.3 V8): fifty-six
+            Assert.Equal(56, template.Split('\n').Count(l => l.StartsWith("mod-", StringComparison.Ordinal)));
+            Assert.Equal(2, template.Split('\n').Count(l => l == "# line on the cityGate to card 366"));
+            Assert.Contains("...stop at the old pilgrim's shrine by the road.", template, StringComparison.Ordinal);
+            Assert.Contains("...go to the old pilgrim, who is waving to you.", template, StringComparison.Ordinal);
             Assert.Contains("\nmod-wayside-shrine-quest-pilgrimage-title =\n    A pilgrimage to three shrines", template, StringComparison.Ordinal);
             Assert.Contains("# quest \"pilgrimage\", journal entry \"late\"", template, StringComparison.Ordinal);
             Assert.Contains("\nmod-wayside-shrine-card-366-again =\n    The old pilgrim is sitting by his shrine again", template, StringComparison.Ordinal);
@@ -221,9 +225,9 @@ public sealed class ModCardCheckTests
                 Assert.NotNull(template);
                 Assert.Contains("mod-wayside-shrine-card-366-saint =", template, StringComparison.Ordinal);
                 Assert.DoesNotContain(item, template, StringComparison.Ordinal);
-                // the cards' 45 texts, the pilgrim's badge's name and short name (1.3 R5), the road robbers' name (1.3 R5a) and St. Wayfarer's
+                // the cards' and lines' 56 texts, the pilgrim's badge's name and short name (1.3 R5), the road robbers' name (1.3 R5a) and St. Wayfarer's
                 //   name, short name and description (1.3 R5b), the pilgrim's draught's name and short name and its three formulae's (1.3 R5c)
-                Assert.Contains(window.Status, l => l.StartsWith("Copied 59 text key(s) in English", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.StartsWith("Copied 70 text key(s) in English", StringComparison.Ordinal));
                 Assert.Contains("mod-wayside-shrine-formula-pilgrims-draught-1-name = Pilgrim's draught", template, StringComparison.Ordinal);
                 Assert.Contains("mod-wayside-shrine-saint-travellers-patron-name = St. Wayfarer", template, StringComparison.Ordinal);
                 Assert.Contains("mod-wayside-shrine-enemy-road-robbers-name = Road robber", template, StringComparison.Ordinal);

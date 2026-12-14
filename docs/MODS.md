@@ -83,6 +83,24 @@ The game moves from card to card: each card returns the number of the next one. 
 * 12 (the map), 98 (the end of the game) and negative numbers (battles, quitting) are not cards and cannot be added or
   overridden. A card may still lead to them.
 
+An override changes what a game card itself does. This one sends the party to a mod's card 366 one time in four when it
+comes to a city gate by day, and otherwise (or when it comes back from 366) runs the game's own gate:
+
+```json
+{
+  "number": 2,
+  "overrides": true,
+  "name": "$MyGate0",
+  "pages": [
+    { "id": "start", "ifPreviousCard": [2, 366], "next": "original", "otherwise": "roll" },
+    { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
+  ]
+}
+```
+
+To only add a choice to a game card's menu, a mod needs no override: an [attachment](#attachments) adds a line and leaves
+the card as it is, beside other mods' lines.
+
 ## mod.json
 
 Comments (`//`, `/* */`) and trailing commas are allowed. Since 1.3 a mod.json is written for spec 1 of the
@@ -810,6 +828,109 @@ journal now and before) and values. **Try a quest** starts the game on one of th
 choose (not started, active with so many days left, past its deadline, done or failed), its journal at an entry, and the
 mod's values set, as if earlier cards had set them.
 
+### Encounters
+
+A mod's card can be **met on the road**: on the travel map, when the game has decided that the party meets something, a
+mod's encounter may be what it meets. A mod lists its encounters at the top of `mod.json`, beside `cards`; each starts one
+of the mod's own new cards:
+
+```json
+"encounters": [
+  { "card": 366, "terrain": ["road", "woods"], "when": "day", "weight": 2, "notAgainDays": 7, "if": "fame >= 50" }
+]
+```
+
+| field | | |
+|---|---|---|
+| `card` | required | the mod's new card it starts (366 and up) |
+| `terrain` | required | where: `plains`, `tidalMarsh`, `marsh`, `geest`, `lightGeest`, `woods` (terrains 12 to 17), `road`, or a terrain's number, 0 to 29 |
+| `when` | `"any"` | `"day"`, `"night"` or `"any"` |
+| `weight` | 1 | how many entries of the terrain's own table it counts as, 1 to 30 |
+| `notAgainDays` | none | once met, not met again for so many days (1 to 365) |
+| `if` | none | what must hold, as a page's [`if`](#conditions-if) (an expression or a test); no random numbers |
+| `placement` | `"road"` | the travel map's roll, the only one for now |
+
+**How it is met.** How often the party meets something on the map stays the game's own; a mod changes only *what* is met.
+The game first tries its own quest and night encounters, unchanged. Then each terrain has a table of so many entries:
+the road 29, the woods 16, a marsh 17, tidal marsh 9, and so on. When encounters of the played mods apply there (the
+terrain named, the time of day right, the `if` holding, not met within their days), the roll counts their weights as that
+many more entries: on the road, an encounter of weight 2 is met 2 times in 31. When the roll falls on the game's own
+entries, the game rolls its table as it always does, so its own encounters keep their odds between them. When no mod
+encounter applies, nothing is asked and the game draws exactly as the original.
+
+**Where the game meets nothing** (the plains, the rivers, fords, bridges, castles and cities), an encounter counts against
+an empty table of 20: weight 1 there is met 1 time in 21, and the other 20 times nothing happens, as before. So a mod that
+names `29` (a city's square on the map), `28` (a castle's) or `27` (a bridge) can be met right beside a city, a castle or on a bridge; name only the
+terrains you mean.
+
+**Back to the map.** While the encounter's cards run, the place nearest the party is "here" (`$PlaceName` names it), as for
+the game's own road encounters. When they lead back to the map (`"next": 12`, or `"previous"` from the first card), the
+party is put back in the open country, where it was met, as the game's own road cards do. A card that leads elsewhere (into
+the nearby city's gate, say) is left alone: the party goes there. The encounter's card should save as the map
+(`"savesAs": 12`): a game saved in it and loaded without the mod then wakes on the map where the party stood; the mod check
+warns about any other.
+
+**Where it is kept.** When an encounter with `notAgainDays` was last met, in the saved game's companion file under the
+mod's id (`"encountersMet"`), and whether a game was saved in an encounter's cards (`"encounterUnderWay"`); nothing in the
+`.SAV`. River trips, the streets at night and the camp have no mod encounters yet.
+
+**In the Workshop.** The Records page's **State and quests** lists each encounter: its card, terrains, time, weight with
+its share on each terrain, its days and its `if`, with the check's notes. **Try** starts the game on the encounter's card
+as if it had just been met on the map, at day or night as it asks, so the way back to the map can be tried too.
+
+### Attachments
+
+A mod can **add a line to a game card's menu**: at the city gate, say, "...stop at the old pilgrim's shrine by the road."
+leads to one of the mod's own cards, while the gate's own lines stay as they are. The places a line can be added are called
+*ways in*; a mod lists its lines at the top of `mod.json`, beside `cards`:
+
+```json
+"attachments": [
+  { "at": "cityGate", "when": "day", "card": 366, "text": "...stop at the old pilgrim's shrine by the road.", "if": "fame >= 0" }
+]
+```
+
+| field | | |
+|---|---|---|
+| `at` | required | the way in, from the table below |
+| `card` | required | the mod's new card the line leads to (366 and up) |
+| `text` | required | the line's words: one line of printable ASCII, up to 120 characters; `$Names` are filled in as in a page's text |
+| `when` | `"any"` | `"day"` (the way in's day card), `"night"` (its night card) or `"any"` (both) |
+| `if` | none | the line is shown only while this holds, as a page's [`if`](#conditions-if); no random numbers. A line whose `if` does not hold is not shown at all |
+| `hint` | "Success is assured." | what Shift over the line says |
+
+| way in | day card | night card |
+|---|---|---|
+| `cityGate` | 2, the city gate | 3, the gate at night |
+| `citySquare` | 18 (0x12), the city square | 25 (0x19), the square at night |
+| `mainStreet` | 6, the main street | 8, the main street at night |
+| `inn` | 29 (0x1D), the inn | 30 (0x1E), the inn at night |
+| `church` | 52 (0x34), the city's church | 53 (0x35), the church at night |
+| `villageSquare` | 133 (0x85), a village's square, by day and night | none |
+
+**How it is shown.** The line comes after the card's own lines, in their colour, and Shift and the mouse treat it as one of
+them. Several mods' lines go in the order the mods are played, at most 3 on one card; a fourth is left out, and the game's
+log and the mod check name it. When the lines run past the foot of the card's window (the main street at night is nearly
+full, and a translation makes any card longer), the card is shown in pages, as a long translation is: its text on the
+first page, the lines on the last. With no mod line shown, the card is drawn and played exactly as the original.
+
+**Choosing it** moves on to the mod's card; no time passes and nothing is rolled (the mod's card passes its own hours).
+The way back is `"previous"` (or the way in's card number): the game's card runs again from its start, as after its own
+sub-cards (the inn's stables, the square's notices), so its entry happens again: the inn plays its music, the square's
+watch may stop the party, the main street may show a notice.
+
+**Saved games.** A card reached from a way in should save as one of the way in's cards (`"savesAs": 2` for the gate): a
+game saved in it and loaded without the mod wakes there. The game's day cards stay day cards when loaded at night (the gate
+by day still asks its toll), so a line shown at night is best saved as the night card; the mod check warns about a card
+saved as anything else.
+
+**Translating.** A line's words have the key `mod:<mod>/attach-<way in>-<card>` (a second line of the mod at the same way
+in to the same card adds `-2`), its hint the key with `-hint`, translated as the [mod's texts](#translating-a-mod) are.
+
+**An override or an attachment.** An [override](#how-cards-are-found) replaces a game card for everyone who plays the
+mod; a line on a way in only adds a choice and leaves the card as it was, so it sits well beside other mods. A mod that
+only adds a place to go is best written as an attachment.
+
 ### Texts
 
 Printable ASCII and line breaks (`\n` in JSON). The game's text names work as in its own cards: `$PlaceName` (the town
@@ -963,8 +1084,8 @@ game's `item:58`, named by `$ItemName`), pray an hour (the shrine's bell rings, 
 `tools/samples/wayside_shrine_bell.py`; then a Religion test by the member best at it, at their Religion plus 15: on a
 pass the pilgrim blesses the party and the city's view of it may rise by 1 to 3), light a candle (shown only while someone in the party carries one: it is
 taken, and the leader learns the shrine's own saint, St. Wayfarer (`wayside-shrine:travellers-patron`, a [new saint](#new-saints) on saint 81), the first time; after that it is an
-hour's vigil), or walk on (one time in three into robbers, part 4). Each leads to a short text, then to card 2, the gate. A game saved on this card names card 2
-in its saved game (`"savesAs": 2`).
+hour's vigil), or walk on (one time in three into robbers, part 4). Each leads to a short text, then back where the party came from (`"previous"`: card 2, the
+gate). A game saved on this card names card 2, the gate, in its saved game (`"savesAs": 2`).
 
 The pilgrim remembers the party ([Mod state](#mod-state)): the mod counts the meetings (`visits`, for the whole game),
 and from the second one on he greets the party first, at whichever gate. After a blessing, the city remembers it for 30
@@ -999,17 +1120,17 @@ to come back in a month. Both are kept in the save's companion file.
         { "text": "...nod back and walk on to the gate.", "next": "road" }
       ]
     },
-    { "id": "road", "chance": 33, "next": 367, "otherwise": 2 },
-    { "id": "gift", "text": "The coin rings in the bowl ... a gift for the road: $ItemName ...", "next": 2 },
-    { "id": "no-room", "text": "... your packs are full to the brim ...", "next": 2 },
+    { "id": "road", "chance": 33, "next": 367, "otherwise": "previous" },
+    { "id": "gift", "text": "The coin rings in the bowl ... a gift for the road: $ItemName ...", "next": "previous" },
+    { "id": "no-room", "text": "... your packs are full to the brim ...", "next": "previous" },
     { "id": "light", "if": { "not": { "knows": "wayside-shrine:travellers-patron" } }, "next": "saint", "otherwise": "vigil" },
-    { "id": "saint", "text": "You set the candle before the little carved figure ...", "do": { "teachSaint": "wayside-shrine:travellers-patron" }, "next": 2 },
-    { "id": "vigil", "text": "... keep a short vigil while it burns down ...", "do": { "hours": 1 }, "next": 2 },
-    { "id": "prayer", "text": "You kneel on the worn stones ...", "next": 2 },
+    { "id": "saint", "text": "You set the candle before the little carved figure ...", "do": { "teachSaint": "wayside-shrine:travellers-patron" }, "next": "previous" },
+    { "id": "vigil", "text": "... keep a short vigil while it burns down ...", "do": { "hours": 1 }, "next": "previous" },
+    { "id": "prayer", "text": "You kneel on the worn stones ...", "next": "previous" },
     { "id": "blessed", "text": "$ChosenOneName prays with the old pilgrim ... blesses the party in a loud voice ...",
-      "do": [ { "reputation": [1, 3] }, { "set": "blessed", "to": true, "for": { "days": 30 } } ], "next": 2 },
+      "do": [ { "reputation": [1, 3] }, { "set": "blessed", "to": true, "for": { "days": 30 } } ], "next": "previous" },
     { "id": "again", "text": "The old pilgrim is sitting by his shrine again ...", "next": "shrine" },
-    { "id": "heard", "text": "... \"The saints heard you not long ago ... Come back in a month and pray with me again.\"", "next": 2 }
+    { "id": "heard", "text": "... \"The saints heard you not long ago ... Come back in a month and pray with me again.\"", "next": "previous" }
   ]
 }
 ```
@@ -1025,23 +1146,23 @@ with, at the top of the file:
 }
 ```
 
-**2. A way in.** Nothing leads to a new number until a card returns it. The mod overrides card 2 (the gate by day)
-with a card of three branch pages and no text: coming back from the shrine, or from the gate itself, it runs the game's
-own gate card at once; on the pilgrimage (part 5) it goes to 366 every time; otherwise, one time in four, it goes to 366
-first. (Card 367, below, comes back to it too.)
+**2. A way in.** Nothing leads to a new number until a card returns it. The mod adds a line to the gate's menu by day
+(an [attachment](#attachments) on the `cityGate`), after the gate's own lines; the gate itself is left as it is. Once the
+pilgrimage is past its deadline (part 5), a second line takes its place until the pilgrim has said so. The shrine's ways
+out lead back with `"previous"`: the gate's card runs again. (Card 367, below, goes back to the gate with `"next": 2`.)
 
 ```json
-{
-  "number": 2,
-  "overrides": true,
-  "name": "$ShrGt00",
-  "pages": [
-    { "id": "start", "ifPreviousCard": [2, 366, 367], "next": "original", "otherwise": "pilgrimage" },
-    { "id": "pilgrimage", "if": "quest.pilgrimage.active or quest.pilgrimage.expired and not state.toldLate", "next": 366, "otherwise": "roll" },
-    { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
-  ]
-}
+"attachments": [
+  { "at": "cityGate", "when": "day", "card": 366, "text": "...stop at the old pilgrim's shrine by the road.",
+    "if": "state.toldLate or not quest.pilgrimage.expired" },
+  { "at": "cityGate", "when": "day", "card": 366, "text": "...go to the old pilgrim, who is waving to you.",
+    "if": "quest.pilgrimage.expired and not state.toldLate" }
+]
 ```
+
+An earlier version of the example [overrode](#how-cards-are-found) card 2 instead, and sent the party to the shrine one
+time in four. A line on the menu leaves the choice to the player and sits well beside other mods; an override is for
+changing what a game card itself does.
 
 **3. Try it.** Copy the folder into `mods` next to the program as `mods/wayside-shrine`, start with `--mod wayside-shrine` and come to a city by day (a Quickstart party starting in a city
 leaves it and comes back). To see the card at once with the headless host:
@@ -1078,8 +1199,7 @@ rescuers, or looks away from the party that left him to the robbers. To fight th
 **5. A pilgrimage.** A party the pilgrim has met before may ask where his road leads. He asks it to pray at the shrines
 before the gates of three other cities within forty days: a [quest](#quests), `pilgrimage`, with five journal entries
 (asked, one, two, done, late). Promising starts it, with its deadline, and marks the city where he asked as one the party
-cannot pray at again (`prayed`, a flag per place). While the quest is active the shrine is at every city gate (card 2
-goes to 366 at once), with one more line, "pray at this shrine, as the pilgrim asked", at a shrine not prayed at yet:
+cannot pray at again (`prayed`, a flag per place). The shrine is at every city gate by day, with one more line, "pray at this shrine, as the pilgrim asked", at a shrine not prayed at yet:
 an hour passes, `shrines` counts it, and the journal moves on. The third ends the quest as done; the pilgrim blesses the
 party, and the city's view of it and the party's fame rise.
 
@@ -1096,7 +1216,7 @@ party, and the city's view of it and the party's fame rise.
   "next": "badge", "ifNoRoom": "badge-no-room" }
 ```
 
-After forty days the quest reads as expired. At the next gate the pilgrim is waiting (card 2 goes to 366 once more), and
+After forty days the quest reads as expired. At the next gate by day the pilgrim is waving (the gate's second line), and
 says it is too late: the journal moves to "late", and a flag (`toldLate`) keeps him from saying it again. The quest stays
 expired; it is taken once per game. The Workshop's **State and quests** shows the quest as the saved games of a Try hold
 it, and **Try a quest** starts card 366 with the quest active, past its deadline or done.
@@ -1198,7 +1318,8 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 ## Not yet
 
-Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (a quest's deadline is read when the quest is read; a card started by it may come after encounters), show a mod's quests in the game itself (the Workshop shows them), or
+Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (a quest's deadline is read when the quest is read; a card started by it may come later),
+be met on a river trip, in a street at night or in camp (only on the travel map: [encounters](#encounters)), add a line on the travel map or in camp (only on the six [ways in](#attachments)), show a mod's quests in the game itself (the Workshop shows them), or
 change the game's own events and place flags, and add items only as [new items](#new-items) with a stand-in (a new item
 cannot be stocked by shops nor drawn by loot, nor named in an expression); expressions have no random numbers. A mod's own pictures are still pictures of cards only: battle
 figures and animations of a mod's own come later.

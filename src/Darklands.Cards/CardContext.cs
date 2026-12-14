@@ -60,6 +60,22 @@ public sealed partial class CardContext(GameState state, WorldData world, ICardS
     /// <summary>The card to run next; scripts set it and the card ends when it changes.</summary>
     public int Next { get; set; }
 
+    /// <summary>
+    /// The played mods' lines for a game card's menu (release 1.3 V8): given the card's number, the lines that apply now (at most 3),
+    /// or null. Null with no mod: no menu asks, and every card is drawn and chosen as in the original.
+    /// </summary>
+    // Not in the original: the 1.3 mods' ways in (docs/MODS.md "Attachments"). DarklandsGame sets it from the mods.
+    public Func<int, IReadOnlyList<AttachedLine>?>? Attachments { get; set; }
+
+    /// <summary>The mods' lines of the menu being drawn (set by <see cref="CardMenu.Run"/> around the screen's choice; else null).</summary>
+    public IReadOnlyList<AttachedLine>? AttachedLines { get; set; }
+
+    /// <summary>
+    /// The option number the screen gave the first of <see cref="AttachedLines"/> (the number after the block's own option lines), or -1
+    /// while none is drawn. The menu reads a choice at or past it as the mods' line.
+    /// </summary>
+    public int AttachedFrom { get; set; } = -1;
+
     /// <summary>Lets hours pass: party recovery, the clock, the hourglass.</summary>
     // orig: pass-hours R029+0x54D8 (1367:05C8) matched; hourglass-wait R043+0x3494 (150B:2A04) draft
     public void PassHours(int hours) => TimePassage.Advance(state, hours, screen.PassTime);

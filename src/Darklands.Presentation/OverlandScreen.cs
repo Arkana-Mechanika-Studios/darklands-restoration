@@ -68,6 +68,10 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     /// <summary>Puts a place into the cards' text slot of the place (the Restored rules' Hussite branch: <see cref="OverlandTravel.PlaceNamed"/>).</summary>
     public Action<int>? PlaceNamed { get; init; }
 
+    /// <summary>The played mods' encounters on the road (release 1.3 V7), or null: none, and the roll is the original's.</summary>
+    // Not in the original: the 1.3 mods' encounters.
+    public Simulation.Mods.ModEncounters? ModEncounters { get; init; }
+
     // ---- Walking on (the Interface switch on Comfort, GameUi.ComfortInterface). Not in the original. ----
     // A direction key tapped twice (two make codes within KeyboardDirections.DoubleTapMilliseconds, let go in between) or pressed with
     // Shift (the map's key cases do not tell Shift from no Shift: the BIOS gives the grey keys' same codes, the keyboard interrupt's
@@ -184,6 +188,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         };
         travel.PlayCue = tune => ui.PlayMusic(tune);
         travel.PlaceNamed = PlaceNamed;
+        travel.ModEncounters = ModEncounters;
         travel.MapMessage = message =>
         {
             StopWalking("a map message");

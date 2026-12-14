@@ -74,6 +74,21 @@ public sealed class CardTextLayout(TextPainter painter)
 
         /// <summary>How the option lines' pixels combine with the screen (the card's 0x380: colour 0x80 by xor).</summary>
         public TextMode OptionMode { get; init; } = TextMode.Copy;
+
+        /// <summary>These settings with other option states (the mods' lines added to a game card's menu, release 1.3 V8).</summary>
+        public Settings WithOptions(IReadOnlyList<OptionState> options) => new()
+        {
+            Options = options,
+            Conditions = Conditions,
+            StopAtFirstOption = StopAtFirstOption,
+            Leading = Leading,
+            Spacing = Spacing,
+            Alignment = Alignment,
+            DropCap = DropCap,
+            Color = Color,
+            OptionColor = OptionColor,
+            OptionMode = OptionMode,
+        };
     }
 
     /// <summary>Draws <paramref name="text"/> in the column (x, y, width) and returns the option areas.</summary>
@@ -488,6 +503,36 @@ public sealed class CardTextLayout(TextPainter painter)
     //   window's font the control codes take no room; font 0 starts at code 0 and gives them the widths of its table. checked against asm
     /// <summary>Whether a code marks an option line (plain, item, saint, battle).</summary>
     public static bool IsOptionMarker(int c) => c is PlainOption or ItemOption or SaintOption or BattleOption;
+
+    /// <summary>
+    /// How many option numbers the loop gives out over <paramref name="text"/>: one per option marker, a hidden line's too, none for the
+    /// markers of a conditional passage that is not shown (the loop skips those to the passage's end unread). A line added after the
+    /// text gets the next number.
+    /// </summary>
+    // Not in the original: the 1.3 mods' lines added to a game card's menu (release 1.3 V8). The same walk as Lay's: 0x01 opens a
+    //   passage (shown when its condition holds, by order of appearance), skipped up to its 0x13 when not; the text ends at a zero.
+    public static int OptionNumbers(IReadOnlyList<int> text, IReadOnlyList<bool> conditions)
+    {
+        var numbers = 0;
+        var condition = 0;
+        for (var i = 0; i < text.Count && text[i] != 0; i++)
+        {
+            if (text[i] == ConditionStart)
+            {
+                var shown = condition < conditions.Count && conditions[condition];
+                condition++;
+                while (!shown && i + 1 < text.Count && text[i + 1] != ConditionEnd && text[i + 1] != 0)
+                {
+                    i++;
+                }
+            }
+            else if (IsOptionMarker(text[i]))
+            {
+                numbers++;
+            }
+        }
+        return numbers;
+    }
 
     private static bool IsControl(int c) =>
         c is Paragraph or PlainOption or ItemOption or SaintOption or BattleOption or Indent or 0x0D

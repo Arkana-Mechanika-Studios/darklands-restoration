@@ -410,6 +410,13 @@ public sealed class ModSet
                 set._hashes[mod.Source.Id] = hash;
             }
         }
+        // a card's menu holds at most 3 mods' lines (V7+V8 Q11): a later one is left out, and the log names it
+        ModAttachments.Kept(set.Attachments, out var dropped);
+        foreach (var (entry, card) in dropped)
+        {
+            Write($"{entry.Mod}: its line on the {entry.At.Name} (card {card}) to card {entry.Card} is left out: card {card}'s menu holds "
+                + $"{AttachmentEntry.MostPerCard} mods' lines already");
+        }
         return set;
     }
 
@@ -475,6 +482,18 @@ public sealed class ModSet
     public IReadOnlyDictionary<string, IReadOnlyList<Core.ModQuestDeclaration>> Quests =>
         _played.Where(m => m.Quests.Count > 0).ToDictionary(m => m.Source.Id,
             m => (IReadOnlyList<Core.ModQuestDeclaration>)[.. m.Quests.Select(q => new Core.ModQuestDeclaration(q.Id, [.. q.Entries.Select(e => e.Name)]))]);
+
+    /// <summary>
+    /// The played mods' encounters on the road (release 1.3 V7), in play order and each mod's own order: the travel map's roll asks
+    /// them (<see cref="ModEncounters"/>). Empty without such a mod: the map then asks nothing.
+    /// </summary>
+    public IReadOnlyList<EncounterEntry> Encounters => [.. _played.SelectMany(m => m.Encounters)];
+
+    /// <summary>
+    /// The played mods' lines on the game's menus (release 1.3 V8, docs/MODS.md "Attachments"), in play order and each mod's own order:
+    /// the menus ask them (<see cref="ModAttachments"/>). Empty without such a mod: every menu is the original's.
+    /// </summary>
+    public IReadOnlyList<AttachmentEntry> Attachments => [.. _played.SelectMany(m => m.Attachments)];
 
     /// <summary>The played mods change something the saved game must record (a card or a record): its companion file is written.</summary>
     public bool Modded => Cards.HasModCards || _records.Count > 0;

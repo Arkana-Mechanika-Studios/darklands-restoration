@@ -45,8 +45,8 @@ public sealed class LauncherModsHostTests : IDisposable
     public void TheTickedModsAreCheckedTogetherAndTheOthersAlone()
     {
         var shrine = Path.Combine(Samples(), "wayside-shrine");
-        // a second mod on the shrine's card 2 without saying it loads after it: not played (D4)
-        var toll = Mod("gate-toll", """ "engine": ">=1.3.0 <2.0.0", "cards": [ { "number": 2, "overrides": true, "name": "$GateTol", "pages": [ { "text": "x", "next": "original" } ] } ] """);
+        // a second mod adding the shrine's new card 366 too: not played (mod spec 6.2; since 1.3 V8 the shrine overrides no game card)
+        var toll = Mod("gate-toll", """ "engine": ">=1.3.0 <2.0.0", "cards": [ { "number": 366, "savesAs": 2, "name": "$GateTol", "pages": [ { "text": "x", "next": "previous" } ] } ] """);
         var future = Mod("future-mod", """ "engine": ">=2.0.0", "cards": [ { "number": 368, "savesAs": 2, "name": "$FUTURE", "pages": [ { "text": "x", "next": 12 } ] } ] """);
         var access = LauncherMods.For(null);
         var lines = access.Check([shrine, toll], [future], null, (null, null));
@@ -54,7 +54,7 @@ public sealed class LauncherModsHostTests : IDisposable
         Assert.True(lines[0].Played, lines[0].Reason);
         Assert.Equal(("The wayside shrine", "1.3.0", true, true), (lines[0].Title, lines[0].Version, lines[0].Gameplay, lines[0].Ticked));
         Assert.False(lines[1].Played);
-        Assert.Contains("loadAfter", lines[1].Reason, StringComparison.Ordinal);
+        Assert.Contains("two mods cannot add the same new card", lines[1].Reason, StringComparison.Ordinal);
         Assert.False(lines[2].Ticked);
         Assert.Contains(">=2.0.0", lines[2].Reason, StringComparison.Ordinal);
         // a name found nowhere

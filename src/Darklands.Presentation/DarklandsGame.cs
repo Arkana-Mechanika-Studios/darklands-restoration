@@ -841,7 +841,7 @@ public sealed class DarklandsGame
 
     /// <summary>Leaves the current place for the open country and travels until something happens.</summary>
     // orig: world-map-entry R030+0x0000 (1462:0000) draft (bytes match): from a city (location-now < 92) the party starts at the city's exit point, from another place at its position, in the wilderness where it is; then `if (event-begun-flag(0x47)) return following-card = 0xf1;` and `if (!event-begun-flag(0x63)) { copy-protection-overlay-entry(); event-here-test(0x63, 0x3e80); }` before world-map-start
-    private int Travel(GameState state, PartyPanel panel, Action<int> sheet, Action<int> camp)
+    private int Travel(GameState state, PartyPanel panel, Action<int> sheet, Action<int> camp, Cards.CardContext context)
     {
         _map ??= new WorldMap(Content.Formats.Maps.WorldMapData.Decode(_ui.Assets.Files.Read("DARKLAND.MAP")), state.Locations);
         if (state.InCity && World.Cities.Find(state.CurrentLocation) is { } city)
@@ -876,6 +876,8 @@ public sealed class DarklandsGame
         return new OverlandScreen(_ui, panel, _map)
         {
             CharacterSheet = sheet, Camp = camp, Memory = _mapMemory, PlaceNamed = place => _cardVariables.Location = place,
+            // Not in the original: the played mods' encounters on the road (release 1.3 V7); none without such a mod
+            ModEncounters = _mods.Encounters is { Count: > 0 } encounters ? new Simulation.Mods.ModEncounters(encounters, context) : null,
         }.Travel(state);
     }
 
@@ -1057,6 +1059,11 @@ public sealed class DarklandsGame
             : null;
         context.TakeEngineGlobals(_lastCards);
         _lastCards = context;
+        // the mods' lines on the game's menus (release 1.3 V8); none without such a mod: every menu is the original's
+        if (_mods.Attachments is { Count: > 0 } attachments)
+        {
+            context.Attachments = new Simulation.Mods.ModAttachments(attachments, context).At;
+        }
         context.PersonalNames = _personalNames ??= new TablePersonalNames(Content.Formats.Characters.PersonalNamesDecoder.Decode(_ui.Assets.Files.Read("DARKLAND.EXE")));
         SaintPrayerScreen.Attach(context, _ui, panel);
         var battles = new BattleScreens(_ui, () => state, (items, money) => context.Screens.Loot(items, money))
@@ -1176,7 +1183,7 @@ public sealed class DarklandsGame
                     // orig: the map is card 0x0C of the table: root 03A1:000A ends its pass as any card's (03A1:0442..0463): the previous-screen
                     //   word becomes 0x0C only after the map returns (a game saved on the map keeps the card before), then pass-hours(0)
                     _ui.CardShown(card);
-                    var afterMap = Travel(state, panel, context.Screens.CharacterSheet, screens.CampInTheWild);
+                    var afterMap = Travel(state, panel, context.Screens.CharacterSheet, screens.CampInTheWild, context);
                     if (CardDispatcher.IsBattle(afterMap))
                     {
                         CardDispatcher.FinishPass(state, FightTheBattle(state, context, battles, afterMap));

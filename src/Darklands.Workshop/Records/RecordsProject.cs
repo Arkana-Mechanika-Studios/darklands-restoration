@@ -425,6 +425,27 @@ internal sealed partial class RecordsProject
         return (mod.State, mod.Quests, [.. mod.Cards.Select(c => c.Number)]);
     }
 
+    /// <summary>
+    /// The mod's encounters on the road as they are saved (release 1.3 V7), with the check's lines about them (problems and warnings
+    /// that name an encounter).
+    /// </summary>
+    public (IReadOnlyList<EncounterEntry> Encounters, IReadOnlyList<string> Notes) Encounters()
+    {
+        var mod = ModFolder.From(ModFolders.Read(Folder));
+        return (mod.Encounters, [.. mod.Problems.Concat(mod.Warnings).Where(l => l.Contains(": encounter #", StringComparison.Ordinal))]);
+    }
+
+    /// <summary>
+    /// The mod's lines on the game's menus as they are saved (release 1.3 V8), with the check's lines about them (problems and
+    /// warnings that name an attachment, or a line left out).
+    /// </summary>
+    public (IReadOnlyList<AttachmentEntry> Attachments, IReadOnlyList<string> Notes) Attachments()
+    {
+        var mod = ModFolder.From(ModFolders.Read(Folder));
+        return (mod.Attachments, [.. mod.Problems.Concat(mod.Warnings)
+            .Where(l => l.Contains(": attachment #", StringComparison.Ordinal) || l.Contains(": its line on the ", StringComparison.Ordinal))]);
+    }
+
     /// <summary>The battles of the mod's cards as they are saved (release 1.3 V5): card, page, the battle and where its results lead.</summary>
     public IReadOnlyList<(int Card, string Page, DataBattle Battle, BattleResults Results)> CardBattles() =>
         //   (read with the mod's new records numbered, so a band of a new enemy type holds its number: release 1.3 R5a)

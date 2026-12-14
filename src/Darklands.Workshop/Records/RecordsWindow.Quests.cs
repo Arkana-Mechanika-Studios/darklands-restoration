@@ -46,6 +46,8 @@ internal sealed partial class RecordsWindow
         var notes = project.CardNotes();
         page.Children.Add(QuestsPanel(quests, uses, notes));
         page.Children.Add(ValuesPanel(state, uses, notes));
+        page.Children.Add(EncountersPanel(project.Encounters()));
+        page.Children.Add(AttachmentsPanel(project.Attachments()));
         page.Children.Add(SavedPanel(project.Id, quests));
         if (cards.Count > 0)
         {

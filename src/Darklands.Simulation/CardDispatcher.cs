@@ -55,6 +55,9 @@ public sealed class CardDispatcher
         var number = state.CurrentCard;
         var card = _cards.Find(number) ?? new UnknownCard(number);
         var next = card.Run(c);
+        // Not in the original: a mod's encounter on the road that leads back to the map leaves the party in the wilderness (release 1.3
+        //   V7); nothing without one under way
+        Mods.ModEncounters.AfterCard(state, next);
         if (!IsBattle(next))
         {
             FinishPass(state, next);

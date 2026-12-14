@@ -30,6 +30,13 @@ public static class ModTextKeys
     public static string QuestEntry(string mod, string quest, string entry) =>
         string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/quest-{quest}-journal-{entry}");
 
+    /// <summary>
+    /// The key of an attached line (release 1.3 V8): <c>mod:wayside-shrine/attach-cityGate-366</c>, the second line of the mod at the
+    /// same way in to the same card <c>...-366-2</c>; its hint's is the key with <c>-hint</c>.
+    /// </summary>
+    public static string Attachment(string mod, string at, int card, int nth) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/attach-{at}-{card}{(nth > 1 ? $"-{nth}" : "")}");
+
     /// <summary>The mod a key belongs to (<c>wayside-shrine</c> of <c>mod:wayside-shrine/card-366-shrine</c>), or null for a game key.</summary>
     public static string? ModOf(string key) =>
         key.StartsWith(Prefix, StringComparison.Ordinal) && key.IndexOf('/', Prefix.Length) is var slash and > 0 ? key[Prefix.Length..slash] : null;

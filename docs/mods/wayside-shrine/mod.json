@@ -1,4 +1,4 @@
-// The example mod of docs/MODS.md: a small new encounter before a city's gate by day.
+// The example mod of docs/MODS.md: a small new place to go before a city's gate by day.
 // Play with it: DarklandsRP --mod wayside-shrine (or "mods": ["wayside-shrine"] in the settings file).
 {
   // spec 1 (docs/MODS.md, "mod.json"): the mod's id is its folder's name; engine: the program versions it runs on; kinds: what it holds
@@ -6,7 +6,7 @@
   "id": "wayside-shrine",
   "name": "The wayside shrine",
   "version": "1.3.0",
-  "description": "Now and then an old pilgrim keeps a little shrine on the road before a city's gate.",
+  "description": "An old pilgrim keeps a little shrine on the road before a city's gate, and walks the roads between.",
   "authors": ["Darklands Restoration Project contributors"],
   "licence": "MIT",
   "engine": ">=1.3.0 <2.0.0",
@@ -38,22 +38,24 @@
       }
     }
   },
+  // an encounter on the road (docs/MODS.md "Encounters"): the old pilgrim met walking between two cities by day, card 368; it
+  // counts as 2 entries of the road's own table of 29, and once met he is not met again for a week
+  "encounters": [
+    { "card": 368, "terrain": ["road"], "when": "day", "weight": 2, "notAgainDays": 7 }
+  ],
+  // lines on the game's menus (docs/MODS.md "Attachments"): at the city gate by day (card 2), after the gate's own lines, a way
+  // to the shrine, card 366; once the forty days of the pilgrimage are past, the pilgrim waves the party over in its place,
+  // until he has told it that it came too late. The gate's own card is left as it is
+  "attachments": [
+    { "at": "cityGate", "when": "day", "card": 366, "text": "...stop at the old pilgrim's shrine by the road.",
+      "if": "state.toldLate or not quest.pilgrimage.expired" },
+    { "at": "cityGate", "when": "day", "card": 366, "text": "...go to the old pilgrim, who is waving to you.",
+      "if": "quest.pilgrimage.expired and not state.toldLate" }
+  ],
   "cards": [
     {
-      // Runs in place of the game's card 2 (the city gate by day). Back from the shrine (or from the gate itself) it goes
-      // straight to the game's own gate card; otherwise, one time in four, the party meets the pilgrim first.
-      "number": 2,
-      "overrides": true,
-      "name": "$ShrGt00",
-      "pages": [
-        { "id": "start", "ifPreviousCard": [2, 366, 367], "next": "original", "otherwise": "pilgrimage" },
-        // on the pilgrimage, the shrine is at every gate; and once, after the forty days, the pilgrim waits to say it is too late
-        { "id": "pilgrimage", "if": "quest.pilgrimage.active or quest.pilgrimage.expired and not state.toldLate", "next": 366, "otherwise": "roll" },
-        { "id": "roll", "chance": 25, "next": 366, "otherwise": "original" }
-      ]
-    },
-    {
-      // A new card. A game saved here names card 2 (the gate) in its .SAV, so the original game can load it.
+      // A new card, reached from the gate (the line above); "previous" leads back to it. A game saved here names card 2 (the
+      // gate) in its .SAV, so the original game can load it.
       // Its picture is the mod's own (pictures/shrine.png, 1586x992, art: Arkana Mechanika Studios): the game
       // makes its 320x200 picture from it. Without the file, the card shows the game's picture 4 (a city gate) instead.
       "number": 366,
@@ -133,17 +135,17 @@
           ]
         },
         // one time in three, robbers fall on the pilgrim as the party walks on (card 367); otherwise the gate
-        { "id": "road", "chance": 33, "next": 367, "otherwise": 2 },
+        { "id": "road", "chance": 33, "next": 367, "otherwise": "previous" },
         {
           // $ItemName names the item given just before, in the player's language
           "id": "gift",
           "text": "The coin rings in the bowl. The old man smiles a gap-toothed smile and gives you a gift for the road: $ItemName. \"May the road be kind to you, friends, and the gatekeepers kinder still.\" You leave him humming a hymn to himself.",
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "no-room",
           "text": "The coin rings in the bowl. The old man holds out a gift for the road, but your packs are full to the brim, and he puts it back in his bag with a shrug.",
-          "next": 2
+          "next": "previous"
         },
         // the leader learns the shrine's own saint, St. Wayfarer (records/saints.json, a new saint on saint 81), once; after that the
         //   candle is an hour's vigil
@@ -152,18 +154,18 @@
           "id": "saint",
           "text": "You set the candle before the little carved figure in the shrine and light it. \"Saint Wayfarer,\" says the pilgrim, \"who walked every road of the Empire and never lost his way. Call on him when the road is long.\" You will remember the name.",
           "do": { "teachSaint": "wayside-shrine:travellers-patron" },
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "vigil",
           "text": "You set the candle before the little carved figure and keep a short vigil while it burns down. The pilgrim prays with you.",
           "do": { "hours": 1 },
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "prayer",
           "text": "You kneel on the worn stones while carts creak past on the road. When you rise, an hour later, the pilgrim is asleep in the sun and the line at the gate has hardly moved.",
-          "next": 2
+          "next": "previous"
         },
         // the blessing: the city's view of the party may rise by 1 to 3 (the game's own change of standing, here at $PlaceName),
         // and the pilgrim remembers it at this city for 30 days
@@ -171,7 +173,7 @@
           "id": "blessed",
           "text": "$ChosenOneName prays with the old pilgrim, and the words come easily. When you rise he lays a hand on $ChosenOneName's head and blesses the party in a loud voice. People in the line at the gate turn to look, and some cross themselves.",
           "do": [ { "reputation": [1, 3] }, { "set": "blessed", "to": true, "for": { "days": 30 } } ],
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "again",
@@ -181,7 +183,7 @@
         {
           "id": "heard",
           "text": "You kneel beside the pilgrim for an hour. When you rise he smiles. \"The saints heard you not long ago, and they have good ears. Come back in a month and pray with me again.\"",
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "friend",
@@ -204,7 +206,7 @@
         {
           "id": "promised",
           "text": "The old man beams and grips your hands. \"Three shrines, forty days. I will be waiting at the gates, and I will know.\"",
-          "next": 2
+          "next": "previous"
         },
         // how many shrines now: the journal moves on, and at the third the quest is done
         { "id": "counted", "if": "state.shrines >= 3", "next": "fulfilled", "otherwise": "count" },
@@ -213,13 +215,13 @@
           "id": "first",
           "text": "You pray before the little shrine of $PlaceName for an hour. When you look up, the old pilgrim is there, nodding. \"One,\" he says, holding up a finger.",
           "do": { "journal": "pilgrimage", "entry": "one" },
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "second",
           "text": "You pray before the shrine of $PlaceName. The pilgrim kneels beside you and holds up two fingers. \"Two. One more, friends, and the saints will hear of it.\"",
           "do": { "journal": "pilgrimage", "entry": "two" },
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "fulfilled",
@@ -232,12 +234,12 @@
         {
           "id": "badge",
           "text": "He presses a little pewter badge into your hand: a scallop shell on a pin, the sign of a pilgrim. \"Wear it, friends, and every shrine on the road will know you.\"",
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "badge-no-room",
           "text": "He holds out a little pewter badge, a scallop shell on a pin, but your packs are full to the brim. He laughs and pins it to his own hat instead.",
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "fellow",
@@ -247,13 +249,13 @@
         {
           "id": "show",
           "text": "You show the old man the pewter scallop. He turns it over in his fingers, polishes it on his sleeve and gives it back. \"A badge like this has walked further than either of us, friends. Mind you keep it.\"",
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "late",
           "text": "The old pilgrim is waiting by the shrine before the gate of $PlaceName. He counts on his fingers and shakes his head. \"Forty days, friends, and the saints have stopped counting. Well, the road is still there.\"",
           "do": [ { "journal": "pilgrimage", "entry": "late" }, { "set": "toldLate", "to": true } ],
-          "next": 2
+          "next": "previous"
         },
         {
           "id": "cold",
@@ -326,6 +328,52 @@
           "text": "You hurry on and do not look back. The old man's cries follow you all the way to the gate.",
           "do": { "set": "abandoned", "to": true },
           "next": 2
+        }
+      ]
+    },
+    {
+      // A new card, met on the road (the encounter above). It always leads back where the party came from, the map; the party is
+      // then back in the open country. A game saved here names card 12 (the map) in its .SAV. It never counts toward the
+      // pilgrimage and never leads to the robbers. Its picture is the game's own pilgrims on the road (155).
+      "number": 368,
+      "name": "$PilgR00",
+      "savesAs": 12,
+      "picture": 155,
+      "pages": [
+        // while the pilgrimage runs, he asks after it first; then he greets the party as he knows it
+        { "id": "start", "if": "quest.pilgrimage.active", "next": "asks", "otherwise": "known" },
+        { "id": "asks", "if": "quest.pilgrimage.daysLeft <= 10", "next": "hurry", "otherwise": "remind" },
+        {
+          "id": "remind",
+          "text": "Coming the other way along the road, leaning on his stick, is the old pilgrim of the wayside shrine. \"Still counting the shrines, friends? Good. The saints are patient, but forty days are forty days.\"",
+          "next": "known"
+        },
+        {
+          "id": "hurry",
+          "text": "Coming the other way along the road, leaning on his stick, is the old pilgrim of the wayside shrine. He squints at the sky and then at you. \"Not many days left, friends. Do not dawdle on my account.\"",
+          "next": "known"
+        },
+        { "id": "known", "if": "state.rescued", "next": "friend", "otherwise": "greet" },
+        {
+          "id": "greet",
+          "text": "An old man in a pilgrim's cloak walks the road towards you, a wooden bowl tied to his belt. He stops to let you pass and lifts his stick in greeting. \"God keep you on the road, friends.\"",
+          "options": [
+            { "text": "...drop a few pfennigs into his bowl.", "if": { "pfennigs": 3 }, "do": { "pfennigs": -3 }, "next": "thanks" },
+            { "text": "...nod and walk on.", "next": "previous" }
+          ]
+        },
+        {
+          "id": "friend",
+          "text": "The old pilgrim walks the road towards you. When he sees who you are he stops, sets down his stick and raises both hands over you. \"My rescuers! May every road you take be shorter than it looks, and every inn warmer.\"",
+          "options": [
+            { "text": "...drop a few pfennigs into his bowl.", "if": { "pfennigs": 3 }, "do": { "pfennigs": -3 }, "next": "thanks" },
+            { "text": "...thank him and walk on.", "next": "previous" }
+          ]
+        },
+        {
+          "id": "thanks",
+          "text": "The coins clink in the bowl. The old man bows his head. \"The next shrine will hear of you,\" he says, and goes on his way, humming.",
+          "next": "previous"
         }
       ]
     }
