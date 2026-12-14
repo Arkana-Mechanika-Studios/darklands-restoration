@@ -138,7 +138,8 @@ public static class EventExpiry
             Practice.PracticeSkill(s, e.Owner, (int)Skill.Alchemy, 0, 3, 0);
             return;
         }
-        var code = Items.Potions.FirstPotion + e.Type / 3;
+        // the game's formula f brews potion 95 + f / 3; a mod's new formula (66 and up, release 1.3 step R5c) its new potion
+        var code = s.Data.FormulaPotion(e.Type);
         var potion = s.Item(code);
         var stack = new ItemStack(code, (byte)potion.Type, (byte)(e.Type % 3 * 10 + potion.Quality), (byte)e.Extra, (byte)potion.Weight);
         Inventory.AddStack(s, e.Owner, stack);

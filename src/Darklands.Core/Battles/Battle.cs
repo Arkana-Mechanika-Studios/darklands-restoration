@@ -166,6 +166,13 @@ public sealed class Battle
     /// <summary>The game whose difficulty is the battle's (null: the battle keeps its own, as in tests).</summary>
     public GameState? DifficultyOf { get; init; }
 
+    /// <summary>
+    /// The game potion whose effect a carried item has (<see cref="World.IGameData.PotionOrigin"/>): itself, or a mod's new potion's base
+    /// (release 1.3 step R5c), from the game state's data; itself in a battle without one (the tests).
+    /// </summary>
+    // Not in the original: the 1.3 mods' new potions.
+    public int PotionOrigin(int code) => DifficultyOf?.Data.PotionOrigin(code) ?? code;
+
     /// <summary>fight-alarm (DS:D6F4): real combat starts when it goes off.</summary>
     public int Alarm { get; set; }
 

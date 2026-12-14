@@ -33,6 +33,18 @@ public sealed class SaveMods
 
     /// <summary>The loaded mods' new items (release 1.3 step R5): a save writes their stand-ins, a load puts them back (<see cref="NewItemSaves"/>).</summary>
     public IReadOnlyList<SavedNewItem> NewItems { get; init; } = [];
+
+    /// <summary>
+    /// The loaded mods' new saints (release 1.3 step R5b): a save takes them out of the .SAV and lists who knows them, a load makes them
+    /// known again (<see cref="NewSaintSaves"/>).
+    /// </summary>
+    public IReadOnlyList<SavedNewSaint> NewSaints { get; init; } = [];
+
+    /// <summary>
+    /// The loaded mods' new potions (release 1.3 step R5c): a save lists the new formulae the characters know and writes a brew under way
+    /// as its base's, a load makes them the new potions' again (<see cref="NewFormulaSaves"/>). The potions themselves are new items.
+    /// </summary>
+    public IReadOnlyList<SavedNewPotion> NewPotions { get; init; } = [];
 }
 
 /// <summary>What a saved game's companion file changed while it loaded, and what it could not do.</summary>
@@ -134,9 +146,13 @@ public static class ModdedSaves
     /// <param name="records">The kinds of record each loaded mod changes (a mod that changes none is not listed).</param>
     /// <param name="declared">The values each loaded mod declares (<see cref="SaveMods.State"/>), written beside its state.</param>
     /// <param name="items">Where the .SAV holds a stand-in for a new item (<see cref="NewItemSaves"/>), written as <c>items</c>.</param>
+    /// <param name="saints">The new saints the characters know (<see cref="NewSaintSaves"/>), written as <c>saints</c> with those of mods not loaded now.</param>
+    /// <param name="formulae">The new formulae the characters know (<see cref="NewFormulaSaves"/>), written as <c>formulae</c> with those of mods not loaded now.</param>
+    /// <param name="brews">The brews of new potions under way, which the .SAV holds as their bases' (<see cref="NewFormulaSaves"/>), written as <c>brews</c>.</param>
     public static string Write(GameState state, byte[] sav, string savName, int[] cards, IReadOnlyList<ModMark> active,
         IReadOnlyList<(string Mod, IReadOnlyList<string> Kinds)>? records = null,
-        IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>>? declared = null, IReadOnlyList<StoodIn>? items = null)
+        IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>>? declared = null, IReadOnlyList<StoodIn>? items = null,
+        IReadOnlyList<KnownNewSaint>? saints = null, IReadOnlyList<KnownNewFormula>? formulae = null, IReadOnlyList<BrewOfNewPotion>? brews = null)
     {
         var header = SaveFile.Parse(sav).Header;
         var saved = new JsonObject();
@@ -185,6 +201,20 @@ public static class ModdedSaves
         if (items is { Count: > 0 })
         {
             file["items"] = NewItemSaves.ToJson(items);
+        }
+        // the new saints the characters know (release 1.3 R5b; only when one does, or a mod not loaded now had one)
+        if (NewSaintSaves.ToJson(state, saints ?? [], active) is { Count: > 0 } known)
+        {
+            file["saints"] = known;
+        }
+        // the new formulae the characters know, and the brews of new potions under way (release 1.3 R5c; only when there is one)
+        if (NewFormulaSaves.KnownToJson(state, formulae ?? [], active) is { Count: > 0 } knownFormulae)
+        {
+            file["formulae"] = knownFormulae;
+        }
+        if (brews is { Count: > 0 })
+        {
+            file["brews"] = NewFormulaSaves.BrewsToJson(brews);
         }
         // the mods' own state (only when a mod holds a value: a card mod without state writes the file as before)
         if (StateToJson(state, active, declared) is { Count: > 0 } kept)
@@ -429,6 +459,20 @@ public static class ModdedSaves
             if (file["items"] is JsonArray items && mods?.NewItems is { Count: > 0 } newItems)
             {
                 NewItemSaves.Restore(items, state, newItems, notes);
+            }
+            // the new saints the characters knew: known again for a mod loaded now, kept for one that is not (release 1.3 R5b)
+            if (file["saints"] is JsonArray saints)
+            {
+                NewSaintSaves.Restore(saints, state, mods?.NewSaints ?? [], active, notes);
+            }
+            // the new formulae the characters knew, likewise, and the brews of new potions under way (release 1.3 R5c)
+            if (file["formulae"] is JsonArray formulae)
+            {
+                NewFormulaSaves.RestoreKnown(formulae, state, mods?.NewPotions ?? [], active, notes);
+            }
+            if (file["brews"] is JsonArray brews)
+            {
+                NewFormulaSaves.RestoreBrews(brews, state, mods?.NewPotions ?? [], active, notes);
             }
             if (file["cards"] is JsonObject cards)
             {

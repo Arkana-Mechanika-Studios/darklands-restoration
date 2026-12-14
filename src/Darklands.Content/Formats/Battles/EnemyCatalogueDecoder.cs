@@ -19,7 +19,7 @@ public static class EnemyCatalogueDecoder
         var templates = new List<EnemyTemplate>();
         for (var i = 0; i < TemplateCount; i++)
         {
-            templates.Add(Template(data.Slice(i * EnemyTemplate.Size, EnemyTemplate.Size).ToArray(), i));
+            templates.Add(Template(data.Slice(i * EnemyTemplate.Size, EnemyTemplate.Size).ToArray(), i, i));
         }
         var types = new List<EnemyType>();
         var first = TemplateCount * EnemyTemplate.Size;
@@ -37,7 +37,11 @@ public static class EnemyCatalogueDecoder
         return new EnemyCatalogue(templates, types);
     }
 
-    private static EnemyTemplate Template(byte[] r, int index)
+    /// <summary>
+    /// One template's 0xCC bytes as sheet <paramref name="index"/>, a copy of the game's sheet <paramref name="origin"/> (itself for the
+    /// game's sheets; a mod's new enemy type's copies follow the game's, release 1.3 step R5a).
+    /// </summary>
+    public static EnemyTemplate Template(byte[] r, int index, int origin)
     {
         sbyte SignedAt(int at) => (sbyte)r[at];
         sbyte[] SignedBytesAt(int at, int n) => [.. r.Skip(at).Take(n).Select(b => (sbyte)b)];
@@ -46,6 +50,7 @@ public static class EnemyCatalogueDecoder
         return new EnemyTemplate
         {
             Index = index,
+            Origin = origin,
             Image = Text(r.AsSpan(0, 4)),
             Name = Text(r.AsSpan(4, 10)),
             VariantCount = SignedAt(0x0E),

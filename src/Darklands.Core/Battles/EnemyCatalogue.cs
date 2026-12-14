@@ -16,6 +16,17 @@ public sealed class EnemyTemplate
     /// <summary>Index in the template list.</summary>
     public int Index { get; init; }
 
+    /// <summary>
+    /// The game's sheet this one is a copy of: a mod's new enemy type (release 1.3 step R5a) fights with copies of its base's sheets,
+    /// numbered after the game's. The battle's rules that the original keys by a sheet's number (which troops keep their missiles, the
+    /// special troops' training, the Hell Locust's potion, the knights' mark) ask this number, so a copy fights as its game sheet does.
+    /// For the game's own sheets it is <see cref="Index"/>, so the game's battles are the original's.
+    /// </summary>
+    /// <remarks>Not in the original: the 1.3 mods' new enemy types.</remarks>
+    public int Origin { get => _origin ?? Index; init => _origin = value; }
+
+    private readonly int? _origin;
+
     /// <summary>+0x00: sprite family ("E02", "M00").</summary>
     public string Image { get; init; } = "";
 
@@ -133,6 +144,15 @@ public sealed class EnemyType
 
     public int Index { get; init; }
 
+    /// <summary>
+    /// The game type this one is built on: a mod's new enemy type (release 1.3 step R5a) names its base, and the one rule the original
+    /// keys by a type's number (type 0x4D's colours) asks this number. For the game's own types it is <see cref="Index"/>.
+    /// </summary>
+    /// <remarks>Not in the original: the 1.3 mods' new enemy types.</remarks>
+    public int Origin { get => _origin ?? Index; init => _origin = value; }
+
+    private readonly int? _origin;
+
     /// <summary>+0x00: the template it uses.</summary>
     public short Template { get; init; }
 
@@ -147,5 +167,8 @@ public sealed class EnemyType
     public bool CastsSpells => (Flags & 0x80) != 0;
 }
 
-/// <summary>DARKLAND.ENM: 71 templates then 82 enemy types.</summary>
+/// <summary>
+/// DARKLAND.ENM: 71 templates then 82 enemy types; with a mod's new enemy types (release 1.3 step R5a), their sheets and types follow the
+/// game's.
+/// </summary>
 public sealed record EnemyCatalogue(IReadOnlyList<EnemyTemplate> Templates, IReadOnlyList<EnemyType> Types);

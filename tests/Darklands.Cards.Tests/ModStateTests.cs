@@ -195,7 +195,7 @@ public sealed class ModStateTests
     [InlineData("""{ "id": "p", "text": "x", "do": { "set": "visits", "to": 1, "at": "city:3" }, "next": 2 }""", "\"visits\" is one value for the whole game")]
     [InlineData("""{ "id": "p", "text": "x", "do": { "set": "blessed", "to": true, "for": { "days": 366 } }, "next": 2 }""", "\"for\" must be")]
     [InlineData("""{ "id": "p", "text": "x", "do": { "set": "blessed", "to": true, "for": { "days": 1, "hours": 2 } }, "next": 2 }""", "\"for\" must be")]
-    [InlineData("""{ "id": "p", "text": "x", "do": { "clear": "seen", "to": false }, "next": 2 }""", "\"to\" goes with \"giveItem\" or \"teachSaint\" or \"addSkill\" or \"addAttribute\" or \"set\"")]
+    [InlineData("""{ "id": "p", "text": "x", "do": { "clear": "seen", "to": false }, "next": 2 }""", "\"to\" goes with \"giveItem\" or \"teachSaint\" or \"teachFormula\" or \"addSkill\" or \"addAttribute\" or \"set\"")]
     [InlineData("""{ "id": "p", "text": "x", "do": { "hours": 1, "at": "city:3" }, "next": 2 }""", "\"at\" goes with")]
     [InlineData("""{ "id": "q", "if": "state.nothing", "next": 2, "otherwise": 3 }""", "\"state.nothing\" is not declared")]
     [InlineData("""{ "id": "q", "if": "state.visits(city:3) > 1", "next": 2, "otherwise": 3 }""", "takes no place")]

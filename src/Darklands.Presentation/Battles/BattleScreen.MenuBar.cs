@@ -143,6 +143,13 @@ public sealed partial class BattleScreen
     // the byte at +0x1D zeroed, so the name (+0x14) is at most 9 characters; R019+0x0C80 puts DS:114E[id] in the menu line
     private string PotionMenuName(int potion)
     {
+        // Not in the original: a mod's new potion's line (release 1.3 step R5c) is its item code, named as the item list names it
+        if (potion > 9 && potion < _assets.Items.Count)
+        {
+            var own = _assets.Items[potion].ShortName;
+            own = own.Length > 9 ? own[..9] : own;
+            return _ui.Language is null ? own : _ui.ItemShortName(potion, own);
+        }
         if (potion is < 0 or > 9 || potion + 0x5F >= _assets.Items.Count)
         {
             return "";

@@ -1620,7 +1620,8 @@ public static class WildBattlefield
     // C: what the mark means (monsters-reset sets it to 0).
     private static void MarkSlot(GenerationState g, int battlefieldType, int kind)
     {
-        if (battlefieldType == 0x75 && g.Forces.Templates[0][kind] is >= 0x1E and <= 0x22)
+        // C: the sheet's own number; a copy of a knight's sheet for a mod's new type (release 1.3 step R5a) is marked as the knight's
+        if (battlefieldType == 0x75 && g.Forces.SheetOrigin(g.Forces.Templates[0][kind]) is >= 0x1E and <= 0x22)
         {
             g.Forces.Kinds[0][kind].EndsBattleWhenKilled = 1;
         }

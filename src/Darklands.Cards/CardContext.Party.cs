@@ -309,14 +309,14 @@ public sealed partial class CardContext
     // DIVERGENCE: a saint outside the table (an empty pop-up slot, card-saint-lines[k] = -1) gives 0: the original indexes its far table of
     // saint functions with it (R029+0x20C6) and calls whatever lies there. Only a slot the pop-up box never lists holds -1.
     public int SaintChanceLow(int who, int saint) =>
-        saint is < 0 or >= SaintTable.Count ? 0 : Saints.ChanceLow(State, State.Party.Resolve(who), saint);
+        saint < 0 || saint >= State.Data.SaintCount ? 0 : Saints.ChanceLow(State, State.Party.Resolve(who), saint);
 
     /// <summary><c>saint-odds-high</c>.</summary>
     // orig: saint-odds-high R029+0x2116 (0E76:2116) matched
     // DIVERGENCE: -1 is resolved first, as for SaintChanceLow.
     // DIVERGENCE: a saint outside the table (an empty pop-up slot) gives 0, as for SaintChanceLow (R029+0x2116 calls through the same far table).
     public int SaintChanceHigh(int who, int saint) =>
-        saint is < 0 or >= SaintTable.Count ? 0 : Saints.ChanceHigh(State, State.Party.Resolve(who), saint);
+        saint < 0 || saint >= State.Data.SaintCount ? 0 : Saints.ChanceHigh(State, State.Party.Resolve(who), saint);
 
     // ---- joining and leaving --------------------------------------------------------
 

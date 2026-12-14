@@ -144,6 +144,8 @@ public sealed class DarklandsGame
             State = _mods.State,
             Quests = _mods.Quests,
             NewItems = SavedNewItems(GameData.For(_files)),
+            NewSaints = [.. GameData.For(_files).NewSaints.Select(n => new Persistence.SavedNewSaint(n.Number, n.Saint.Id))],
+            NewPotions = [.. GameData.For(_files).NewPotions.Select(n => new Persistence.SavedNewPotion(n.Potion.Id, n.FirstFormula, n.Potion.Base))],
         }
         : null;
 
@@ -331,7 +333,7 @@ public sealed class DarklandsGame
                 break;
             default:
                 // the same clock as the search had, so the planned steps meet the same draws
-                var state = at.NewState(World, newItemCode: GameData.For(_files).NewItemCode);
+                var state = at.NewState(World, newRecordNumber: GameData.For(_files).NewRecordCode);
                 state.BattleFile = ProgramBattleFile();
                 _starting = at;
                 PlayFrom(state);
@@ -415,8 +417,10 @@ public sealed class DarklandsGame
                 screens.Camp(0);
                 break;
             case "SaintPrayerScreen" when state.Party.Slots.Count > 0:
-                // a scenario's saint (the Records page's prayer Try), else the first the member knows
-                var saint = at.Scenario?.Saints is [var asked, ..] ? asked : Enumerable.Range(0, 160).FirstOrDefault(state.Party.Slots[0].Saints.Contains);
+                // a scenario's saint (the Records page's prayer Try; a mod's new saint by its id, release 1.3 step R5b), else the first
+                //   the member knows
+                var saint = at.Scenario?.NewSaint is { } named && GameData.For(_files).NewRecordCode("saint", named) is { } numbered ? numbered
+                    : at.Scenario?.Saints is [var asked, ..] ? asked : Enumerable.Range(0, 160).FirstOrDefault(state.Party.Slots[0].Saints.Contains);
                 new SaintPrayerScreen(_ui, panel).Pray(state, 0, saint, Core.Rules.PrayerMode.ForMember, Core.Rules.SaintEffects.Instance);
                 break;
             case "PartyRosterScreen":
@@ -1150,7 +1154,12 @@ public sealed class DarklandsGame
                 //   card's battle is (battle-driver), before the game goes on at the scenario's card
                 if (at.Scenario?.Battle is { } fight)
                 {
-                    context.RunBattle(fight.Field, fight.Seed, fight.Groups);
+                    // a mod's new enemy type (release 1.3 step R5a) by its id, numbered among the played mods' types; no such type: no battle
+                    var type = fight.NewEnemy is { } id ? GameData.For(_files).NewRecordCode("enemy", id) : fight.Type;
+                    if (type is { } fought)
+                    {
+                        context.RunBattle(fight.Field, fight.Seed, (fight with { Type = fought }).Groups);
+                    }
                 }
             }
             while (true)

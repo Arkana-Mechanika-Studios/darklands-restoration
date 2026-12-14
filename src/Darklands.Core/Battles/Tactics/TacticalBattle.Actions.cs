@@ -498,7 +498,8 @@ public sealed partial class TacticalBattle
                 if (c.SequenceLength - c.Frame == 1)
                 {
                     LaunchMissile(i, c.Target, 6, c.Spell, c.SpellPower);
-                    Effects.UseUpPotion(i, c.Spell, c.SpellPower);
+                    Effects.UseUpPotion(i, c.Spell, c.SpellPower, c.ThrownItem);
+                    c.ThrownItem = 0;
                     c.State = ActionState.Finished;
                     if (Battle.DragonFight != 0 && i == 5)
                     {

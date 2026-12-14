@@ -38,6 +38,7 @@ public sealed class GameData
     private readonly Lazy<WorldData> _world;
     private readonly Lazy<IReadOnlyList<Formula>> _formulas;
     private readonly Lazy<EnemyCatalogue> _enemies;
+    private readonly Lazy<IReadOnlyList<PlacedNewEnemy>> _newEnemies;
     private readonly Lazy<Formats.World.Saints?> _saintTexts;
     private readonly GameData? _original;
 
@@ -63,12 +64,34 @@ public sealed class GameData
             var list = _patchedFiles.TryGetValue(ItemList, out var changed) ? changed : new Lazy<byte[]>(() => Original.FileBytes(ItemList));
             _patchedFiles[ItemList] = new(() => Records.NewItems.AddTo(list.Value, NewItems));
         }
+        NewSaints = Records.NewSaints.Place(Mods);
+        if (NewSaints.Count > 0)
+        {
+            // the new saints (step R5b) follow the game's: their numbers after the game saints' (each its base's as the game has it, with
+            //   the mod's over them), their names after the game saints' names in the item list (after any new items)
+            var numbers = _patchedFiles.TryGetValue(SaintNumbers.Name, out var changedNumbers) ? changedNumbers
+                : new Lazy<byte[]>(() => Original.FileBytes(SaintNumbers.Name));
+            _patchedFiles[SaintNumbers.Name] = new(() => Records.NewSaints.AddNumbers(numbers.Value, Original.Saints, NewSaints));
+            var names = _patchedFiles.TryGetValue(ItemList, out var changedNames) ? changedNames : new Lazy<byte[]>(() => Original.FileBytes(ItemList));
+            _patchedFiles[ItemList] = new(() => Records.NewSaints.AddNames(names.Value, NewSaints));
+        }
+        // the new potions (step R5c) are new items as well (NewItems placed them after each mod's own new items); their formulae follow
+        //   the game's 66, held here, not in the item list's formula names (which the game's cards count)
+        NewPotions = Records.NewPotions.Place(Mods);
         ItemCopiesChanged = Patches.Where(p => p.Kind == "item" && p.Field is "type" or "weight").Select(p => p.Index).ToHashSet();
-        _world = new(() => DecodeWorld(files, FileBytes));
-        // through the layer (step R4): a mod's formula numbers reach the alchemy screen and the brewing; without one, the file as it is
-        _formulas = new(() => FormulaBook.Build(AlchemyDecoder.DecodeBytes(FileBytes("DARKLAND.ALC"), "DARKLAND.ALC"), World));
-        // through the layer (step R3): a mod's enemy sheets reach the battles; without one, the file's bytes as they are
-        _enemies = new(() => EnemyCatalogueDecoder.Decode(FileBytes("DARKLAND.ENM")));
+        _world = new(() => DecodeWorld(files, FileBytes, [.. NewSaints.Select(n => n.Saint.Base)], NewPotions));
+        // through the layer (step R4): a mod's formula numbers reach the alchemy screen and the brewing; without one, the file as it is;
+        //   the new potions' formulae (step R5c) after the game's
+        _formulas = new(() => [.. FormulaBook.Build(AlchemyDecoder.DecodeBytes(FileBytes("DARKLAND.ALC"), "DARKLAND.ALC"), World),
+            .. NewPotions.SelectMany(p => Enumerable.Range(0, Records.NewPotions.Grades).Select(g => p.Potion.Formula(p.Formula(g), g)))]);
+        // the new enemy types (step R5a) copy their bases as the game has them: another mod's change to a base does not reach them
+        _newEnemies = new(() => Mods.Any(m => m.NewEnemies.Count > 0)
+            ? Records.NewEnemies.Place(Mods, Original.FileBytes(EnemyFile)) : []);
+        // through the layer (step R3): a mod's enemy sheets reach the battles; without one, the file's bytes as they are; the new types
+        //   (step R5a) follow the game's types, and their sheets the game's sheets
+        _enemies = new(() => NewEnemies.Count == 0 ? EnemyCatalogueDecoder.Decode(FileBytes(EnemyFile))
+            : Records.NewEnemies.AddTo(EnemyCatalogueDecoder.Decode(FileBytes(EnemyFile)), Original.FileBytes(EnemyFile), NewEnemies,
+                code => World.Items.Items[code].Type));
         _saintTexts = new(() => files.Exists("DARKLAND.SNT") ? SaintsDecoder.DecodeBytes(files.Read("DARKLAND.SNT"), "DARKLAND.SNT") : null);
     }
 
@@ -90,6 +113,11 @@ public sealed class GameData
         Built.AddOrUpdate(files, layer);
         // the new items' names are keyed by their own ids (DataNames.Item), so a mod's translations name them
         DataNames.UseNewItems([.. layer.NewItems.Select(n => n.Item.Id)]);
+        // and the new enemy types' names likewise (step R5a), and the new saints' (step R5b)
+        DataNames.UseNewEnemies([.. layer.NewEnemies.Select(n => n.Enemy.Id)]);
+        DataNames.UseNewSaints([.. layer.NewSaints.Select(n => n.Saint.Id)]);
+        // and the new potions' formulae (step R5c), three to a potion from 66
+        DataNames.UseNewPotions([.. layer.NewPotions.Select(n => n.Potion.Id)]);
         return layer;
     }
 
@@ -140,6 +168,54 @@ public sealed class GameData
 
     /// <summary>The number of the new item <paramref name="id"/> ("wayside-shrine:pilgrim-badge"), or null when no played mod adds it.</summary>
     public int? NewItemCode(string id) => NewItems.FirstOrDefault(n => n.Item.Id == id)?.Code;
+
+    /// <summary>The number of the played mods' new record of <paramref name="kind"/> named <paramref name="id"/>, or null (<see cref="NewRecordNumber"/>).</summary>
+    public int? NewRecordCode(string kind, string id) => kind switch
+    {
+        "item" => NewItemCode(id),
+        "enemy" => NewEnemies.FirstOrDefault(n => n.Enemy.Id == id)?.Type,
+        "saint" => NewSaints.FirstOrDefault(n => n.Saint.Id == id)?.Number,
+        // a new potion's first formula (its grade 1; step R5c): a card that teaches or tests one adds the grade
+        "formula" => NewPotions.FirstOrDefault(n => n.Potion.Id == id)?.FirstFormula,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The mods' new potions (release 1.3 step R5c) with their numbers: each is one of <see cref="NewItems"/> (its item code), and its three
+    /// formulae follow the game's 66 in <see cref="Formulas"/>, three to a potion in load order. None without such a mod.
+    /// </summary>
+    public IReadOnlyList<PlacedNewPotion> NewPotions { get; }
+
+    /// <summary>The new potion whose formula is <paramref name="formula"/> (66 and up), or null (a game formula, or no such number).</summary>
+    public PlacedNewPotion? NewPotionOfFormula(int formula) =>
+        (formula - Records.NewPotions.FirstFormula) / Records.NewPotions.Grades is var k && formula >= Records.NewPotions.FirstFormula && k < NewPotions.Count
+            ? NewPotions[k] : null;
+
+    /// <summary>The new potion of item code <paramref name="code"/>, or null (a game item, or a new item that is no potion).</summary>
+    public PlacedNewPotion? NewPotion(int code) => NewPotions.FirstOrDefault(p => p.Code == code);
+
+    /// <summary>
+    /// The mods' new saints (release 1.3 step R5b) with their numbers, 136 and up in load order: they follow the game's in
+    /// <see cref="Saints"/> and in the item list's saint names, so every screen sees them as saints. None without such a mod.
+    /// </summary>
+    public IReadOnlyList<PlacedNewSaint> NewSaints { get; }
+
+    /// <summary>The new saint of number <paramref name="saint"/>, or null (a game saint, or no such number).</summary>
+    public PlacedNewSaint? NewSaint(int saint) => saint >= Records.NewSaints.FirstNumber && saint - Records.NewSaints.FirstNumber < NewSaints.Count
+        ? NewSaints[saint - Records.NewSaints.FirstNumber] : null;
+
+    /// <summary>
+    /// The mods' new enemy types (release 1.3 step R5a) with their numbers: types 82 and up, their sheets 71 and up, in load order. They
+    /// follow the game's in <see cref="Enemies"/>, so the battles build them as the game's. None without such a mod.
+    /// </summary>
+    public IReadOnlyList<PlacedNewEnemy> NewEnemies => _newEnemies.Value;
+
+    /// <summary>The new enemy type of number <paramref name="type"/>, or null (a game type, or no such number).</summary>
+    public PlacedNewEnemy? NewEnemy(int type) => type >= Records.NewEnemies.FirstType && type - Records.NewEnemies.FirstType < NewEnemies.Count
+        ? NewEnemies[type - Records.NewEnemies.FirstType] : null;
+
+    // the enemies' file, which new enemy types copy their bases from
+    private const string EnemyFile = "DARKLAND.ENM";
 
     // the item list's file, which new items are added to
     private const string ItemList = "DARKLAND.LST";
@@ -192,13 +268,19 @@ public sealed class GameData
     /// changes are laid over them as over a file's records (step R4).</remarks>
     public IReadOnlyList<SaintInfo> Saints => World.Saints;
 
-    /// <summary>A saint's description for the prayer screen (DARKLAND.SNT), "" when there is none or no file.</summary>
-    public string SaintDescription(int saint) =>
-        _saintTexts.Value is { } texts && saint >= 0 && saint < texts.Descriptions.Count ? texts.Descriptions[saint].Text : "";
+    /// <summary>
+    /// A saint's description for the prayer screen (DARKLAND.SNT), "" when there is none or no file. A mod's new saint (step R5b) has the
+    /// mod's own, or none.
+    /// </summary>
+    public string SaintDescription(int saint) => NewSaint(saint) is { } added ? added.Saint.Description ?? ""
+        : _saintTexts.Value is { } texts && saint >= 0 && saint < texts.Descriptions.Count ? texts.Descriptions[saint].Text : "";
 
     /// <summary>Decodes the four world files, as the original's world-read reads them (see <see cref="WorldData"/>); <paramref name="read"/> gives a file's bytes with the mods' changes.</summary>
     // a missing DARKLAND.DSC gives empty descriptions: the divergence is registered at WorldData.Load, the world-read entry point
-    private static WorldData DecodeWorld(GameFiles files, Func<string, byte[]> read) => new(
+    //   (<paramref name="saintBases"/>: the bases of the mods' new saints, by number from 136; step R5b)
+    //   (<paramref name="potions"/>: the mods' new potions, whose bases their effects and formulae lead to; step R5c)
+    private static WorldData DecodeWorld(GameFiles files, Func<string, byte[]> read, IReadOnlyList<int> saintBases,
+        IReadOnlyList<PlacedNewPotion> potions) => new(
         new DarklandCitiesDecoder().Decode(read("DARKLAND.CTY"), "DARKLAND.CTY"),
         new DarklandLocationsDecoder().Decode(read("DARKLAND.LOC"), "DARKLAND.LOC"),
         DarklandListDecoder.DecodeBytes(read("DARKLAND.LST"), "DARKLAND.LST"),
@@ -206,5 +288,10 @@ public sealed class GameData
             ? new DarklandDescriptionsDecoder().Decode(files.Read("DARKLAND.DSC"), "DARKLAND.DSC")
             : new DarklandDescriptions("DARKLAND.DSC", []),
         SaintNumbers.Read(read(SaintNumbers.Name)),
-        new Lazy<Formats.Text.Strings.OriginalWords>(() => Formats.Text.Strings.OriginalWords.Load(files)));
+        new Lazy<Formats.Text.Strings.OriginalWords>(() => Formats.Text.Strings.OriginalWords.Load(files)))
+    {
+        SaintBases = saintBases,
+        PotionBases = potions.ToDictionary(p => p.Code, p => p.Potion.Base),
+        FormulaPotions = [.. potions.Select(p => p.Code)],
+    };
 }

@@ -320,6 +320,22 @@ public abstract partial record CardAction
             return true;
         }
     }
+
+    /// <summary>
+    /// <c>teachFormula</c> (release 1.3 step R5c): the member learns formula <paramref name="Formula"/>, a game formula (0 to 65) or a
+    /// mod's new potion's formula of one grade (66 and up); one known already: nothing changes.
+    /// </summary>
+    public sealed record TeachFormula(int Formula, CardWho To) : CardAction
+    {
+        public override bool Apply(CardContext c)
+        {
+            foreach (var member in To.Members(c))
+            {
+                c.State.Party.Slot(member).LearnFormula(Formula);
+            }
+            return true;
+        }
+    }
     // ---- skills, attributes, wounds, time, standing (1.3 V2 + V3) ---------------------------------------------------------------
 
     /// <summary>
@@ -497,6 +513,15 @@ public abstract record CardTest
     public sealed record Knows(int Saint, CardWho Who) : CardTest
     {
         public override bool Holds(CardContext c) => Who.Members(c).Any(m => Saints.Knows(c.State, m, Saint));
+    }
+
+    /// <summary>
+    /// <c>knowsFormula</c> (release 1.3 step R5c): a member knows formula <paramref name="Formula"/>, a game formula or a mod's new potion's
+    /// formula of one grade (with <c>anyone</c>: any present member).
+    /// </summary>
+    public sealed record KnowsFormula(int Formula, CardWho Who) : CardTest
+    {
+        public override bool Holds(CardContext c) => Who.Members(c).Any(m => c.State.Party.Slot(m).KnowsFormula(Formula));
     }
 
     /// <summary>An expression that says yes or no (docs/MODS.md "Expressions"), e.g. <c>"skill(leader, Religion) >= 30"</c>.</summary>

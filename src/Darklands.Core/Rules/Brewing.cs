@@ -39,8 +39,9 @@ public sealed class BrewingBench
     {
         _s = s;
         Alchemist = alchemist;
-        var known = s.Party.Slot(alchemist).Formulas;
-        Batches = formulas.Where(f => known.Contains(f.Index)).OrderBy(f => f.Index).Select(f => new Batch(f)).ToList();
+        // a mod's new formulae (release 1.3 step R5c) follow the game's, as their numbers do
+        var member = s.Party.Slot(alchemist);
+        Batches = formulas.Where(f => member.KnowsFormula(f.Index)).OrderBy(f => f.Index).Select(f => new Batch(f)).ToList();
         TakeBackUnfinishedBrews();
         _stock = Brewing.IngredientsCarried(s);
     }
@@ -293,7 +294,8 @@ public static class Brewing
     /// </summary>
     public static void CallOff(GameState s, IReadOnlyList<Formula> formulas, int member)
     {
-        for (var i = s.Behaviour.FixCallOffScansEveryEvent ? 0 : formulas.Count; i < EventLog.Capacity; i++)
+        // the bug's first slot is the game's own formula count: a mod's new formulae (release 1.3 step R5c) do not move it
+        for (var i = s.Behaviour.FixCallOffScansEveryEvent ? 0 : Math.Min(formulas.Count, Character.FormulaCount); i < EventLog.Capacity; i++)
         {
             i = s.Events.Next(EventKinds.Brew, i);
             if (i == -1)

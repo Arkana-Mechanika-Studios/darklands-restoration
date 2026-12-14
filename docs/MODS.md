@@ -313,7 +313,7 @@ on at the page of its result.
 |---|---|
 | `field` | where: `"road"` (the default: the road ambush's field), `"roadside"` (a stop on the road), `"camp"` (a camp in the open), `"street"` (a city street at night), `"alley"` (a city chase), or the game's field number 0 to 137 (`0x2F` is the road) |
 | `foes` | one to three groups, each `{ "enemy": "enemy:<number>", "count": ..., "quality": ... }` |
-| `enemy` | an enemy type, `enemy:0` to `enemy:81`; a mod that changes the type ([Enemies](modding/DATA-MODS.md#enemies)) changes these foes too |
+| `enemy` | an enemy type, `enemy:0` to `enemy:81`; a mod that changes the type ([Enemies](modding/DATA-MODS.md#enemies)) changes these foes too. Or a mod's [new enemy type](#new-enemy-types) by its id, `"wayside-shrine:road-robbers"` |
 | `count` | how many, 1 to 8; the groups together at most 8 |
 | `quality` | 1 to 9 (default 1): the game's quality of the band, which picks the type's better or worse men and gear |
 | `won`, `beaten` | where it leads after a won fight and after a lost one (needed) |
@@ -352,7 +352,7 @@ the type).
 ### Items and saints
 
 A card gives, takes and tests the game's own items and saints by their ids: `item:<number>`, the item's number in the
-game's list (`item:0` to `item:199`), and `saint:<number>` (`saint:0` to `saint:135`). The names are not written in the
+game's list (`item:0` to `item:199`), and `saint:<number>` (`saint:0` to `saint:135`; a mod's [new saint](#new-saints) by its id). The names are not written in the
 mod: they are the game's text, in the player's language. The Workshop's Records page lists every item and saint with
 its number, and its Check names each id a mod uses, from your own game files. Each action runs the game's own rule for
 it, under the rules preset being played, so a mod's candle is the game's candle and its Fixed fixes (an item given to the
@@ -365,6 +365,7 @@ whole party once, the chance of keeping each stack) apply as to the game's own c
 | `loseItems` | `{ "loseItems": "leader" }` | the game's "things lost": heavy stacks always, light ones by Agility and Stealth; `"party"` also empties the purse, as in the game |
 | `keepItems` | `{ "keepItems": "party", "percent": 50 }` | each stack is kept with that chance in 100 (the others are lost) |
 | `teachSaint` | `{ "teachSaint": "saint:22", "to": "leader" }` | the member learns the saint (one known already: nothing) |
+| `teachFormula` | `{ "teachFormula": "formula:12", "to": "best:Alchemy" }` | the member learns the formula: a game formula, `formula:0` to `formula:65`, or a mod's [new potion](#new-potions) by its id with a `grade` 1 to 3 (one known already: nothing) |
 
 **Who.** `to`, `from` and the value of `loseItems` and `keepItems` name the member: `"leader"` (the default),
 `"party"` (each present member: give, lose, keep, teach), `"anyone"` (take: from the first present member who has
@@ -429,6 +430,163 @@ of the mod's cards. *Add a new item* makes one standing in as the item shown. *L
 *…with the mod* open the game's load screen on the Try's saved games, so a game saved while carrying the item can be
 loaded both ways.
 
+### New enemy types
+
+A mod can add enemy types of its own, in its `records/enemies.json` beside any changes to the game's enemies. A new type is
+one of the game's types, its **base**, with sheets of its own: copies of the base's sheets, one per variant. It keeps what
+the base looks like and how it fights (its figures and colours, the weapons it may carry, whether it shoots or casts
+spells); the mod gives its name and the numbers on its sheets. Its id is the mod's id, a colon and a name of lower-case
+letters, digits and `-`:
+
+```json
+// records/enemies.json of the wayside shrine
+{
+  "wayside-shrine:road-robbers": { "base": "enemy:7", "name": "Road robber", "attributeAgility": 22, "armourQuality": 15,
+                                   "variants": { "3": { "armourQuality": 25 } } }
+}
+```
+
+| field | | |
+|---|---|---|
+| `base` | required | the game type it copies, `enemy:0` to `enemy:81` |
+| `name` | required | 20 letters at most |
+| the numbers of an enemy's record | | `attributeStrength`, `skillEdgedWeapons`, `armour1`, `weapon1`, `weaponQuality` … as the game's enemies ([RECORDS.md](modding/RECORDS.md#enemy-types)); on every sheet; without them, the base's |
+| `variants` | | `{ "<n>": { <numbers> } }`: numbers for one variant's sheet only, `"1"` to the base kind's number of variants |
+
+* **Its own sheets.** A change to a game enemy reaches every type that shares its kind; a new type's sheets are its own, so
+  its numbers change no game enemy, and another mod's change to the base does not reach it. The rules the game ties to a
+  sheet's number (which troops keep their missiles, the training of the monks, alchemists, dwarves and the Overseer, the
+  Hell Locust's potion, the knights' mark on one battlefield, one Leader's colours) treat the copies as the base's sheets,
+  so a new type fights exactly as its base. (A mod cannot set a new type's `template`, `weapons`, `usesMissiles` or
+  `castsSpells`: those are the base's.)
+* **Its number.** The game numbers new types from 82 on and their sheets from 71 on, in the played mods' load order. A
+  battle keeps a kind's sheet number in one byte, so all the played mods' new types may take 185 sheets; a type takes one
+  per variant of its base's kind (1 to 5). A mod whose types would pass it is left out whole, with a line in the log naming
+  how many sheets it needs.
+* **Its cards.** A battle page names it by its id: `{ "enemy": "wayside-shrine:road-robbers", "count": 3 }`. A card may name
+  another mod's new type; the mod is then played only with that mod before it. Each new type is a look of its own in a
+  battle (the battle shows two enemy looks at once).
+* **Where it fights.** Only in the mods' cards' battles (and the Workshop's Try): the game's own encounters and battles never
+  bring a new type.
+* **Its name in other languages.** The name is a text of the mod: `mod-<mod>-enemy-<name>-name` in the mod's translation
+  (`mod-wayside-shrine-enemy-road-robbers-name = …`); the Workshop's *Copy keys* lists it. The battle's information screen
+  (E) shows it.
+* **Saved games.** Nothing of a new type is written into the `.SAV`. A card's battle is fought inside the card and cannot be
+  saved in the middle, as the game's road ambushes cannot, so no saved battle holds one.
+
+**In the Workshop.** On the Records page, with the mod open, *Enemy types* ends with **New enemy types**: each of the mod's
+new types with its name, its base picked by name (with the sheets a copy takes), the sheet its numbers go on (every sheet,
+or one variant's), every number in a box (empty: the base's, shown beside it), *Remove*, and *Fight a band*, which starts the
+game in a battle on the road against a band of it. *Add a new enemy type* makes one copying the type shown.
+
+### New saints
+
+A mod can add saints of its own, in its `records/saints.json` beside any changes to the game's saints. A new saint is on one
+of the game's saints, its **base**: a prayer to it does what a prayer to the base does, under the base's own conditions. The
+mod gives its name, short name, description, one of the prayer screen's pictures and its numbers. Its id is the mod's id, a
+colon and a name of lower-case letters, digits and `-`:
+
+```json
+// records/saints.json of the wayside shrine
+{
+  "wayside-shrine:travellers-patron": { "base": "saint:81", "name": "St. Wayfarer", "shortName": "Wayfarer",
+                                        "description": "Patron of those on the roads.", "feastDay": 200, "background": 3 }
+}
+```
+
+| field | | |
+|---|---|---|
+| `base` | required | the game saint whose prayer it has, `saint:0` to `saint:135` |
+| `name` | required | 23 letters at most |
+| `shortName` | | 12 letters at most (the prayer pop-up's line); without it, the name's first 12 letters |
+| `description` | | 348 letters at most, shown on the prayer screen; without it, none |
+| `background` | | the prayer screen's picture, 0 to 13, as the game's saints have them; without it, the base's |
+| `feastDay`, `minFavor`, `maxFavor`, `minVirtue`, `baseChance` | | as for a game saint ([RECORDS.md](modding/RECORDS.md#saints)); without them, the base's |
+
+* **The base's prayer.** What a prayer does, whom it may be said for, and its conditions are the base's: a saint on saint 2
+  still needs an able woman in the party, one on saint 27 or 30 teaches the other of the two, and one on a saint whose
+  prayer differs between the rules presets follows the preset as the base does. Two saints on one base share what the base
+  keeps running (a second prayer renews it, as praying to the base again would). The Workshop's Check notes each of these.
+  (A mod cannot set `use`: whom the prayer is for is the base's.)
+* **Its own record.** The numbers it does not set are the base's as the game has them: another mod's change to the base
+  does not reach it.
+* **Its number.** The game numbers new saints from 136 on, in the played mods' load order. A character's known saints are
+  160 bits, so all the played mods may add 24 saints; a mod whose saints would pass it is left out whole, with a line in the
+  log.
+* **Its cards.** `teachSaint` and the `knows` test name it by its id: `{ "teachSaint": "wayside-shrine:travellers-patron" }`,
+  `{ "knows": "wayside-shrine:travellers-patron" }`. A card may name another mod's new saint; the mod is then played only
+  with that mod before it. An [expression](#expressions)'s `knows(m, saint:N)` takes the game's saints only: use the `knows`
+  test for a new saint.
+* **Where it is known.** Only where the mods' cards teach it: the game's monasteries, hermits, libraries and new characters
+  never give one. A member who knows it finds it on the character sheet's Saints scroll after the game's saints, and prays to
+  it there, on the prayer screen as for a game saint. Without a mod that adds saints the scroll is as the game's.
+* **Its name in other languages.** Name, short name and description are texts of the mod:
+  `mod-<mod>-saint-<name>-name`, `-short` and `-desc` in the mod's translation; the Workshop's *Copy keys* lists them.
+* **Saved games.** The `.SAV` never holds a new saint ([Saved games](#saved-games-of-a-modded-game)).
+
+**In the Workshop.** On the Records page, with the mod open, *Saints* ends with **New saints** (how many the mod adds, of
+24): each with its name and id, its base picked by name, the notes on its base, its texts and numbers in boxes (empty: the
+base's, shown beside it), *Remove*, and *Pray at the church*, which starts the game at a city's church with the first member
+knowing the saint and praying to it, on its feast day if asked. *Add a new saint* makes one on the saint shown.
+
+### New potions
+
+A mod can add potions of its own, in its `records/formulae.json` beside any changes to the game's formulae. A new potion is on
+one of the game's potions, its **base** (items 95 to 116): drunk or thrown in battle, it does what the base does. Its item is
+the base's under its own name, short name, value and weight, and it has three formulae of its own, grades 1 to 3. Its id is
+the mod's id, a colon and a name of lower-case letters, digits and `-`:
+
+```json
+// records/formulae.json of the wayside shrine (the grades shortened here)
+{
+  "wayside-shrine:pilgrims-draught": { "base": "item:115", "name": "Pilgrim's draught", "shortName": "Draught", "value": 360,
+    "grades": [ { "mysticNumber": 71, "risk": 0, "ingredient1Count": 1, "ingredient1Item": 77, "ingredient2Count": 1, "ingredient2Item": 83 },
+                { "mysticNumber": 80, "risk": 0, "ingredient1Count": 1, "ingredient1Item": 77 },
+                { "mysticNumber": 88, "risk": 0, "ingredient1Count": 1, "ingredient1Item": 83 } ] }
+}
+```
+
+| field | | |
+|---|---|---|
+| `base` | required | the game potion whose effect it has and whose item record it takes, `item:95` to `item:116` |
+| `name` | required | 20 letters at most |
+| `shortName` | | 10 letters at most; without it, the name's first 10 letters |
+| `value`, `weight` | | as for an item; without them, the base's |
+| `grades` | required | a list of three formulae, grades 1 to 3, as below |
+
+Each grade is a formula, with the numbers of a game formula ([RECORDS.md](modding/RECORDS.md#formulae)): `mysticNumber`
+(required), `risk` (0 to 2, required), and up to five ingredients, `ingredient1Count` and `ingredient1Item` to
+`ingredient5Count` and `ingredient5Item` (items 72 to 94, the slots filled in order, at least one). It may also give a `name`
+(26 letters; without it, the potion's name), a `shortName` (11 letters; without it, the potion's short name) and a
+`description` (79 letters, shown at the bench; without it, none).
+
+* **The base's effect.** What it does is the base's: a potion on a drunk potion is drunk from the character sheet, one on a
+  thrown potion (95 to 104, not 97) has its own line in the battle's Throw list after the game's and throws the base's
+  effect, and one on potion 97 does nothing when used, as the base. Two potions on one base share what the base keeps
+  running. Where what the base does differs between the rules presets, the potion follows the preset as the base does. The
+  Workshop's Check notes each of these.
+* **An item too.** Each new potion is also one of the played mods' [new items](#new-items), numbered after its own mod's
+  other new items, and counts against their 55. A card gives, takes and tests it by its id, as a new item.
+* **Its formulae.** The game numbers new formulae from 66 on, three to a potion, in the played mods' load order: 20 potions
+  in all. A mod whose potions would pass it, or whose items would, is left out whole, with a line in the log. The game's own
+  random formulae (alchemists, new characters) never give one.
+* **Its cards.** `teachFormula` and the `knowsFormula` test name a new potion by its id and a `grade` 1 to 3:
+  `{ "teachFormula": "wayside-shrine:pilgrims-draught", "grade": 1, "to": "best:Alchemy" }`. A game formula is
+  `formula:N`, without a grade. A card may name another mod's new potion; the mod is then played only with that mod before
+  it. An [expression](#expressions) has no formula test: use `knowsFormula`.
+* **Where it is known.** A member knows new formulae in a list of their own, beside the game's: the alchemy bench and the
+  character sheet's Formulae scroll list them after the game's, and knowing one counts as knowing alchemy at camp.
+* **Its names in other languages.** The potion's name and short name are texts of the mod as a new item's
+  (`mod-<mod>-item-<name>-name`, `-short`); each formula's name, short name and description are
+  `mod-<mod>-formula-<name>-<grade>-name`, `-short` and `-desc`. The Workshop's *Copy keys* lists them.
+* **Saved games.** The `.SAV` never holds a new potion or a new formula ([Saved games](#saved-games-of-a-modded-game)).
+
+**In the Workshop.** On the Records page, with the mod open, *Formulae* ends with **New potions** (how many the mod adds, of
+20, and how many items they and its new items take, of 55): each with its name and id, its base picked by name, the notes on
+its base, its item's fields and its three formulae in boxes (the base's beside each), *Remove*, and *Open the alchemy bench*,
+which starts the game at the first member's bench knowing the potion's formulae and carrying a grade's ingredients. *Add a
+new potion* makes one on the potion of the formula shown, its formulae the base's to start with.
+
 ### Conditions (`if`)
 
 An option's `if` and an `if` page ask what the party has. An `if` is an object, whose keys must all hold, or an
@@ -441,9 +599,10 @@ when it says no, the line is left out):
 | `has` | `{ "has": "item:58" }` | the member carries one (a potion's known formula does not count) |
 | `count` | `{ "has": "item:58", "count": 3 }` | ... at least that many, all stacks together |
 | `quality` | `{ "has": "item:58", "quality": 30 }` | ... the best of them at least that quality |
-| `knows` | `{ "knows": "saint:22" }` | the member knows the saint |
+| `knows` | `{ "knows": "saint:22" }` | the member knows the saint (a game saint, or a mod's [new saint](#new-saints) by its id) |
+| `knowsFormula` | `{ "knowsFormula": "wayside-shrine:pilgrims-draught", "grade": 1 }` | the member knows the formula (a game formula `formula:N`, or a mod's [new potion](#new-potions) by its id with its `grade`) |
 | `state` | `{ "state": "blessed" }`, `{ "state": "blessed", "at": "city:7" }` | a flag of the mod's state is yes (here, or at a place: [Mod state](#mod-state)) |
-| `not` | `{ "not": { "knows": "saint:22" } }` | the opposite of one test (`has`, `knows` or `state`) |
+| `not` | `{ "not": { "knows": "saint:22" } }` | the opposite of one test (`has`, `knows`, `knowsFormula` or `state`) |
 | `who` | `{ "has": "item:58", "who": "anyone" }` | whose: `"leader"` (default), `"anyone"` (one present member has them all), a member's number 1 to 5, `"best:<skill>"`, `"worst:<skill>"` or `"chosen"` |
 
 ### Skill tests
@@ -803,7 +962,7 @@ text and four options: give a groschen (only with a groschen in the purse; the p
 game's `item:58`, named by `$ItemName`), pray an hour (the shrine's bell rings, `sound/bell.wav`, made by
 `tools/samples/wayside_shrine_bell.py`; then a Religion test by the member best at it, at their Religion plus 15: on a
 pass the pilgrim blesses the party and the city's view of it may rise by 1 to 3), light a candle (shown only while someone in the party carries one: it is
-taken, and the leader learns St. Christopher, `saint:22`, patron of travellers, the first time; after that it is an
+taken, and the leader learns the shrine's own saint, St. Wayfarer (`wayside-shrine:travellers-patron`, a [new saint](#new-saints) on saint 81), the first time; after that it is an
 hour's vigil), or walk on (one time in three into robbers, part 4). Each leads to a short text, then to card 2, the gate. A game saved on this card names card 2
 in its saved game (`"savesAs": 2`).
 
@@ -843,8 +1002,8 @@ to come back in a month. Both are kept in the save's companion file.
     { "id": "road", "chance": 33, "next": 367, "otherwise": 2 },
     { "id": "gift", "text": "The coin rings in the bowl ... a gift for the road: $ItemName ...", "next": 2 },
     { "id": "no-room", "text": "... your packs are full to the brim ...", "next": 2 },
-    { "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" },
-    { "id": "saint", "text": "You set the candle before the little carved figure ...", "do": { "teachSaint": "saint:22" }, "next": 2 },
+    { "id": "light", "if": { "not": { "knows": "wayside-shrine:travellers-patron" } }, "next": "saint", "otherwise": "vigil" },
+    { "id": "saint", "text": "You set the candle before the little carved figure ...", "do": { "teachSaint": "wayside-shrine:travellers-patron" }, "next": 2 },
     { "id": "vigil", "text": "... keep a short vigil while it burns down ...", "do": { "hours": 1 }, "next": 2 },
     { "id": "prayer", "text": "You kneel on the worn stones ...", "next": 2 },
     { "id": "blessed", "text": "$ChosenOneName prays with the old pilgrim ... blesses the party in a loud voice ...",
@@ -896,12 +1055,14 @@ Darklands.Host.Headless <game folder> <output folder> mod:docs/mods/wayside-shri
 
 **4. Robbers on the road.** Walking on from the shrine, one time in three, the party hears shouting behind it: card 367
 (the game's picture 145, a band of men on a road). Robbers have pulled the pilgrim away from his shrine. The party can
-fight them or hurry on. The fight is a [battle page](#battles): 3 to 5 bandits (`enemy:7`) on the road, of a quality
-that grows with the party's lore; with the tougher-band example mod loaded too, they are its tougher men.
+fight them or hurry on. The fight is a [battle page](#battles): 3 to 5 road robbers on the road, of a quality that grows
+with the party's lore. The robbers are the mod's own [enemy type](#new-enemy-types), `wayside-shrine:road-robbers`, built
+on the Bandit (`enemy:7`) with sheets of their own: a mod that changes the Bandit, such as the tougher band, leaves them
+as they are.
 
 ```json
 { "id": "fight",
-  "battle": { "field": "road", "foes": [ { "enemy": "enemy:7", "count": { "from": 3, "to": 5 }, "quality": "lore / 4 + 1" } ] },
+  "battle": { "field": "road", "foes": [ { "enemy": "wayside-shrine:road-robbers", "count": { "from": 3, "to": 5 }, "quality": "lore / 4 + 1" } ] },
   "won": "won", "fled": "fled", "beaten": "beaten", "surrendered": "surrendered" },
 { "id": "won", "text": "The last of the robbers runs off into the trees ...",
   "do": [ { "rejoin": true }, { "set": "rescued", "to": true }, { "set": "abandoned", "to": false } ], "next": 2 },
@@ -1002,6 +1163,22 @@ where, the new item's id, the stand-in's number). Loaded with the mod, each new 
 weight; a place where the stand-in is no longer found is left as it is, with a line in the log. Loaded without the mod, the
 stand-ins stay: the original game, and this program without the mod, see the iron spike. A game loaded without the mod and
 saved again keeps the stand-ins for good (the companion file no longer lists them).
+
+A mod's [new saint](#new-saints) is never in a `.SAV` either: when the game is saved, the played mods' saints are taken out of
+each character's known saints, and the companion file lists who knows which (`"saints"`: the character's record and the
+saint's id). A character's saint bits past saint 135, which the original can set by itself (a card's formula overflow), are
+kept as they were, apart from the mods' saints: those read from the `.SAV` and those the card sets during play are written back
+as the original leaves them, and never read as a mod's saint. Loaded
+with the mod, each member knows the saint again (by its number in this game, whatever the load order); loaded without it,
+the member does not know it, the log says so, and later saves keep the list, so the saint is known again once the mod is
+back.
+
+A mod's [new potion](#new-potions) is in a `.SAV` as its base, as a new item is as its stand-in. Its formulae are never in a
+`.SAV`: the companion file lists who knows which (`"formulae"`: the character's record, the potion's id and the grade), and
+a brew under way of a new potion is written as its base's formula of the same grade, the companion file noting it
+(`"brews"`). Loaded with the mod, each member knows the formulae again and the brew makes the new potion; loaded without
+it, the member does not know them (later saves keep the list), and the brew ends as the base potion, with its chance and
+risk, a line in the log saying so.
 
 ## Cards in C#
 

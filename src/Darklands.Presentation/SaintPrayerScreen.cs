@@ -282,7 +282,9 @@ public sealed class SaintPrayerScreen(GameUi ui, PartyPanel panel)
     //   the picture the original showed (local/batch/b32/a6-saint/after-saint.png).
     private void LoadBackground(int saint)
     {
-        var picture = (saint is >= 0 and < SaintTable.Count ? GameData.For(ui.Assets.Files).Saints[saint].Background : -1) switch
+        // (a played mod's new saint, release 1.3 step R5b, has one of these pictures: its number follows the game's 136)
+        var saints = GameData.For(ui.Assets.Files).Saints;
+        var picture = (saint >= 0 && saint < saints.Count ? saints[saint].Background : -1) switch
         {
             >= 0 and <= 9 and var n => $"sntback{n}",
             >= 10 and <= 13 => "sntback0",
@@ -370,11 +372,13 @@ public sealed class SaintPrayerScreen(GameUi ui, PartyPanel panel)
         // DIVERGENCE (undefined-register): an unlisted slot's feast day is the AX the "is" drawing (root 047C:055A) leaves before the what-0
         //   call (the original showed April 17); no date is drawn. Its description is DARKLAND.SNT read at -359 (past the file's end): the buffer
         //   keeps the last saint screen's text, empty before any; empty here.
-        if (saint is < 0 or >= SaintTable.Count)
+        // (the layer's saints: a played mod's new saints follow the game's 136, release 1.3 step R5b)
+        var all = GameData.For(ui.Assets.Files).Saints;
+        if (saint < 0 || saint >= all.Count)
         {
             return;
         }
-        var day = GameData.For(ui.Assets.Files).Saints[saint].FeastDay;
+        var day = all[saint].FeastDay;
         var date = $"{ui.Word(Darklands.Content.Formats.Text.Strings.OriginalWords.MonthNames, Quests.MonthOf(day))} {Quests.DayOfMonth(day)}";
         var measured = _text.Measure(date);
         var width = measured < 0x31 ? measured : 0x32;

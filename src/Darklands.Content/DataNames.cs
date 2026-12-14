@@ -32,17 +32,44 @@ public static class DataNames
     private static string? NewItemId(int code) =>
         code - Records.NewItems.FirstCode is var k && k >= 0 && k < _newItemIds.Count ? _newItemIds[k] : null;
 
-    /// <summary>A saint's full name and short name (DARKLAND.LST).</summary>
-    public static string Saint(int index) => $"lst:saint/{N(index)}.name";
+    /// <summary>
+    /// A saint's full name and short name (DARKLAND.LST). A played mod's new saint (release 1.3 step R5b) is named by its own keys instead,
+    /// which the mod's translations give (<see cref="Records.NewSaints.NameKey"/>).
+    /// </summary>
+    public static string Saint(int index) => NewSaintId(index) is { } id ? Records.NewSaints.NameKey(id) : $"lst:saint/{N(index)}.name";
 
     /// <inheritdoc cref="Saint"/>
-    public static string SaintShort(int index) => $"lst:saint/{N(index)}.short";
+    public static string SaintShort(int index) => NewSaintId(index) is { } id ? Records.NewSaints.ShortNameKey(id) : $"lst:saint/{N(index)}.short";
 
-    /// <summary>A formula's full name and short name (DARKLAND.LST).</summary>
-    public static string Formula(int index) => $"lst:formula/{N(index)}.name";
+    // the new saints of the played mods, by number from 136 (GameData.Use installs them with the mods' other records)
+    private static IReadOnlyList<string> _newSaintIds = [];
+
+    /// <summary>Makes the played mods' new saints (their ids, numbered from 136 in this order) the ones whose names and descriptions are keyed by their ids.</summary>
+    internal static void UseNewSaints(IReadOnlyList<string> ids) => _newSaintIds = ids;
+
+    private static string? NewSaintId(int index) =>
+        index - Records.NewSaints.FirstNumber is var k && k >= 0 && k < _newSaintIds.Count ? _newSaintIds[k] : null;
+
+    /// <summary>
+    /// A formula's full name and short name (DARKLAND.LST). A played mod's new potion's formula (release 1.3 step R5c) is named by its own
+    /// keys instead, which the mod's translations give (<see cref="Records.NewPotions.FormulaNameKey"/>).
+    /// </summary>
+    public static string Formula(int index) =>
+        NewPotionId(index) is { } id ? Records.NewPotions.FormulaNameKey(id, index % Records.NewPotions.Grades) : $"lst:formula/{N(index)}.name";
 
     /// <inheritdoc cref="Formula"/>
-    public static string FormulaShort(int index) => $"lst:formula/{N(index)}.short";
+    public static string FormulaShort(int index) =>
+        NewPotionId(index) is { } id ? Records.NewPotions.FormulaShortNameKey(id, index % Records.NewPotions.Grades) : $"lst:formula/{N(index)}.short";
+
+    // the new potions of the played mods, three formulae each from 66 (GameData.Use installs them with the mods' other records)
+    private static IReadOnlyList<string> _newPotionIds = [];
+
+    /// <summary>Makes the played mods' new potions (their ids, their formulae numbered from 66 in this order) the ones whose formulae are keyed by their ids.</summary>
+    internal static void UseNewPotions(IReadOnlyList<string> ids) => _newPotionIds = ids;
+
+    private static string? NewPotionId(int formula) =>
+        (formula - Records.NewPotions.FirstFormula) / Records.NewPotions.Grades is var k && formula >= Records.NewPotions.FirstFormula && k < _newPotionIds.Count
+            ? _newPotionIds[k] : null;
 
     /// <summary>A city's field (DARKLAND.CTY, 32 bytes each): short, full, leader, ruler, church, market ...</summary>
     public static string City(int index, string field) => $"cty:{N(index)}.{field}";
@@ -71,13 +98,24 @@ public static class DataNames
     public static string EnemyTemplate(int index) => $"enm:template/{N(index)}.name";
 
     /// <inheritdoc cref="EnemyTemplate"/>
-    public static string EnemyType(int index) => $"enm:type/{N(index)}.name";
+    public static string EnemyType(int index) =>
+        index - Records.NewEnemies.FirstType is var k && k >= 0 && k < _newEnemyIds.Count ? Records.NewEnemies.NameKey(_newEnemyIds[k]) : $"enm:type/{N(index)}.name";
 
-    /// <summary>A saint's description (DARKLAND.SNT, 360 bytes), on the prayer screen.</summary>
-    public static string SaintDescription(int index) => $"snt:saint/{N(index)}.desc";
+    // the new enemy types of the played mods, by number from 82 (GameData.Use installs them with the mods' other records)
+    private static IReadOnlyList<string> _newEnemyIds = [];
 
-    /// <summary>A formula's description (DARKLAND.ALC), on the alchemy screens.</summary>
-    public static string FormulaDescription(int index) => $"alc:{N(index)}.desc";
+    /// <summary>
+    /// Makes the played mods' new enemy types (their ids, numbered from 82 in this order; release 1.3 step R5a) the ones whose names
+    /// <see cref="EnemyType"/> keys by their own ids, which the mods' translations give (<see cref="Records.NewEnemies.NameKey"/>).
+    /// </summary>
+    internal static void UseNewEnemies(IReadOnlyList<string> ids) => _newEnemyIds = ids;
+
+    /// <summary>A saint's description (DARKLAND.SNT, 360 bytes), on the prayer screen; a mod's new saint's by its own key (step R5b).</summary>
+    public static string SaintDescription(int index) => NewSaintId(index) is { } id ? Records.NewSaints.DescriptionKey(id) : $"snt:saint/{N(index)}.desc";
+
+    /// <summary>A formula's description (DARKLAND.ALC), on the alchemy screens; a mod's new potion's formula's by its own key (step R5c).</summary>
+    public static string FormulaDescription(int index) =>
+        NewPotionId(index) is { } id ? Records.NewPotions.FormulaDescriptionKey(id, index % Records.NewPotions.Grades) : $"alc:{N(index)}.desc";
 
     /// <summary>A city's description (DARKLAND.DSC, 80 bytes), in card texts ($PlaceDesc).</summary>
     public static string CityDescription(int index) => $"dsc:{N(index)}.desc";

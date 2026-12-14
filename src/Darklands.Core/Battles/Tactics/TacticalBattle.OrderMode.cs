@@ -70,6 +70,9 @@ public sealed partial class TacticalBattle
 
     /// <summary>DS:C1CE / DS:C1F2 / DS:E1C8: the potion chosen to throw, its quality, and whether it cannot be thrown at a spot (potion 4, Eater-Water).</summary>
     private int _throwPotion, _throwQuality;
+
+    // Not in the original: the item code of a mod's new potion chosen to throw (release 1.3 step R5c), 0 for a game potion
+    private int _throwItem;
     private bool _throwAtTargetOnly;
 
     /// <summary>Order mode is on and a member is chosen.</summary>
@@ -284,13 +287,23 @@ public sealed partial class TacticalBattle
         _picker = Selected;
     }
 
-    /// <summary>A potion of the Throw list is chosen (Attack, Throw, line k).</summary>
+    /// <summary>
+    /// A potion of the Throw list is chosen (Attack, Throw, line k). A mod's new potion's line (release 1.3 step R5c) names it by its item
+    /// code: it is thrown as its base, whose effect and rules it has.
+    /// </summary>
     // orig: R016+0x152E (1EF8:152E) matched
     public void ChooseThrow(int potion, int quality)
     {
         if (Selected == -1)
         {
             return;
+        }
+        // Not in the original: a new potion's line (its item code, above the game's potions 0..9) is its base's potion
+        _throwItem = 0;
+        if (potion > 9)
+        {
+            _throwItem = potion;
+            potion = Battle.PotionOrigin(potion) - Items.Potions.FirstPotion;
         }
         Battle[Selected].Flags &= ~TacticalFlags.Following;
         OrderAction = 0x100;
@@ -603,6 +616,7 @@ public sealed partial class TacticalBattle
                 SlotWeapons[c.AnimationSlot] = "PT";
                 c.Spell = _throwPotion;
                 c.SpellPower = _throwQuality;
+                c.ThrownItem = _throwItem;
                 c.Action = CombatAction.UseItem;
                 c.Destination = spot;
                 c.Target = -1;
@@ -624,6 +638,7 @@ public sealed partial class TacticalBattle
                     SlotWeapons[c.AnimationSlot] = "PT";
                     c.Spell = _throwPotion;
                     c.SpellPower = _throwQuality;
+                    c.ThrownItem = _throwItem;
                     c.Action = CombatAction.UseItem;
                     c.Target = (sbyte)CursorTarget;
                 }

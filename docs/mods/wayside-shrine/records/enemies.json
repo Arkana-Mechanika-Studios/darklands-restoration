@@ -1,0 +1,10 @@
+// A new enemy type (docs/modding/DATA-MODS.md "New enemy types"): the road robbers who fall on the old pilgrim (card 367). It is named
+// by an id of the mod's own, the mod's id then a name.
+// "base" is the game type it copies: the Bandit (enemy:7). The robbers get copies of the Bandit's three sheets of their own, so they
+// look and fight as bandits do (the same figures, weapons and way of fighting), under their own name and with their own numbers; a
+// mod that changes the Bandit, such as the tougher band, does not change them. Ragged men: quicker on their feet than the game's
+// bandits (agility 22) and worse armoured (armour quality 15), but the best band, the third variant, keeps the Bandit's armour (25).
+{
+  "wayside-shrine:road-robbers": { "base": "enemy:7", "name": "Road robber", "attributeAgility": 22, "armourQuality": 15,
+                                   "variants": { "3": { "armourQuality": 25 } } }
+}

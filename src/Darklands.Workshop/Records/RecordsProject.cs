@@ -19,7 +19,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// copies a game file into the mod.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed class RecordsProject
+internal sealed partial class RecordsProject
 {
     // the fields the mod sets: (kind, record, field) → value
     private readonly Dictionary<(string Kind, int Index, string Field), long> _values = [];
@@ -67,6 +67,9 @@ internal sealed class RecordsProject
         var project = new RecordsProject(Path.GetFullPath(folder), game);
         var files = RecordPatchFiles.Read(project.Folder, project.Game, project.Id);
         project._newItems.AddRange(files.NewItems);
+        project._newEnemies.AddRange(files.NewEnemies);
+        project._newSaints.AddRange(files.NewSaints);
+        project._newPotions.AddRange(files.NewPotions);
         foreach (var patch in files.Patches)
         {
             project._values[(patch.Kind, patch.Index, patch.Field)] = patch.Value;
@@ -192,7 +195,7 @@ internal sealed class RecordsProject
     /// The game's records with the mod's changes laid over them, as the game will read them (the page's view of an enemy's sheet as
     /// the battle's information screen shows it). Not saved first: the values the page holds.
     /// </summary>
-    public GameData Layered => GameData.With(Game.Files, [new ModRecords(Id, About.Name, About.Version, Patches) { NewItems = _newItems }]);
+    public GameData Layered => GameData.With(Game.Files, [new ModRecords(Id, About.Name, About.Version, Patches) { NewItems = _newItems, NewEnemies = _newEnemies, NewSaints = _newSaints, NewPotions = _newPotions }]);
 
     /// <summary>True when the mod sets any field of the record.</summary>
     public bool Changes(RecordKind kind, int index) => _values.Keys.Any(k => k.Kind == kind.Word && k.Index == index);
@@ -320,7 +323,7 @@ internal sealed class RecordsProject
     {
         foreach (var kind in RecordPatchFiles.PatchableKinds)
         {
-            RecordPatchFiles.Write(Folder, kind, Patches, _newItems);
+            RecordPatchFiles.Write(Folder, kind, Patches, _newItems, _newEnemies, _newSaints, _newPotions);
         }
         // a spec-1 mod.json names the kinds the mod now holds (records, once it changes one)
         ModManifestKinds.Sync(Folder);
@@ -331,9 +334,11 @@ internal sealed class RecordsProject
     /// <summary>True when the mod's record files on disk read back as exactly the fields the page holds (and read without a finding).</summary>
     public bool SavedFilesMatch()
     {
-        var (patches, findings, newItems) = RecordPatchFiles.Read(Folder, Game, Id);
+        var files = RecordPatchFiles.Read(Folder, Game, Id);
+        var (patches, findings, newItems) = files;
         return findings.Count == 0 && patches.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Index).ThenBy(p => p.Field, StringComparer.Ordinal)
-            .SequenceEqual(Patches) && newItems.SequenceEqual(_newItems);
+            .SequenceEqual(Patches) && newItems.SequenceEqual(_newItems) && SameEnemies(files.NewEnemies, _newEnemies)
+            && SameSaints(files.NewSaints, _newSaints) && SamePotions(files.NewPotions, _newPotions);
     }
 
     /// <summary>
@@ -351,11 +356,26 @@ internal sealed class RecordsProject
         }
         findings.AddRange(RecordPatchFiles.Read(Folder, Game, Id).Findings);
         // a card that names a new item the mod does not add (the game leaves such a mod out, unless another played mod adds it)
-        foreach (var named in mod.NewItemsNamed.Where(n => _newItems.All(i => i.Id != n)))
+        foreach (var named in mod.NewItemsNamed.Where(n => ItemCodeAlone(n) is null))
         {
             findings.Add(new RecordFinding(ModFolders.ManifestName, named, "the cards name this new item, which the mod does not add: the game plays the mod only with a mod that adds it"));
         }
-        if (findings.Count == 0 && mod.Cards.Count == 0 && _values.Count == 0 && _newItems.Count == 0)
+        // and a new enemy type (release 1.3 R5a)
+        foreach (var named in mod.NewRecordsNamed.Where(n => n.Kind == "enemy" && _newEnemies.All(e => e.Id != n.Id)))
+        {
+            findings.Add(new RecordFinding(ModFolders.ManifestName, named.Id, "the cards name this new enemy type, which the mod does not add: the game plays the mod only with a mod that adds it"));
+        }
+        // and a new saint (release 1.3 R5b)
+        foreach (var named in mod.NewRecordsNamed.Where(n => n.Kind == "saint" && _newSaints.All(s => s.Id != n.Id)))
+        {
+            findings.Add(new RecordFinding(ModFolders.ManifestName, named.Id, "the cards name this new saint, which the mod does not add: the game plays the mod only with a mod that adds it"));
+        }
+        // and a new potion's formula (release 1.3 R5c)
+        foreach (var named in mod.NewRecordsNamed.Where(n => n.Kind == "formula" && FormulaAlone(n.Id) is null))
+        {
+            findings.Add(new RecordFinding(ModFolders.ManifestName, named.Id, "the cards name this new potion, which the mod does not add: the game plays the mod only with a mod that adds it"));
+        }
+        if (findings.Count == 0 && mod.Cards.Count == 0 && _values.Count == 0 && _newItems.Count == 0 && _newEnemies.Count == 0 && _newSaints.Count == 0 && _newPotions.Count == 0)
         {
             findings.Add(new RecordFinding(ModFolders.ManifestName, "", "the mod has no cards and changes no record: the game would not play it"));
         }
@@ -387,9 +407,16 @@ internal sealed class RecordsProject
     /// <summary>What the mod's cards give, take, test and teach, with the names from the player's files (shown only).</summary>
     public IReadOnlyList<string> CardUses() => ModCardCheck.Uses(Cards(), Layered);
 
-    // the mod's cards, their new items numbered as when the mod is played alone (200 on, in the order the mod adds them)
-    private ModFolder Cards() => ModFolder.From(ModFolders.Read(Folder),
-        id => _newItems.FindIndex(i => i.Id == id) is >= 0 and var at ? NewItems.FirstCode + at : null);
+    // the mod's cards, their new items and enemy types numbered as when the mod is played alone (items 200 on, its potions after its
+    //   items; types 82 on; saints 136 on; formulae 66 on; in the order the mod adds them)
+    private ModFolder Cards() => ModFolder.From(ModFolders.Read(Folder), (kind, id) => kind switch
+    {
+        "item" => ItemCodeAlone(id),
+        "formula" => FormulaAlone(id),
+        "enemy" => _newEnemies.FindIndex(e => e.Id == id) is >= 0 and var at ? NewEnemies.FirstType + at : null,
+        "saint" => _newSaints.FindIndex(s => s.Id == id) is >= 0 and var at ? NewSaints.FirstNumber + at : null,
+        _ => null,
+    });
 
     /// <summary>The mod's state and quests as its mod.json declares them, and its cards' numbers (release 1.3 V6: State and quests).</summary>
     public (IReadOnlyList<StateValue> State, IReadOnlyList<QuestDeclaration> Quests, IReadOnlyList<int> Cards) Declared()
@@ -400,11 +427,12 @@ internal sealed class RecordsProject
 
     /// <summary>The battles of the mod's cards as they are saved (release 1.3 V5): card, page, the battle and where its results lead.</summary>
     public IReadOnlyList<(int Card, string Page, DataBattle Battle, BattleResults Results)> CardBattles() =>
-        [.. ModFolder.From(ModFolders.Read(Folder)).Cards.SelectMany(card => card.Pages.Where(p => p.Battle is not null)
+        //   (read with the mod's new records numbered, so a band of a new enemy type holds its number: release 1.3 R5a)
+        [.. Cards().Cards.SelectMany(card => card.Pages.Where(p => p.Battle is not null)
             .Select(p => (card.Number, p.Id, p.Battle!, p.Results!)))];
 
     /// <summary>The English template of the mod's text keys, to paste into a translation's .ftl file (Copy keys).</summary>
-    public string TextKeyTemplate() => ModCardCheck.KeyTemplate(ModFolder.From(ModFolders.Read(Folder)), _newItems);
+    public string TextKeyTemplate() => ModCardCheck.KeyTemplate(ModFolder.From(ModFolders.Read(Folder)), _newItems, _newEnemies, _newSaints, _newPotions);
 
     /// <summary>
     /// The changes in words, one line each: with the game's values ("item:20 value: 100 → 150") for the page, which reads them from
@@ -427,6 +455,24 @@ internal sealed class RecordsProject
         {
             lines.Add(withGameValues ? $"new item {NewItems.Text(item)}, standing in for {Game.World.Items.Items[item.StandIn].Name}"
                 : $"new item {NewItems.Text(item)}");
+        }
+        // the new enemy types: the mod's own record, and on the page the game type each copies
+        foreach (var enemy in _newEnemies)
+        {
+            lines.Add(withGameValues ? $"new enemy type {NewEnemies.Text(enemy)}, a copy of {Game.Enemies.Types[enemy.Base].Name}"
+                : $"new enemy type {NewEnemies.Text(enemy)}");
+        }
+        // the new saints: the mod's own record, and on the page the game saint whose prayer each has
+        foreach (var saint in _newSaints)
+        {
+            lines.Add(withGameValues ? $"new saint {NewSaints.Text(saint)}, praying as {Game.World.Items.Saints[saint.Base].FullName}"
+                : $"new saint {NewSaints.Text(saint)}");
+        }
+        // the new potions: the mod's own record, and on the page the game potion whose effect each has
+        foreach (var potion in _newPotions)
+        {
+            lines.Add(withGameValues ? $"new potion {NewPotions.Text(potion)}, as {Game.World.Items.Items[potion.Base].Name}"
+                : $"new potion {NewPotions.Text(potion)}");
         }
         return lines;
     }

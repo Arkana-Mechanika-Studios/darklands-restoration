@@ -164,14 +164,14 @@ public static class NewItems
                     }
                     break;
                 case NameField:
-                    name = Text(field.Value, NameLength, out var nameProblem);
+                    name = Words(field.Value, NameLength, out var nameProblem);
                     if (nameProblem is not null)
                     {
                         Problem(field.Name, nameProblem);
                     }
                     break;
                 case ShortNameField:
-                    shortName = Text(field.Value, ShortNameLength, out var shortProblem);
+                    shortName = Words(field.Value, ShortNameLength, out var shortProblem);
                     if (shortProblem is not null)
                     {
                         Problem(field.Name, shortProblem);
@@ -250,8 +250,8 @@ public static class NewItems
         return null;
     }
 
-    // a name: words the game can write, at most `length` letters
-    private static string? Text(JsonElement value, int length, out string? problem)
+    /// <summary>A name in a mod's record: words the game can write, at most <paramref name="length"/> letters; or null with the problem.</summary>
+    internal static string? Words(JsonElement value, int length, out string? problem)
     {
         problem = null;
         if (value.ValueKind != JsonValueKind.String || value.GetString() is not { } text || text.Trim().Length == 0)
@@ -273,11 +273,12 @@ public static class NewItems
     }
 
     /// <summary>
-    /// The played mods' new items with their numbers: 200 and up, in load order (the mods' order, then each mod's file order). The caller
-    /// keeps them within <see cref="MaxCount"/> (a mod whose items would pass it is not played).
+    /// The played mods' new items with their numbers: 200 and up, in load order (the mods' order, then each mod's file order; a mod's new
+    /// potions, step R5c, after its own new items). The caller keeps them within <see cref="MaxCount"/> (a mod whose items would pass it
+    /// is not played).
     /// </summary>
     public static IReadOnlyList<PlacedNewItem> Place(IEnumerable<ModRecords> mods) =>
-        [.. mods.SelectMany(m => m.NewItems).Select((item, i) => new PlacedNewItem(item, FirstCode + i))];
+        [.. mods.SelectMany(m => m.ItemsAdded).Select((item, i) => new PlacedNewItem(item, FirstCode + i))];
 
     /// <summary>
     /// A copy of the item list (DARKLAND.LST, with the mods' changes to the game's items) with the new items added after the game's:

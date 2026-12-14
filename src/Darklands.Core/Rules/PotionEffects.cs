@@ -66,7 +66,8 @@ public static class PotionEffects
         // C: each roll-below is drawn only in the band taken, before stat-temporary-boost draws its own rnd(3) for the event's hours.
         int hi = m.WeaponPotions >> 4, lo = m.WeaponPotions & 0xF;
         int t;
-        switch (stack.Code & 0xFFF)
+        // a mod's new potion (release 1.3 step R5c) does what its base does: the game potion it is on
+        switch (s.Data.PotionOrigin(stack.Code & 0xFFF))
         {
             // BUG: the weapon potions add to the bonus byte without a limit and their bonus event (0x4A) is never undone
             // (EventExpiry.UndoBoost): they last for good and stack, and the nibbles wrap (Deadly Blade's damage nibble loses

@@ -217,13 +217,15 @@ public sealed class ModCardTests
         Assert.Equal(8, first.Text.Count(b => b == 0x15));
         Assert.All(Enumerable.Range(0, first.Text.Length).Where(i => first.Text[i] == 0x15), i => Assert.Equal((byte)'\n', first.Text[i - 1]));
         Assert.DoesNotContain(first.Text, b => b is < 0x20 and not (byte)'\n' and not 0x15 || b > 0x7E);
-        // the robbers on the road (1.3 V5): a battle against 3 to 5 bandits on the road, a page for each result, saved as the gate
+        // the robbers on the road (1.3 V5): a battle against 3 to 5 road robbers on the road, a page for each result, saved as the gate;
+        //   the robbers are the mod's own enemy type (1.3 R5a), named by its id: read alone, the mod's cards hold no number for it yet
         var robbers = mod.Cards[2];
         Assert.Equal(2, robbers.SavesAs);
         var fight = robbers.Pages.Single(p => p.Battle is not null);
         Assert.Equal(DataBattle.RoadField, fight.Battle!.Field);
         var bandits = Assert.Single(fight.Battle.Foes);
-        Assert.Equal((7, "3 to 5", "lore / 4 + 1"), (bandits.Type, bandits.Count.ToString(), bandits.Quality.ToString()));
+        Assert.Equal((ModFolder.UnnumberedNewRecord, "3 to 5", "lore / 4 + 1"), (bandits.Type, bandits.Count.ToString(), bandits.Quality.ToString()));
+        Assert.Contains(new Content.Records.NewRecordId("enemy", "wayside-shrine:road-robbers"), mod.NewRecordsNamed);
         Assert.Equal(["won", "fled", "beaten", "surrendered"], new[] { fight.Results!.Won, fight.Results.Fled!, fight.Results.Beaten, fight.Results.Surrendered! }
             .Select(t => ((CardTarget.Page)t).Id));
 
@@ -240,6 +242,10 @@ public sealed class ModCardTests
         Assert.Equal(["$ShrGt00", "$Shrin00", "$Robbr00"], set.Texts.Select(t => t.Name));
         Assert.Equal([new Core.ModMark("wayside-shrine", "The wayside shrine", "1.3.0")], set.Marks.Select(m => m with { Hash = "" }));
         Assert.DoesNotContain(set.Log, l => l.Contains("refused") || l.Contains("left out") || l.Contains("no script"));
+        // played, the robbers are the first new enemy type, 82, and the card's battle fights them
+        var playedFight = set.Played.Single().Cards.Single(c => c.Number == 367).Pages.Single(p => p.Battle is not null).Battle!;
+        Assert.Equal(82, Assert.Single(playedFight.Foes).Type);
+        Assert.Contains(set.Log, l => l.Contains("1 new enemy type(s): wayside-shrine:road-robbers (82, on enemy:7)", StringComparison.Ordinal));
     }
 
     private static ModFolder Parse(string json) => ModFolder.Parse("x", "test-mod", json);
@@ -647,7 +653,7 @@ public sealed class ModCardTests
     }
 
     [Fact]
-    public void TheGroschenBuysACandleWhichTeachesTheLeaderStChristopherOnce()
+    public void TheGroschenBuysACandleWhichTeachesTheLeaderTheShrinesSaintOnce()
     {
         if (!CardHarness.Available)
         {
@@ -662,7 +668,8 @@ public sealed class ModCardTests
             Array.Clear(member.Saints.Bytes);
         }
         var leader = state.Party.LeaderIndex;
-        const int candle = 58, christopher = 22;
+        // the shrine's own saint (records/saints.json): the first new saint of the played mods, number 136
+        const int candle = 58, wayfarer = 136;
         int Candles() => Core.Rules.Inventory.PartyTotal(state, candle);
         var before = Candles();
         state.Party.Purse = Core.Economy.Money.From(0, 2, 0);
@@ -677,7 +684,8 @@ public sealed class ModCardTests
         Assert.Equal(2, next);
         Assert.Equal("text 3", screen.Log[^1]);
         Assert.Equal(before, Candles());
-        Assert.True(Core.Rules.Saints.Knows(state, leader, christopher));
+        Assert.True(Core.Rules.Saints.Knows(state, leader, wayfarer));
+        Assert.False(Core.Rules.Saints.Knows(state, leader, 22));
         // a second candle: only the hour's vigil
         RunCard(shrine, state, option: 0);
         var hour = state.Date.Hour;

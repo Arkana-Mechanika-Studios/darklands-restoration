@@ -1058,11 +1058,18 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
 
     /// <summary>The n-th known formula (by formula number).</summary>
     // orig: R031+0x42AC (1462:42AC) draft (bytes match)
-    private int NthFormula(int n) => Member.Formulas.Order().Skip(n).FirstOrDefault();
+    private int NthFormula(int n) => KnownFormulas(Member).Skip(n).FirstOrDefault();
+
+    /// <summary>
+    /// The formulae a member knows, by number: the game's (its 22 bytes), then a played mod's new formulae (release 1.3 step R5c, 66 and
+    /// up), which the scroll lists after the game's. Without such a mod, the game's alone.
+    /// </summary>
+    private static IEnumerable<int> KnownFormulas(Character m) => m.Formulas.Order().Concat(m.NewFormulas);
 
     /// <summary>The n-th known saint (by saint number).</summary>
     // orig: R031+0x433C (1462:433C) draft (bytes match)
-    private int NthSaint(int n) => Member.Saints.Where(i => i < 136).Order().Skip(n).FirstOrDefault();
+    // C: to the layer's count: the game's 136, then a played mod's new saints (release 1.3 step R5b), which the member may know
+    private int NthSaint(int n) => Member.Saints.Where(i => i < _state.Data.SaintCount).Order().Skip(n).FirstOrDefault();
 
     // ---- boxes ----------------------------------------------------------------------
 
@@ -1566,11 +1573,12 @@ public sealed class CharacterSheetScreen(GameUi ui, PartyPanel panel, IReadOnlyL
                 _s.ListShown(m.Pack.Stacks);
                 break;
             case FormulaeBox:
-                DrawNames(m.Formulas.Order().Select(f => f < formulas.Count ? ui.FormulaName(formulas[f].Index, formulas[f].Name) : "").ToList(), k);
+                DrawNames(KnownFormulas(m).Select(f => f < formulas.Count ? ui.FormulaName(formulas[f].Index, formulas[f].Name) : "").ToList(), k);
                 break;
             case SaintsBox:
-                // C: the original reads 17 of the 20 bytes of saint bits: saints 0..135.
-                DrawNames(m.Saints.Where(i => i < 136).Order().Select(i => i < saintNames.Count ? ui.SaintName(i, saintNames[i]) : "").ToList(), k);
+                // C: the original reads 17 of the 20 bytes of saint bits: saints 0..135; with a played mod's new saints (release 1.3 step
+                //   R5b) the layer's count, so they are listed after the game's (136 without them)
+                DrawNames(m.Saints.Where(i => i < _state.Data.SaintCount).Order().Select(i => i < saintNames.Count ? ui.SaintName(i, saintNames[i]) : "").ToList(), k);
                 break;
         }
     }

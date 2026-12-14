@@ -150,7 +150,8 @@ public sealed class ModSet
             var (patches, _) = changes[mod];
             // (without the game's data the records are not read: a mod that holds records is not judged empty then; pictures, sound,
             //   a translation or fonts are something to play: a cosmetic mod, as an older pack folder is)
-            if (mod.Cards.Count == 0 && patches.Count == 0 && changes[mod].NewItems.Count == 0 && (game is not null || !mod.Kinds.Contains("records"))
+            if (mod.Cards.Count == 0 && patches.Count == 0 && changes[mod].NewItems.Count == 0 && changes[mod].NewEnemies.Count == 0
+                && changes[mod].NewSaints.Count == 0 && changes[mod].NewPotions.Count == 0 && (game is not null || !mod.Kinds.Contains("records"))
                 && !mod.Kinds.Any(ModInfo.CosmeticKinds.Contains))
             {
                 Write($"{mod.Source} has no cards and changes no record: nothing to play");
@@ -197,15 +198,24 @@ public sealed class ModSet
             }
             // the new items (step R5): each one a card names must be added by a played mod, and the mods may add 55 in all (without
             //   the game's data the records, and so the new items, are not read: the mod check without the game's files)
-            var added = candidates.SelectMany(m => changes[m].NewItems).Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
+            //   the new enemy types (step R5a) likewise, and their sheets may number 185 in all; the new saints (step R5b) likewise,
+            //   24 in all; the new potions (step R5c) likewise, 20 in all, each one of the 55 new items as well (named as an item, or as
+            //   a formula with its grade)
+            var added = candidates.SelectMany(m => changes[m].NewItems.Select(n => new NewRecordId("item", n.Id))
+                .Concat(changes[m].NewEnemies.Select(n => new NewRecordId("enemy", n.Id)))
+                .Concat(changes[m].NewSaints.Select(n => new NewRecordId("saint", n.Id)))
+                .Concat(changes[m].NewPotions.SelectMany(n => new[] { new NewRecordId("item", n.Id), new NewRecordId("formula", n.Id) }))).ToHashSet();
             var numbered = 0;
+            var sheets = 0;
+            var saints = 0;
+            var potions = 0;
             foreach (var mod in candidates)
             {
-                foreach (var id in mod.NewItemsNamed.Where(id => game is not null && !added.Contains(id)).Order(StringComparer.Ordinal))
+                foreach (var named in mod.NewRecordsNamed.Where(n => game is not null && !added.Contains(n)).OrderBy(n => n.Id, StringComparer.Ordinal))
                 {
-                    Bad(mod, $"its cards name the item \"{id}\", which no played mod adds");
+                    Bad(mod, $"its cards name the {named.Kind switch { "item" => "item", "enemy" => "enemy type", "formula" => "potion", _ => "saint" }} \"{named.Id}\", which no played mod adds");
                 }
-                var adds = changes[mod].NewItems.Count;
+                var adds = changes[mod].NewItems.Count + changes[mod].NewPotions.Count;
                 if (numbered + adds > NewItems.MaxCount)
                 {
                     Bad(mod, NewItems.TooMany(numbered, adds));
@@ -213,6 +223,33 @@ public sealed class ModSet
                 else
                 {
                     numbered += adds;
+                }
+                var takes = game is null ? 0 : changes[mod].NewEnemies.Sum(n => NewEnemies.SheetsOf(game.Original.FileBytes("DARKLAND.ENM"), n.Base));
+                if (sheets + takes > NewEnemies.MaxSheets)
+                {
+                    Bad(mod, NewEnemies.TooMany(sheets, takes));
+                }
+                else
+                {
+                    sheets += takes;
+                }
+                var prays = changes[mod].NewSaints.Count;
+                if (saints + prays > NewSaints.MaxCount)
+                {
+                    Bad(mod, NewSaints.TooMany(saints, prays));
+                }
+                else
+                {
+                    saints += prays;
+                }
+                var brews = changes[mod].NewPotions.Count;
+                if (potions + brews > NewPotions.MaxCount)
+                {
+                    Bad(mod, NewPotions.TooMany(potions, brews));
+                }
+                else
+                {
+                    potions += brews;
                 }
             }
             var names = new Dictionary<string, ModFolder>(StringComparer.OrdinalIgnoreCase);
@@ -290,15 +327,32 @@ public sealed class ModSet
                 candidates.Remove(mod);
             }
         }
-        // the played mods' new items numbered (from 200, in load order); a mod whose cards name one is read again with the numbers
-        var codes = NewItems.Place(candidates.Select(m => new ModRecords(m.Source.Id, "", "", []) { NewItems = changes[m].NewItems }))
+        // the played mods' new items numbered (from 200, in load order) and new enemy types (from 82); a mod whose cards name one is read
+        //   again with the numbers
+        var codes = NewItems.Place(candidates.Select(m => new ModRecords(m.Source.Id, "", "", []) { NewItems = changes[m].NewItems, NewPotions = changes[m].NewPotions }))
             .ToDictionary(n => n.Item.Id, n => n.Code, StringComparer.Ordinal);
+        var types = candidates.SelectMany(m => changes[m].NewEnemies).Select((n, i) => (n.Id, Type: NewEnemies.FirstType + i))
+            .ToDictionary(n => n.Id, n => n.Type, StringComparer.Ordinal);
+        // and the new saints (from 136; step R5b)
+        var saintNumbers = candidates.SelectMany(m => changes[m].NewSaints).Select((n, i) => (n.Id, Number: NewSaints.FirstNumber + i))
+            .ToDictionary(n => n.Id, n => n.Number, StringComparer.Ordinal);
+        // and the new potions' first formulae (from 66, three to a potion; step R5c)
+        var formulaNumbers = candidates.SelectMany(m => changes[m].NewPotions).Select((n, i) => (n.Id, Number: NewPotions.FirstFormula + i * NewPotions.Grades))
+            .ToDictionary(n => n.Id, n => n.Number, StringComparer.Ordinal);
+        int? Number(string kind, string id) => kind switch
+        {
+            "item" => codes.TryGetValue(id, out var code) ? code : null,
+            "enemy" => types.TryGetValue(id, out var type) ? type : null,
+            "saint" => saintNumbers.TryGetValue(id, out var saint) ? saint : null,
+            "formula" => formulaNumbers.TryGetValue(id, out var formula) ? formula : null,
+            _ => null,
+        };
         for (var i = 0; i < candidates.Count; i++)
         {
-            if (candidates[i].NewItemsNamed.Count > 0)
+            if (candidates[i].NewRecordsNamed.Count > 0)
             {
                 var read = candidates[i];
-                var numberedMod = ModFolder.From(manifestOf[read], id => codes.TryGetValue(id, out var code) ? code : null);
+                var numberedMod = ModFolder.From(manifestOf[read], Number);
                 changes[numberedMod] = changes[read];
                 set._mods[set._mods.IndexOf(read)] = numberedMod;
                 candidates[i] = numberedMod;
@@ -313,7 +367,13 @@ public sealed class ModSet
                 set._texts.Add(definition.Texts);
             }
             var (patches, _) = changes[mod];
-            var records = new ModRecords(mod.Source.Id, mod.Source.Name, mod.Source.Version, patches) { NewItems = changes[mod].NewItems };
+            var records = new ModRecords(mod.Source.Id, mod.Source.Name, mod.Source.Version, patches)
+            {
+                NewItems = changes[mod].NewItems,
+                NewEnemies = changes[mod].NewEnemies,
+                NewSaints = changes[mod].NewSaints,
+                NewPotions = changes[mod].NewPotions,
+            };
             if (records.ChangesRecords)
             {
                 set._records.Add(records);
@@ -324,6 +384,22 @@ public sealed class ModSet
                 {
                     line += (line.Length > 0 ? " and adds " : "adds ") + $"{records.NewItems.Count} new item(s): "
                         + string.Join(", ", records.NewItems.Select(n => $"{n.Id} ({codes[n.Id]})"));
+                }
+                if (records.NewEnemies.Count > 0)
+                {
+                    line += (line.Length > 0 ? " and adds " : "adds ") + $"{records.NewEnemies.Count} new enemy type(s): "
+                        + string.Join(", ", records.NewEnemies.Select(n => $"{n.Id} ({types[n.Id]}, on enemy:{n.Base})"));
+                }
+                if (records.NewSaints.Count > 0)
+                {
+                    line += (line.Length > 0 ? " and adds " : "adds ") + $"{records.NewSaints.Count} new saint(s): "
+                        + string.Join(", ", records.NewSaints.Select(n => $"{n.Id} ({saintNumbers[n.Id]}, on saint:{n.Base})"));
+                }
+                if (records.NewPotions.Count > 0)
+                {
+                    line += (line.Length > 0 ? " and adds " : "adds ") + $"{records.NewPotions.Count} new potion(s): "
+                        + string.Join(", ", records.NewPotions.Select(n =>
+                            $"{n.Id} (item {codes[n.Id]}, formulae {formulaNumbers[n.Id]} to {formulaNumbers[n.Id] + NewPotions.Grades - 1}, on item:{n.Base})"));
                 }
                 Write($"{mod.Source} {(line.StartsWith("adds ", StringComparison.Ordinal) ? "" : "changes ")}{line}");
             }

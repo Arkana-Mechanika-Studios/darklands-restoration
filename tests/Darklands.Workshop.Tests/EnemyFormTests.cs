@@ -128,10 +128,10 @@ public sealed class EnemyFormTests
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var words = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.TextBlock>()
                     .Select(t => t.Text ?? "").ToList();
-                var bandit = Darklands.Content.GameData.For(files).Enemies.Types[Bandit].Name;
+                // the robbers are the mod's own type built on the Bandit (1.3 R5a): the band named by its id and the mod's name
                 Assert.Contains("Battles in the mod's cards", words);
-                Assert.Contains("Card 367, page \"fight\"  (fights this enemy)", words);
-                Assert.Contains($"a battle on the road (field 0x2F): 3 to 5 x enemy:7 ({bandit}) at quality lore / 4 + 1", words);
+                Assert.Contains("Card 367, page \"fight\"  (fights a new type built on this enemy)", words);
+                Assert.Contains("a battle on the road (field 0x2F): 3 to 5 x wayside-shrine:road-robbers (Road robber) at quality lore / 4 + 1", words);
                 Assert.Contains("won: page \"won\", fled: page \"fled\", beaten: page \"beaten\", surrendered: page \"surrendered\"", words);
                 // the example's battle settles every result itself: no note
                 Assert.DoesNotContain(words, w => w.StartsWith("Note:", StringComparison.Ordinal));

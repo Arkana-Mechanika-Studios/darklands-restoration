@@ -181,6 +181,9 @@ public sealed class ArchitectureRulesTests
     {
         ["Darklands.Content.Formats.Text.Strings.OriginalTextExtractor"] =
             "the translators' template is the game's own text as the player's files hold it, never the records a mod changed",
+        ["Darklands.Content.Records.NewEnemies"] =
+            "the mods' new enemy types (release 1.3 R5a): it decodes the copies of a base's sheets, with the mod's numbers written in, and "
+            + "appends them to the catalogue the data layer builds (GameData calls it, and nothing else)",
     };
 
     /// <summary>

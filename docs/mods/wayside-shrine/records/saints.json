@@ -1,0 +1,14 @@
+{
+  // the shrine's own saint (release 1.3 step R5b): a patron of the roads, praying as saint 81 (a day of woods and riding skill and
+  //   the travel blessing); its own feast day and picture, and a little easier to reach than its base (less Virtue, less favor)
+  "wayside-shrine:travellers-patron": {
+    "base": "saint:81",
+    "name": "St. Wayfarer",
+    "shortName": "Wayfarer",
+    "description": "A pilgrim's saint of the roads and the river fords, kind to all who travel far from home.",
+    "feastDay": 245,
+    "background": 3,
+    "minFavor": 25,
+    "minVirtue": 45
+  }
+}

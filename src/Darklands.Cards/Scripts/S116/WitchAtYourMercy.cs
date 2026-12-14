@@ -100,7 +100,17 @@ public sealed class WitchAtYourMercy : Card
             return;
         }
         var u = t - 5 * 0x16;
-        c.State.Party.Slot(u / 20).Saints.Add(u % 20 * 8 + 7 - bit);
+        var owner = c.State.Party.Slot(u / 20);
+        var saint = u % 20 * 8 + 7 - bit;
+        // Not in the original: while the played mods add saints (release 1.3 R5b), bits 136 to 159 are theirs; the original's write
+        //   there goes to the bits set aside for the .SAV (Character.SetAsideSaintBits), never to a mod's saint. Without saint mods the
+        //   original's write, unchanged.
+        if (saint >= SaintTable.Count && c.State.Data.SaintCount > SaintTable.Count)
+        {
+            owner.SetAsideSaintBits[(saint - SaintTable.Count) / 8] |= (byte)(0x80 >> (saint % 8));
+            return;
+        }
+        owner.Saints.Add(saint);
     }
 
     // orig: R116+0x22E6 (1A1C:04A6) matched; tests: CardSmokeTests

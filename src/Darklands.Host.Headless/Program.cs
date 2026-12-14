@@ -77,6 +77,7 @@ using Darklands.Rendering;
 //     picture:<name>             draws that picture (and its colours) before the battle starts
 //     click:cbt:<i>              points at combatant i's hot spot (also move, ldown, rdown); dump prints the combatants
 //     persistent                 fights it as the main loop does (combat flag 1); with saves:<folder> Alt-S saves it there
+//     mod:<folder or name>       the played mods' records (their new items and potions: a new potion to give: and throw)
 //   A won battle opens the game's loot screen.
 //
 // The text screen is drawn with the 8x16 font named by DARKLANDS_TEXT_FONT (a 4096-byte BIOS font dump or its base64), else the
@@ -330,9 +331,18 @@ if (battleStep is not null)
     var persistent = steps.Remove("persistent");
     var pictureStep = steps.FirstOrDefault(s => s.StartsWith("picture:", StringComparison.Ordinal));
     steps.Remove(pictureStep!);
+    // mod:<folder or name>: the battle's records are the played mods' (their new items and potions, release 1.3 step R5c)
+    var battleMods = steps.Where(s => s.StartsWith("mod:", StringComparison.Ordinal)).ToList();
+    steps.RemoveAll(battleMods.Contains);
     host = new ScriptedHost(steps, output);
     var numbers = battleStep[7..].Split(',').Select(v => int.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
     var files = OpenGame();
+    if (battleMods.Count > 0)
+    {
+        var folders = battleMods.Select(m => Darklands.Content.ModFolders.Find(m[4..], files.Root, Environment.CurrentDirectory, Console.Error.WriteLine)).OfType<string>();
+        var battleSet = Darklands.Simulation.Mods.ModSet.Load(folders.Select(Darklands.Content.ModFolders.Read), Console.Error.WriteLine, game: GameData.For(files));
+        GameData.Use(files, battleSet.Records, Console.Error.WriteLine);
+    }
     var ui = new GameUi(host, new GameAssets(files));
     HeadlessSettings.Offer(host, ui, null, steps.Contains("interface:comfort"), SettingsLine(steps));
     // a translation pack (the battle's words and names) and a font pack

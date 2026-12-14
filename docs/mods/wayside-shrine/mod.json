@@ -145,12 +145,13 @@
           "text": "The coin rings in the bowl. The old man holds out a gift for the road, but your packs are full to the brim, and he puts it back in his bag with a shrug.",
           "next": 2
         },
-        // the leader learns St. Christopher (saint:22), patron of travellers, once; after that the candle is an hour's vigil
-        { "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" },
+        // the leader learns the shrine's own saint, St. Wayfarer (records/saints.json, a new saint on saint 81), once; after that the
+        //   candle is an hour's vigil
+        { "id": "light", "if": { "not": { "knows": "wayside-shrine:travellers-patron" } }, "next": "saint", "otherwise": "vigil" },
         {
           "id": "saint",
-          "text": "You set the candle before the little carved figure in the shrine and light it. \"Saint Christopher,\" says the pilgrim, \"who carried the Child across the river. Call on him when the road is long.\" You will remember the name.",
-          "do": { "teachSaint": "saint:22" },
+          "text": "You set the candle before the little carved figure in the shrine and light it. \"Saint Wayfarer,\" says the pilgrim, \"who walked every road of the Empire and never lost his way. Call on him when the road is long.\" You will remember the name.",
+          "do": { "teachSaint": "wayside-shrine:travellers-patron" },
           "next": 2
         },
         {
@@ -278,24 +279,28 @@
             { "text": "...leave him to them and hurry on to the gate.", "next": "left" }
           ]
         },
-        // the battle: 3 to 5 bandits (enemy type 7: a mod that changes it, such as the tougher band, makes them so), of a quality
-        // that grows with the party's lore, as the game's cards size their bands; on the road ambush's field
+        // the battle: 3 to 5 road robbers, the mod's own enemy type (records/enemies.json: copies of the Bandit's sheets with numbers of
+        // their own, so a mod that changes the Bandit, such as the tougher band, does not change them), of a quality that grows with
+        // the party's lore, as the game's cards size their bands; on the road ambush's field
         {
           "id": "fight",
           "battle": {
             "field": "road",
-            "foes": [ { "enemy": "enemy:7", "count": { "from": 3, "to": 5 }, "quality": "lore / 4 + 1" } ]
+            "foes": [ { "enemy": "wayside-shrine:road-robbers", "count": { "from": 3, "to": 5 }, "quality": "lore / 4 + 1" } ]
           },
           "won": "won",
           "fled": "fled",
           "beaten": "beaten",
           "surrendered": "surrendered"
         },
-        // whoever left the field through its edge comes back (rejoin), or, beaten, is lost for good (dropAway), as the game's cards do
+        // whoever left the field through its edge comes back (rejoin), or, beaten, is lost for good (dropAway), as the game's cards do;
+        // won, the pilgrim teaches the party's best alchemist the first grade of the mod's own potion (records/formulae.json:
+        // teachFormula with the potion's id and a grade, docs/modding/DATA-MODS.md "New potions")
         {
           "id": "won",
-          "text": "The last of the robbers runs off into the trees. The pilgrim gathers his scattered coins with shaking hands. \"I will not forget this, friends. Not while I live.\"",
-          "do": [ { "rejoin": true }, { "set": "rescued", "to": true }, { "set": "abandoned", "to": false } ],
+          "text": "The last of the robbers runs off into the trees. The pilgrim gathers his scattered coins with shaking hands. \"I will not forget this, friends. Not while I live.\"\nHe beckons your alchemist close and whispers the making of the draught that has carried him from shrine to shrine.",
+          "do": [ { "rejoin": true }, { "set": "rescued", "to": true }, { "set": "abandoned", "to": false },
+                  { "teachFormula": "wayside-shrine:pilgrims-draught", "grade": 1, "to": "best:Alchemy" } ],
           "next": 2
         },
         {

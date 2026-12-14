@@ -49,8 +49,10 @@ public static class CharacterRecords
     private const int MaximumsAt = 0x64;
     private const int SkillsAt = 0x6B;
     private const int ItemCountAt = 0x7E;
-    private const int SaintsAt = 0x80;
-    private const int SaintBytes = 0x14;
+    /// <summary>Where a record's 20 bytes of known saints start (bit 0x80 &gt;&gt; saint % 8 of byte saint / 8: saints 0 to 159).</summary>
+    public const int SaintsAt = 0x80;
+    /// <summary>How many bytes of known saints a record holds.</summary>
+    public const int SaintBytes = 0x14;
     private const int FormulasAt = 0x94;
     private const int FormulaBytes = 0x16;
     /// <summary>Where a record's 64 pack entries start (6 bytes each: the item word, type, quality, count and weight).</summary>

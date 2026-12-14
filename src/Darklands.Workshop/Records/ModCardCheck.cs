@@ -27,7 +27,13 @@ internal static class ModCardCheck
     public static IReadOnlyList<string> Uses(ModFolder mod, GameData game)
     {
         string Item(int code) => $"item:{code} ({(code >= 0 && code < game.World.Items.Items.Count ? game.World.Items.Items[code].Name : "?")})";
-        string Saint(int saint) => $"saint:{saint} ({(saint < game.World.Items.Saints.Count ? game.World.Items.Saints[saint].FullName : "?")})";
+        // a mod's new saint (release 1.3 R5b) by its id, a game saint by its number
+        string Saint(int saint) => (game.NewSaint(saint) is { } added ? added.Saint.Id : $"saint:{saint}")
+            + $" ({(saint >= 0 && saint < game.World.Items.Saints.Count ? game.World.Items.Saints[saint].FullName : "?")})";
+        // a mod's new potion's formula (release 1.3 R5c) by the potion's id and the grade, a game formula by its number
+        string Formula(int formula) => (game.NewPotionOfFormula(formula) is { } potion
+                ? $"{potion.Potion.Id}, grade {formula - potion.FirstFormula + 1}" : $"formula:{formula}")
+            + $" ({(formula >= 0 && formula < game.Formulas.Count ? game.Formulas[formula].Name : "?")})";
         string Place(CardPlace place) => place.Index < 0
             ? "here (the place shown; on the road the nearest city)"
             : place.Index < game.World.Cities.Cities.Count ? $"{place} ({game.World.Cities.Cities[place.Index].ShortName})" : place.ToString();
@@ -37,6 +43,7 @@ internal static class ModCardCheck
         {
             CardTest.Has has => $"asks whether {has.Who} has {(has.Count > 1 ? $"{has.Count} x " : "")}{Item(has.Code)}{(has.Quality > 0 ? $" of quality {has.Quality} or better" : "")}",
             CardTest.Knows knows => $"asks whether {knows.Who} knows {Saint(knows.Saint)}",
+            CardTest.KnowsFormula knows => $"asks whether {knows.Who} knows the formula {Formula(knows.Formula)}",
             CardTest.Not not => "the opposite: " + Test(not.Test),
             CardTest.Expression expression => $"asks \"{expression.Condition.Text}\"",
             _ => test.ToString(),
@@ -49,6 +56,7 @@ internal static class ModCardCheck
             CardAction.LoseItems lose => $"loses things ({lose.Who})",
             CardAction.KeepItems keep => $"keeps each stack with {keep.Percent}% ({keep.Who})",
             CardAction.TeachSaint teach => $"teaches {Saint(teach.Saint)} to {teach.To}",
+            CardAction.TeachFormula teach => $"teaches the formula {Formula(teach.Formula)} to {teach.To}",
             CardAction.AddSkill add => $"{Skill(add.Skill)} {Signed(add.By)} for {add.To}",
             CardAction.AddAttribute add => $"{Attribute(add.Attribute)} {Signed(add.By)} for {add.To}",
             CardAction.PracticeSkill practice => $"practises {Skill(practice.Skill)} ({practice.Who}, {(practice.Success ? "a success" : "a failure")})",
@@ -99,7 +107,8 @@ internal static class ModCardCheck
     internal static string BattleWords(DataBattle battle, GameData game)
     {
         var types = game.Enemies.Types;
-        string Enemy(int type) => $"enemy:{type} ({(type < types.Count ? types[type].Name : "?")})";
+        // a mod's new type (release 1.3 R5a) by its id, a game type by its number
+        string Enemy(int type) => (game.NewEnemy(type) is { } added ? added.Enemy.Id : $"enemy:{type}") + $" ({(type >= 0 && type < types.Count ? types[type].Name : "?")})";
         var foes = battle.Foes.Select(f => $"{f.Count} x {Enemy(f.Type)} at quality {f.Quality}");
         var field = DataBattle.NamedFields.Values.Contains(battle.Field)
             ? $"on the {DataBattle.FieldName(battle.Field)} (field 0x{battle.Field:X2})" : $"on field 0x{battle.Field:X2}";
@@ -281,8 +290,10 @@ internal static class ModCardCheck
         }
         if (game is not null && battle.Foes.Count == DataBattle.MaxGroups)
         {
-            var enm = game.FileBytes("DARKLAND.ENM");
-            if (battle.Foes.Select(f => EnemySheets.FirstTemplate(enm, f.Type)).Distinct().Count() == DataBattle.MaxGroups)
+            // the catalogue, which holds the mods' new types too (each a look of its own: its own sheets)
+            var enemies = game.Enemies;
+            if (battle.Foes.Where(f => f.Type >= 0 && f.Type < enemies.Types.Count).Select(f => EnemySheets.FirstTemplate(enemies, f.Type)).Distinct().Count()
+                == DataBattle.MaxGroups)
             {
                 yield return new RecordFinding(ModFolders.ManifestName, where,
                     "its three groups are three different kinds: the battle shows two enemy looks at once, so the third may not be placed");
@@ -331,7 +342,9 @@ internal static class ModCardCheck
     /// The English template of the mod's text keys (Copy keys): one Fluent message per page text and option line, its value the mod's
     /// own words in the written form of a card text, to paste into <c>text/&lt;language&gt;/cards.ftl</c> and translate.
     /// </summary>
-    public static string KeyTemplate(ModFolder mod, IReadOnlyList<Darklands.Content.Records.NewItem>? newItems = null)
+    public static string KeyTemplate(ModFolder mod, IReadOnlyList<Darklands.Content.Records.NewItem>? newItems = null,
+        IReadOnlyList<Darklands.Content.Records.NewEnemy>? newEnemies = null, IReadOnlyList<Darklands.Content.Records.NewSaint>? newSaints = null,
+        IReadOnlyList<Darklands.Content.Records.NewPotion>? newPotions = null)
     {
         var text = new StringBuilder();
         text.Append("# ").Append(mod.Source.Name).Append(' ').Append(mod.Source.Version)
@@ -346,12 +359,50 @@ internal static class ModCardCheck
                 .Append(KeyMangling.ToFluentId(key)).Append(" =").Append(TranslatorTemplate.CardValueOf(words)).Append('\n');
         }
         // the names of the mod's new items (release 1.3 R5): the item's name and short name
-        foreach (var item in newItems ?? [])
+        // (a new potion, release 1.3 R5c, is a new item too)
+        foreach (var item in (newItems ?? []).Concat((newPotions ?? []).Select(p => p.AsItem)))
         {
             text.Append("\n# new item \"").Append(item.Id).Append("\", name\n")
                 .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewItems.NameKey(item.Id))).Append(" = ").Append(item.Name).Append('\n');
             text.Append("\n# new item \"").Append(item.Id).Append("\", short name\n")
                 .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewItems.ShortNameKey(item.Id))).Append(" = ").Append(item.ShownShortName).Append('\n');
+        }
+        // the names of the mod's new enemy types (release 1.3 R5a)
+        foreach (var enemy in newEnemies ?? [])
+        {
+            text.Append("\n# new enemy type \"").Append(enemy.Id).Append("\", name\n")
+                .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewEnemies.NameKey(enemy.Id))).Append(" = ").Append(enemy.Name).Append('\n');
+        }
+        // the names and descriptions of the mod's new saints (release 1.3 R5b)
+        foreach (var saint in newSaints ?? [])
+        {
+            text.Append("\n# new saint \"").Append(saint.Id).Append("\", name\n")
+                .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewSaints.NameKey(saint.Id))).Append(" = ").Append(saint.Name).Append('\n');
+            text.Append("\n# new saint \"").Append(saint.Id).Append("\", short name\n")
+                .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewSaints.ShortNameKey(saint.Id))).Append(" = ").Append(saint.ShownShortName).Append('\n');
+            if (saint.Description is { } description)
+            {
+                text.Append("\n# new saint \"").Append(saint.Id).Append("\", description on the prayer screen\n")
+                    .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewSaints.DescriptionKey(saint.Id))).Append(" = ").Append(description).Append('\n');
+            }
+        }
+        // the texts of the mod's new potions' formulae (release 1.3 R5c), grade by grade: name, short name, and the description it gives
+        foreach (var potion in newPotions ?? [])
+        {
+            for (var g = 0; g < potion.Grades.Count; g++)
+            {
+                var formula = potion.Formula(Darklands.Content.Records.NewPotions.FirstFormula + g, g);
+                var where = $"\n# new potion \"{potion.Id}\", formula of grade {g + 1}";
+                text.Append(where).Append(", name\n")
+                    .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewPotions.FormulaNameKey(potion.Id, g))).Append(" = ").Append(formula.Name).Append('\n');
+                text.Append(where).Append(", short name\n")
+                    .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewPotions.FormulaShortNameKey(potion.Id, g))).Append(" = ").Append(formula.ShortName).Append('\n');
+                if (potion.Grades[g].Description is { } description)
+                {
+                    text.Append(where).Append(", description\n")
+                        .Append(KeyMangling.ToFluentId(Darklands.Content.Records.NewPotions.FormulaDescriptionKey(potion.Id, g))).Append(" = ").Append(description).Append('\n');
+                }
+            }
         }
         return text.ToString();
     }

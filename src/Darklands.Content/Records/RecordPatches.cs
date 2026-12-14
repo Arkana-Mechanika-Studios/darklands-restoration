@@ -35,12 +35,28 @@ public sealed record ModRecords(string ModId, string ModName, string ModVersion,
     /// <summary>The items the mod adds (release 1.3 step R5), in its file's order; none for most mods.</summary>
     public IReadOnlyList<NewItem> NewItems { get; init; } = [];
 
+    /// <summary>The enemy types the mod adds (release 1.3 step R5a), in its file's order; none for most mods.</summary>
+    public IReadOnlyList<NewEnemy> NewEnemies { get; init; } = [];
+
+    /// <summary>The saints the mod adds (release 1.3 step R5b), in its file's order; none for most mods.</summary>
+    public IReadOnlyList<NewSaint> NewSaints { get; init; } = [];
+
+    /// <summary>
+    /// The potions the mod adds (release 1.3 step R5c), in its file's order; none for most mods. Each is also one of the mod's new
+    /// items, after those of <see cref="NewItems"/> (<see cref="ItemsAdded"/>).
+    /// </summary>
+    public IReadOnlyList<NewPotion> NewPotions { get; init; } = [];
+
+    /// <summary>Every item the mod adds, in their numbers' order: its new items, then its new potions as items.</summary>
+    public IEnumerable<NewItem> ItemsAdded => NewItems.Concat(NewPotions.Select(p => p.AsItem));
+
     /// <summary>The mod changes or adds records (a mod with neither leaves the data layer as the files hold it).</summary>
-    public bool ChangesRecords => Patches.Count > 0 || NewItems.Count > 0;
+    public bool ChangesRecords => Patches.Count > 0 || NewItems.Count > 0 || NewEnemies.Count > 0 || NewSaints.Count > 0 || NewPotions.Count > 0;
 
     /// <summary>The kinds the mod changes or adds to, in the catalogue's order ("item", "city"): what a saved game's companion file records.</summary>
     public IReadOnlyList<string> Kinds => [.. RecordCatalogue.Kinds.Select(k => k.Word)
-        .Where(w => Patches.Any(p => p.Kind == w) || w == "item" && NewItems.Count > 0)];
+        .Where(w => Patches.Any(p => p.Kind == w) || w == "item" && (NewItems.Count > 0 || NewPotions.Count > 0) || w == "enemy" && NewEnemies.Count > 0
+            || w == "saint" && NewSaints.Count > 0 || w == "formula" && NewPotions.Count > 0)];
 }
 
 /// <summary>What a mod's record files hold once read and checked: its changes to the game's records, its new items, and the problems.</summary>
@@ -49,6 +65,15 @@ public sealed record ModRecords(string ModId, string ModName, string ModVersion,
 /// <param name="NewItems">The items it adds, in file order (release 1.3 step R5).</param>
 public sealed record RecordFiles(IReadOnlyList<RecordPatch> Patches, IReadOnlyList<RecordFinding> Findings, IReadOnlyList<NewItem> NewItems)
 {
+    /// <summary>The enemy types it adds, in file order (release 1.3 step R5a).</summary>
+    public IReadOnlyList<NewEnemy> NewEnemies { get; init; } = [];
+
+    /// <summary>The saints it adds, in file order (release 1.3 step R5b).</summary>
+    public IReadOnlyList<NewSaint> NewSaints { get; init; } = [];
+
+    /// <summary>The potions it adds, with their formulae, in file order (release 1.3 step R5c).</summary>
+    public IReadOnlyList<NewPotion> NewPotions { get; init; } = [];
+
     /// <summary>The changes and the findings (most readers have no new item to look at).</summary>
     public void Deconstruct(out IReadOnlyList<RecordPatch> patches, out IReadOnlyList<RecordFinding> findings)
     {
@@ -65,7 +90,11 @@ public sealed record RecordFiles(IReadOnlyList<RecordPatch> Patches, IReadOnlyLi
 /// An enemy type's record changes the sheets of the kind it fights with: every variant, or one with <c>"variant": n</c>
 /// (<c>{ "enemy:7": { "variant": 3, "attributeStrength": 30 } }</c>).
 /// The mod's items.json may also add new items, named by ids of the mod's own (release 1.3 step R5, <see cref="NewItem"/>):
-/// <c>{ "wayside-shrine:pilgrim-badge": { "standIn": "item:60", "name": "Pilgrim's badge" } }</c>.
+/// <c>{ "wayside-shrine:pilgrim-badge": { "standIn": "item:60", "name": "Pilgrim's badge" } }</c>; its enemies.json new enemy types
+/// (release 1.3 step R5a, <see cref="NewEnemy"/>): <c>{ "wayside-shrine:road-robbers": { "base": "enemy:7", "name": "Road robber" } }</c>;
+/// its saints.json new saints (release 1.3 step R5b, <see cref="NewSaint"/>): <c>{ "wayside-shrine:travellers-patron": { "base": "saint:81", "name": "…" } }</c>;
+/// its formulae.json new potions with their three formulae (release 1.3 step R5c, <see cref="NewPotion"/>):
+/// <c>{ "wayside-shrine:pilgrims-draught": { "base": "item:115", "name": "…", "grades": [ { "mysticNumber": 40, … }, { … }, { … } ] } }</c>.
 /// The format is provisional until the mod spec's review closes (design note, question 10). Comments and trailing commas are
 /// allowed, as in mod.json.
 /// </summary>
@@ -96,6 +125,9 @@ public static class RecordPatchFiles
         var patches = new List<RecordPatch>();
         var findings = new List<RecordFinding>();
         var newItems = new List<NewItem>();
+        var newEnemies = new List<NewEnemy>();
+        var newSaints = new List<NewSaint>();
+        var newPotions = new List<NewPotion>();
         var folder = Path.Combine(modFolder, Folder);
         if (!Directory.Exists(folder))
         {
@@ -122,17 +154,20 @@ public static class RecordPatchFiles
                 findings.Add(new RecordFinding(Shown(name), "", "cannot be read: " + e.Message));
                 continue;
             }
-            ReadKind(Shown(name), text, kind, game, patches, findings, modId, newItems);
+            ReadKind(Shown(name), text, kind, game, patches, findings, modId, newItems, newEnemies, newSaints, newPotions);
         }
-        return new(patches, findings, newItems);
+        return new(patches, findings, newItems) { NewEnemies = newEnemies, NewSaints = newSaints, NewPotions = newPotions };
     }
 
     /// <summary>
     /// Reads one kind's file: its records and fields, each checked (the id exists, the field may be changed, the value is in range). In
-    /// the items' file, a record named by an id of the mod's own (<paramref name="modId"/>) is a new item, read into <paramref name="newItems"/>.
+    /// the items' file, a record named by an id of the mod's own (<paramref name="modId"/>) is a new item, read into <paramref name="newItems"/>;
+    /// in the enemies' file, a new enemy type, read into <paramref name="newEnemies"/>; in the saints' file, a new saint, read into
+    /// <paramref name="newSaints"/>; in the formulae's file, a new potion with its formulae, read into <paramref name="newPotions"/>.
     /// </summary>
     internal static void ReadKind(string file, string text, RecordKind kind, GameData game, List<RecordPatch> patches, List<RecordFinding> findings,
-        string? modId = null, List<NewItem>? newItems = null)
+        string? modId = null, List<NewItem>? newItems = null, List<NewEnemy>? newEnemies = null, List<NewSaint>? newSaints = null,
+        List<NewPotion>? newPotions = null)
     {
         JsonDocument document;
         try
@@ -167,6 +202,48 @@ public static class RecordPatchFiles
                     else if (Records.NewItems.Read(record, modId, file, findings) is { } item)
                     {
                         newItems.Add(item);
+                    }
+                    continue;
+                }
+                // a new enemy type (release 1.3 step R5a): an id of the mod's own in the enemies' file
+                if (kind.Word == "enemy" && modId is not null && newEnemies is not null && Records.NewItems.IsNewId(record.Name)
+                    && RecordCatalogue.Kind(record.Name[..record.Name.IndexOf(':', StringComparison.Ordinal)]) is null)
+                {
+                    if (!newIds.Add(record.Name))
+                    {
+                        findings.Add(new RecordFinding(file, record.Name, "is named twice in this file; name each new enemy type once, with all its fields"));
+                    }
+                    else if (Records.NewEnemies.Read(record, modId, file, game, findings) is { } enemy)
+                    {
+                        newEnemies.Add(enemy);
+                    }
+                    continue;
+                }
+                // a new saint (release 1.3 step R5b): an id of the mod's own in the saints' file
+                if (kind.Word == "saint" && modId is not null && newSaints is not null && Records.NewItems.IsNewId(record.Name)
+                    && RecordCatalogue.Kind(record.Name[..record.Name.IndexOf(':', StringComparison.Ordinal)]) is null)
+                {
+                    if (!newIds.Add(record.Name))
+                    {
+                        findings.Add(new RecordFinding(file, record.Name, "is named twice in this file; name each new saint once, with all its fields"));
+                    }
+                    else if (Records.NewSaints.Read(record, modId, file, game, findings) is { } saint)
+                    {
+                        newSaints.Add(saint);
+                    }
+                    continue;
+                }
+                // a new potion (release 1.3 step R5c): an id of the mod's own in the formulae's file
+                if (kind.Word == "formula" && modId is not null && newPotions is not null && Records.NewItems.IsNewId(record.Name)
+                    && RecordCatalogue.Kind(record.Name[..record.Name.IndexOf(':', StringComparison.Ordinal)]) is null)
+                {
+                    if (!newIds.Add(record.Name))
+                    {
+                        findings.Add(new RecordFinding(file, record.Name, "is named twice in this file; name each new potion once, with all its fields"));
+                    }
+                    else if (Records.NewPotions.Read(record, modId, file, game, findings) is { } potion)
+                    {
+                        newPotions.Add(potion);
                     }
                     continue;
                 }
@@ -234,7 +311,10 @@ public static class RecordPatchFiles
             findings.Add(new RecordFinding(file, key, other is null
                 ? colon < 0 ? $"is not a record id; an id is the kind and the number, as \"{kind.Word}:42\""
                     : kind.Word == "item" ? $"a new item is named by an id of the mod's own, its id then a name, as \"<mod>:pilgrim-badge\""
-                    : $"a new record (an id of the mod's own) cannot be added to {kind.Title.ToLowerInvariant()} yet: this version adds new items only"
+                    : kind.Word == "enemy" ? $"a new enemy type is named by an id of the mod's own, its id then a name, as \"<mod>:road-robbers\""
+                    : kind.Word == "saint" ? $"a new saint is named by an id of the mod's own, its id then a name, as \"<mod>:travellers-patron\""
+                    : kind.Word == "formula" ? $"a new potion, with its formulae, is named by an id of the mod's own, its id then a name, as \"<mod>:pilgrims-draught\""
+                    : $"a new record (an id of the mod's own) cannot be added to {kind.Title.ToLowerInvariant()} yet: this version adds new items, enemy types, saints and potions only"
                 : other.CanPatch ? $"is not {Article(kind.Title)}; it belongs in {Shown(other.File!.PatchFile)}"
                 : $"is not {Article(kind.Title)}; a mod cannot change {other.Title.ToLowerInvariant()} in this version"));
             return null;
@@ -289,7 +369,8 @@ public static class RecordPatchFiles
     }
 
     // a field's value, or null with the problem: no such field, a field no mod may change, a value of the wrong type or out of range
-    private static long? FieldValue(RecordKind kind, JsonProperty field, GameData game, out string? problem)
+    // (a new enemy type's fields are read the same way, NewEnemies.Read)
+    internal static long? FieldValue(RecordKind kind, JsonProperty field, GameData game, out string? problem)
     {
         problem = null;
         if (kind.Field(field.Name) is not { } known)
@@ -358,23 +439,31 @@ public static class RecordPatchFiles
     /// same way each time; the items' file then lists the mod's new items (<paramref name="newItems"/>), in their order. Nothing of that
     /// kind: an existing file is emptied ({}), and none is made.
     /// </summary>
-    public static void Write(string modFolder, RecordKind kind, IEnumerable<RecordPatch> patches, IReadOnlyList<NewItem>? newItems = null)
+    public static void Write(string modFolder, RecordKind kind, IEnumerable<RecordPatch> patches, IReadOnlyList<NewItem>? newItems = null,
+        IReadOnlyList<NewEnemy>? newEnemies = null, IReadOnlyList<NewSaint>? newSaints = null, IReadOnlyList<NewPotion>? newPotions = null)
     {
         var path = PathOf(modFolder, kind);
         var mine = patches.Where(p => p.Kind == kind.Word).ToList();
         var added = kind.Word == "item" ? newItems ?? [] : [];
-        if (mine.Count == 0 && added.Count == 0 && !File.Exists(path))
+        var enemies = kind.Word == "enemy" ? newEnemies ?? [] : [];
+        var saints = kind.Word == "saint" ? newSaints ?? [] : [];
+        var potions = kind.Word == "formula" ? newPotions ?? [] : [];
+        if (mine.Count == 0 && added.Count == 0 && enemies.Count == 0 && saints.Count == 0 && potions.Count == 0 && !File.Exists(path))
         {
             return;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, Text(kind, mine, added));
+        File.WriteAllText(path, Text(kind, mine, added, enemies, saints, potions));
     }
 
     /// <summary>A kind's file as <see cref="Write"/> writes it.</summary>
-    public static string Text(RecordKind kind, IEnumerable<RecordPatch> patches, IReadOnlyList<NewItem>? newItems = null)
+    public static string Text(RecordKind kind, IEnumerable<RecordPatch> patches, IReadOnlyList<NewItem>? newItems = null,
+        IReadOnlyList<NewEnemy>? newEnemies = null, IReadOnlyList<NewSaint>? newSaints = null, IReadOnlyList<NewPotion>? newPotions = null)
     {
         newItems ??= [];
+        newEnemies ??= [];
+        newSaints ??= [];
+        newPotions ??= [];
         var order = kind.Fields.Select((f, i) => (f.Name, i)).ToDictionary(x => x.Name, x => x.i);
         var text = new StringBuilder();
         text.Append("// ").Append(kind.Title).Append(" this mod changes: \"").Append(kind.Word)
@@ -400,7 +489,20 @@ public static class RecordPatchFiles
         {
             text.Append(records.Count + i == 0 ? "\n" : ",\n").Append("  ").Append(Records.NewItems.Text(newItems[i]));
         }
-        return text.Append(records.Count + newItems.Count > 0 ? "\n}\n" : "}\n").ToString();
+        for (var i = 0; i < newEnemies.Count; i++)
+        {
+            text.Append(records.Count + newItems.Count + i == 0 ? "\n" : ",\n").Append("  ").Append(Records.NewEnemies.Text(newEnemies[i]));
+        }
+        for (var i = 0; i < newSaints.Count; i++)
+        {
+            text.Append(records.Count + newItems.Count + newEnemies.Count + i == 0 ? "\n" : ",\n").Append("  ").Append(Records.NewSaints.Text(newSaints[i]));
+        }
+        var before = records.Count + newItems.Count + newEnemies.Count + newSaints.Count;
+        for (var i = 0; i < newPotions.Count; i++)
+        {
+            text.Append(before + i == 0 ? "\n" : ",\n").Append("  ").Append(Records.NewPotions.Text(newPotions[i]));
+        }
+        return text.Append(before + newPotions.Count > 0 ? "\n}\n" : "}\n").ToString();
     }
 }
 

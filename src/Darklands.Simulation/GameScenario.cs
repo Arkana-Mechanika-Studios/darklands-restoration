@@ -130,6 +130,20 @@ public sealed record GameScenario
     [JsonPropertyName("saints")]
     public List<int>? Saints { get; init; }
 
+    /// <summary>
+    /// A mod's new saint by its id (the Records page's Try of a new saint, release 1.3 step R5b): the first member knows it, and the
+    /// prayer screen (<see cref="Screen"/>) opens on it. Null: none.
+    /// </summary>
+    [JsonPropertyName("newSaint")]
+    public string? NewSaint { get; init; }
+
+    /// <summary>
+    /// A mod's new potion by its id (the Records page's Try of a new potion, release 1.3 step R5c): the first member knows its three
+    /// formulae, and the alchemy screen (<see cref="Screen"/>) lists them. Null: none.
+    /// </summary>
+    [JsonPropertyName("newPotion")]
+    public string? NewPotion { get; init; }
+
     /// <summary>Items the first member carries besides the Quick Start's (a formula's ingredients). Null: none added.</summary>
     [JsonPropertyName("items")]
     public List<ScenarioItem>? Items { get; init; }
@@ -187,10 +201,10 @@ public sealed record GameScenario
 
     /// <summary>
     /// Sets <paramref name="state"/> as the scenario says (the Quick Start party's state, before the game opens at the card).
-    /// <paramref name="newItemCode"/> gives the number of a played mod's new item by its id (release 1.3 R5), for an item the
-    /// scenario names by id; null, or an id no played mod adds: that item is not given.
+    /// <paramref name="newRecordNumber"/> gives the number of a played mod's new record by its kind and id (release 1.3 R5, R5a), for an
+    /// item the scenario names by id; null, or an id no played mod adds: that item is not given.
     /// </summary>
-    public void Apply(GameState state, Func<string, int?>? newItemCode = null)
+    public void Apply(GameState state, Content.Records.NewRecordNumber? newRecordNumber = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (Place is int place && place >= 0 && place < state.Locations.Count)
@@ -238,16 +252,27 @@ public sealed record GameScenario
             var first = state.Party.Slots[0];
             foreach (var formula in Formulas ?? [])
             {
-                first.Formulas.Add(formula);
+                first.LearnFormula(formula);
+            }
+            if (NewPotion is { } potion && newRecordNumber?.Invoke("formula", potion) is { } firstFormula)
+            {
+                for (var grade = 0; grade < 3; grade++)
+                {
+                    first.LearnFormula(firstFormula + grade);
+                }
             }
             foreach (var saint in Saints ?? [])
             {
                 first.Saints.Add(saint);
             }
+            if (NewSaint is { } named && newRecordNumber?.Invoke("saint", named) is { } numbered)
+            {
+                first.Saints.Add(numbered);
+            }
             foreach (var item in Items ?? [])
             {
                 // a mod's new item by its id (the Records page's Try of a new item), else the game's item by number
-                var code = item.NewItem is { } id ? newItemCode?.Invoke(id) : item.Item;
+                var code = item.NewItem is { } id ? newRecordNumber?.Invoke("item", id) : item.Item;
                 if (code is { } given)
                 {
                     Core.Rules.Inventory.AddMany(state, 0, given, item.Count);
@@ -276,6 +301,14 @@ public sealed record ScenarioBattle
     [JsonPropertyName("type")]
     public int Type { get; init; }
 
+    /// <summary>
+    /// A played mod's new enemy type by its id (<c>"wayside-shrine:road-robbers"</c>, release 1.3 step R5a), fought instead of
+    /// <see cref="Type"/>; the game numbers it when it starts with the mods. Null: the game's type <see cref="Type"/>.
+    /// </summary>
+    [JsonPropertyName("newEnemy")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NewEnemy { get; init; }
+
     /// <summary>The band's quality (1..): the variant of the enemy's kind it fights with.</summary>
     [JsonPropertyName("quality")]
     public int Quality { get; init; } = 1;
@@ -294,7 +327,7 @@ public sealed record ScenarioBattle
 
     /// <summary>Why the battle cannot be ordered, or null.</summary>
     [JsonIgnore]
-    public string? Problem => Type is < 0 or > 81 ? $"enemy type {Type} is not one of the game's (0 to 81)"
+    public string? Problem => NewEnemy is null && Type is < 0 or > 81 ? $"enemy type {Type} is not one of the game's (0 to 81)"
         : Quality is < 1 or > 9 ? $"the band's quality {Quality} must be from 1 to 9"
         : Count is < 1 or > 8 ? $"the band of {Count} must be from 1 to 8"
         : Seed < 0 ? "the battle's seed must be 0 or more"

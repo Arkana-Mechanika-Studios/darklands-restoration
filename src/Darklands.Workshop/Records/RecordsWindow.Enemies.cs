@@ -248,13 +248,18 @@ internal sealed partial class RecordsWindow
         body.Children.Add(Words("A card's battle is fought inside the card, as the game's road ambushes are: the card goes on at the page of the result. "
             + "Changes to an enemy here count in it. Saving is not offered during such a battle (as in the game).", 11.5, WorkshopTheme.Muted));
         var notes = project.CardNotes();
+        // the layer the page tries: it holds the mod's new enemy types (release 1.3 R5a), so the bands of a new type are named
+        var layered = project.Layered;
         foreach (var battle in battles)
         {
             var fights = battle.Battle.Foes.Any(f => f.Type == type);
+            // a band of one of the mod's new types built on this enemy: it fights as this one, on sheets of its own
+            var copies = !fights && battle.Battle.Foes.Any(f => layered.NewEnemy(f.Type) is { } added && added.Enemy.Base == type);
             var lines = new StackPanel { Spacing = 2 };
-            lines.Children.Add(Words($"Card {battle.Card}, page \"{battle.Page}\"" + (fights ? "  (fights this enemy)" : ""), 13,
-                fights ? WorkshopTheme.Accent : WorkshopTheme.Text));
-            lines.Children.Add(Words(ModCardCheck.BattleWords(battle.Battle, _data), 12));
+            lines.Children.Add(Words($"Card {battle.Card}, page \"{battle.Page}\""
+                + (fights ? "  (fights this enemy)" : copies ? "  (fights a new type built on this enemy)" : ""), 13,
+                fights || copies ? WorkshopTheme.Accent : WorkshopTheme.Text));
+            lines.Children.Add(Words(ModCardCheck.BattleWords(battle.Battle, layered), 12));
             lines.Children.Add(Words(ModCardCheck.ResultWords(battle.Results), 12, WorkshopTheme.Muted));
             foreach (var note in notes.Where(n => n.Where == $"card {battle.Card}, page \"{battle.Page}\""))
             {

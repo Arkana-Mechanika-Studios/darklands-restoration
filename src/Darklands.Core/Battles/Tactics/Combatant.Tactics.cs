@@ -260,6 +260,13 @@ public sealed partial class Combatant
 
     public int SpellPower { get; set; }
 
+    /// <summary>
+    /// The item code of a mod's new potion being thrown (release 1.3 step R5c): <see cref="Spell"/> is then its base's effect, and the
+    /// potion is taken from its own stack. 0 for a game potion (taken by type and quality, as the original does).
+    /// </summary>
+    // Not in the original: the 1.3 mods' new potions.
+    public int ThrownItem { get; set; }
+
     /// <summary>DS:C77E / DS:C8B2: the stairs record it stands on / takes; DS:C64C door; DS:C784 chest; DS:C7FE exit zone; DS:C81C loot pile.</summary>
     public int StairsToTake { get; set; } = -1;
 

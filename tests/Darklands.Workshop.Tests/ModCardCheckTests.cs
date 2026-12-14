@@ -186,11 +186,11 @@ public sealed class ModCardCheckTests
                 Assert.Empty(window.RunCheck());
                 // the ids with their names from the player's files (only shown: the mod holds the numbers)
                 var item = GameData.For(files).World.Items.Items[58].Name;
-                var saint = GameData.For(files).World.Items.Saints[22].FullName;
                 Assert.Contains(window.Status, l => l.Contains($"option 1: gives item:58 ({item}) to leader", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains($"option 4: asks whether anyone has item:58 ({item})", StringComparison.Ordinal));
-                Assert.Contains(window.Status, l => l.Contains($"page \"saint\": teaches saint:22 ({saint}) to leader", StringComparison.Ordinal));
-                Assert.Contains(window.Status, l => l.Contains("page \"light\": the opposite: asks whether leader knows saint:22", StringComparison.Ordinal));
+                // the shrine's own saint (1.3 R5b), named by its id and the mod's name for it
+                Assert.Contains(window.Status, l => l.Contains("page \"saint\": teaches wayside-shrine:travellers-patron (St. Wayfarer) to leader", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("page \"light\": the opposite: asks whether leader knows wayside-shrine:travellers-patron (St. Wayfarer)", StringComparison.Ordinal));
                 // the blessing (1.3 V2 + V3): the prayer's Religion test and the standing it raises
                 Assert.Contains(window.Status, l => l.Contains("option 2: tests Religion (best:Religion), chance skill(chosen, Religion) + 15, practised", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"blessed\": standing +1 to +3 at here (the place shown; on the road the nearest city)", StringComparison.Ordinal));
@@ -202,10 +202,12 @@ public sealed class ModCardCheckTests
                 Assert.Contains(window.Status, l => l.Contains("option 2: the opposite: asks \"state.blessed\"", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"blessed\": sets state.blessed to true at here (the place shown; on the road the nearest city) for 30 day(s)", StringComparison.Ordinal));
                 // the robbers' battle (1.3 V5): the band named from the player's files, where each result leads, and who comes back
-                var bandit = GameData.For(files).Enemies.Types[7].Name;
-                Assert.Contains(window.Status, l => l.Contains($"card 367, page \"fight\": a battle on the road (field 0x2F): 3 to 5 x enemy:7 ({bandit}) at quality lore / 4 + 1; "
+                //   (the robbers: the mod's own enemy type, 1.3 R5a, named by its id and the mod's name)
+                Assert.Contains(window.Status, l => l.Contains("card 367, page \"fight\": a battle on the road (field 0x2F): 3 to 5 x wayside-shrine:road-robbers (Road robber) at quality lore / 4 + 1; "
                     + "won: page \"won\", fled: page \"fled\", beaten: page \"beaten\", surrendered: page \"surrendered\"", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("card 367, page \"won\": brings back the members who left the battle's field", StringComparison.Ordinal));
+                // the pilgrim's draught (1.3 R5c), taught by its id and grade, the formula named from the layer
+                Assert.Contains(window.Status, l => l.Contains("card 367, page \"won\": teaches the formula wayside-shrine:pilgrims-draught, grade 1 (Pilgrim's draught) to best:Alchemy", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("card 367, page \"beaten\": lets the members who left the battle's field go for good", StringComparison.Ordinal));
                 // the only note is the picture's advised size (the user's painting, 1586x992): none of the cards'
                 Assert.DoesNotContain(window.Status, l => l.StartsWith("Note: mod.json", StringComparison.Ordinal) || l.StartsWith("Note: text/", StringComparison.Ordinal));
@@ -219,8 +221,12 @@ public sealed class ModCardCheckTests
                 Assert.NotNull(template);
                 Assert.Contains("mod-wayside-shrine-card-366-saint =", template, StringComparison.Ordinal);
                 Assert.DoesNotContain(item, template, StringComparison.Ordinal);
-                // the cards' 45 texts and the pilgrim's badge's name and short name (1.3 R5)
-                Assert.Contains(window.Status, l => l.StartsWith("Copied 47 text key(s) in English", StringComparison.Ordinal));
+                // the cards' 45 texts, the pilgrim's badge's name and short name (1.3 R5), the road robbers' name (1.3 R5a) and St. Wayfarer's
+                //   name, short name and description (1.3 R5b), the pilgrim's draught's name and short name and its three formulae's (1.3 R5c)
+                Assert.Contains(window.Status, l => l.StartsWith("Copied 59 text key(s) in English", StringComparison.Ordinal));
+                Assert.Contains("mod-wayside-shrine-formula-pilgrims-draught-1-name = Pilgrim's draught", template, StringComparison.Ordinal);
+                Assert.Contains("mod-wayside-shrine-saint-travellers-patron-name = St. Wayfarer", template, StringComparison.Ordinal);
+                Assert.Contains("mod-wayside-shrine-enemy-road-robbers-name = Road robber", template, StringComparison.Ordinal);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (shots is { Length: > 0 })
                 {

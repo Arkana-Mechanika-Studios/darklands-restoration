@@ -169,7 +169,11 @@ internal sealed partial class RecordsWindow : Window
 
         var left = Column(new DockPanel { Children = { Top(Words("Kinds", 12, WorkshopTheme.Faint)), _kinds } }, WorkshopTheme.Side);
         var middle = Column(new DockPanel { Children = { Top(_search), Top(_onlyChanged), _records } }, WorkshopTheme.Bg);
-        var right = new ScrollViewer { Content = _detail, Padding = new Thickness(18, 14) };
+        // the page's spacing is the content's margin, not the scroll viewer's padding: the scroll viewer measures its content at
+        //   its whole width and only arranges it inside the padding, so a page measured with the padding ran 36 pixels past the
+        //   right edge (a wrapped paragraph and the panels' right borders cut off)
+        _detail.Margin = new Thickness(18, 14);
+        var right = new ScrollViewer { Content = _detail };
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("220,320,*") };
         Grid.SetColumn(middle, 1);
@@ -309,6 +313,21 @@ internal sealed partial class RecordsWindow : Window
         if (Project is not null && _kind.Word == "item" && _detail.Content is StackPanel added)
         {
             added.Children.Add(NewItemsPanel(row.Index));
+        }
+        // the enemy types the mod adds (release 1.3 R5a), under the game's enemies
+        if (Project is not null && _kind.Word == "enemy" && _detail.Content is StackPanel addedEnemies)
+        {
+            addedEnemies.Children.Add(NewEnemiesPanel(row.Index));
+        }
+        // the potions the mod adds (release 1.3 R5c), under the game's formulae
+        if (Project is not null && FormulaeShown && _detail.Content is StackPanel addedPotions)
+        {
+            addedPotions.Children.Add(NewPotionsPanel(row.Index));
+        }
+        // the saints the mod adds (release 1.3 R5b), under the game's saints
+        if (Project is not null && _kind.Word == "saint" && _detail.Content is StackPanel addedSaints)
+        {
+            addedSaints.Children.Add(NewSaintsPanel(row.Index));
         }
         if (Project is not null && _kind.CanPatch && _detail.Content is StackPanel page)
         {
@@ -714,9 +733,12 @@ internal sealed partial class RecordsWindow : Window
         _ => WorkshopTheme.Faint,
     };
 
-    // ", 1 new item" after the fields a mod changes (nothing when it adds none)
+    // ", 1 new item(s), 1 new enemy type(s), 1 new saint(s), 1 new potion(s)" after the fields a mod changes (nothing for what it adds none of)
     private static string NewItemWords(RecordsProject project) =>
-        project.AddedItems.Count == 0 ? "" : $", {project.AddedItems.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} new item(s)";
+        (project.AddedItems.Count == 0 ? "" : $", {project.AddedItems.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} new item(s)")
+        + (project.AddedEnemies.Count == 0 ? "" : $", {project.AddedEnemies.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} new enemy type(s)")
+        + (project.AddedSaints.Count == 0 ? "" : $", {project.AddedSaints.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} new saint(s)")
+        + (project.AddedPotions.Count == 0 ? "" : $", {project.AddedPotions.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} new potion(s)");
 
     // ---- small layout helpers ----
 

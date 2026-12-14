@@ -1,0 +1,15 @@
+// A new potion (docs/modding/DATA-MODS.md "New potions"): the pilgrim's draught, a restorative for the road, which the old pilgrim
+// teaches the party that saves him from the robbers (card 367). It is named by an id of the mod's own, the mod's id then a name.
+// "base" is the game potion it is on: item 115. Drunk, the draught does what that potion does; its item is that potion's under its
+// own name, short name and value (a little below the base's), and a saved game holds the base in its place, so the original game
+// (or this one without the mod) loads it, and finds the base potion in the pack.
+// Its three formulae ("grades": 1 to 3) are the base's with the mystic number 10 lower and one fewer of each grade's costliest
+// ingredient (counted by what the slot costs in all), at the same risk: a little easier, a little cheaper. They take the potion's
+// name where they give none. The game numbers them after its own 66 formulae.
+{
+  "wayside-shrine:pilgrims-draught": { "base": "item:115", "name": "Pilgrim's draught", "shortName": "Draught", "value": 360, "grades": [
+    { "mysticNumber": 71, "risk": 0, "ingredient1Count": 1, "ingredient1Item": 77, "ingredient2Count": 1, "ingredient2Item": 83, "ingredient3Count": 3, "ingredient3Item": 92, "ingredient4Count": 3, "ingredient4Item": 93 },
+    { "mysticNumber": 80, "risk": 0, "ingredient1Count": 1, "ingredient1Item": 77, "ingredient2Count": 1, "ingredient2Item": 86, "ingredient3Count": 2, "ingredient3Item": 92, "ingredient4Count": 3, "ingredient4Item": 93 },
+    { "mysticNumber": 88, "risk": 0, "ingredient1Count": 1, "ingredient1Item": 83, "ingredient2Count": 1, "ingredient2Item": 86, "ingredient3Count": 1, "ingredient3Item": 92, "ingredient4Count": 1, "ingredient4Item": 93 }
+  ] }
+}

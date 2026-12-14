@@ -475,18 +475,49 @@ public sealed partial class EffectField
         }
     }
 
-    /// <summary>Takes one of the potion thrown (party members only; enemies cast from their charges).</summary>
+    /// <summary>
+    /// Takes one of the potion thrown (party members only; enemies cast from their charges). A mod's new potion (<paramref name="item"/>,
+    /// release 1.3 step R5c) is taken from its own stack, by its item code: its type is its base's, and the type would find the base's
+    /// stack as well. A game potion (<paramref name="item"/> 0) is taken as the original takes it, by type and quality; a member who also
+    /// carries a new potion of that type has the game potion's stack taken, never the new one's.
+    /// </summary>
     // orig: R019+0x0DFE (1EF8:0DFE) matched
-    public void UseUpPotion(int i, int potion, int quality)
+    public void UseUpPotion(int i, int potion, int quality, int item = 0)
     {
         if (i < Combatant.PartySlots)
         {
+            var items = Battle[i].Items;
+            // Not in the original: a mod's new potion, whose effect is the potion thrown (a stale code never takes another potion's stack)
+            if (item != 0 && Battle.PotionOrigin(item) - Items.Potions.FirstPotion == potion)
+            {
+                var k = items.FindIndex(s => s.Code == item && (byte)s.Quality == quality);
+                if (k >= 0)
+                {
+                    Attacks.ConsumeSlot(Battle, i, k);
+                }
+                return;
+            }
+            // Not in the original: a game potion thrown by a member who carries a new potion (its own code, its base's type): the
+            //   original's search by type and quality, passing over the new potions' stacks
+            if (items.Any(s => Battle.PotionOrigin(s.Code) != s.Code))
+            {
+                var k = items.FindIndex(s => (byte)s.Type == (byte)(potion + 0x84) && (byte)s.Quality == quality && Battle.PotionOrigin(s.Code) == s.Code);
+                if (k >= 0)
+                {
+                    Attacks.ConsumeSlot(Battle, i, k);
+                }
+                return;
+            }
             Attacks.ConsumeItem(Battle, i, (byte)(potion + 0x84), (byte)quality);
         }
     }
 
-    /// <summary>The Throw submenu of member i: its throwable potions (types 0x5F..0x68 but Black Cloud, quality 20..49), one line per potion and grade, at most 20.</summary>
-    /// <returns>The lines (potion 0..9, quality, count), empty when there is none (or the member is held: DS:97DD = 2 either way).</returns>
+    /// <summary>
+    /// The Throw submenu of member i: its throwable potions (types 0x5F..0x68 but Black Cloud, quality 20..49), one line per potion and
+    /// grade, at most 20. A mod's new potion on one of them (release 1.3 step R5c) has its own lines after the game's, while there are
+    /// fewer than 20, each named by its item code.
+    /// </summary>
+    /// <returns>The lines (potion 0..9, or a new potion's item code; quality, count), empty when there is none (or the member is held: DS:97DD = 2 either way).</returns>
     // orig: R019+0x0C80 (1EF8:0C80) matched
     // C: a member whose action word has bit 1 (fighting hand to hand) gets no list (the menu entry is disabled).
     public List<(int Potion, int Quality, int Count)> ThrowList(int i)
@@ -526,7 +557,30 @@ public sealed partial class EffectField
                 lines.Add((e.Id, e.Quality, e.Count));
             }
         }
+        NewPotionLines(c, lines);
         return lines;
+    }
+
+    // Not in the original: a mod's new potion (release 1.3 step R5c) on a thrown potion has lines of its own, by its item code, one per
+    //   grade as the game's (a later stack of one grade stands for it, as the game's list keeps the last), after the game's while there
+    //   are fewer than 20; the line throws its base's effect (ChooseThrow). Without such a potion the list is the original's.
+    private void NewPotionLines(Combatant c, List<(int Potion, int Quality, int Count)> lines)
+    {
+        var added = new List<(int Potion, int Quality, int Count)>();
+        foreach (var s in c.Items)
+        {
+            var origin = Battle.PotionOrigin(s.Code);
+            if (origin != s.Code && origin is >= 0x5F and <= 0x68 && origin != 0x61 && (byte)s.Quality is >= 0x14 and < 0x32)
+            {
+                var grade = (byte)s.Quality / 10;
+                added.RemoveAll(l => l.Potion == s.Code && l.Quality / 10 == grade);
+                added.Add((s.Code, (byte)s.Quality, (byte)s.Count));
+            }
+        }
+        foreach (var line in added.OrderBy(l => l.Potion).ThenBy(l => l.Quality).TakeWhile(_ => lines.Count < 20))
+        {
+            lines.Add(line);
+        }
     }
 
     /// <summary>

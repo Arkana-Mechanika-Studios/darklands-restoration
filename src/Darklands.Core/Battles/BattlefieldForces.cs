@@ -22,6 +22,13 @@ public sealed class BattlefieldForces
     private readonly CombatTables _tables;
     private readonly IRandomSource _random;
 
+    /// <summary>
+    /// The game's sheet that sheet <paramref name="template"/> is a copy of (<see cref="EnemyTemplate.Origin"/>): itself for the game's
+    /// sheets; for a mod's new enemy type (release 1.3 step R5a), its base's sheet, so the rules keyed by a sheet's number treat it alike.
+    /// </summary>
+    /// <remarks>Not in the original: the 1.3 mods' new enemy types.</remarks>
+    public int SheetOrigin(int template) => _catalogue.Templates[template].Origin;
+
     // orig: monsters-reset R004+0x04CC (0E76:04CC) draft; groups-reset R004+0x1060 (0E76:1060) draft
     public BattlefieldForces(EnemyCatalogue catalogue, IReadOnlyList<ItemDefinition> items, CombatTables tables, IRandomSource random)
     {
@@ -78,7 +85,8 @@ public sealed class BattlefieldForces
     // orig: monster-type-lookup R004+0x06AA (0E76:06AA) draft; checked against draft R004+0x06AA..0x0AB6 (type walk, variant, palettes, weapon choice, weapon item); tests: Oracle:enemies.json
     public int AddKind(int level, int type, int quality)
     {
-        if (type < 0 || type >= 0x52)
+        // C: type >= 0x52, the game's 82 types; a mod's new types follow them (release 1.3 step R5a), and without one the count is 82
+        if (type < 0 || type >= _catalogue.Types.Count)
         {
             return -1;
         }
@@ -128,7 +136,8 @@ public sealed class BattlefieldForces
             BaseLoad = template.Load,
         };
         var scheme = RollDice(1, template.ColourSchemes);
-        if (type == 0x4D)
+        // C: type == 0x4D; a new type built on it (release 1.3 step R5a) is drawn as it is, and a game type's origin is itself
+        if (_catalogue.Types[type].Origin == 0x4D)
         {
             scheme = 3;
         }
@@ -284,7 +293,8 @@ public sealed class BattlefieldForces
                 kind.Load = (byte)(kind.Load + (sbyte)n * weight);
             }
         }
-        if (first == 0x3D)
+        // C: first == 0x3D; a copy of that sheet for a new type (release 1.3 step R5a) carries it too, and a game sheet's origin is itself
+        if (_catalogue.Templates[first].Origin == 0x3D)
         {
             // The kind with template 0x3D always carries item 0x73 (type 0x98, quality 40).
             var weight = WeightOf(0x73);
@@ -344,7 +354,8 @@ public sealed class BattlefieldForces
             var firstTemplate = new int[MaxKinds];
             Array.Fill(firstTemplate, -1);
             var members = new int[MaxKinds];
-            var total = new int[0x47];
+            // C: an array of the game's 71 sheets; a mod's new types add sheets after them (release 1.3 step R5a)
+            var total = new int[_catalogue.Templates.Count];
             var distinct = 0;
             for (var k = 0; k < kinds.Count; k++)
             {
@@ -404,7 +415,8 @@ public sealed class BattlefieldForces
                 {
                     continue;
                 }
-                switch (firstTemplate[k])
+                // C: switch on the sheet's number; a copy for a new type (release 1.3 step R5a) answers as its game sheet does
+                switch (_catalogue.Templates[firstTemplate[k]].Origin)
                 {
                     case 0x15 or 0x16 or 0x19 or 0x1A or 0x1B or 0x1C or 0x1D or 0x23 or 0x2D or 0x33 or 0x35:
                         // These troops keep their missiles, but at most one of them per group.
@@ -542,7 +554,8 @@ public sealed class BattlefieldForces
         {
             int missileChance, missileSkill, qualityBonus, damageBonus, penetrationChance, penetrationBonus, damageChance,
                 qualityChance, protectionChance, protection, armourBonus;
-            switch (t)
+            // C: switch on the sheet's number; a copy for a new type (release 1.3 step R5a) trains as its game sheet does
+            switch (_catalogue.Templates[t].Origin)
             {
                 case 0x15:
                     (missileChance, missileSkill, qualityBonus, damageBonus, penetrationChance) = (3, 0x1E, 0x16, 4, 1);

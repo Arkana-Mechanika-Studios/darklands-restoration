@@ -62,6 +62,19 @@ internal static class RecordsTry
     };
 
     /// <summary>
+    /// The scenario of a battle against a band of the mod's new enemy type <paramref name="id"/> (release 1.3 step R5a), as
+    /// <see cref="Battle(int, int, int, string)"/>: the game numbers the type when it starts with the mod.
+    /// </summary>
+    public static GameScenario Battle(string id, int quality, int count, string mod) => new()
+    {
+        Title = $"a battle against the new enemy type {id} (quality {quality}), with the mod {mod}",
+        Card = Darklands.Simulation.CardDispatcher.OverlandMap,
+        Hour = 12,
+        Battle = new ScenarioBattle { NewEnemy = id, Quality = quality, Count = count },
+        Notes = ["Started by the Workshop's Records page (Try): the new enemy type as the mod makes it. E in the battle shows its sheet."],
+    };
+
+    /// <summary>
     /// The scenario of a mod's card (release 1.3 V5: a card with a battle): the game starts on the card, by day, at city
     /// <paramref name="city"/> (the place the card's texts name), so the card plays as when the party comes to it.
     /// </summary>
@@ -108,6 +121,22 @@ internal static class RecordsTry
     };
 
     /// <summary>
+    /// The scenario of a mod's new potion (release 1.3 step R5c), named by its id: the game opens at the first member's alchemy bench,
+    /// the member knowing the potion's three formulae and carrying the ingredients of <paramref name="ingredients"/> (one grade's) for
+    /// <paramref name="batches"/> batches.
+    /// </summary>
+    public static GameScenario NewPotionAlchemy(string id, IReadOnlyList<Darklands.Core.Items.Ingredient> ingredients, int batches, string mod) => new()
+    {
+        Title = $"the alchemy bench with the new potion {id} and its ingredients, with the mod {mod}",
+        Card = Darklands.Simulation.CardDispatcher.OverlandMap,
+        Hour = 12,
+        Screen = "AlchemyScreen",
+        NewPotion = id,
+        Items = [.. ingredients.Where(i => i.Count != 0).GroupBy(i => i.Item).Select(g => new ScenarioItem { Item = g.Key, Count = g.Sum(i => i.Count) * batches })],
+        Notes = ["Started by the Workshop's Records page (Try): the first member knows the new potion's formulae and carries the ingredients of one of them."],
+    };
+
+    /// <summary>
     /// The scenario of a saint (release 1.3 step R4): the game opens at the church of city <paramref name="city"/> by day, with the
     /// first member knowing the saint and praying to it; on the saint's feast day when <paramref name="feastDay"/> is given (the day of
     /// the year, as the mod leaves it).
@@ -122,6 +151,22 @@ internal static class RecordsTry
         Screen = "SaintPrayerScreen",
         Saints = [saint],
         Notes = ["Started by the Workshop's Records page (Try): the first member knows the saint and prays to it at the church."],
+    };
+
+    /// <summary>
+    /// The scenario of a mod's new saint (release 1.3 step R5b), named by its id: as <see cref="Prayer(int, int, int?, string)"/>, the
+    /// first member knowing the new saint and praying to it at the church, on its feast day when given.
+    /// </summary>
+    public static GameScenario Prayer(string id, int city, int? feastDay, string mod) => new()
+    {
+        Title = $"a prayer to the new saint {id} at the church of city {city}{(feastDay is { } d ? $" on day {d} of the year" : "")}, with the mod {mod}",
+        Card = ChurchDistrict,
+        Place = city,
+        Hour = 12,
+        DayOfYear = feastDay,
+        Screen = "SaintPrayerScreen",
+        NewSaint = id,
+        Notes = ["Started by the Workshop's Records page (Try): the first member knows the new saint and prays to it at the church."],
     };
 
     /// <summary>The city gate by day (card 2), where the new item Try opens by default: the first card a city shows.</summary>
@@ -190,7 +235,7 @@ internal static class RecordsTry
         try
         {
             Directory.CreateDirectory(Path.Combine(Folder, "saves"));
-            var file = Path.Combine(Folder, scenario.Battle is { } battle ? $"try-battle-{battle.Type}.json"
+            var file = Path.Combine(Folder, scenario.Battle is { } battle ? $"try-battle-{battle.NewEnemy?[(battle.NewEnemy.IndexOf(':') + 1)..] ?? battle.Type.ToString(System.Globalization.CultureInfo.InvariantCulture)}.json"
                 : scenario.Screen == "LoadGameScreen" ? "try-saved-games.json" : $"try-{scenario.Card:X2}-{scenario.Place ?? 0}.json");
             File.WriteAllText(file, scenario.ToJson());
             var start = new ProcessStartInfo(program) { UseShellExecute = false };

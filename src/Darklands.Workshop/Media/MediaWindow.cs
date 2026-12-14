@@ -257,7 +257,11 @@ internal sealed class MediaWindow : Window
             Padding = new Thickness(10, 12),
             Child = new DockPanel { Children = { listHead, _files } },
         };
-        var right = new ScrollViewer { Content = _detail, Padding = new Thickness(18, 14) };
+        // the page's spacing is the content's margin, not the scroll viewer's padding: the scroll viewer measures its content at
+        //   its whole width and only arranges it inside the padding, so a page measured with the padding ran 36 pixels past the
+        //   right edge (a wrapped paragraph and the panels' right borders cut off)
+        _detail.Margin = new Thickness(18, 14);
+        var right = new ScrollViewer { Content = _detail };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("320,*") };
         Grid.SetColumn(right, 1);
         grid.Children.Add(left);

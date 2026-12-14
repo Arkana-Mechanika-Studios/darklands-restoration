@@ -207,7 +207,8 @@ public sealed class CampStay
     //   0x16 known-recipes bytes is non-zero (the A key and the menu line's colour both ask it).
     // C: `cmp byte ptr [si+0x7BE], 0` (R036+0x1E9B) tests the whole byte: bits 3..7 (not formulas; only a file can set them) count too;
     //   unit run of R036+0x1E80 (t_alch.py, local/batch/evid1): byte 0x80 -> 1, 0x08 -> 1, 0x07 -> 1, 0 -> 0; tests: CampAndSheetRulesTests
-    public bool CanDoAlchemy(int i) => Member(i).Formulas.Bytes.Any(b => b != 0);
+    //   A mod's new formula (release 1.3 step R5c) counts too; a member who knows none has the original's test.
+    public bool CanDoAlchemy(int i) => Member(i).Formulas.Bytes.Any(b => b != 0) || Member(i).NewFormulas.Count > 0;
 
     public bool CanEarnMoney => Place == CampPlace.Inn;
 

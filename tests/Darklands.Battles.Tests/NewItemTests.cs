@@ -58,8 +58,10 @@ public sealed class NewItemTests
         Assert.Equal(Badge, layer.NewItem(200)!.Item.Id);
         Assert.Null(layer.NewItem(199));
 
+        // the badge, then the sample's pilgrim's draught (a new potion is a new item too, 1.3 R5c: 201)
         var items = layer.World.Items.Items;
-        Assert.Equal(201, items.Count);
+        Assert.Equal(202, items.Count);
+        Assert.Equal("Pilgrim's draught", items[201].Name);
         Assert.Equal(200, game.World.Items.Items.Count);
         var spike = items[IronSpike];
         var badge = items[200];
@@ -69,10 +71,14 @@ public sealed class NewItemTests
         Assert.Equal((8, spike.Weight, spike.Quality, spike.Rarity), (badge.Value, badge.Weight, badge.Quality, badge.Rarity));
         Assert.Equal(0x80, badge.Flags[4] & 0x80);
         Assert.True(layer.World.ItemDefinitions[200].CannotBeTraded);
-        // the saints' and formulae's names after the items are read as before
-        Assert.Equal(game.World.Items.Saints.Select(s => s.FullName), layer.World.Items.Saints.Select(s => s.FullName));
-        Assert.Equal(game.Formulas.Select(f => f.Name), layer.Formulas.Select(f => f.Name));
-        // the sample's cards hold the badge's number
+        // the saints' and formulae's names after the items are read as before (the game's 136 saints, then the sample's own, 1.3 R5b)
+        Assert.Equal(game.World.Items.Saints.Select(s => s.FullName), layer.World.Items.Saints.Take(136).Select(s => s.FullName));
+        Assert.Equal("St. Wayfarer", Assert.Single(layer.World.Items.Saints.Skip(136)).FullName);
+        Assert.Equal(game.Formulas.Select(f => f.Name), layer.Formulas.Take(66).Select(f => f.Name));
+        Assert.Equal(["Pilgrim's draught", "Pilgrim's draught", "Pilgrim's draught"], layer.Formulas.Skip(66).Select(f => f.Name));
+        // the sample's cards hold the badge's number, and the robbers' card teaches the draught's grade 1 (formula 66)
+        Assert.Contains(set.Played[0].Cards.Single(c => c.Number == 367).Pages.Single(p => p.Id == "won").Effects.Actions,
+            a => a is CardAction.TeachFormula { Formula: 66 });
         var shrine = set.Played[0].Cards.Single(c => c.Number == 366);
         Assert.Contains(Badge, set.Played[0].NewItemsNamed);
         Assert.Contains(shrine.Pages.Single(p => p.Id == "fulfilled").Effects.Actions, a => a is CardAction.GiveItem { Code: 200 });

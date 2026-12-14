@@ -45,6 +45,25 @@ public static class EnemySheets
         return first;
     }
 
+    /// <summary>
+    /// The first template of the kind type <paramref name="type"/> fights with, as <see cref="FirstTemplate(ReadOnlySpan{byte}, int)"/>, read
+    /// from a decoded catalogue: the layer's, which holds the mods' new enemy types after the game's (release 1.3 step R5a).
+    /// </summary>
+    public static int FirstTemplate(EnemyCatalogue catalogue, int type)
+    {
+        var typeIndex = type;
+        while (typeIndex > 0 && (catalogue.Types[typeIndex].Flags & 0x3F) == 0)
+        {
+            typeIndex--;
+        }
+        var first = (int)catalogue.Types[typeIndex].Template;
+        while (first > 0 && catalogue.Templates[first].VariantCount < 0)
+        {
+            first--;
+        }
+        return first;
+    }
+
     /// <summary>The kind's sheets type <paramref name="type"/> fights with: the first template and its variants, in order (variant 1 first).</summary>
     public static IReadOnlyList<int> Of(ReadOnlySpan<byte> enm, int type)
     {

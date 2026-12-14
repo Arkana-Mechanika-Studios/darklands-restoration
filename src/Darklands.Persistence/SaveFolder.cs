@@ -138,6 +138,12 @@ public sealed class SaveFolder(string path)
         var sav = File.ReadAllBytes(FindIgnoringCase(fileName) ?? throw new FileNotFoundException(fileName));
         var bsv = FindIgnoringCase(BattleFileOf(fileName)) is { } battle ? File.ReadAllBytes(battle) : [];
         var loaded = OriginalSaves.Read(sav, bsv, fileName, data, running);
+        // DIVERGENCE: no original: with mods that add saints, the .SAV's bits past saint 135 (the original's overflow marks) are set aside
+        //   so they do not read as the mods' saints, and written back into the file by the next save (release 1.3 R5b; NewSaintSaves)
+        if (Mods?.NewSaints is { Count: > 0 })
+        {
+            NewSaintSaves.SetAside(loaded.State);
+        }
         // a game saved with mods: its companion file marks it and gives the mods' card numbers back (ModdedSaves)
         if (FindIgnoringCase(ModdedSaves.CompanionOf(fileName)) is { } companion)
         {
@@ -205,18 +211,33 @@ public sealed class SaveFolder(string path)
         var newItems = Mods?.NewItems ?? [];
         var stoodIn = new List<StoodIn>();
         var putBack = newItems.Count > 0 ? NewItemSaves.InBattleFile(state.BattleFile, newItems, stoodIn) : () => { };
+        // DIVERGENCE: no original: a brew of a mod's new potion under way is written as its base's formula, and the new formulae the
+        //   characters know are never in the .SAV; the companion file lists both (release 1.3 R5c). Without new potions, as before.
+        var newPotions = Mods?.NewPotions ?? [];
+        var brews = new List<BrewOfNewPotion>();
+        var putBackBrews = newPotions.Count > 0 ? NewFormulaSaves.BrewsAsBase(state, newPotions, brews) : () => { };
+        // the character each file record is written from: for the new formulae they know and the saint bits set aside (release 1.3 R5b, R5c)
+        var written = newPotions.Count > 0 || Mods?.NewSaints is { Count: > 0 } ? new List<Core.Characters.Character>() : null;
         byte[] sav, bsv;
         try
         {
-            (sav, bsv) = OriginalSaves.Write(state, comment, music, soundEffects, inBattle, Mods?.SavedCardOf, rules);
+            (sav, bsv) = OriginalSaves.Write(state, comment, music, soundEffects, inBattle, Mods?.SavedCardOf, rules, written);
         }
         finally
         {
             putBack();
+            putBackBrews();
         }
+        var knownFormulae = written is null ? [] : NewFormulaSaves.Known(written, newPotions);
         if (newItems.Count > 0)
         {
             sav = NewItemSaves.InSave(sav, newItems, stoodIn);
+        }
+        // DIVERGENCE: no original: a mod's new saint is never in the .SAV; the companion file lists who knows it (release 1.3 R5b)
+        var knownSaints = new List<KnownNewSaint>();
+        if (Mods?.NewSaints is { Count: > 0 } newSaints)
+        {
+            sav = NewSaintSaves.InSave(sav, written!, newSaints, knownSaints);
         }
         File.WriteAllBytes(System.IO.Path.Combine(folder, name.ToUpperInvariant()), sav);
         var battle = BattleFileOf(name);
@@ -229,7 +250,8 @@ public sealed class SaveFolder(string path)
         var companion = FindIgnoringCase(folder, ModdedSaves.CompanionOf(name));
         if (ModdedSaves.ModsUsed(state).Count > 0)
         {
-            File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, Mods?.Records, Mods?.State, stoodIn));
+            File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, Mods?.Records, Mods?.State, stoodIn, knownSaints,
+                knownFormulae, brews));
         }
         else if (companion is not null)
         {

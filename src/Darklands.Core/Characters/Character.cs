@@ -179,8 +179,44 @@ public sealed class Character
     /// <summary>Saints the character knows (0..159), kept as the record's 20 bytes.</summary>
     public KnownBits Saints { get; } = KnownBits.SaintTable();
 
+    /// <summary>
+    /// The original's own bits 136 to 159 of the record's saint bytes (bytes 17 to 19), set aside while the played mods add saints
+    /// (release 1.3 R5b): there those bits are the mods' saints, so the bits the original sets there (the witch card's formula
+    /// overflow, S116) are kept here instead, never read as a saint, and written back into the .SAV as the original leaves them.
+    /// All zero without saint mods: the original's bits are then in <see cref="Saints"/>, as the original keeps them.
+    /// </summary>
+    // Not in the original: the 1.3 mods' new saints.
+    public byte[] SetAsideSaintBits { get; } = new byte[SetAsideSaintBytes];
+
+    /// <summary>How many saint bytes are past the game's 136 saints (bytes 17 to 19 of 20: bits 136 to 159).</summary>
+    public const int SetAsideSaintBytes = 3;
+
     /// <summary>Alchemical formulas the character knows (0..65: potion = f / 3, grade = f % 3), kept as the record's 22 bytes.</summary>
     public KnownBits Formulas { get; } = KnownBits.FormulaTable();
+
+    /// <summary>
+    /// The played mods' new formulae the character knows (release 1.3 step R5c), by their numbers in this game: 66 and up, three to a new
+    /// potion. They are never in the record's bytes (the original reads the 22 bytes whole: a bit there would read as a game formula); a
+    /// saved game's companion file lists them. Empty without such a mod.
+    /// </summary>
+    // Not in the original: the 1.3 mods' new potions.
+    public SortedSet<int> NewFormulas { get; } = [];
+
+    /// <summary>Whether the character knows formula <paramref name="formula"/>: a game formula's bit, or a mod's new formula (66 and up).</summary>
+    public bool KnowsFormula(int formula) => formula < FormulaCount ? Formulas.Contains(formula) : NewFormulas.Contains(formula);
+
+    /// <summary>The character learns formula <paramref name="formula"/>: a game formula's bit, or a mod's new formula (66 and up).</summary>
+    public void LearnFormula(int formula)
+    {
+        if (formula < FormulaCount)
+        {
+            Formulas.Add(formula);
+        }
+        else
+        {
+            NewFormulas.Add(formula);
+        }
+    }
 
     public int this[Attribute a]
     {
@@ -216,6 +252,8 @@ public sealed class Character
         copy.Pack.CopyFrom(Pack);
         Saints.Bytes.CopyTo(copy.Saints.Bytes, 0);
         Formulas.Bytes.CopyTo(copy.Formulas.Bytes, 0);
+        copy.NewFormulas.UnionWith(NewFormulas);
+        SetAsideSaintBits.CopyTo(copy.SetAsideSaintBits, 0);
         return copy;
     }
 
@@ -232,5 +270,8 @@ public sealed class Character
         Pack.Stacks = stacks;
         file.Saints.Bytes.CopyTo(Saints.Bytes, 0);
         file.Formulas.Bytes.CopyTo(Formulas.Bytes, 0);
+        NewFormulas.Clear();
+        NewFormulas.UnionWith(file.NewFormulas);
+        file.SetAsideSaintBits.CopyTo(SetAsideSaintBits, 0);
     }
 }

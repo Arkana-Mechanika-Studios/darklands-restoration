@@ -353,8 +353,11 @@ public static class OriginalSaves
     //   original writes it (a garbled file read back keeps its words).
     // Not in the original: with rulesRecord not null the header's spare words after the bank standings hold the game's rules
     //   (RulesRecord); null leaves them zero, as the original writes them (an Original game, the testers' faithful game).
+    // Not in the original: `written`, when given, receives the character each record of the file was written from, in the file's order
+    //   (a mod's new formulae, release 1.3 step R5c, are listed by record in the companion file); the file is the same either way.
     public static (byte[] Sav, byte[] Bsv) Write(GameState state, string? comment = null, bool music = true, bool soundEffects = true,
-        Core.Battles.Battle? inBattle = null, Func<int, int?>? savedCardOf = null, OriginalBehaviour? rulesRecord = null)
+        Core.Battles.Battle? inBattle = null, Func<int, int?>? savedCardOf = null, OriginalBehaviour? rulesRecord = null,
+        List<Character>? written = null)
     {
         int Card(int number) =>
             number <= LastOriginalCard || savedCardOf is null ? number
@@ -472,6 +475,7 @@ public static class OriginalSaves
                     continue;
                 }
                 file.Characters.Add(fighting ? PartyRecordInBattle(member, inBattle![slot]) : CharacterRecords.Write(member));
+                written?.Add(member);
                 nextStoredRecord++;
             }
             else if (slot >= 0 && !state.Behaviour.FixSaveWriterSkipsEmptySlots)
@@ -482,7 +486,9 @@ public static class OriginalSaves
             }
             else
             {
-                file.Characters.Add(CharacterRecords.Write(state.Roster.StoredRecord(nextStoredRecord++)));
+                var stored = state.Roster.StoredRecord(nextStoredRecord++);
+                file.Characters.Add(CharacterRecords.Write(stored));
+                written?.Add(stored);
             }
         }
         file.CharacterCount = state.Roster.Characters.Count;

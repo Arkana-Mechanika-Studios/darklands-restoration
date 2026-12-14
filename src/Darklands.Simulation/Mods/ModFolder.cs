@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Darklands.Cards;
 using Darklands.Content;
+using Darklands.Content.Records;
 
 namespace Darklands.Simulation.Mods;
 
@@ -42,7 +43,7 @@ public sealed class ModFolder
     private static readonly JsonDocumentOptions Options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private ModFolder(string folder, CardSource source, string description, IReadOnlyList<DataCardDefinition> cards, IReadOnlyList<string> problems,
-        IReadOnlyList<StateValue>? state = null, IReadOnlyList<QuestDeclaration>? quests = null, IReadOnlyCollection<string>? newItemsNamed = null,
+        IReadOnlyList<StateValue>? state = null, IReadOnlyList<QuestDeclaration>? quests = null, IReadOnlyCollection<NewRecordId>? newRecordsNamed = null,
         ModInfo? info = null, IReadOnlyList<string>? warnings = null, IReadOnlyList<string>? kinds = null)
     {
         Folder = folder;
@@ -52,7 +53,7 @@ public sealed class ModFolder
         Problems = problems;
         State = state ?? [];
         Quests = quests ?? [];
-        NewItemsNamed = newItemsNamed ?? [];
+        NewRecordsNamed = newRecordsNamed ?? [];
         Info = info ?? new ModInfo { Id = source.Id, Name = source.Name, Version = source.Version, SemanticVersion = SemanticVersion.Parse(source.Version) };
         Warnings = warnings ?? [];
         Kinds = kinds ?? [];
@@ -74,16 +75,20 @@ public sealed class ModFolder
     public bool IsGameplay => Kinds.Any(ModInfo.GameplayKinds.Contains);
 
     /// <summary>
-    /// The new items (release 1.3 step R5) the mod's cards name by id (<c>"wayside-shrine:pilgrim-badge"</c>), its own or another played
-    /// mod's: the mod is played only when a played mod adds each (<see cref="ModSet.Load"/>).
+    /// The new records (release 1.3: items, step R5; enemy types, step R5a) the mod's cards name by id
+    /// (<c>"wayside-shrine:pilgrim-badge"</c>), its own or another played mod's: the mod is played only when a played mod adds each
+    /// (<see cref="ModSet.Load"/>).
     /// </summary>
-    public IReadOnlyCollection<string> NewItemsNamed { get; }
+    public IReadOnlyCollection<NewRecordId> NewRecordsNamed { get; }
+
+    /// <summary>The ids of the new items the mod's cards name (<see cref="NewRecordsNamed"/> of kind "item").</summary>
+    public IReadOnlyList<string> NewItemsNamed => [.. NewRecordsNamed.Where(n => n.Kind == "item").Select(n => n.Id)];
 
     /// <summary>
-    /// The item number a card holds for a new item read without its number (<see cref="From"/> without the played mods' items): such a
+    /// The number a card holds for a new record read without its number (<see cref="From"/> without the played mods' records): such a
     /// mod is read again with the numbers before its cards are played.
     /// </summary>
-    public const int UnnumberedNewItem = -1;
+    public const int UnnumberedNewRecord = -1;
 
     public string Folder { get; }
 
@@ -108,13 +113,13 @@ public sealed class ModFolder
     public IReadOnlyList<QuestDeclaration> Quests { get; }
 
     /// <summary>
-    /// A mod from its manifest as read from disk (Content's ModFolders.Read): parsed, or the read problem. <paramref name="newItemCode"/>
-    /// gives the number of a played mod's new item by its id (null when no played mod adds it); without it, a card naming a new item holds
-    /// <see cref="UnnumberedNewItem"/> (enough to check the mod, not to play it).
+    /// A mod from its manifest as read from disk (Content's ModFolders.Read): parsed, or the read problem. <paramref name="newRecordNumber"/>
+    /// gives the number of a played mod's new record by its kind and id (null when no played mod adds it); without it, a card naming a
+    /// new record holds <see cref="UnnumberedNewRecord"/> (enough to check the mod, not to play it).
     /// </summary>
-    public static ModFolder From(ModManifest manifest, Func<string, int?>? newItemCode = null) =>
+    public static ModFolder From(ModManifest manifest, NewRecordNumber? newRecordNumber = null) =>
         manifest.Json is { } json
-            ? Parse(manifest.Folder, manifest.Id, json, newItemCode)
+            ? Parse(manifest.Folder, manifest.Id, json, newRecordNumber)
             : manifest.Pack is { } pack
                 ? FromPack(manifest.Folder, manifest.Id, pack)
                 : new ModFolder(manifest.Folder, new CardSource(manifest.Id, manifest.Id, ""), "", [], [manifest.Problem ?? $"{manifest.Id}: no {ManifestName}"]);
@@ -147,11 +152,11 @@ public sealed class ModFolder
 
     /// <summary>Reads a mod.json's text (the folder gives the mod's id).</summary>
     /// <remarks>Never throws for a bad text: JSON that cannot be read, or a value of the wrong type, is a problem line naming the mod.</remarks>
-    public static ModFolder Parse(string folder, string id, string json, Func<string, int?>? newItemCode = null)
+    public static ModFolder Parse(string folder, string id, string json, NewRecordNumber? newRecordNumber = null)
     {
         try
         {
-            return ParseOrThrow(folder, id, json, newItemCode);
+            return ParseOrThrow(folder, id, json, newRecordNumber);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
@@ -159,10 +164,10 @@ public sealed class ModFolder
         }
     }
 
-    private static ModFolder ParseOrThrow(string folder, string id, string json, Func<string, int?>? newItemCode)
+    private static ModFolder ParseOrThrow(string folder, string id, string json, NewRecordNumber? newRecordNumber)
     {
         var problems = new List<string>();
-        var newItemsNamed = new HashSet<string>(StringComparer.Ordinal);
+        var newRecordsNamed = new HashSet<NewRecordId>();
         using var document = JsonDocument.Parse(json, Options);
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
@@ -182,7 +187,7 @@ public sealed class ModFolder
             var index = 0;
             foreach (var element in list.EnumerateArray())
             {
-                var reader = new CardReader(id, index++, folder, state, quests, newItemCode, newItemsNamed);
+                var reader = new CardReader(id, index++, folder, state, quests, newRecordNumber, newRecordsNamed);
                 if (reader.Read(element) is { } card)
                 {
                     if (cards.Any(c => c.Number == card.Number))
@@ -216,7 +221,7 @@ public sealed class ModFolder
         ModContents.CheckFolder(folder, id, info, held, problems, warnings);
         // a mod without cards that holds a translation or fonts, with a pack.json saying which: a language or font pack too (step L2)
         var pack = cards.Count == 0 && (held.Contains("text") || held.Contains("fonts")) ? ModPacks.Read(folder, evenWithManifest: true) : null;
-        return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newItemsNamed,
+        return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newRecordsNamed,
             info, warnings, held) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null };
     }
 
@@ -380,7 +385,7 @@ public sealed class ModFolder
 
     /// <summary>Reads one card, collecting its problems; a card with any problem is not returned.</summary>
     private sealed class CardReader(string mod, int index, string folder, IReadOnlyDictionary<string, StateValue> state,
-        IReadOnlyDictionary<string, QuestDeclaration> quests, Func<string, int?>? newItemCode, HashSet<string> newItemsNamed)
+        IReadOnlyDictionary<string, QuestDeclaration> quests, NewRecordNumber? newRecordNumber, HashSet<NewRecordId> newRecordsNamed)
     {
         public List<string> Problems { get; } = [];
 
@@ -810,9 +815,9 @@ public sealed class ModFolder
             }
             foreach (var property in condition.EnumerateObject())
             {
-                if (!MoneyKeys.Contains(property.Name) && property.Name is not ("has" or "count" or "quality" or "knows" or "state" or "at" or "not" or "who"))
+                if (!MoneyKeys.Contains(property.Name) && property.Name is not ("has" or "count" or "quality" or "knows" or "knowsFormula" or "grade" or "state" or "at" or "not" or "who"))
                 {
-                    return Fail<CardCondition>($"{where} knows florins, groschen, pfennigs, has, count, quality, knows, state, at, not and who, not \"{property.Name}\"");
+                    return Fail<CardCondition>($"{where} knows florins, groschen, pfennigs, has, count, quality, knows, knowsFormula, grade, state, at, not and who, not \"{property.Name}\"");
                 }
             }
             var pfennigs = 0;
@@ -874,6 +879,19 @@ public sealed class ModFolder
                 }
                 tests.Add(new CardTest.Knows(saint, who));
             }
+            // a formula, of the game's or a mod's new potion with its grade (release 1.3 step R5c)
+            if (holder.TryGetProperty("knowsFormula", out var formulaKnown))
+            {
+                if (ReadFormula(formulaKnown, holder, $"{where}: \"knowsFormula\"", where) is not { } formula)
+                {
+                    return null;
+                }
+                tests.Add(new CardTest.KnowsFormula(formula, who));
+            }
+            else if (holder.TryGetProperty("grade", out _))
+            {
+                return Fail<List<CardTest>>($"{where}: \"grade\" goes with \"knowsFormula\" (a new potion's formula)");
+            }
             if (holder.TryGetProperty("state", out var flag))
             {
                 if (ReadStateTest(holder, flag, where) is not { } test)
@@ -892,9 +910,9 @@ public sealed class ModFolder
                 {
                     return Fail<List<CardTest>>($"{where}: a \"not\" holds one test, not another \"not\"");
                 }
-                if (not.ValueKind != JsonValueKind.Object || not.EnumerateObject().Any(p => p.Name is not ("has" or "count" or "quality" or "knows" or "state" or "at" or "who")))
+                if (not.ValueKind != JsonValueKind.Object || not.EnumerateObject().Any(p => p.Name is not ("has" or "count" or "quality" or "knows" or "knowsFormula" or "grade" or "state" or "at" or "who")))
                 {
-                    return Fail<List<CardTest>>($"{where}: \"not\" holds one test: has (with count, quality), knows, state (with at), and who");
+                    return Fail<List<CardTest>>($"{where}: \"not\" holds one test: has (with count, quality), knows, knowsFormula (with grade), state (with at), and who");
                 }
                 if (ReadTests(not, $"{where}, \"not\"", allowNot: false) is not { } inner)
                 {
@@ -902,13 +920,13 @@ public sealed class ModFolder
                 }
                 if (inner.Count != 1)
                 {
-                    return Fail<List<CardTest>>($"{where}: \"not\" holds one test (has, knows or state)");
+                    return Fail<List<CardTest>>($"{where}: \"not\" holds one test (has, knows, knowsFormula or state)");
                 }
                 tests.Add(new CardTest.Not(inner[0]));
             }
             if (holder.TryGetProperty("who", out _) && tests.Count == 0)
             {
-                return Fail<List<CardTest>>($"{where}: \"who\" goes with a test (has, knows)");
+                return Fail<List<CardTest>>($"{where}: \"who\" goes with a test (has, knows, knowsFormula)");
             }
             return tests;
         }
@@ -968,13 +986,16 @@ public sealed class ModFolder
         /// <summary>
         /// A game record's id: <c>"item:58"</c>, <c>"saint:22"</c> (the record's number in the game's list, spec §5). The names are
         /// not written: they are the game's text, in the player's language. An item may also be a mod's new item, by its id
-        /// (<c>"wayside-shrine:pilgrim-badge"</c>, release 1.3 step R5).
+        /// (<c>"wayside-shrine:pilgrim-badge"</c>, release 1.3 step R5), an enemy type a mod's new type (<c>"wayside-shrine:road-robbers"</c>,
+        /// step R5a), and a saint a mod's new saint (<c>"wayside-shrine:travellers-patron"</c>, step R5b).
         /// </summary>
         private int? ReadId(JsonElement value, string kind, int count, string where)
         {
-            if (kind == "item" && value.ValueKind == JsonValueKind.String && value.GetString() is { } named && Content.Records.NewItems.IsNewId(named))
+            // a new record's id starts with its mod's id, never with the kind's word ("enemy:7" is the game's)
+            if (kind is "item" or "enemy" or "saint" or "formula" && value.ValueKind == JsonValueKind.String && value.GetString() is { } named
+                && Content.Records.NewItems.IsNewId(named) && !named.StartsWith(kind + ":", StringComparison.Ordinal))
             {
-                return NewItem(named, where);
+                return NewRecord(kind, named, where);
             }
             var prefix = kind + ":";
             if (value.ValueKind == JsonValueKind.String && value.GetString() is { } id && id.StartsWith(prefix, StringComparison.Ordinal)
@@ -984,23 +1005,56 @@ public sealed class ModFolder
                 return number;
             }
             return FailNumber($"{where} must be one of the game's {(kind == "city" ? "cities" : kind + "s")} by its id, \"{kind}:0\" to \"{kind}:{count - 1}\""
-                + (kind == "item" ? ", or a mod's new item by its id, as \"wayside-shrine:pilgrim-badge\"" : ""));
+                + (kind == "item" ? ", or a mod's new item by its id, as \"wayside-shrine:pilgrim-badge\""
+                    : kind == "enemy" ? ", or a mod's new enemy type by its id, as \"wayside-shrine:road-robbers\""
+                    : kind == "saint" ? ", or a mod's new saint by its id, as \"wayside-shrine:travellers-patron\""
+                    : kind == "formula" ? ", or a mod's new potion by its id (with its \"grade\"), as \"wayside-shrine:pilgrims-draught\"" : ""));
         }
 
-        /// <summary>A new item named by its id: its number among the played mods' items, or <see cref="UnnumberedNewItem"/> when read without them.</summary>
-        private int? NewItem(string id, string where)
+        /// <summary>
+        /// A formula a card teaches or tests (release 1.3 step R5c): a game formula by its id, <c>"formula:12"</c> (its number says its
+        /// grade, so <c>grade</c> is left out), or a mod's new potion by its id with <c>"grade": 1</c> to 3 in <paramref name="holder"/>.
+        /// Its number in this game, or null with the problem.
+        /// </summary>
+        private int? ReadFormula(JsonElement value, JsonElement holder, string at, string where)
         {
+            var hasGrade = holder.TryGetProperty("grade", out _);
+            if (value.ValueKind == JsonValueKind.String && value.GetString() is { } named && Content.Records.NewItems.IsNewId(named)
+                && !named.StartsWith("formula:", StringComparison.Ordinal))
+            {
+                if (!hasGrade)
+                {
+                    return FailNumber($"{where}: a new potion's formula needs its \"grade\", 1 to 3");
+                }
+                var first = ReadId(value, "formula", Core.Characters.Character.FormulaCount, at);
+                var grade = Whole(holder, "grade", 1, 1, Content.Records.NewPotions.Grades, where);
+                return first is null || grade is null ? null : first == UnnumberedNewRecord ? UnnumberedNewRecord : first + grade - 1;
+            }
+            if (hasGrade)
+            {
+                return FailNumber($"{where}: a game formula's number says its grade: leave \"grade\" out (\"grade\" goes with a new potion's id)");
+            }
+            return ReadId(value, "formula", Core.Characters.Character.FormulaCount, at);
+        }
+
+        /// <summary>
+        /// A new item, enemy type or saint named by its id: its number among the played mods' records, or <see cref="UnnumberedNewRecord"/> when
+        /// read without them.
+        /// </summary>
+        private int? NewRecord(string kind, string id, string where)
+        {
+            var what = kind switch { "item" => "item", "enemy" => "enemy type", "formula" => "potion", _ => "saint" };
             var colon = id.IndexOf(':', StringComparison.Ordinal);
             if (!Content.Records.NewItems.IsPlainName(id[(colon + 1)..]))
             {
-                return FailNumber($"{where}: \"{id}\" is not an item's id: a new item is its mod's id, then a name of lower-case letters, digits and \"-\"");
+                return FailNumber($"{where}: \"{id}\" is not {(kind == "enemy" ? "an" : "a")} {what}'s id: a new {what} is its mod's id, then a name of lower-case letters, digits and \"-\"");
             }
-            newItemsNamed.Add(id);
-            if (newItemCode is null)
+            newRecordsNamed.Add(new NewRecordId(kind, id));
+            if (newRecordNumber is null)
             {
-                return UnnumberedNewItem;
+                return UnnumberedNewRecord;
             }
-            return newItemCode(id) is { } code ? code : FailNumber($"{where}: no played mod adds the item \"{id}\"");
+            return newRecordNumber(kind, id) is { } code ? code : FailNumber($"{where}: no played mod adds the {what} \"{id}\"");
         }
 
         /// <summary>
@@ -1290,6 +1344,7 @@ public sealed class ModFolder
             ["loseItems"] = [],
             ["keepItems"] = ["percent"],
             ["teachSaint"] = ["to"],
+            ["teachFormula"] = ["grade", "to"],
             ["addSkill"] = ["by", "to"],
             ["addAttribute"] = ["by", "to"],
             ["practice"] = ["who", "success"],
@@ -1451,6 +1506,13 @@ public sealed class ModFolder
                     var saint = ReadId(value, "saint", SaintCount, at);
                     var to = WhoOf("to", CardWho.Leader, OneOrParty);
                     return saint is null || to is null ? null : new CardAction.TeachSaint(saint.Value, to);
+                }
+                case "teachFormula":
+                {
+                    // a game formula, or a mod's new potion's formula of one grade (release 1.3 step R5c)
+                    var formula = ReadFormula(value, effects, at, where);
+                    var to = WhoOf("to", CardWho.Leader, OneOrParty);
+                    return formula is null || to is null ? null : new CardAction.TeachFormula(formula.Value, to);
                 }
                 case "addSkill":
                 case "addAttribute":

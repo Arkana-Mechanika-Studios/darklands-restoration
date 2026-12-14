@@ -59,6 +59,32 @@ public sealed class WorldData : IGameData
     /// <inheritdoc/>
     public Darklands.Core.Characters.SaintInfo Saint(int saint) => Saints[saint];
 
+    /// <inheritdoc/>
+    public int SaintCount => Saints.Count;
+
+    /// <summary>The bases of the played mods' new saints (release 1.3 step R5b), by number from 136; none without such a mod.</summary>
+    // Not in the original: the 1.3 mods' new saints.
+    internal IReadOnlyList<int> SaintBases { get; init; } = [];
+
+    /// <inheritdoc/>
+    public int SaintOrigin(int saint) =>
+        saint - Records.NewSaints.FirstNumber is var k && k >= 0 && k < SaintBases.Count ? SaintBases[k] : saint;
+
+    /// <summary>The bases of the played mods' new potions (release 1.3 step R5c), by the potion's item code; none without such a mod.</summary>
+    // Not in the original: the 1.3 mods' new potions.
+    internal IReadOnlyDictionary<int, int> PotionBases { get; init; } = new Dictionary<int, int>();
+
+    /// <summary>The item codes of the played mods' new potions, in their formulae's order (potion k: formulae 66 + 3k to 68 + 3k).</summary>
+    internal IReadOnlyList<int> FormulaPotions { get; init; } = [];
+
+    /// <inheritdoc/>
+    public int PotionOrigin(int code) => PotionBases.TryGetValue(code, out var potion) ? potion : code;
+
+    /// <inheritdoc/>
+    public int FormulaPotion(int formula) =>
+        (formula - Records.NewPotions.FirstFormula) / Records.NewPotions.Grades is var k && formula >= Records.NewPotions.FirstFormula && k < FormulaPotions.Count
+            ? FormulaPotions[k] : Core.Items.Potions.FirstPotion + formula / Records.NewPotions.Grades;
+
     // orig: world-read R043+0x0100 (1462:0100) matched (4/6 functions of the file match; the mismatch is a tool limit); loads darkland.lst (item list), darkland.cty (the current city's record), the location file, darkland.dsc (the current city's description) and events.tmp
     // DIVERGENCE: the original reads one city record and one description (those of location-now) and keeps them as city-record / city-description; here every city is decoded and the working copy comes from GameState.City; the events.tmp file is the saved game's event list (Persistence).
     // DIVERGENCE: a missing darkland.dsc stops the original ("Could not open city description file"); here the descriptions are empty.

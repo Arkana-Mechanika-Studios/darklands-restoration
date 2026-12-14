@@ -84,7 +84,8 @@ public static class SaintBook
     /// <summary>Saint <paramref name="saint"/> helps member <paramref name="who"/> (−1 the leader).</summary>
     public static void Help(GameState s, int who, int saint)
     {
-        Grant(s, s.Party.Resolve(who), who, Table[saint].Boons);
+        // C: a mod's new saint (release 1.3 step R5b) helps as its base does: the row of the game saint it names (its origin)
+        Grant(s, s.Party.Resolve(who), who, Table[s.Data.SaintOrigin(saint)].Boons);
     }
 
     /// <summary>The saint's help and its original function.</summary>

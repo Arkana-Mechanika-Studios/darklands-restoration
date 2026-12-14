@@ -61,7 +61,7 @@ public sealed class SaintPrayer
     }
 
     /// <summary>
-    /// The saint is one of the 136. A card can pass the empty saint slot −1 (Enter on a saint line whose box was not entered keeps
+    /// The saint is one of the 136 (or a played mod's new saint). A card can pass the empty saint slot −1 (Enter on a saint line whose box was not entered keeps
     /// the slot a Shift hint left, <c>card-saint-lines[3]</c> = −1, see SabbatMockBaptism): the screen then reads the saint tables at −1.
     /// </summary>
     // orig: saint-handler-tables 290E:2937[-1] = thunk 09C0:1E87 -> R029+0x4626 (the travel blessing's expiry handler): on land a bare retf,
@@ -71,7 +71,8 @@ public sealed class SaintPrayer
     // DIVERGENCE (undefined-register): on terrain 1 or 2 every call of that function (what 6, 2, 1, 7 at each paint and key, 8) creates a
     //   travel-blessing event and returns its slot, which then becomes the member-list flag, the offer and the chances; only the help's
     //   event (what 8) is made here, the other calls are taken as on land.
-    public bool Listed => Saint is >= 0 and < SaintTable.Count;
+    // C: to the layer's count, which holds the mods' new saints after the game's 136 (release 1.3 step R5b); 136 without them
+    public bool Listed => Saint >= 0 && Saint < _state.Data.SaintCount;
 
     /// <summary>
     /// The chance an unlisted slot's prayer rolls against: saint-wrap-up returns the AX of its what-7 call, DS:E7A0, the font word DS:2804 that
