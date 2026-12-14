@@ -308,7 +308,8 @@ public sealed partial class TacticalBattle
         }
         // BUG: travelling together X sends out every able member, members on other levels too (R016+0x1242), and U every able member
         //   through the leader's record, a member gone through the exit too (R016+0x1182). Kept as the original (party-split audit row
-        //   11). Decision: later, an optional fixed rule after 1.0.
+        //   11). The U half is covered in every player rule set by the leader-keys switch (fix.battle.leader-keys-other-level; UseKey: only members on the leader's floor).
+        //   Decision: keep, kept as the original, the user's choice (2026-12-14, battle Q20). Why: travelling together the leader acts for the party, and the party leaving as one is what the key does; holding back a member on another floor would leave him alone in the battle for the player to fetch, a cost with no gain; nothing in the documents or from players asks for it; the half that could do harm (U bringing back a member gone out) is already stopped in every player rule set.
         if (!Battle.RealCombat)
         {
             for (var i = 0; i < Combatant.PartySlots; i++)
@@ -327,7 +328,9 @@ public sealed partial class TacticalBattle
         var c = Battle[i];
         // BUG: U has no status test of the leader (R016+0x014E, R016+0x1182): it moves a dead or unconscious leader's body through the
         //   stairs, or brings back a leader who left through the exit (an ordinary combatant again: nobody is stranded and the battle
-        //   can still end). Kept as the original (party-split audit row 30). Decision: later, an optional fixed rule after 1.0.
+        //   can still end). Kept as the original (party-split audit row 30). The leader gone out is covered in every player rule set by
+        //   the leader-keys switch (fix.battle.leader-keys-other-level; UseKey: nothing off the level shown); a dead leader hands the lead on (ChooseNewLeader).
+        //   Decision: fix, the user's choice (2026-12-14, battle Q21): FixFallenLeaderTakesNoStairs, U does nothing while the leader is down (UseKey). Why: a collapsed character cannot walk, and the manual has the stairs taken by the one who uses them; sending a body alone to another floor splits the party for nothing; the leader gone out is already covered; it changes play, so the Fixed rules.
         c.Level = BattleEnd.LeftThroughExit;
         c.Flags = (c.Flags & ~TacticalFlags.InExitZone) | TacticalFlags.LeftField;
         ForgetTarget(i);

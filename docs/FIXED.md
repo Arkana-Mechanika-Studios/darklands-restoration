@@ -357,12 +357,20 @@ Under **To see it**, each entry says how you notice it in play.
 - **Two riddles at the dwarf king's iron door led to the wrong scene, and the door list was uneven.** In a mine, one of
   twelve riddles can hang on the dwarf king's iron door. In the 1992 game, two of them led, after a right answer, to the
   king's first warning instead of his own scene (the red hat and the treasure). The list the game draws the door from also
-  held one riddle twice and another never, so the doors were not equally likely.
+  held one riddle twice and another never, so the doors were not equally likely. This was also where the 1992 game's
+  ladder to nowhere came from: after the wrong scene, a party that provoked or attacked there had the iron door open onto
+  a ladder that put it back where it stood, with no way on to the king.
 
   **Now:** both riddles lead to the king's scene, and the list holds each door once. A mine already built keeps the doors it
-  was built with.
+  was built with. Under these rules the door no longer opens onto that ladder; the Original rules keep it.
 
   **To see it:** at the king's door in a mine: answer right and the king's own scene follows.
+
+  *The ladder was reported on the Darklands mailing list by nech_neb ("BUG in mine?!??!", 2001,
+  [#2680](https://groups.io/g/darklands/message/2680)), with Carl H Howard tying it to the last door
+  ([#2686](https://groups.io/g/darklands/message/2686)); by cjarvis ("Kobold Mines Bug", 2001,
+  [#3306](https://groups.io/g/darklands/message/3306)); and by Opher Lubzens ("Mine question.", 2006,
+  [#7265](https://groups.io/g/darklands/message/7265)).*
 
   *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-7ec55a](faithfulness/ORIGINAL_BUGS.md),
   [B-dbfb68](faithfulness/ORIGINAL_BUGS.md).
@@ -857,6 +865,26 @@ Under **To see it**, each entry says how you notice it in play.
   **To see it:** rare: a group move to a point the leader reaches in one step now lines the party up facing the point.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-71b924](faithfulness/ORIGINAL_BUGS.md).
+
+- **A lock is picked with the best lock picks the picker carries.** In a fight, picking a lock uses the picker's Artifice and
+  the quality of his lock picks. In the 1992 game it took the first set in his pack, so a better set bought or found later
+  was never used while the old one was still carried.
+
+  **Now:** he picks with the best set he carries.
+
+  **To see it:** carry a poor and a good set of lock picks: the good one counts.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-9bc071](faithfulness/ORIGINAL_BUGS.md).
+
+- **A fallen leader no longer goes down the stairs by himself.** When the party's leader falls unconscious he stays leader,
+  and the Use Stairs order stays as it was when he fell. In the 1992 game, pressing U then sent his body alone through the
+  stairs he lay on, to another floor, away from the party.
+
+  **Now:** while the leader is down, U does nothing; choose another leader to take the stairs.
+
+  **To see it:** rare: a leader knocked out on stairs stays there when U is pressed.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-69078f](faithfulness/ORIGINAL_BUGS.md).
 
 - **A fighter who finds a new way takes it from its first step.** Members and enemies walking in a battle plan their way
   again every few moments. In the 1992 game a fighter who did so first took the step he had planned on his old way, then

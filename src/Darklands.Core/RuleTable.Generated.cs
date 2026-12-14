@@ -397,6 +397,12 @@ public static partial class RuleTable
     /// <summary>The index of <c>fix.battle.group-move-short-route</c> (<see cref="OriginalBehaviour.FixGroupMoveShortRoute"/>).</summary>
     public const int FixGroupMoveShortRoute = 129;
 
+    /// <summary>The index of <c>fix.battle.fallen-leader-takes-no-stairs</c> (<see cref="OriginalBehaviour.FixFallenLeaderTakesNoStairs"/>).</summary>
+    public const int FixFallenLeaderTakesNoStairs = 130;
+
+    /// <summary>The index of <c>fix.battle.best-lock-picks</c> (<see cref="OriginalBehaviour.FixBestLockPicks"/>).</summary>
+    public const int FixBestLockPicks = 131;
+
     /// <summary>Every fix flag of the switch register, in its order (the index of each is its place here).</summary>
     public static IReadOnlyList<Rule> Flags { get; } =
     [
@@ -530,5 +536,7 @@ public static partial class RuleTable
         new("fix.battle.caster-sight-from-caster", nameof(OriginalBehaviour.FixCasterSightFromCaster), "gameplay", false, true, true, 127),
         new("fix.battle.repath-first-step", nameof(OriginalBehaviour.FixRepathFirstStep), "gameplay", false, true, true, 128),
         new("fix.battle.group-move-short-route", nameof(OriginalBehaviour.FixGroupMoveShortRoute), "gameplay", false, true, true, 129),
+        new("fix.battle.fallen-leader-takes-no-stairs", nameof(OriginalBehaviour.FixFallenLeaderTakesNoStairs), "gameplay", false, true, true, 130),
+        new("fix.battle.best-lock-picks", nameof(OriginalBehaviour.FixBestLockPicks), "gameplay", false, true, true, 131),
     ];
 }

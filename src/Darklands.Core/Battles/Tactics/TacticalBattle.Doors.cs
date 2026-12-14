@@ -185,8 +185,9 @@ public sealed partial class TacticalBattle
         var c = Battle[_picker];
         // BUG: R023+0x12C0 (12F8..0309) takes the FIRST record of item 0x40 in the picker's pack and rolls with that record's quality, whatever
         //   the others hold: a better set of lock picks further down the pack is never used (chance = Pick Locks + quality - 25 + 1d10).
-        //   Reproduced as the original. Decision: later, an optional fixed rule after 1.0.
-        var k = c.Items.FindIndex(s => s.Code == 0x40);
+        //   Reproduced as the original.
+        //   Decision: fix, the user's choice (2026-12-14, battle Q22): FixBestLockPicks, the picker uses the best lock picks he carries. Why: the manual and the clue book make the tools' quality part of the chance, and the game's own item test elsewhere takes a member's best stack; taking the first one found is a search shortcut, not a rule; it changes play, so the Fixed rules.
+        var k = Battle.Behaviour.FixBestLockPicks ? BestLockPicks(c) : c.Items.FindIndex(s => s.Code == 0x40);
         if (k < 0)
         {
             _view.Message(NoLockPicksText, 150);
@@ -204,6 +205,21 @@ public sealed partial class TacticalBattle
         _view.Message(locked < s + 10 ? RefusesText : BeyondSkillText, 150);
         c.SkillsUsed |= SkillUse.ArtificeTried;
         return false;
+    }
+
+    /// <summary>Not in the original: the Fixed rules (FixBestLockPicks, battle Q22, B-9bc071): the index of the picker's best lock picks (item
+    /// 0x40, the highest quality; the first of equals), -1 when he has none.</summary>
+    private static int BestLockPicks(Combatant c)
+    {
+        var best = -1;
+        for (var i = 0; i < c.Items.Count; i++)
+        {
+            if (c.Items[i].Code == 0x40 && (best < 0 || (byte)c.Items[i].Quality > (byte)c.Items[best].Quality))
+            {
+                best = i;
+            }
+        }
+        return best;
     }
 
     /// <summary>Member who opens the chest of his region: the lid art turns open, the party takes what it wants of the contents and the money.</summary>
@@ -407,6 +423,10 @@ public sealed partial class TacticalBattle
                 return;
             }
             var leader = Battle[Battle.Leader];
+            if (FallenLeaderStays())
+            {
+                return;
+            }
             int? shownBefore = null;
             if (leader.StairsBack != -1 && !StaleStairsRecord(Battle.Leader, leader.StairsBack))
             {
@@ -452,7 +472,11 @@ public sealed partial class TacticalBattle
         }
         if (Menus.On(OrdersItem.UseStairs))
         {
-            if (MoveMode == 0)
+            if (FallenLeaderStays())
+            {
+                // the leader lies where he fell: no stairs (his Use Stairs entry is the one he had when he fell)
+            }
+            else if (MoveMode == 0)
             {
                 TakeStairs(Battle[l].StairsToTake, l);
             }
@@ -635,6 +659,10 @@ public sealed partial class TacticalBattle
     }
 
     /// <summary>The leader is not on the level shown (FixLeaderKeysOnOtherLevel on): his keys outside order mode do nothing.</summary>
+    /// <summary>Not in the original: the Fixed rules (FixFallenLeaderTakesNoStairs, battle Q21, B-69078f): U sends no fallen (unconscious)
+    /// leader through the stairs; in the original his body goes, alone, as the stairs entry stood when he fell.</summary>
+    private bool FallenLeaderStays() => Battle.Behaviour.FixFallenLeaderTakesNoStairs && !Battle[Battle.Leader].IsAble;
+
     private bool LeaderAway()
     {
         // BUG: OriginalBehaviour.FixLeaderKeysOnOtherLevel - the leader's U, O, P and D use his stairs record, door or chest index from the

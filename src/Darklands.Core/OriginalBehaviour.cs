@@ -853,6 +853,14 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rules, battle Q18 (the user's choice, 2026-12-14); B-71b924
     public bool FixGroupMoveShortRoute { get => _on[RuleTable.FixGroupMoveShortRoute]; set => _on[RuleTable.FixGroupMoveShortRoute] = value; }
 
+    /// <summary>U sends an unconscious leader's body through the stairs, alone; fixed: U does nothing while the leader is down.</summary>
+    // Not in the original: the Fixed rules, battle Q21 (the user's choice, 2026-12-14); B-69078f
+    public bool FixFallenLeaderTakesNoStairs { get => _on[RuleTable.FixFallenLeaderTakesNoStairs]; set => _on[RuleTable.FixFallenLeaderTakesNoStairs] = value; }
+
+    /// <summary>A lock in a battle is picked with the first lock picks in the picker's pack; fixed: with the best he carries.</summary>
+    // Not in the original: the Fixed rules, battle Q22 (the user's choice, 2026-12-14); B-9bc071
+    public bool FixBestLockPicks { get => _on[RuleTable.FixBestLockPicks]; set => _on[RuleTable.FixBestLockPicks] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }

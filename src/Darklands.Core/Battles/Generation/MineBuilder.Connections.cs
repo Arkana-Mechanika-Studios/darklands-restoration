@@ -261,7 +261,10 @@ internal sealed partial class MineBuilder
         //   leads to its own level, its own exit number and its own arrival spot, a ladder that puts the party back where it stood. Which
         //   shipped mines and floors have such a passage is not established here (a report from play puts one on a floor of the mine of the
         //   king's iron door, an exit to its own floor with the arrival beside itself). Reproduced as the original.
-        //   Decision: later, an optional fixed rule after 1.0.
+        //   Found (battle Q19): the builder asks for it at three doors only, all editions alike: mine 0x0b section 8 (the king's iron door)
+        //   and mine 0x0d sections 8 and 12 (the leaders' halls; their cards never open the door); a card opens the king's door (result
+        //   -3) only after the two riddles that lead to the wrong card (B-7ec55a), which FixKingDoorRiddles sends to the king's own card.
+        //   Decision: keep, kept as the original, the user's choice (2026-12-14, battle Q19). Why: under the Fixed rules the passage can no longer open, so a fix there would never run; the ladder appears only in the Original rules, which keep the 1992 behaviour; every edition builds the passage the same way; the documents put the king's card, not a level, beyond the door, and the riddle fix already sends the party there.
         if (slotB < 0)
         {
             exit.TargetLevel = level.Number;

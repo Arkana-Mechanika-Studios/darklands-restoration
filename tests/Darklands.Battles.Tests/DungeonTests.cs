@@ -443,6 +443,42 @@ public sealed class DungeonTests
         Assert.True((b[leader].SkillsUsed & SkillUse.ArtificeSucceeded) != 0);
     }
 
+    /// <summary>
+    /// Battle Q22 (B-9bc071, FixBestLockPicks): the picker carries poor lock picks (quality 1) before good ones (quality 60), with a skill
+    /// that fails every roll with the poor set and wins every roll with the good one. The original picks with the first set, the lock
+    /// stays; the Fixed rules pick with the best, the lock yields.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALockIsPickedWithTheBestLockPicksInTheFixedRules(bool fixOn)
+    {
+        if (GameFolder.Files is null)
+        {
+            return;
+        }
+        var (_, tactics) = Start(0x0A, 777);
+        var b = tactics.Battle;
+        b.Behaviour = OriginalBehaviour.Of(RulePreset.Original);
+        b.Behaviour.FixBestLockPicks = fixOn;
+        var level = tactics.Levels.Shown;
+        var r = Enumerable.Range(0, level.GetByte(0x300C)).First(k => (level.GetByte(RegionsAt + 0x2C * k + 8) & 0x7F) != 0);
+        var locked = level.GetByte(RegionsAt + 0x2C * r + 8) & 0x7F;
+        var leader = b.Leader;
+        // the chance is skill + quality - 25 + 1d10 against the lock: quality 1 never beats it, quality 60 always does
+        b[leader].Skills[14] = (sbyte)Math.Min(locked, 99);
+        b[leader].Items.Clear();
+        b[leader].Items.Add(new ItemStack(0x40, 0x69, 1, 1, 1));
+        b[leader].Items.Add(new ItemStack(0x40, 0x69, 60, 1, 1));
+        b[leader].Position = Centre(level, RegionsAt + 0x2C * r);
+        Run(tactics, 16);
+        tactics.EnterOrderMode(leader);
+        tactics.OrderPlace(leader, PlaceAction.PickChestLock);
+        tactics.TogglePause();
+        Run(tactics, 16);
+        Assert.Equal(fixOn, level.GetByte(RegionsAt + 0x2C * r + 8) == 0);
+    }
+
     /// <summary>H with nobody selected (Halt on, travelling individually) after a Pick Lock order: the picker DS:E1CA becomes 0xFF
     /// (R016+0x1590), and the order carried out reads record -1 in the original (not modelled): no crash, the lock stays, the
     /// no-lock-picks message (split audit row 19).</summary>
@@ -510,6 +546,40 @@ public sealed class DungeonTests
         Assert.Equal(to, b.LevelShown);
         Assert.Equal(to, b.PartyLevel);
         Assert.All(Enumerable.Range(0, Combatant.PartySlots).Where(i => b[i].IsAble), i => Assert.Equal(to, b[i].Level));
+    }
+
+    /// <summary>
+    /// Battle Q21 (B-69078f, FixFallenLeaderTakesNoStairs): the leader falls unconscious on the stairs, his Use Stairs entry still on (the
+    /// place tests skip a fallen member). U sends his body alone down the stairs in the original; in the Fixed rules nothing happens.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFallenLeaderTakesNoStairsInTheFixedRules(bool fixOn)
+    {
+        if (GameFolder.Files is null)
+        {
+            return;
+        }
+        var (_, tactics) = Start(0x0B, 4242);
+        var b = tactics.Battle;
+        b.Behaviour = OriginalBehaviour.Of(RulePreset.Original);
+        b.Behaviour.FixFallenLeaderTakesNoStairs = fixOn;
+        var level = tactics.Levels.Shown;
+        var to = (sbyte)level.GetByte(StairsAt + 6);
+        var spot = Centre(level, StairsAt);
+        var leader = b.Leader;
+        b[leader].Position = spot;
+        Run(tactics, 16);
+        Assert.True(tactics.Menus.On(OrdersItem.UseStairs));
+        var from = b[leader].Level;
+        b[leader].Status = CharacterStatus.Unconscious;
+        Run(tactics, 4);
+        Assert.Equal(leader, b.Leader);
+        Assert.True(tactics.Menus.On(OrdersItem.UseStairs));
+        tactics.UseKey(-1);
+        Run(tactics, 4);
+        Assert.Equal(fixOn ? from : to, b[leader].Level);
     }
 
     /// <summary>
