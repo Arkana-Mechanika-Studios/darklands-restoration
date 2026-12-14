@@ -845,6 +845,14 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rules, battle Q16 (the user's choice, 2026-12-14); B-a2387d
     public bool FixCasterSightFromCaster { get => _on[RuleTable.FixCasterSightFromCaster]; set => _on[RuleTable.FixCasterSightFromCaster] = value; }
 
+    /// <summary>A fighter that re-plans its route first takes the step queued from its old route, then goes on from the new route's second step; fixed: it starts the new route at its first step.</summary>
+    // Not in the original: the Fixed rules, battle Q17 (the user's choice, 2026-12-14); B-43d98d
+    public bool FixRepathFirstStep { get => _on[RuleTable.FixRepathFirstStep]; set => _on[RuleTable.FixRepathFirstStep] = value; }
+
+    /// <summary>A group move whose leader's route has fewer than 2 steps lays the formation out facing by bytes read before the route; fixed: it faces toward the point.</summary>
+    // Not in the original: the Fixed rules, battle Q18 (the user's choice, 2026-12-14); B-71b924
+    public bool FixGroupMoveShortRoute { get => _on[RuleTable.FixGroupMoveShortRoute]; set => _on[RuleTable.FixGroupMoveShortRoute] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }

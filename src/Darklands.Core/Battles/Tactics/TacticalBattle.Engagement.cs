@@ -235,10 +235,17 @@ public sealed partial class TacticalBattle
         //   step). Seen in the original (battle oracle fights city24, street, wild40, castle7c with route-hand-over R014+0x5D64 and
         //   fighter-step hooked: 8 of 27 re-paths took the old byte at index 0, 5 of them a byte other than the new route's first), the
         //   fights agree tick for tick with this code. Kept (not data-damaging).
+        // Decision: fix, the user's choice (2026-12-14, battle Q17): FixRepathFirstStep, the new route from its first step (the re-plan timing kept). Why: the re-plan hands the walker a new route from its start, and the old step taken first is the program's slip (a stray step, then the new route entered one step late); the fix is the narrow one, nothing else of the planner changes; the other port's planner also starts a new route at its first step; it changes play, so the Fixed rules.
         if (FindPath(i))
         {
             GivePath(i);
             c.PathIndex = 0;
+            // Not in the original: the Fixed rules (FixRepathFirstStep, battle Q17, B-43d98d): the step queued from the old route gives way to
+            //   the new route's first (as the single file's re-path queues it, FollowTheHead); the walker steps this tick as before.
+            if (Battle.Behaviour.FixRepathFirstStep)
+            {
+                c.QueuedStep = c.Path[0] == 0xFF ? -1 : c.Path[0];
+            }
         }
         else
         {

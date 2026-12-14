@@ -391,6 +391,12 @@ public static partial class RuleTable
     /// <summary>The index of <c>fix.battle.caster-sight-from-caster</c> (<see cref="OriginalBehaviour.FixCasterSightFromCaster"/>).</summary>
     public const int FixCasterSightFromCaster = 127;
 
+    /// <summary>The index of <c>fix.battle.repath-first-step</c> (<see cref="OriginalBehaviour.FixRepathFirstStep"/>).</summary>
+    public const int FixRepathFirstStep = 128;
+
+    /// <summary>The index of <c>fix.battle.group-move-short-route</c> (<see cref="OriginalBehaviour.FixGroupMoveShortRoute"/>).</summary>
+    public const int FixGroupMoveShortRoute = 129;
+
     /// <summary>Every fix flag of the switch register, in its order (the index of each is its place here).</summary>
     public static IReadOnlyList<Rule> Flags { get; } =
     [
@@ -522,5 +528,7 @@ public static partial class RuleTable
         new("fix.battle.victory-kept-on-load", nameof(OriginalBehaviour.FixVictoryKeptOnLoad), "data-safety", true, true, true, 125),
         new("fix.battle.doors-kept-on-failed-plan", nameof(OriginalBehaviour.FixDoorsKeptOnFailedPlan), "gameplay", false, true, true, 126),
         new("fix.battle.caster-sight-from-caster", nameof(OriginalBehaviour.FixCasterSightFromCaster), "gameplay", false, true, true, 127),
+        new("fix.battle.repath-first-step", nameof(OriginalBehaviour.FixRepathFirstStep), "gameplay", false, true, true, 128),
+        new("fix.battle.group-move-short-route", nameof(OriginalBehaviour.FixGroupMoveShortRoute), "gameplay", false, true, true, 129),
     ];
 }

@@ -274,6 +274,124 @@ public sealed class DungeonTests
         }
     }
 
+    /// <summary>
+    /// Battle Q17 (B-43d98d, FixRepathFirstStep): a walker whose re-plan time has come re-plans; the step it had queued from its
+    /// old route (here a step away from the new goal) is the one taken in the original, the new route's first in the Fixed rules.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AWalkerThatRePlansStartsTheNewRouteAtItsFirstStepInTheFixedRules(bool fixOn)
+    {
+        if (GameFolder.Files is null)
+        {
+            return;
+        }
+        var (_, tactics) = Start(0x00, 1234);
+        var b = tactics.Battle;
+        b.Behaviour = OriginalBehaviour.Of(RulePreset.Original);
+        b.Behaviour.FixRepathFirstStep = fixOn;
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic;
+        var findPath = typeof(TacticalBattle).GetMethod("FindPath", any)!;
+        var approach = typeof(TacticalBattle).GetMethod("Approach", any)!;
+        var givePath = typeof(TacticalBattle).GetMethod("GivePath", any)!;
+        var w = b.Leader;
+        var c = b[w];
+        c.Target = -1;
+        // two goals around the walker that it has a way to, whose ways start with different steps: the old route's and the new route's
+        int FirstStepTo(MapPoint goal)
+        {
+            c.Destination = goal;
+            if (!(bool)findPath.Invoke(tactics, [w])! || tactics.Paths.PathLength <= 1)
+            {
+                return -1;
+            }
+            // the route as the walker holds it (GivePath packs each byte with its sprite facing)
+            givePath.Invoke(tactics, [w]);
+            return c.Path[0];
+        }
+        var start = c.Position;
+        var goals = new List<(MapPoint Goal, int Step)>();
+        for (var dy = -64; dy <= 64; dy += 16)
+        {
+            for (var dx = -96; dx <= 96; dx += 16)
+            {
+                var goal = new MapPoint(start.X + dx, start.Y + dy);
+                if (Math.Abs(dx) + Math.Abs(dy) >= 48 && FirstStepTo(goal) is var s and >= 0 and not 0xFF)
+                {
+                    goals.Add((goal, s));
+                }
+            }
+        }
+        var (oldGoal, oldStep) = goals.First();
+        var (newGoal, newStep) = goals.First(g => g.Step != oldStep);
+        Array.Fill(c.Path, (byte)0xFF);
+        c.Path[0] = (byte)oldStep;
+        c.PathIndex = 0;
+        c.QueuedStep = -1;
+        c.Moving = true;
+        c.Destination = newGoal;
+        c.RepathAt = 0;
+        approach.Invoke(tactics, [w]);
+        Assert.Equal(fixOn ? newStep : oldStep, c.QueuedStep);
+        Assert.Equal(0, c.PathIndex);
+        Assert.Equal(newStep, c.Path[0]);
+    }
+
+    /// <summary>
+    /// Battle Q18 (B-71b924, FixGroupMoveShortRoute): a long group move whose lead has a route of fewer than 2 steps faces its
+    /// formation by bytes read before the route (here the fighter before the lead: his route's last two bytes) in the original;
+    /// in the Fixed rules toward the point. A route of 2 steps or more faces by its own steps in both.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AGroupMoveWithTooShortARouteFacesTowardThePointInTheFixedRules(bool fixOn)
+    {
+        if (GameFolder.Files is null)
+        {
+            return;
+        }
+        var (_, tactics) = Start(0x00, 1234);
+        var b = tactics.Battle;
+        b.Behaviour = OriginalBehaviour.Of(RulePreset.Original);
+        b.Behaviour.FixGroupMoveShortRoute = fixOn;
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic;
+        var facing = typeof(TacticalBattle).GetMethod("FacingAlongRoute", any)!;
+        var toward = typeof(TacticalBattle).GetMethod("DirectionToward", any)!;
+        const int lead = 1;
+        var l = b[lead];
+        var to = new MapPoint(l.Position.X + 120, l.Position.Y + 60);
+        var straight = (int)toward.Invoke(null, [l.Position, to, true])!;
+        // the facing found for a route of the given bytes, with the fighter before the lead holding the given last two route bytes
+        int Facing(byte[] route, byte before2, byte before1)
+        {
+            Array.Fill(l.Path, (byte)0xFF);
+            route.CopyTo(l.Path, 0);
+            b[lead - 1].Path[Combatant.PathLength - 2] = before2;
+            b[lead - 1].Path[Combatant.PathLength - 1] = before1;
+            return (int)facing.Invoke(tactics, [lead, to, route.Length])!;
+        }
+        // the bare end byte (the lead's first step meets the goal) and a single step
+        foreach (var route in new[] { new byte[] { 0xFF }, new byte[] { 0x22 } })
+        {
+            var a = Facing(route, 0x00, 0x00);
+            var c = Facing(route, 0x40, 0x60);
+            if (fixOn)
+            {
+                Assert.Equal(straight, a);
+                Assert.Equal(straight, c);
+            }
+            else
+            {
+                Assert.NotEqual(a, c);
+            }
+        }
+        // a route of 3 steps: the other fighter's bytes play no part, and the rule sets agree
+        var three = new byte[] { 0x22, 0x22, 0x33 };
+        Assert.Equal(Facing(three, 0x00, 0x00), Facing(three, 0x40, 0x60));
+    }
+
     /// <summary>A perceptive member steps on a secret door's trigger: the trigger goes off and the door's wall is cleared.</summary>
     [Fact]
     public void ASecretDoorIsFound()

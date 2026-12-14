@@ -474,27 +474,7 @@ public sealed partial class TacticalBattle
             else
             {
                 GivePath(lead);
-                var p = l.Path;
-                var n = Paths.PathLength;
-                if (n > 0 && p[n - 1] == 0xFF)
-                {
-                    n--;
-                }
-                // R014+0xC833..0xC891: es:[0x6237 + lead * 0xFA + DS:E118] is path byte n - 1 (the paths start at 20A5:6238), its high
-                // nibble indexes DS:179C (bytes 0x0A..0x0F lie in DS:17A6, the next table: 0xFF reads DS:17AB).
-                // BUG: a path of fewer than 2 steps (a lead whose first step meets its target gives the bare 0xFF) is read before its start:
-                // the previous combatant's path bytes 248, 249 (for combatant 0 the last loot pile record's +10, +11, 20A5:6236, which no
-                // code writes: 0 here).
-                int Byte(int at) => at >= 0 ? p[at] : lead > 0 ? Battle[lead - 1].Path[Combatant.PathLength + at] : 0;
-                int At(int k)
-                {
-                    var f = Byte(n - k) >> 4;
-                    return f < FacingOfDirection.Length ? FacingOfDirection[f] : PushFacing[f - FacingOfDirection.Length];
-                }
-                // R014+0xC854..0xC8B9: a = root 0410:005A(At(2), last) = (At(2) - last) & 7; dir = root 0410:004C(last, (2a + 1) / 3) = (last + ..) & 7
-                var last = At(1);
-                var a1 = (At(2) - last) & 7;
-                dir = (last + (a1 * 2 + 1) / 3) & 7;
+                dir = FacingAlongRoute(lead, to, Paths.PathLength);
             }
             var (ox, oy) = (0, 0);
             if (InAnyBox(to))
@@ -519,6 +499,43 @@ public sealed partial class TacticalBattle
             }
         }
         return ok;
+    }
+
+    /// <summary>The way a group move's formation faces after a long move: by the lead's last two route steps (the route already handed
+    /// over), a third of the turn between them past the last.</summary>
+    /// <param name="length">The route's length as the search left it (its end byte included when the route is the bare 0xFF).</param>
+    // orig: group_move R014+0xC75C (19CD:11EC) draft (R014+0xC81F..0xC8B9)
+    private int FacingAlongRoute(int lead, MapPoint to, int length)
+    {
+        var l = Battle[lead];
+        var p = l.Path;
+        var n = length;
+        if (n > 0 && p[n - 1] == 0xFF)
+        {
+            n--;
+        }
+        // R014+0xC833..0xC891: es:[0x6237 + lead * 0xFA + DS:E118] is path byte n - 1 (the paths start at 20A5:6238), its high
+        // nibble indexes DS:179C (bytes 0x0A..0x0F lie in DS:17A6, the next table: 0xFF reads DS:17AB).
+        // BUG: a path of fewer than 2 steps (a lead whose first step meets its target gives the bare 0xFF) is read before its start:
+        // the previous combatant's path bytes 248, 249 (for combatant 0 the last loot pile record's +10, +11, 20A5:6236, which no
+        // code writes: 0 here).
+        // Decision: fix, the user's choice (2026-12-14, battle Q18): FixGroupMoveShortRoute, a route of fewer than 2 steps faces toward the point. Why: reading before the route is a memory slip of the program, not a rule; the game's own rule for a short move gives the direction to use; the other port left it as harmless, so this is our call; it changes play (where the party lines up, or a move refused), so the Fixed rules only.
+        int Byte(int at) => at >= 0 ? p[at] : lead > 0 ? Battle[lead - 1].Path[Combatant.PathLength + at] : 0;
+        int At(int k)
+        {
+            var f = Byte(n - k) >> 4;
+            return f < FacingOfDirection.Length ? FacingOfDirection[f] : PushFacing[f - FacingOfDirection.Length];
+        }
+        if (n < 2 && Battle.Behaviour.FixGroupMoveShortRoute)
+        {
+            // Not in the original: the Fixed rules (FixGroupMoveShortRoute, battle Q18, B-71b924): too short a route to face by, so
+            //   the formation faces toward the point, as a group move shorter than 49 does (PlanGroupMove).
+            return DirectionToward(l.Position, to, true);
+        }
+        // R014+0xC854..0xC8B9: a = root 0410:005A(At(2), last) = (At(2) - last) & 7; dir = root 0410:004C(last, (2a + 1) / 3) = (last + ..) & 7
+        var last = At(1);
+        var a1 = (At(2) - last) & 7;
+        return (last + (a1 * 2 + 1) / 3) & 7;
     }
 
     /// <summary>The point lies in a doorway, on stairs, in a chest region or in an exit zone (edges included).</summary>

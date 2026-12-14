@@ -127,3 +127,5 @@ bit,id
 125,fix.battle.victory-kept-on-load
 126,fix.battle.doors-kept-on-failed-plan
 127,fix.battle.caster-sight-from-caster
+128,fix.battle.repath-first-step
+129,fix.battle.group-move-short-route

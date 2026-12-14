@@ -847,6 +847,27 @@ Under **To see it**, each entry says how you notice it in play.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-08f8dd](faithfulness/ORIGINAL_BUGS.md).
 
+- **A party moving in group mode lines up facing where it went.** When the party moves together to a far point, it lines
+  up there facing the way the leader walked in. In the 1992 game, when the leader's way was only a step long (or none),
+  the game read the facing from outside that way, from another fighter's old way, so the party could line up facing a
+  stray way, or not move at all when that line-up did not fit.
+
+  **Now:** with so short a way the party faces toward the point, as it does for a short group move.
+
+  **To see it:** rare: a group move to a point the leader reaches in one step now lines the party up facing the point.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-71b924](faithfulness/ORIGINAL_BUGS.md).
+
+- **A fighter who finds a new way takes it from its first step.** Members and enemies walking in a battle plan their way
+  again every few moments. In the 1992 game a fighter who did so first took the step he had planned on his old way, then
+  went on along the new way from its second step: a stray step, sometimes away from where he was going.
+
+  **Now:** he starts the new way at its first step.
+
+  **To see it:** rarely visible: fighters going around others or furniture take fewer odd steps.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-43d98d](faithfulness/ORIGINAL_BUGS.md).
+
 - **An enemy caster throws his spells only at those he sees.** Witches and other casters choose whom to throw a spell
   at among the members they can see. In the 1992 game the caster drew the line to each member, from the second on, from
   the member counted before instead of from himself, so a member hidden behind a wall could be chosen as if in sight.
