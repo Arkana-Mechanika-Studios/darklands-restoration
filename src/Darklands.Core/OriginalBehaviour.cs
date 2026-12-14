@@ -789,6 +789,18 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-11a75a
     public bool FixWeaponPotionsWearOff { get => _on[RuleTable.FixWeaponPotionsWearOff]; set => _on[RuleTable.FixWeaponPotionsWearOff] = value; }
 
+    /// <summary>Equal items merged into a loot pile add their counts in a byte, so past 255 the excess is lost; fixed: the excess is a further entry of the same item.</summary>
+    // Not in the original: a data-safety fix, battle Q4 (taken under the overnight authority, 2026-12-14); B-e080d4
+    public bool FixLootCountsPast255 { get => _on[RuleTable.FixLootCountsPast255]; set => _on[RuleTable.FixLootCountsPast255] = value; }
+
+    /// <summary>Armour wear lowers the quality of the whole stack the worn piece is in, and a worn-through piece throws away every spare of its quality; fixed: the worn piece is split off its stack first (a full pack puts the spares down in a pile at the member's feet).</summary>
+    // Not in the original: a data-safety fix, battle Q5 (taken under the overnight authority, 2026-12-14); B-8e79e5, B-fd2f1c
+    public bool FixWornArmourSplitOff { get => _on[RuleTable.FixWornArmourSplitOff]; set => _on[RuleTable.FixWornArmourSplitOff] = value; }
+
+    /// <summary>A castle attack draws the party's room until it is not the gate room, so the game freezes when the gate room is the only one; fixed: the party starts in the gate room at once (off: after 1000 draws, as before).</summary>
+    // Not in the original: a data-safety fix, battle Q8 (taken under the overnight authority, 2026-12-14); B-8fdd39
+    public bool FixCastleGateRoomOnly { get => _on[RuleTable.FixCastleGateRoomOnly]; set => _on[RuleTable.FixCastleGateRoomOnly] = value; }
+
     /// <summary>Hardarmor and Firewall never wear off; fixed: about a day, a new dose replaces the old one, Firewall against flame weapons only.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-d0b264
     public bool FixArmourPotionsWearOff { get => _on[RuleTable.FixArmourPotionsWearOff]; set => _on[RuleTable.FixArmourPotionsWearOff] = value; }
@@ -796,6 +808,26 @@ public sealed class OriginalBehaviour
     /// <summary>St. Polycarp's charm never wears off; fixed: fire protection 90 for the party for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-44772a
     public bool FixPolycarpFireForADay { get => _on[RuleTable.FixPolycarpFireForADay]; set => _on[RuleTable.FixPolycarpFireForADay] = value; }
+
+    /// <summary>A hit counts the charm byte's fire bits (Firewall, St. Polycarp and other saints) as armour for good; fixed: only its low four bits are armour.</summary>
+    // Not in the original: the Fixed rule set, battle Q6 (taken under the overnight authority, 2026-12-14); B-2e264a
+    public bool FixCharmFireBitsNotArmour { get => _on[RuleTable.FixCharmFireBitsNotArmour]; set => _on[RuleTable.FixCharmFireBitsNotArmour] = value; }
+
+    /// <summary>A blow's penetration is (the potions' bonus + the weapon's) and 15, so a potion on a weapon of high penetration wraps it to almost none; fixed: the potions' penetration adds to the weapon's with no wrap.</summary>
+    // Not in the original: the Fixed rule set, battle Q7 (taken under the overnight authority, 2026-12-14); B-0d81e6
+    public bool FixPenetrationNoWrap { get => _on[RuleTable.FixPenetrationNoWrap]; set => _on[RuleTable.FixPenetrationNoWrap] = value; }
+
+    /// <summary>A member who threw his last javelin or axe practises Edged Weapons (the skill of no weapon) at the battle's end; fixed: the skill of the weapon he threw.</summary>
+    // Not in the original: the Fixed rule set, battle Q9 (taken under the overnight authority, 2026-12-14); B-f19453
+    public bool FixThrownSkillPractised { get => _on[RuleTable.FixThrownSkillPractised]; set => _on[RuleTable.FixThrownSkillPractised] = value; }
+
+    /// <summary>Damage queued on a target faster than it is applied wraps past 127 to a negative queue, which heals; fixed: the queue stops at 127.</summary>
+    // Not in the original: the Fixed rule set, battle Q10 (taken under the overnight authority, 2026-12-14); B-08f8dd
+    public bool FixDamageQueueStops { get => _on[RuleTable.FixDamageQueueStops]; set => _on[RuleTable.FixDamageQueueStops] = value; }
+
+    /// <summary>A castle corridor's wall decoration is counted from the corridor's far end, so it falls past it on any roll but 1; fixed: counted from its start, on the corridor.</summary>
+    // Not in the original: the Fixed rule set, battle Q12 (taken under the overnight authority, 2026-12-14); B-c90740
+    public bool FixCorridorDecorationInside { get => _on[RuleTable.FixCorridorDecorationInside]; set => _on[RuleTable.FixCorridorDecorationInside] = value; }
 
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878

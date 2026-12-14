@@ -49,6 +49,7 @@ public static class CombatantSetup
         c.HandWeaponQuality = (sbyte)member.Weapon.Quality;
         c.MissileWeapon = (sbyte)member.MissileWeapon.Type;
         c.MissileQuality = (sbyte)member.MissileWeapon.Quality;
+        c.LastMissileWeapon = -1;
         c.ShieldType = (sbyte)member.Shield.Type;
         c.ShieldQuality = (sbyte)member.Shield.Quality;
         c.Load = (sbyte)Math.Clamp(member.Encumbrance, sbyte.MinValue, sbyte.MaxValue);
@@ -87,6 +88,7 @@ public static class CombatantSetup
         c.HandWeaponQuality = (sbyte)member.Weapon.Quality;
         c.MissileWeapon = (sbyte)member.MissileWeapon.Type;
         c.MissileQuality = (sbyte)member.MissileWeapon.Quality;
+        c.LastMissileWeapon = -1;
         c.ShieldType = (sbyte)member.Shield.Type;
         c.ShieldQuality = (sbyte)member.Shield.Quality;
         c.Load = (sbyte)Math.Clamp(member.Encumbrance, sbyte.MinValue, sbyte.MaxValue);
@@ -107,6 +109,9 @@ public static class CombatantSetup
         member.Status = c.Status;
         // BUG: the record's +0x00 word is the roster's location of the character and the combatant's scrx: the battle's last frame
         // leaves the member's screen x there (fighter-screen-position R014+0x99F6), which the inn's roster later reads as a location.
+        // Decision: keep, the user's choice (2026-12-14, battle Q11): harmless in play: the inn's roster reads the word only for
+        // characters out of the party, and leaving the party writes the town over it first (PartyRules); the next battle reads it
+        // back as the first screen x (line 21), as the original does, so a fix would only move where members are first drawn.
         member.RosterLocation = c.ScreenPlace.X;
         for (var k = 0; k < Character.AttributeCount; k++)
         {

@@ -109,4 +109,86 @@ public sealed class FixedRulesSet1bBattleTests
         Assert.Equal(0, otherOne.Party.Slot(0).FirewallStrength);
         Assert.Equal(0xA0, otherOne.Party.Slot(0).BattleCharms & 0xF0);
     }
+
+    /// <summary>
+    /// Battle Q6 (B-2e264a): a target carrying the fire bits of the charm byte (0x70, as after Firewall and St. Polycarp under the
+    /// Original rules) and 2 of armour charm takes a blow as if it had 112 + 2 more armour; with FixCharmFireBitsNotArmour on, only
+    /// the 2 count. Without the fire bits the flag changes nothing.
+    /// </summary>
+    [Fact]
+    public void TheCharmsFireBitsAreNotArmourInTheFixedRules()
+    {
+        void Flag(OriginalBehaviour b) => b.FixCharmFireBitsNotArmour = true;
+        var game = TestGame.Create();
+        // a blow of damage 120, so that even cut to an eighth (15) its level stays above 7 (no table lookup)
+        void Charmed(Combatant a, Combatant t)
+        {
+            a.WeaponClass = 4;
+            a.WeaponDamage = 120;
+            t.Protection = 0x72;
+        }
+        void ArmourCharmOnly(Combatant a, Combatant t)
+        {
+            a.WeaponClass = 4;
+            a.WeaponDamage = 120;
+            t.Protection = 0x02;
+        }
+        Assert.True(Hit(game, true, Flag, Charmed) > Hit(game, false, Flag, Charmed));
+        Assert.Equal(Hit(game, false, Flag, ArmourCharmOnly), Hit(game, true, Flag, Charmed));
+        Assert.Equal(Hit(game, false, Flag, ArmourCharmOnly), Hit(game, true, Flag, ArmourCharmOnly));
+    }
+
+    /// <summary>
+    /// Battle Q7 (B-0d81e6): a weapon of penetration 12 with 4 more from a potion wraps to 0 in the original, below armour 2, so the
+    /// blow's bonus is cut to an eighth; with FixPenetrationNoWrap on it is 16, and the potion no longer makes the blow weaker.
+    /// </summary>
+    [Fact]
+    public void ThePotionsPenetrationNoLongerWrapsInTheFixedRules()
+    {
+        void Flag(OriginalBehaviour b) => b.FixPenetrationNoWrap = true;
+        var game = TestGame.Create();
+        // a blow of damage 120, so that even cut to an eighth (15) its level stays above 7 (no table lookup)
+        void WithPotion(Combatant a, Combatant _)
+        {
+            a.WeaponClass = 12;
+            a.WeaponDamage = 120;
+            a.WeaponBonus = 4;
+        }
+        void WithoutPotion(Combatant a, Combatant _)
+        {
+            a.WeaponClass = 12;
+            a.WeaponDamage = 120;
+        }
+        Assert.True(Hit(game, false, Flag, WithPotion) < Hit(game, false, Flag, WithoutPotion));
+        Assert.True(Hit(game, true, Flag, WithPotion) > Hit(game, false, Flag, WithPotion));
+        Assert.True(Hit(game, true, Flag, WithPotion) >= Hit(game, true, Flag, WithoutPotion));
+        Assert.Equal(Hit(game, false, Flag, WithoutPotion), Hit(game, true, Flag, WithoutPotion));
+    }
+
+    /// <summary>
+    /// Battle Q10 (B-08f8dd): four blows of level 40 (32 to 42 each) on one target before the queue is applied: in the original they wrap the
+    /// endurance queue past 127 to a negative number; with FixDamageQueueStops on it stops at 127 (and the strength queue likewise
+    /// never turns negative).
+    /// </summary>
+    [Fact]
+    public void TheDamageQueueStopsAt127InTheFixedRules()
+    {
+        (int Endurance, int Strength) FourBlows(bool fixOn)
+        {
+            var behaviour = OriginalBehaviour.Of(RulePreset.Original);
+            behaviour.FixDamageQueueStops = fixOn;
+            var battle = new Battle(new CombatTables(new byte[CombatTables.Length], new byte[16]), new MscRandom(7)) { Behaviour = behaviour };
+            var t = battle[5];
+            Attacks.QueueDamage(battle, 40, 5, 9, 0);
+            Attacks.QueueDamage(battle, 40, 5, 9, 0);
+            Attacks.QueueDamage(battle, 40, 5, 9, 0);
+            Attacks.QueueDamage(battle, 40, 5, 9, 0);
+            return (t.QueuedEndurance, t.QueuedStrength);
+        }
+        var wrapped = FourBlows(fixOn: false);
+        var stopped = FourBlows(fixOn: true);
+        Assert.True(wrapped.Endurance < 0);
+        Assert.Equal(127, stopped.Endurance);
+        Assert.True(stopped.Strength > 0);
+    }
 }

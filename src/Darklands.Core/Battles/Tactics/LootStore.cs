@@ -77,9 +77,10 @@ public sealed class LootStore
     /// Takes the blocks at <paramref name="offsets"/> (counts[k] records each, −1 skipped) out of the file into the work list
     /// (which keeps its first <paramref name="keep"/> entries), merging equal items; the later offsets of the blocks still to
     /// take, of the chests and of the piles move down, and a pile or chest that pointed at a taken block points at −1.
+    /// <paramref name="splitPast255"/>: the merge keeps counts past 255 as further entries (<see cref="Merge"/>).
     /// </summary>
     // orig: R014+0xE7C8 (19CD:3258) unmatched
-    public void Take(List<ItemStack> work, int keep, int[] counts, int[] offsets, int n)
+    public void Take(List<ItemStack> work, int keep, int[] counts, int[] offsets, int n, bool splitPast255 = false)
     {
         // C: the file is read whole and written back (file-write) whatever was taken.
         FileExists = true;
@@ -102,7 +103,7 @@ public sealed class LootStore
             {
                 block.Add(Records[first + j]);
             }
-            Merge(work, block, block.Count);
+            Merge(work, block, block.Count, splitPast255);
             // C: memmove of the rest of the file over the block (size - c * 6 - ofs bytes).
             if (first >= 0 && first < Records.Count)
             {
@@ -141,18 +142,43 @@ public sealed class LootStore
         }
     }
 
-    /// <summary>Merges c records into the work list: the same item, type and quality adds to that entry's count (a byte), else a new entry.</summary>
+    /// <summary>
+    /// Merges c records into the work list: the same item, type and quality adds to that entry's count (a byte), else a new entry.
+    /// With <paramref name="splitPast255"/> (the data-safety fix FixLootCountsPast255, battle Q4) a count that would pass 255 fills
+    /// the entry to 255 and the rest becomes a further entry of the same item, as a pack keeps arrows past 255 on a second line; a
+    /// record (at most 255) so adds at most one entry, as many as the original's merge at worst.
+    /// </summary>
     // orig: R014+0xE930 (19CD:33C0) unmatched
-    public static void Merge(List<ItemStack> work, IReadOnlyList<ItemStack> records, int c)
+    public static void Merge(List<ItemStack> work, IReadOnlyList<ItemStack> records, int c, bool splitPast255 = false)
     {
         for (var r = 0; r < c && r < records.Count; r++)
         {
             var p = records[r];
             var k = work.FindIndex(q => q.Code == p.Code && q.Type == p.Type && q.Quality == p.Quality);
+            if (splitPast255)
+            {
+                // Not in the original: battle Q4 (B-e080d4), the data-safety fix: an entry of the item with room takes what it
+                //   can (to 255); what is left is a new entry
+                k = work.FindIndex(q => q.Code == p.Code && q.Type == p.Type && q.Quality == p.Quality && q.Count < 0xFF);
+                var left = p.Count;
+                if (k >= 0)
+                {
+                    var room = Math.Min(left, 0xFF - work[k].Count);
+                    work[k] = work[k] with { Count = work[k].Count + room };
+                    left -= room;
+                }
+                if (left > 0)
+                {
+                    work.Add(p with { Count = left });
+                }
+                continue;
+            }
             if (k >= 0)
             {
                 // BUG: loot counts wrap at 255: the counts are added in a byte with no limit test, so equal items
                 // totalling more than 255 wrap and the excess is lost.
+                // (FixLootCountsPast255: splitPast255, above, keeps the excess as a further entry.)
+                // Decision: fix, battle Q4 (overnight authority, 2026-12-14): a data-safety fix in every rule set.
                 work[k] = work[k] with { Count = (work[k].Count + p.Count) & 0xFF };
             }
             else

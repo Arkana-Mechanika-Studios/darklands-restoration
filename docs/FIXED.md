@@ -430,7 +430,8 @@ not mention included, is in [SAINTS.md](SAINTS.md).
   are stronger; with a bow nothing changes.
 
   *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-11a75a](faithfulness/ORIGINAL_BUGS.md) (Deadly Blade,
-  Strongedge), [B-555b7a](faithfulness/ORIGINAL_BUGS.md) (Great Power).
+  Strongedge), [B-555b7a](faithfulness/ORIGINAL_BUGS.md) (Great Power), [B-2f5bf6](faithfulness/ORIGINAL_BUGS.md) (the
+  weapons each potion helps).
 - **Hardarmor and Firewall wear off after a day, and Firewall guards against flame only.** Drink Hardarmor or Firewall in
   the 1992 game and the armour stays for good. Firewall also gave armour against every blow, not only against fire. The
   game's texts say they last about a day, and the clue book says Firewall is protection against flame, such as Arabian
@@ -442,6 +443,16 @@ not mention included, is in [SAINTS.md](SAINTS.md).
   blows, and after about a day both are gone.
 
   *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-d0b264](faithfulness/ORIGINAL_BUGS.md).
+- **Strongedge and Great Power no longer blunt a sharp weapon.** In the 1992 game a blow's penetration (how well it gets
+  through armour) is the weapon's plus the potion's, kept in a number that goes only up to 15 and then starts again from
+  0. On a weapon that already pierces well the potion makes it pierce almost nothing, so the blow does far less harm than
+  without the potion ("after Great Power my bows only do 3-5 damage"). The potions' texts say they make a weapon better.
+
+  **Now:** the potion's penetration adds to the weapon's, with no limit of 15.
+
+  **To see it:** nothing shows on a screen. You notice it in fights, by the harm a strong weapon does after the potion.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-0d81e6](faithfulness/ORIGINAL_BUGS.md).
 - **St. Polycarp gives fire protection for a day, and no lasting armour charm.** In the 1992 game a prayer to St. Polycarp
   gives the whole party fire protection 90 and, besides it, a large armour bonus against every blow (+48). Neither ever
   wears off. His description is about protection from fire.
@@ -451,7 +462,11 @@ not mention included, is in [SAINTS.md](SAINTS.md).
   **To see it:** nothing shows on a screen. You notice it when the party meets flame (a dragon's breath, Arabian Fire)
   and, a day later, when the protection is gone.
 
-  *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-44772a](faithfulness/ORIGINAL_BUGS.md).
+  Since 1.3 a hit also no longer counts fire protection as armour, so a party that got the lasting armour under the
+  Original rules, or in a game saved before, loses it when it plays on with the Fixed rules (it keeps the fire protection).
+
+  *Rules:* Fixed, Restored. *Since:* 1.2.0 (the armour of a party carried over: 1.3.0). *Register:*
+  [B-44772a](faithfulness/ORIGINAL_BUGS.md), [B-2e264a](faithfulness/ORIGINAL_BUGS.md).
 - **St. Charity gives fire protection for a day, not a lasting armour charm.** In the 1992 game the one prayed for gets an
   armour bonus against every blow that never wears off, where her description speaks of resistance to fire.
 
@@ -783,6 +798,39 @@ Under **To see it**, each entry says how you notice it in play.
 ## Battles
 
 Under **To see it**, each entry says how you notice it in play.
+
+- **A castle corridor's wall decoration is on the corridor.** When the 1992 game builds a castle, it means to hang one
+  decoration on a wall of each corridor. It counts the place from the corridor's far end, so it almost always lands
+  past the corridor: on the wall of the next room or passage, or nowhere.
+
+  **Now:** the place is counted from the corridor's start, so the decoration hangs in the corridor. The castle is
+  otherwise built exactly as before.
+
+  **To see it:** the walls of a castle's corridors in a battle there.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-c90740](faithfulness/ORIGINAL_BUGS.md).
+
+- **Heavy blows in quick succession no longer heal.** The 1992 game counts the harm waiting to be dealt to a fighter in a
+  number that goes only up to 127. When several heavy blows (or a trap) land before it is dealt, the count goes past 127,
+  turns negative, and the fighter gains Endurance and Strength instead of losing them.
+
+  **Now:** the count stops at 127, so the blows always harm.
+
+  **To see it:** rarely visible: a fighter struck by several strong blows at once is no longer left stronger.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-08f8dd](faithfulness/ORIGINAL_BUGS.md).
+
+- **Throwing the last javelin trains Thrown Weapons, not Edged Weapons.** After a battle a member can get better at the
+  skills he used. In the 1992 game a member who threw his last javelin or axe has no missile weapon left when the battle
+  ends, and the game then trains Edged Weapons instead of Thrown Weapons, even for a member who fights with a flail or a
+  spear.
+
+  **Now:** he trains the skill of the weapon he threw. In a battle saved and resumed after the throw, the throws before
+  the save train nothing: the save keeps the original's battle records, which have no place for the weapon thrown.
+
+  **To see it:** the skill messages after a battle in which a member threw his only javelin or axe.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-f19453](faithfulness/ORIGINAL_BUGS.md).
 
 - **An empty enemy group no longer drops the groups after it.** A battle's enemies come in groups. In the 1992 game, when
   one group turned out to be empty, it took every group after it away too, so a fight laid out with several groups could
@@ -1319,6 +1367,42 @@ failed in its own way as well, and those say so. All of them are fixed in every 
   **To see it:** in the camp's teacher box, and in the skills after a lesson.
 
   *Rules:* Original, Fixed, Restored. *Since:* 1.2.0. *Register:* [B-08941b](faithfulness/ORIGINAL_BUGS.md).
+
+- **More than 255 equal items in a loot pile.** When a fallen fighter's things join a pile near him, or the piles are
+  gathered for the loot screen after a fight, the 1992 game adds up the counts of equal items in a number that stops at
+  255 and starts again from 0: two piles of 200 arrows of the same quality leave 144, and the rest is gone without a word.
+
+  **Now:** the count goes up to 255, and what is past it is a further line of the same item, as a pack already keeps arrows
+  past 255 on a second line. Nothing is lost.
+
+  **To see it:** on the loot screen after a fight with many equal arrows or bolts left on the field.
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.3.0. *Register:* [B-e080d4](faithfulness/ORIGINAL_BUGS.md).
+
+- **A castle attack that froze the game.** When the party attacks a castle, the 1992 game picks a room for the party by
+  drawing rooms until it gets one that is not the gate room. In a castle where the gate room is the only room it can draw,
+  it draws for ever and the game freezes.
+
+  **Now:** the party starts in the gate room. Every other castle attack is set up exactly as before.
+
+  **To see it:** in such a castle, the attack begins instead of the game hanging.
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.3.0. *Register:*
+  [B-8fdd39](faithfulness/ORIGINAL_BUGS.md).
+
+- **Spare armour worn and thrown away with the piece being worn.** Carry two or three identical pieces of armour (the same
+  kind and quality: they share one line of the pack) and wear one of them. In the 1992 game a blow, a fire or acid that
+  wears the armour lowers the quality of the whole line, spares included, and when the worn piece is worn through, every
+  spare goes with it.
+
+  **Now:** the worn piece is taken off its line first; the spares keep their quality and only the worn piece is used up.
+  With the pack full (64 lines) the spares are put down at the member's feet, in a pile the loot screen after the fight
+  offers like any other.
+
+  **To see it:** on the character sheet after a fight in which worn armour lost quality: the spares keep theirs.
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.3.0. *Register:* [B-8e79e5](faithfulness/ORIGINAL_BUGS.md),
+  [B-fd2f1c](faithfulness/ORIGINAL_BUGS.md).
 
 ## In every rule set: the window
 

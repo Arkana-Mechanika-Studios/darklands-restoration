@@ -115,3 +115,11 @@ bit,id
 113,fix.sheet.panel-leftovers
 114,fix.sheet.drag-highlight
 115,restore.prayer.saint-day-refund
+116,fix.battle.charm-fire-bits-not-armour
+117,fix.battle.loot-counts-past-255
+118,fix.battle.worn-armour-split-off
+119,fix.battle.penetration-no-wrap
+120,fix.battle.castle-gate-room-only
+121,fix.battle.thrown-skill-practised
+122,fix.battle.damage-queue-stops
+123,fix.battle.corridor-decoration-inside

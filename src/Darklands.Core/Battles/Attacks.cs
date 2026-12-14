@@ -338,7 +338,15 @@ public static class Attacks
         // BUG: the whole charm byte but bit 7 counts as armour: its high nibble (bits 4-6) is the fire charm that Firewall
         // (+1 each), St.Polycarp, St.Charity and the other SetCharm saints set, so they give +16 to +112 armour that never
         // wears off (the "invulnerable after Polycarp and Firewall" bug); only the low nibble is the potions' and saints' armour.
+        // Decision: fix, battle Q6 (overnight authority, 2026-12-14): FixCharmFireBitsNotArmour, only the low nibble is armour.
         var armour = ct.ArmourValue[location] + (ct.Protection & 0x7F);
+        // Not in the original: the Fixed rules (battle Q6, B-2e264a): only the low nibble is armour; the high bits stay the fire
+        //   protection they are. The Fixed saints and Firewall no longer set them, but a party that got them under the Original
+        //   rules, or in an older save, would keep the lasting armour.
+        if (battle.Behaviour.FixCharmFireBitsNotArmour)
+        {
+            armour = ct.ArmourValue[location] + (ct.Protection & 0x0F);
+        }
         // Not in the original: the Fixed rules' day-long protections (F-1 set 1b, DayProtections): the weapon potions count with the
         //   weapons the manual names; the target's St. Patrick armour against missiles, St. Pantaleon armour against the four animals and
         //   St. Dunstan quality on metal armour (read from the running events; no member record changes); F-1 set 2: Great Power's
@@ -398,13 +406,21 @@ public static class Attacks
         }
         // BUG: the weapon potions' bonus byte counts with any weapon the member strikes with (bows and fists too), where the
         // manual and the potions' own descriptions limit Deadly Blade, Strongedge and Great Power to some kinds of weapon.
+        // Decision: covered, by FixWeaponPotionsWearOff (B-11a75a): the Fixed rules count each potion only with the weapons the manual names.
         var bonus = (weaponBonus >> 4) + ca.WeaponDamage;
         var fullStrength = ca.FullStrength & 0x7F;
         int minimumStrength = ca.MinimumStrength;
         // C: the bonus byte is added whole (not just its low nibble) before masking.
         // BUG: the penetration wraps: (bonus + weapon) & 15, so Strongedge or Great Power on a weapon of high penetration
         // gives almost none ("after Great Power my bows only do 3-5 damage").
+        // Decision: fix, battle Q7 (overnight authority, 2026-12-14): FixPenetrationNoWrap, no wrap.
         var penetration = (weaponBonus + ca.WeaponClass) & 0xF;
+        // Not in the original: the Fixed rules (FixPenetrationNoWrap, battle Q7, B-0d81e6): the potions' penetration (the low nibble)
+        //   adds to the weapon's with no wrap; the sum is only compared with the armour here and in QueueDamage, never stored.
+        if (battle.Behaviour.FixPenetrationNoWrap)
+        {
+            penetration = (weaponBonus & 0xF) + ca.WeaponClass;
+        }
         if (ca.Action.Has(CombatAction.VulnerableAttack))
         {
             penetration += battle.RollOneTo(4);
@@ -468,7 +484,8 @@ public static class Attacks
         // BUG: damage queued faster than it is applied (blows resolved at engagement time, applied at the end of each attacker's
         //   animation; traps) wraps past 127 to a negative queue, which damage-resolve's signed test (jle 42) lets through: the
         //   target gains Endurance (and Strength, for the second byte) instead of losing it.
-        target.QueuedEndurance = (sbyte)(target.QueuedEndurance + damage);
+        // Decision: fix, battle Q10 (overnight authority, 2026-12-14): FixDamageQueueStops, the queue stops at 127.
+        target.QueuedEndurance = Queued(battle, target.QueuedEndurance, damage);
         int factor;
         if (armour < penetration)
         {
@@ -482,9 +499,18 @@ public static class Attacks
         {
             factor = battle.RollScaled(3);
         }
-        target.QueuedStrength = (sbyte)(target.QueuedStrength + factor * damage / 10);
+        target.QueuedStrength = Queued(battle, target.QueuedStrength, factor * damage / 10);
         return damage;
     }
+
+    /// <summary>
+    /// A queue byte with <paramref name="damage"/> added: wrapping at 8 bits as the original, or, with FixDamageQueueStops (the Fixed
+    /// rules, battle Q10, B-08f8dd), stopped at 127 (and −128), the same byte in a saved battle.
+    /// </summary>
+    // Not in the original: the switch; the wrap is the original's add byte ptr
+    private static sbyte Queued(Battle battle, sbyte queue, int damage) => battle.Behaviour.FixDamageQueueStops
+        ? (sbyte)Math.Clamp(queue + damage, sbyte.MinValue, sbyte.MaxValue)
+        : (sbyte)(queue + damage);
 
     /// <summary>Applies the queued damage: endurance 0 = unconscious, strength 0 = dead (in a non-lethal fight both stop at 1).</summary>
     // orig: damage-resolve R014+0xAE1E (18BF:098E) draft (byte-matched per the draft notes); checked against asm; tests: Oracle:battle.json
@@ -605,6 +631,11 @@ public static class Attacks
         var c = battle[i];
         c.AttackRate = 0xFF;
         var weapon = c.MissileWeapon;
+        // Not in the original: FixThrownSkillPractised (battle Q9): the weapon spent, for the practice at the battle's end
+        if (battle.Behaviour.FixThrownSkillPractised && weapon >= 0)
+        {
+            c.LastMissileWeapon = weapon;
+        }
         var ammunition = battle.Tables.AmmunitionType(weapon);
         var left = ammunition == 0
             ? ConsumeItem(battle, i, (byte)weapon, (byte)c.MissileQuality)

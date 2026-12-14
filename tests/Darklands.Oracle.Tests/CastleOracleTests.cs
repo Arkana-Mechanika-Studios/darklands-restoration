@@ -1,6 +1,7 @@
 using Darklands.Content;
 using Darklands.Content.Formats.Battles;
 using Darklands.Content.Formats.Exe;
+using Darklands.Core;
 using Darklands.Core.Battles;
 using Darklands.Core.Battles.Generation;
 using Darklands.Core.Randomness;
@@ -112,29 +113,89 @@ public sealed class CastleOracleTests
 
     /// <summary>
     /// The original never returns for battlefield 0x7C with seed 49955 (the emulated original runs on until its instruction limit): the
-    /// party's room is drawn until it differs from the gate room. The port gives up after 1000 draws.
+    /// party's room is drawn until it differs from the gate room. With FixCastleGateRoomOnly (battle Q8, B-8fdd39) the party starts in
+    /// the gate room at once; with it off the port gives up after 1000 draws. Both return the same battlefield and leave the random
+    /// generator in the same state: the one-room test draws nothing.
     /// </summary>
     [Fact]
     public void ThePartyRoomDrawThatFreezesTheOriginalReturns()
     {
+        var off = Build(OriginalBehaviour.Faithful);
+        var on = Build(OriginalBehaviour.DataSafe);
+        if (off is null || on is null)
+        {
+            return;
+        }
+        Assert.True(off.Value.Levels >= 1);
+        Assert.Equal(off.Value.Levels, on.Value.Levels);
+        Assert.Equal(off.Value.State, on.Value.State);
+    }
+
+    /// <summary>
+    /// Battle Q12 (B-c90740), FixCorridorDecorationInside: castles built with and without the fix draw the same numbers (the same
+    /// random state after) and differ only in the wall decorations' nibbles (the high nibbles of a cell's bytes 1 and 2), and over
+    /// these seeds at least one decoration moves.
+    /// </summary>
+    [Fact]
+    public void TheCorridorDecorationMovesAndNothingElse()
+    {
+        var moved = 0;
+        for (uint seed = 1000; seed < 1030; seed++)
+        {
+            var off = Build(OriginalBehaviour.Faithful, seed, 0);
+            var fix = OriginalBehaviour.Faithful;
+            fix.FixCorridorDecorationInside = true;
+            var on = Build(fix, seed, 0);
+            if (off is null || on is null)
+            {
+                return;
+            }
+            Assert.Equal(off.Value.State, on.Value.State);
+            Assert.Equal(off.Value.Images.Count, on.Value.Images.Count);
+            for (var n = 0; n < off.Value.Images.Count; n++)
+            {
+                byte[] a = off.Value.Images[n], b = on.Value.Images[n];
+                Assert.Equal(a.Length, b.Length);
+                for (var i = 0; i < a.Length; i++)
+                {
+                    var decoration = i < BattlefieldLevel.Size * BattlefieldLevel.Size * 4 && i % 4 is 1 or 2;
+                    var mask = decoration ? 0x0F : 0xFF;
+                    Assert.True((a[i] & mask) == (b[i] & mask), $"seed {seed}, level {n}, byte {i}");
+                    if (a[i] != b[i])
+                    {
+                        moved++;
+                    }
+                }
+            }
+        }
+        Assert.True(moved > 0);
+    }
+
+    // battlefield 0x7C with seed 49955 under these rules: its level count and the random generator's state after it
+    private static (int Levels, uint State)? Build(OriginalBehaviour behaviour) =>
+        Build(behaviour, 49955, 28) is { } built ? (built.Levels, built.State) : null;
+
+    // battlefield 0x7C with this seed and cleared levels: its level count, the random state after it and the levels' images
+    private static (int Levels, uint State, List<byte[]> Images)? Build(OriginalBehaviour behaviour, uint seed, int cleared)
+    {
         var folder = Darklands.Platform.LocalPaths.Get("game", "DARKLANDS_DIR") ?? "";
         if (!GameFiles.IsGameFolder(folder))
         {
-            return;
+            return null;
         }
         var files = new GameFiles(folder);
         var catalogue = EnemyCatalogueDecoder.Decode(files.Read("DARKLAND.ENM"));
         var items = WorldData.Load(files).ItemDefinitions;
         var tables = CombatTablesReader.Read(DarklandsExecutable.Load(files));
-        var random = new MscRandom(49955);
+        var random = new MscRandom(seed);
         var context = new BattlefieldContext
         {
             Enemies = catalogue, Items = items, Tables = tables, Maps = new NoMaps(), Random = random, Location = 5, LoreLevel = () => 3,
-            Memory = new BattlefieldMemory { LastLocation = 5, ClearedLevels = 28 },
+            Memory = new BattlefieldMemory { LastLocation = 5, ClearedLevels = cleared }, Behaviour = behaviour,
         };
         var state = new GenerationState(context, new BattlefieldForces(catalogue, items, tables, random));
         var levels = CastleBattlefield.Build(state, 0x7C, out _, [(46, 4, 2), (60, 6, 8), (41, 5, 3)]);
-        Assert.True(levels >= 1);
+        return (levels, random.State, [.. state.SavedLevels.Values.Select(l => l.Image)]);
     }
 
     private static byte[] Inflate(byte[] compressed)

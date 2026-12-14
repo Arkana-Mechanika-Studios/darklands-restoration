@@ -222,7 +222,7 @@ public sealed partial class TacticalBattle
         int[] offset = [idx < loot.ChestOffsets.Length ? loot.ChestOffsets[idx] : -1];
         int[] count = [Levels.Shown.GetByte(at + 0x0B)];
         var contents = new List<ItemStack>();
-        loot.Take(contents, 0, count, offset, 1);
+        loot.Take(contents, 0, count, offset, 1, Battle.Behaviour.FixLootCountsPast255);
         var money = new Money(Levels.Shown.GetWord(at + 0x0E), Levels.Shown.GetWord(at + 0x10), Levels.Shown.GetWord(at + 0x12));
         _view.OpenLoot(who, contents, money);
         Levels.Shown.SetWord(at + 0x0E, 0);

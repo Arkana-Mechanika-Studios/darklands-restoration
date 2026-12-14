@@ -15,10 +15,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
-| battles | 69 | 33 | 36 |
+| battles | 69 | 43 | 26 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 300 | 136 | 164 |
+| total | 300 | 146 | 154 |
 
 ## Core logic (279)
 
@@ -718,39 +718,47 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 
 ### battles (69)
 
-- **B-2e264a** `bug`, no fix flag - `src/Darklands.Core/Battles/Attacks.cs:338` `Attacks.HitDamage`  
+- **B-2e264a** `bug`, flag `FixCharmFireBitsNotArmour` - `src/Darklands.Core/Battles/Attacks.cs:338` `Attacks.HitDamage`  
   original: `R014+0xAC08` (18BF:0778, draft)  
-  why: the whole charm byte but bit 7 counts as armour: its high nibble (bits 4-6) is the fire charm that Firewall (+1 each), St.Polycarp, St.Charity and the other SetCharm saints set, so they give +16 to +112 armour that never wears off (the "invulnerable after Polycarp and Firewall" bug); only the low nibble is the potions' and saints' armour.
-- **B-2f5bf6** `bug`, no fix flag - `src/Darklands.Core/Battles/Attacks.cs:399` `Attacks.HitDamage`  
+  why: the whole charm byte but bit 7 counts as armour: its high nibble (bits 4-6) is the fire charm that Firewall (+1 each), St.Polycarp, St.Charity and the other SetCharm saints set, so they give +16 to +112 armour that never wears off (the "invulnerable after Polycarp and Firewall" bug); only the low nibble is the potions' and saints' armour. Decision: fix, battle Q6 (overnight authority, 2026-12-14): FixCharmFireBitsNotArmour, only the low nibble is armour.
+  decision: fix: battle Q6 (overnight authority, 2026-12-14): FixCharmFireBitsNotArmour, only the low nibble is armour
+- **B-2f5bf6** `bug`, flag `FixWeaponPotionsWearOff` - `src/Darklands.Core/Battles/Attacks.cs:407` `Attacks.HitDamage`  
   original: `R014+0xAC08` (18BF:0778, draft)  
-  why: the weapon potions' bonus byte counts with any weapon the member strikes with (bows and fists too), where the manual and the potions' own descriptions limit Deadly Blade, Strongedge and Great Power to some kinds of weapon.
-- **B-0d81e6** `bug`, no fix flag - `src/Darklands.Core/Battles/Attacks.cs:405` `Attacks.HitDamage`  
+  why: the weapon potions' bonus byte counts with any weapon the member strikes with (bows and fists too), where the manual and the potions' own descriptions limit Deadly Blade, Strongedge and Great Power to some kinds of weapon. Decision: covered, by FixWeaponPotionsWearOff (B-11a75a): the Fixed rules count each potion only with the weapons the manual names.
+  decision: covered: by FixWeaponPotionsWearOff (B-11a75a): the Fixed rules count each potion only with the weapons the manual names
+- **B-0d81e6** `bug`, flag `FixPenetrationNoWrap` - `src/Darklands.Core/Battles/Attacks.cs:414` `Attacks.HitDamage`  
   original: `R014+0xAC08` (18BF:0778, draft)  
-  why: the penetration wraps: (bonus + weapon) & 15, so Strongedge or Great Power on a weapon of high penetration gives almost none ("after Great Power my bows only do 3-5 damage").
-- **B-08f8dd** `bug`, no fix flag - `src/Darklands.Core/Battles/Attacks.cs:468` `Attacks.QueueDamage`  
+  why: the penetration wraps: (bonus + weapon) & 15, so Strongedge or Great Power on a weapon of high penetration gives almost none ("after Great Power my bows only do 3-5 damage"). Decision: fix, battle Q7 (overnight authority, 2026-12-14): FixPenetrationNoWrap, no wrap.
+  decision: fix: battle Q7 (overnight authority, 2026-12-14): FixPenetrationNoWrap, no wrap
+- **B-08f8dd** `bug`, flag `FixDamageQueueStops` - `src/Darklands.Core/Battles/Attacks.cs:484` `Attacks.QueueDamage`  
   original: `R014+0xAD5A` (18BF:08CA, draft)  
-  why: damage queued faster than it is applied (blows resolved at engagement time, applied at the end of each attacker's animation; traps) wraps past 127 to a negative queue, which damage-resolve's signed test (jle 42) lets through: the target gains Endurance (and Strength, for the second byte) instead of losing it.
+  why: damage queued faster than it is applied (blows resolved at engagement time, applied at the end of each attacker's animation; traps) wraps past 127 to a negative queue, which damage-resolve's signed test (jle 42) lets through: the target gains Endurance (and Strength, for the second byte) instead of losing it. Decision: fix, battle Q10 (overnight authority, 2026-12-14): FixDamageQueueStops, the queue stops at 127.
+  decision: fix: battle Q10 (overnight authority, 2026-12-14): FixDamageQueueStops, the queue stops at 127
 - **B-dd3d33** `bug`, flag `FixLootExitTestReadsWords` - `src/Darklands.Core/Battles/BattleEnd.cs:44` `BattleEnd.LootSkips`  
   original: `R040+0x0C22` (1462:0C22, draft)  
   why: OriginalBehaviour.FixLootExitTestReadsWords - the test reads fighter-floor-level (a byte table, DS:A6B4) as words at 2 x slot: it skips slot s only when combatant 2s's floor is -99 (0x9D) and combatant 2s + 1's is -1 (0xFF), so a member who left is not skipped (direct calls of R040+0x0C22 from the battle state street-p100 with key D and DS:8DC4 = 0: member 1's floor byte 0x9D gives DS:8DC4 = 1 without the message; floor bytes 2, 3 = 0x9D, 0xFF give DS:8DC4 = 2 after R022+0x04E4); tests: BattleEndTests
 - **B-9d748e** `bug`, flag `FixExitedMemberStrandsTheRest` - `src/Darklands.Core/Battles/BattleEnd.cs:104` `BattleEnd.IsOver`  
   original: `R014+0x08FE` (0E76:08FE, draft)  
   why: OriginalBehaviour.FixExitedMemberStrandsTheRest - with one member gone through an exit and the others alive on another level (the stairs), nobody on the enemies' floor reads as the party's flight: the battle ends as fled or left and the members on the other level become Away (split audit row 10); the fix lets the tests below see them (the real-combat switch to their floor).
-- **B-f19453** `bug`, no fix flag - `src/Darklands.Core/Battles/BattleEnd.cs:393` `BattleEnd.ImproveSkills`  
+- **B-f19453** `bug`, flag `FixThrownSkillPractised` - `src/Darklands.Core/Battles/BattleEnd.cs:393` `BattleEnd.ImproveSkills`  
   original: `R014+0x0694` (0E76:0694, draft)  
-  why: the missile skill is the missile weapon's at the battle's end: a member who threw his last javelin or axe has weapon -1 (spend-ammunition), whose category byte (R136+0x75AB, before the table) is 0, so Edged is practised instead of the thrown weapon's skill, beside the hand weapon's own (flail, spear ...).
+  why: the missile skill is the missile weapon's at the battle's end: a member who threw his last javelin or axe has weapon -1 (spend-ammunition), whose category byte (R136+0x75AB, before the table) is 0, so Edged is practised instead of the thrown weapon's skill, beside the hand weapon's own (flail, spear ...). Decision: fix, battle Q9 (overnight authority, 2026-12-14): FixThrownSkillPractised, the last weapon spent (a battle resumed from a save after the throws: nothing practised for them, the field being in no record).
+  decision: fix: battle Q9 (overnight authority, 2026-12-14): FixThrownSkillPractised, the last weapon spent (a battle resumed from a save after the throws: nothing practised for them, the field being in no record)
 - **B-a044f7** `bug`, flag `FixEnemyGroupCompaction` - `src/Darklands.Core/Battles/BattlefieldForces.cs:679` `BattlefieldForces.FixGroups`  
   original: `R004+0x1D90` (0E76:1D90, draft)  
   why: the original removes an empty group by shifting the later groups down but keeps testing the same (stale, zero) counter, so every group after the first empty one is removed too.
-- **B-d7cb44** `bug`, no fix flag - `src/Darklands.Core/Battles/CombatantSetup.cs:108` `CombatantSetup.BackToMember`  
+- **B-d7cb44** `bug`, no fix flag - `src/Darklands.Core/Battles/CombatantSetup.cs:110` `CombatantSetup.BackToMember`  
   original: `R002+0x0000` (0E76:0000, draft)  
-  why: the record's +0x00 word is the roster's location of the character and the combatant's scrx: the battle's last frame leaves the member's screen x there (fighter-screen-position R014+0x99F6), which the inn's roster later reads as a location.
-- **B-8fdd39** `bug`, no fix flag - `src/Darklands.Core/Battles/Generation/CastleGenerator.Forces.cs:149` `CastleGenerator.PlaceParty`  
+  why: the record's +0x00 word is the roster's location of the character and the combatant's scrx: the battle's last frame leaves the member's screen x there (fighter-screen-position R014+0x99F6), which the inn's roster later reads as a location. Decision: keep, the user's choice (2026-12-14, battle Q11): harmless in play: the inn's roster reads the word only for characters out of the party, and leaving the party writes the town over it first (PartyRules); the next battle reads it back as the first screen x (line 21), as the original does, so a fix would only move where members are first drawn.
+  decision: keep: the user's choice (2026-12-14, battle Q11): harmless in play: the inn's roster reads the word only for characters out of the party, and leaving the party writes the town over it first (PartyRules); the next battle reads it back as the first screen x (line 21), as the original does, so a fix would only move where members are first drawn
+- **B-8fdd39** `bug`, flag `FixCastleGateRoomOnly` - `src/Darklands.Core/Battles/Generation/CastleGenerator.Forces.cs:149` `CastleGenerator.PlaceParty`  
   original: `R007+0x1D78` (15AF:1D78, draft)  
-  why: the original draws until the room differs from the gate room, which never happens when the only room it can draw is the gate room (the game then freezes; the emulated original does not return for seed 49955, lore 3, cleared 28, specs (46,4,2) (60,6,8) (41,5,3)).
-- **B-c90740** `bug`, no fix flag - `src/Darklands.Core/Battles/Generation/CastleGenerator.Walls.cs:155` `CastleGenerator.OpenExitsAndDecorateWalls`  
+  why: the original draws until the room differs from the gate room, which never happens when the only room it can draw is the gate room (the game then freezes; the emulated original does not return for seed 49955, lore 3, cleared 28, specs (46,4,2) (60,6,8) (41,5,3)). Decision: fix, battle Q8 (overnight authority, 2026-12-14): FixCastleGateRoomOnly, a data-safety fix in every rule set. Not in the original: FixCastleGateRoomOnly (B-8fdd39): when the one room the draw can give is the gate room, the party starts in it at once. The test draws nothing: a draw of 1 side gives 1 and of fewer gives 0 without the random generator (RollDice), so every castle battle where another room exists draws exactly as the original. With the switch off (the record of the exact rules: a freeze cannot be kept) the rebuild's stop below stays.
+  decision: fix: battle Q8 (overnight authority, 2026-12-14): FixCastleGateRoomOnly, a data-safety fix in every rule set. Not in the original: FixCastleGateRoomOnly (B-8fdd39): when the one room the draw can give is the gate room, the party starts in it at once. The test draws nothing: a draw of 1 side gives 1 and of fewer gives 0 without the random generator (RollDice), so every castle battle where another room exists draws exactly as the original. With the switch off (the record of the exact rules: a freeze cannot be kept) the rebuild's stop below stays
+- **B-c90740** `bug`, flag `FixCorridorDecorationInside` - `src/Darklands.Core/Battles/Generation/CastleGenerator.Walls.cs:155` `CastleGenerator.OpenExitsAndDecorateWalls`  
   original: `R007+0x0698` (15AF:0698, draft)  
-  why: a corridor's decoration spot can fall past its end: it is counted from the far end (o1, and o3 below) rather than from o0 (o2), so only a roll of 1 falls on the corridor; larger rolls test, and may mark, the cells past its end.
+  why: a corridor's decoration spot can fall past its end: it is counted from the far end (o1, and o3 below) rather than from o0 (o2), so only a roll of 1 falls on the corridor; larger rolls test, and may mark, the cells past its end. Decision: fix, battle Q12 (overnight authority, 2026-12-14): FixCorridorDecorationInside, counted from the start.
+  decision: fix: battle Q12 (overnight authority, 2026-12-14): FixCorridorDecorationInside, counted from the start
 - **B-ab0e37** `bug`, no fix flag - `src/Darklands.Core/Battles/Generation/FortressBattlefield.cs:765` `FortressBattlefield.Fortress.SetUpRoom14`  
   original: `R011+0x096A` (1432:096A, draft)  
   why: the fortress relics are forced to quality 35: the three relics get quality 0x23 and type 0x9F whatever DARKLAND.LST gives them (the relic weapons have qualities 50..85 and weapon types).
@@ -768,9 +776,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-85e0a9** `bug`, flag `FixWalkingOnOwnLevel` - `src/Darklands.Core/Battles/Tactics/BattleMap.cs:108` `BattleMap.Collides`  
   original: `R014+0x5ECA` (1462:000A, draft)  
   why: OriginalBehaviour.FixWalkingOnOwnLevel - the walls and furniture tested are those of the level SHOWN, for a combatant on any level (fighter-collision-pass R014+0x5ECA, the paths R014+0x481A): a member walking on a hidden level is stopped by the shown level's walls and walks through his own (party-split audit row 5)
-- **B-e080d4** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/LootStore.cs:154` `LootStore.Merge`  
+- **B-e080d4** `bug`, flag `FixLootCountsPast255` - `src/Darklands.Core/Battles/Tactics/LootStore.cs:178` `LootStore.Merge`  
   original: `R014+0xE930` (19CD:33C0, draft)  
-  why: loot counts wrap at 255: the counts are added in a byte with no limit test, so equal items totalling more than 255 wrap and the excess is lost.
+  why: loot counts wrap at 255: the counts are added in a byte with no limit test, so equal items totalling more than 255 wrap and the excess is lost. (FixLootCountsPast255: splitPast255, above, keeps the excess as a further entry.) Decision: fix, battle Q4 (overnight authority, 2026-12-14): a data-safety fix in every rule set.
+  decision: fix: battle Q4 (overnight authority, 2026-12-14): a data-safety fix in every rule set
 - **B-e1ca2c** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/PathFinder.cs:115` `PathFinder.Find`  
   original: `R014+0x481A` (12F7:000A, draft)  
   why: R014+0x48CA leaves through the common exit (R014+0x4B36): R014+0x4B5A (for an enemy) puts every door that is no twin back to the open flags DS:E0C0 kept at the last enemy search that opened them, though this search opened none, and copies those flags back (DS:E0C0 to the level's +0x33D3): a door opened or shut since then is set back.
@@ -861,16 +870,18 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-71d98a** `bug`, flag `FixCombatAcrossLevels` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:18` `EffectField.EffectLevel`  
   original: `R019+0x0000` (1EF8:0000, matched)  
   why: OriginalBehaviour.FixCombatAcrossLevels - a spell or potion effect lands on the level SHOWN, whatever level its missile flew on (split audit row 7)
-- **B-fd2f1c** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:345` `EffectField.DropWornOut`  
+- **B-fd2f1c** `bug`, flag `FixWornArmourSplitOff` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:345` `EffectField.DropWornOut`  
   original: `R019+0x0914` (1EF8:0914, matched)  
-  why: items are consumed until none of that type and quality is left: the spares stacked with the worn piece (worn down with it by WearItem) are thrown away with it.
-- **B-8e79e5** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:368` `EffectField.WearItem`  
+  why: items are consumed until none of that type and quality is left: the spares stacked with the worn piece (worn down with it by WearItem) are thrown away with it. (FixWornArmourSplitOff: WearItem splits the worn piece off its stack first, so only that piece is of this quality.) Decision: fix, battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set.
+  decision: fix: battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set
+- **B-8e79e5** `bug`, flag `FixWornArmourSplitOff` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:389` `EffectField.WearItem`  
   original: `R019+0x0968` (1EF8:0968, matched)  
-  why: armour wear hits the whole stack: the stack loses the quality, not one piece, so identical spare pieces stacked with the worn armour wear down with it.
-- **B-3cc78a** `bug`, flag `FixCloudLineOneTooMany` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:636` `EffectField.LineCrossesCloud`  
+  why: armour wear hits the whole stack: the stack loses the quality, not one piece, so identical spare pieces stacked with the worn armour wear down with it. (FixWornArmourSplitOff, above, splits the worn piece off first.) Decision: fix, battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set.
+  decision: fix: battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set
+- **B-3cc78a** `bug`, flag `FixCloudLineOneTooMany` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:659` `EffectField.LineCrossesCloud`  
   original: `R014+0x10672` (1EC9:0142, draft)  
   why: the loop runs to the count inclusive, so the slot after the last cloud (an old cloud's copy, or zeros) is tested too (OriginalBehaviour.FixCloudLineOneTooMany stops at the last cloud).
-- **B-bfb04e** `bug`, flag `FixCloudLineOneTooMany` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:638` `EffectField.LineCrossesCloud`  
+- **B-bfb04e** `bug`, flag `FixCloudLineOneTooMany` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:661` `EffectField.LineCrossesCloud`  
   original: `R014+0x10672` (1EC9:0142, draft)  
   why: a missed box reloads the line from the saved words, which are the stack residue until a box was hit: the clouds after it are tested against that line (3, 17405)-(state words), not a → t. Kept.
 - **B-de34f4** `bug`, flag `FixCombatAcrossLevels` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.EnemyTurn.cs:49` `TacticalBattle.EnemySees`  

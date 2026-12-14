@@ -155,7 +155,14 @@ internal sealed partial class CastleGenerator
                     // BUG: a corridor's decoration spot can fall past its end: it is counted from the far end (o1, and
                     // o3 below) rather than from o0 (o2), so only a roll of 1 falls on the corridor; larger rolls test,
                     // and may mark, the cells past its end.
+                    // Decision: fix, battle Q12 (overnight authority, 2026-12-14): FixCorridorDecorationInside, counted from the start.
                     var x = o1 + Roll(o1 - o0 + 1) - 1;
+                    // Not in the original: FixCorridorDecorationInside (battle Q12, B-c90740): the same single draw, counted from the
+                    //   corridor's start, so the spot is on the corridor; the decoration nibble is read only by the drawing
+                    if (_g.Context.Behaviour.FixCorridorDecorationInside)
+                    {
+                        x += o0 - o1;
+                    }
                     var y = o2;
                     if ((_w.Walls(CellIndex(l, x, y)) & 1) != 0)
                     {
@@ -165,6 +172,11 @@ internal sealed partial class CastleGenerator
                 else if (o2 < o3)
                 {
                     var y = o3 + Roll(o3 - o2 + 1) - 1;
+                    // Not in the original: FixCorridorDecorationInside, as above (from o2)
+                    if (_g.Context.Behaviour.FixCorridorDecorationInside)
+                    {
+                        y += o2 - o3;
+                    }
                     var x = o0;
                     if ((_w.Walls(CellIndex(l, x, y)) & 8) != 0)
                     {

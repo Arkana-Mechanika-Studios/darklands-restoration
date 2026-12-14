@@ -393,14 +393,31 @@ public static class BattleEnd
             // BUG: the missile skill is the missile weapon's at the battle's end: a member who threw his last javelin or
             // axe has weapon -1 (spend-ammunition), whose category byte (R136+0x75AB, before the table) is 0, so Edged is practised
             // instead of the thrown weapon's skill, beside the hand weapon's own (flail, spear ...).
+            // Decision: fix, battle Q9 (overnight authority, 2026-12-14): FixThrownSkillPractised, the last weapon spent (a battle
+            // resumed from a save after the throws: nothing practised for them, the field being in no record).
+            var missileSkill = b.Tables.SkillCategory(m.MissileWeapon);
+            // Not in the original: FixThrownSkillPractised (battle Q9, B-f19453): with no missile weapon left, the skill of the one last
+            //   spent; none remembered (a battle resumed from a save after the throws): no missile skill is practised
+            var practised = true;
+            if (b.Behaviour.FixThrownSkillPractised && m.MissileWeapon < 0)
+            {
+                practised = m.LastMissileWeapon >= 0;
+                missileSkill = practised ? b.Tables.SkillCategory(m.LastMissileWeapon) : 0;
+            }
             if (used.HasFlag(SkillUse.MissileHit))
             {
-                TryImprove(b, i, b.Tables.SkillCategory(m.MissileWeapon), 1, changed);
+                if (practised)
+                {
+                    TryImprove(b, i, missileSkill, 1, changed);
+                }
                 used &= (SkillUse)0xED;
             }
             else if (used.HasFlag(SkillUse.Missile))
             {
-                TryImprove(b, i, b.Tables.SkillCategory(m.MissileWeapon), 0, changed);
+                if (practised)
+                {
+                    TryImprove(b, i, missileSkill, 0, changed);
+                }
                 used &= (SkillUse)0xFD;
             }
             if (used.HasFlag(SkillUse.Thrown))

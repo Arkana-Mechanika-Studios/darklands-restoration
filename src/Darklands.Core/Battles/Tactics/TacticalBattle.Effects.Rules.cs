@@ -344,6 +344,8 @@ public sealed partial class EffectField
             {
                 // BUG: items are consumed until none of that type and quality is left: the spares stacked with the worn piece
                 // (worn down with it by WearItem) are thrown away with it.
+                // (FixWornArmourSplitOff: WearItem splits the worn piece off its stack first, so only that piece is of this quality.)
+                // Decision: fix, battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set.
                 while (Attacks.ConsumeItem(Battle, i, (byte)c.ArmourType[k], (byte)c.ArmourQuality[k]) != -1)
                 {
                 }
@@ -365,8 +367,29 @@ public sealed partial class EffectField
         {
             if ((byte)items[k].Type == code && (byte)items[k].Quality == quality)
             {
+                // Not in the original: battle Q5 (B-8e79e5, B-fd2f1c), the data-safety fix FixWornArmourSplitOff: the worn piece
+                //   is split off its stack before it wears, so the identical spares keep their quality (and DropWornOut, which
+                //   throws away every item of the worn quality, throws away only that piece); with the pack full the spares are put
+                //   down at the member's feet, a pile the loot after the fight offers like any other
+                if (Battle.Behaviour.FixWornArmourSplitOff && items[k].Count > 1 && (items.Count < Pack.Size || PutDown is not null))
+                {
+                    var spares = items[k] with { Count = items[k].Count - 1 };
+                    items[k] = items[k] with { Count = 1, Quality = (byte)(items[k].Quality - amount) };
+                    if (items.Count < Pack.Size)
+                    {
+                        // the spares as the pack's last stack
+                        items.Add(spares);
+                    }
+                    else
+                    {
+                        PutDown!(i, spares);
+                    }
+                    return;
+                }
                 // BUG: armour wear hits the whole stack: the stack loses the quality, not one piece, so identical spare
                 // pieces stacked with the worn armour wear down with it.
+                // (FixWornArmourSplitOff, above, splits the worn piece off first.)
+                // Decision: fix, battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set.
                 items[k] = items[k] with { Quality = (byte)(items[k].Quality - amount) };
                 return;
             }

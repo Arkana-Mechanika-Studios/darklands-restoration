@@ -149,6 +149,17 @@ internal sealed partial class CastleGenerator
                 // BUG: the original draws until the room differs from the gate room, which never happens when the only room it can draw is
                 // the gate room (the game then freezes; the emulated original does not return for seed 49955, lore 3, cleared 28, specs
                 // (46,4,2) (60,6,8) (41,5,3)).
+                // Decision: fix, battle Q8 (overnight authority, 2026-12-14): FixCastleGateRoomOnly, a data-safety fix in every rule set.
+                // Not in the original: FixCastleGateRoomOnly (B-8fdd39): when the one room the draw can give is the gate room, the party
+                //   starts in it at once. The test draws nothing: a draw of 1 side gives 1 and of fewer gives 0 without the random
+                //   generator (RollDice), so every castle battle where another room exists draws exactly as the original. With the
+                //   switch off (the record of the exact rules: a freeze cannot be kept) the rebuild's stop below stays.
+                var only = _lastCastleRoom[l] < 1 ? 0 : _lastCastleRoom[l] == 1 ? 1 : -1;
+                if (_g.Context.Behaviour.FixCastleGateRoomOnly && only == _gateRoom)
+                {
+                    room = _gateRoom;
+                    break;
+                }
                 // DIVERGENCE: gives up after 1000 draws and keeps the last room.
                 var attempts = 0;
                 do

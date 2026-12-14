@@ -146,7 +146,7 @@ public sealed partial class TacticalBattle : IBattleEndActions
             && f >= 0 && f < Levels.Count && f != Levels.ShownIndex ? Levels[f] : null;
         Paths = new PathFinder(Map);
         Paths.UseHalfSizes(k => battle[k].HalfWidth, k => battle[k].HalfHeight);
-        Effects = new EffectField(battle, Map, n => _view.Sound(n), ReadyWeapon, slot => SlotWeapons[slot], () => PauseByte != 0) { Terrain = field.Terrain };
+        Effects = new EffectField(battle, Map, n => _view.Sound(n), ReadyWeapon, slot => SlotWeapons[slot], () => PauseByte != 0) { Terrain = field.Terrain, PutDown = (i, stack) => PutDown(battle[i], stack) };
         Effects.Landed += () => DelayedStart = false;
         Effects.PanelRedrawn += () => _view.RowChanged(-1);
         battle.Clouds = Effects;

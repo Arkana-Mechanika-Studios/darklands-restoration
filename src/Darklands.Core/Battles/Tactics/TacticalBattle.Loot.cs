@@ -49,9 +49,9 @@ public sealed partial class TacticalBattle
                 _lootList.Clear();
                 if (offset[0] >= 0)
                 {
-                    loot.Take(_lootList, 0, count, offset, 1);
+                    loot.Take(_lootList, 0, count, offset, 1, Battle.Behaviour.FixLootCountsPast255);
                 }
-                LootStore.Merge(_lootList, c.Items, n);
+                LootStore.Merge(_lootList, c.Items, n, Battle.Behaviour.FixLootCountsPast255);
                 var o = loot.Append(_lootList, _lootList.Count);
                 pile.Offset = o;
                 pile.Count = _lootList.Count;
@@ -80,6 +80,46 @@ public sealed partial class TacticalBattle
             pile.Visible = false;
         }
         LootPiles.Add(pile);
+    }
+
+    /// <summary>
+    /// Puts <paramref name="stack"/> down at <paramref name="c"/>'s feet (battle Q5: the spares of a worn piece of armour when the
+    /// pack is full): a new pile of its own, drawn as a pile, on the level he stands on; the loot after the fight gathers it as it
+    /// gathers the fallen's piles. With the pile table full (180) the stack joins the block of the last pile that holds one,
+    /// merged as a fallen fighter's pack joins a pile near him.
+    /// </summary>
+    // Not in the original: the data-safety fix FixWornArmourSplitOff (B-8e79e5, B-fd2f1c)
+    private void PutDown(Combatant c, ItemStack stack)
+    {
+        var loot = Store.Loot;
+        var level = c.Level >= 0 && c.Level < Levels.Count ? c.Level : Levels.ShownIndex;
+        if (LootPiles.Count < BattleVariables.MaxPiles)
+        {
+            LootPiles.Add(new LootPile { Level = level, Position = c.Position, Count = 1, Offset = loot.Append([stack], 1), Visible = true });
+            return;
+        }
+        var into = LootPiles.FindLastIndex(p => p.Offset >= 0);
+        if (into == -1)
+        {
+            // every pile taken or empty: the last record becomes the spares' pile
+            LootPiles[^1] = new LootPile { Level = level, Position = c.Position, Count = 1, Offset = loot.Append([stack], 1), Visible = true };
+            return;
+        }
+        int[] offset = [LootPiles[into].Offset];
+        int[] count = [LootPiles[into].Count & 0xFF];
+        _lootList.Clear();
+        loot.Take(_lootList, 0, count, offset, 1, Battle.Behaviour.FixLootCountsPast255);
+        LootStore.Merge(_lootList, [stack], 1, Battle.Behaviour.FixLootCountsPast255);
+        var o = loot.Append(_lootList, _lootList.Count);
+        // the piles that shared the taken block (now −1) share the new one
+        foreach (var p in LootPiles)
+        {
+            if (p.Offset == -1)
+            {
+                p.Offset = o;
+                p.Count = _lootList.Count;
+            }
+        }
     }
 
     /// <summary>The newest pile is moved so that it is drawn inside one screen tile (by the screen tiles of the last full redraw).</summary>
@@ -189,7 +229,7 @@ public sealed partial class TacticalBattle
         var ofs = offsets.ToArray();
         if (n != 0)
         {
-            loot.Take(_lootList, _lootList.Count, [.. counts], ofs, n);
+            loot.Take(_lootList, _lootList.Count, [.. counts], ofs, n, Battle.Behaviour.FixLootCountsPast255);
         }
         var leader = Battle[Battle.Leader];
         leader.LootPile = 0;
@@ -252,7 +292,7 @@ public sealed partial class TacticalBattle
             return;
         }
         int[] offset = [ofs];
-        loot.Take(_lootList, 0, [cnt], offset, 1);
+        loot.Take(_lootList, 0, [cnt], offset, 1, Battle.Behaviour.FixLootCountsPast255);
         ofs = offset[0];
         _view.OpenLoot(i, _lootList, Purse);
         Purse = default;

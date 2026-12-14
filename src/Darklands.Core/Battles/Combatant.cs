@@ -68,6 +68,15 @@ public sealed partial class Combatant
     /// <summary>+0x22: the missile weapon's type (−1 none; a party member's missile weapon slot); the hand weapon is <see cref="DefaultWeapon"/>.</summary>
     public sbyte MissileWeapon { get; set; } = -1;
 
+    /// <summary>
+    /// The missile weapon whose ammunition (or which, thrown) was last spent in this battle, −1 none: what the member practises at the
+    /// battle's end when he threw his last javelin or axe (FixThrownSkillPractised, battle Q9, B-f19453). A field of the rebuild only:
+    /// it is in no record of the original, so a battle saved and resumed in the middle starts it again at −1 (then nothing is practised
+    /// for missiles spent before the save).
+    /// </summary>
+    // Not in the original: the Fixed rules, battle Q9
+    public int LastMissileWeapon { get; set; } = -1;
+
     /// <summary>+0x23: minimum skill of the readied weapon.</summary>
     public sbyte ReadiedMinimumSkill { get; set; }
 

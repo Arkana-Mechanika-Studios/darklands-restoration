@@ -123,6 +123,13 @@ public sealed partial class EffectField : IEffectClouds
 
     public BattleMap Map { get; }
 
+    /// <summary>
+    /// Puts a stack down at a combatant's feet (the battle's loot piles): where the spares of a worn piece of armour go when the
+    /// pack is full (the data-safety fix FixWornArmourSplitOff). Without it the worn stack is not split when the pack is full.
+    /// </summary>
+    // Not in the original: battle Q5 (B-8e79e5, B-fd2f1c)
+    public Action<int, ItemStack>? PutDown { get; init; }
+
     /// <summary>DS:D842 = 0: an effect landing ends the enemies' delayed start.</summary>
     public event Action? Landed;
 
