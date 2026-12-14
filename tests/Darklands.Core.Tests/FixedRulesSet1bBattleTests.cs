@@ -166,6 +166,50 @@ public sealed class FixedRulesSet1bBattleTests
     }
 
     /// <summary>
+    /// Battle Q7, with the weapons' real class bytes (0x11 to 0x27 for the party's weapons: the high nibble is the weapon's
+    /// kind, the low nibble its penetration, 1 to 9): the fix adds only the two low nibbles. Wherever the original's sum does
+    /// not pass 15 the fix gives the same penetration; past 15 it keeps the sum instead of wrapping (Great Power's +14 of the
+    /// original rules on a weapon of penetration 4 gave 2, now 18). The kind nibble never counts.
+    /// </summary>
+    [Fact]
+    public void ThePenetrationFixAddsOnlyTheLowNibbles()
+    {
+        var original = OriginalBehaviour.Of(RulePreset.Original);
+        var fixedRules = OriginalBehaviour.Of(RulePreset.Original);
+        fixedRules.FixPenetrationNoWrap = true;
+        for (var weaponClass = 0x11; weaponClass <= 0x39; weaponClass++)
+        {
+            for (var bonus = 0; bonus <= 0xFF; bonus++)
+            {
+                var sum = (bonus & 0xF) + (weaponClass & 0xF);
+                Assert.Equal(sum & 0xF, Attacks.Penetration(original, bonus, weaponClass));
+                Assert.Equal(sum, Attacks.Penetration(fixedRules, bonus, weaponClass));
+            }
+        }
+        Assert.Equal(2, Attacks.Penetration(original, 0x0E, 0x24));
+        Assert.Equal(18, Attacks.Penetration(fixedRules, 0x0E, 0x24));
+        Assert.Equal(4, Attacks.Penetration(fixedRules, 0x00, 0x24));
+    }
+
+    /// <summary>Battle Q7: a blow with a real class byte (0x24: a greatsword's kind and penetration 4) and no potion is the same
+    /// with the fix as without it (the kind nibble is no penetration).</summary>
+    [Fact]
+    public void ABlowWithNoPotionIsTheSameWithThePenetrationFix()
+    {
+        void Flag(OriginalBehaviour b) => b.FixPenetrationNoWrap = true;
+        var game = TestGame.Create();
+        void Greatsword(Combatant a, Combatant t)
+        {
+            a.WeaponClass = 0x24;
+            // a blow of damage 120 (no table lookup), against armour 6: penetration 4 does not pass it (the bonus is cut), the
+            // whole byte 0x24 would
+            a.WeaponDamage = 120;
+            t.Protection = 0x06;
+        }
+        Assert.Equal(Hit(game, false, Flag, Greatsword), Hit(game, true, Flag, Greatsword));
+    }
+
+    /// <summary>
     /// Battle Q10 (B-08f8dd): four blows of level 40 (32 to 42 each) on one target before the queue is applied: in the original they wrap the
     /// endurance queue past 127 to a negative number; with FixDamageQueueStops on it stops at 127 (and the strength queue likewise
     /// never turns negative).

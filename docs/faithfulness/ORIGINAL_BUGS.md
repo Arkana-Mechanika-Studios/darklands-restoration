@@ -728,10 +728,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   decision: covered: by FixWeaponPotionsWearOff (B-11a75a): the Fixed rules count each potion only with the weapons the manual names
 - **B-0d81e6** `bug`, flag `FixPenetrationNoWrap` - `src/Darklands.Core/Battles/Attacks.cs:414` `Attacks.HitDamage`  
   original: `R014+0xAC08` (18BF:0778, draft)  
-  why: the penetration wraps: (bonus + weapon) & 15, so Strongedge or Great Power on a weapon of high penetration gives almost none ("after Great Power my bows only do 3-5 damage"). Decision: fix, battle Q7 (overnight authority, 2026-12-14): FixPenetrationNoWrap, no wrap.
+  why: the penetration wraps: (bonus + weapon) & 15, so Strongedge or Great Power on a weapon of high penetration gives almost none. Decision: fix, battle Q7 (overnight authority, 2026-12-14): FixPenetrationNoWrap, no wrap.
   decision: fix: battle Q7 (overnight authority, 2026-12-14): FixPenetrationNoWrap, no wrap
-- **B-08f8dd** `bug`, flag `FixDamageQueueStops` - `src/Darklands.Core/Battles/Attacks.cs:484` `Attacks.QueueDamage`  
-  original: `R014+0xAD5A` (18BF:08CA, draft)  
+- **B-08f8dd** `bug`, flag `FixDamageQueueStops` - `src/Darklands.Core/Battles/Attacks.cs:495` `Attacks.QueueDamage`  
+  original: `R014+0x0694` (0E76:0694, draft)  
   why: damage queued faster than it is applied (blows resolved at engagement time, applied at the end of each attacker's animation; traps) wraps past 127 to a negative queue, which damage-resolve's signed test (jle 42) lets through: the target gains Endurance (and Strength, for the second byte) instead of losing it. Decision: fix, battle Q10 (overnight authority, 2026-12-14): FixDamageQueueStops, the queue stops at 127.
   decision: fix: battle Q10 (overnight authority, 2026-12-14): FixDamageQueueStops, the queue stops at 127
 - **B-dd3d33** `bug`, flag `FixLootExitTestReadsWords` - `src/Darklands.Core/Battles/BattleEnd.cs:44` `BattleEnd.LootSkips`  

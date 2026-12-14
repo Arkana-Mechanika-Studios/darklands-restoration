@@ -412,15 +412,9 @@ public static class Attacks
         int minimumStrength = ca.MinimumStrength;
         // C: the bonus byte is added whole (not just its low nibble) before masking.
         // BUG: the penetration wraps: (bonus + weapon) & 15, so Strongedge or Great Power on a weapon of high penetration
-        // gives almost none ("after Great Power my bows only do 3-5 damage").
+        // gives almost none.
         // Decision: fix, battle Q7 (overnight authority, 2026-12-14): FixPenetrationNoWrap, no wrap.
-        var penetration = (weaponBonus + ca.WeaponClass) & 0xF;
-        // Not in the original: the Fixed rules (FixPenetrationNoWrap, battle Q7, B-0d81e6): the potions' penetration (the low nibble)
-        //   adds to the weapon's with no wrap; the sum is only compared with the armour here and in QueueDamage, never stored.
-        if (battle.Behaviour.FixPenetrationNoWrap)
-        {
-            penetration = (weaponBonus & 0xF) + ca.WeaponClass;
-        }
+        var penetration = Penetration(battle.Behaviour, weaponBonus, ca.WeaponClass);
         if (ca.Action.Has(CombatAction.VulnerableAttack))
         {
             penetration += battle.RollOneTo(4);
@@ -458,6 +452,23 @@ public static class Attacks
 
     /// <summary>Rolls damage of level <paramref name="level"/> (0..40) and queues it on <paramref name="t"/>; returns the endurance damage.</summary>
     // orig: damage-pending-list R014+0xAD5A (18BF:08CA) draft, checked against draft; tests: Oracle:battle.json
+    /// <summary>
+    /// A blow's penetration before the glancing and vulnerable rolls: the low nibble of the weapon's class byte (its
+    /// penetration; the high nibble is its kind) plus the weapon potions' penetration (the low nibble of the bonus byte).
+    /// </summary>
+    // orig: hit-damage R014+0x0778 (18BF:0778): (bonus + class) & 15
+    internal static int Penetration(OriginalBehaviour behaviour, int weaponBonus, int weaponClass)
+    {
+        // Not in the original: the Fixed rules (FixPenetrationNoWrap, battle Q7, B-0d81e6): the two low nibbles are added with no
+        //   wrap past 15; the sum is only compared with the armour (here and in QueueDamage), never stored. The class byte's high
+        //   nibble (its kind) is no penetration: the weapons' own are 1 to 9, the armour 0 to 6 plus the charms.
+        if (behaviour.FixPenetrationNoWrap)
+        {
+            return (weaponBonus & 0xF) + (weaponClass & 0xF);
+        }
+        return (weaponBonus + weaponClass) & 0xF;
+    }
+
     public static int QueueDamage(Battle battle, int level, int t, int penetration, int armour)
     {
         level = Math.Clamp(level, 0, 40);
