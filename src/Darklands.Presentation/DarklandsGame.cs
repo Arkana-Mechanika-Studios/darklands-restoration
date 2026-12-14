@@ -124,7 +124,10 @@ public sealed class DarklandsGame
             _ui.ModTexts = ModTranslations.Of(value, line => Log?.Invoke(line));
             _ui.ModPictures = new Graphics.ModPictures(value.Pictures, line => Log?.Invoke(line),
                 () => _ui.Assets.PictureExists(Graphics.ModPictures.SharedColorsPicture) ? _ui.Assets.Picture(Graphics.ModPictures.SharedColorsPicture).Palette : null);
-            GameData.Use(_files, value.Records, line => Log?.Invoke(line));
+            var data = GameData.Use(_files, value.Records, line => Log?.Invoke(line));
+            // the mods' battle figures, by the sheet they redraw (only seen: drawn over the game's animations, the fight the game's)
+            _ui.Figures = new Battles.BattleFigures(ModFigures.Sheets(value.Played, data, (mod, line) => Log?.Invoke($"{mod}: {line}")),
+                line => Log?.Invoke(line));
             // the world is taken from the layer again: the mods' items and cities
             _worldData = null;
         }

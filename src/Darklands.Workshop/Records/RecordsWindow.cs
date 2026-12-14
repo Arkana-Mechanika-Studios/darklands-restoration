@@ -295,6 +295,8 @@ internal sealed partial class RecordsWindow : Window
         if (EnemiesShown && _detail.Content is StackPanel top)
         {
             top.Children.Add(EnemyPanel(row.Index));
+            // the type's battle figures, which a mod may draw anew (release 1.3, battle seam Q2 and Q3)
+            top.Children.Add(FiguresPanel(row.Index));
             if (Project is not null && CardBattlesPanel(row.Index) is { } battles)
             {
                 top.Children.Add(battles);

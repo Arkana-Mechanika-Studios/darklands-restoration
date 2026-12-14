@@ -40,6 +40,10 @@ public sealed class RowRunSprite
     /// <summary>The first column and the pixels of a row.</summary>
     public (int X, byte[] Pixels) Row(int row) => _rows[row];
 
+    /// <summary>A sprite made of rows (a mod's redrawn battle figure, <see cref="FigureGrid"/>). Not in the original.</summary>
+    internal static RowRunSprite FromRows(int width, int height, (int X, byte[] Pixels)[] rows, string? assetName) =>
+        new(width, height, rows, assetName);
+
     /// <summary>Decodes the sprite that starts at <paramref name="offset"/>.</summary>
     public static RowRunSprite Decode(ReadOnlySpan<byte> data, int offset, string? assetName = null)
     {

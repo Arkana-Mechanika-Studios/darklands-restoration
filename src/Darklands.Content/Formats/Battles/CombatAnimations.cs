@@ -28,17 +28,20 @@ public sealed class CombatAnimations(GameFiles files)
         return animation;
     }
 
+    /// <summary>The catalogue that holds the animations of picture code <paramref name="code"/> (by its first letter), or null.</summary>
+    public static string? CatalogueOf(string code) => code.Length == 0 ? null : char.ToUpperInvariant(code[0]) switch
+    {
+        'A' => "A00C.CAT",
+        'C' => "C00C.CAT",
+        'E' => "E00C.CAT",
+        'M' => "M00C.CAT",
+        'F' => code.Length > 1 && code[1] == '6' ? "F60C.CAT" : "F01C.CAT",
+        _ => null,
+    };
+
     private (string? File, CatArchive? Catalogue) Catalogue(string code)
     {
-        var file = char.ToUpperInvariant(code[0]) switch
-        {
-            'A' => "A00C.CAT",
-            'C' => "C00C.CAT",
-            'E' => "E00C.CAT",
-            'M' => "M00C.CAT",
-            'F' => code.Length > 1 && code[1] == '6' ? "F60C.CAT" : "F01C.CAT",
-            _ => null,
-        };
+        var file = CatalogueOf(code);
         if (file is null || !files.Exists(file))
         {
             return (file, null);

@@ -252,6 +252,9 @@ public sealed class Canvas(Screen screen)
         }
     }
 
+    /// <summary>The colour shown for palette index <paramref name="index"/> (ARGB).</summary>
+    public uint Color(int index) => screen.Palette[index];
+
     public void SetColor(int index, Rgb24 rgb) =>
         screen.Palette[index] = 0xFF000000u | (uint)rgb.R << 16 | (uint)rgb.G << 8 | rgb.B;
 

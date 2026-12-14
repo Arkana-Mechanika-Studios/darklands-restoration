@@ -270,6 +270,9 @@ if (hdPackStep is not null)
 }
 // a mod's own card pictures read with the program's PNG reader (docs/MODS.md "Pictures"; the game makes their 320x200 picture)
 Darklands.Presentation.Graphics.ModPictures.ReadImage = path => { var image = PngCodec.Read(path); return (image.Width, image.Height, image.Argb); };
+// the mods' battle figures: palette PNGs drawn by their indices, and the check's reading of them (release 1.3, battle seam Q2)
+Darklands.Presentation.Battles.BattleFigures.ReadIndexed = path => PngCodec.ReadIndexed(File.ReadAllBytes(path));
+Darklands.Simulation.Mods.ModFigures.ReadPng = PngCodec.ReadSizeAndIndices;
 var audioPackStep = TakeStep("audiopack:") ?? resolved.AudioPack;
 var soundFontStep = TakeStep("soundfont:") ?? resolved.SoundFont;
 if (audioPackStep is null && steps.Any(s => s.StartsWith("mod:", StringComparison.Ordinal)))

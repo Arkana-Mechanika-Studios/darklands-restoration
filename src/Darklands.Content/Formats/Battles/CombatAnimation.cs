@@ -107,6 +107,10 @@ public sealed class CombatAnimation
         return new CombatAnimation(header, stepX, stepY, height, widths, footX, frames, sprite.FrameCount);
     }
 
+    /// <summary>The same animation with other frames (a mod's redrawn figure, <see cref="FigureGrid"/>): every rule value stays. Not in the original.</summary>
+    internal CombatAnimation WithFrames(RowRunSprite[] frames) =>
+        new(Header, StepX, StepY, Height, Widths, FootX, frames, FrameCount);
+
     /// <summary>The same animation with every colour passed through a table (party colours, enemy palettes).</summary>
     public CombatAnimation Recolored(ReadOnlySpan<byte> table)
     {

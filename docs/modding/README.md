@@ -9,6 +9,7 @@ to them whenever you need every detail. How all of these become one mod format i
 * [GRAPHICS.md](GRAPHICS.md): for artists, replacing the game's pictures.
 * [AUDIO.md](AUDIO.md): for musicians and sound designers, replacing music and battle sounds.
 * [DATA-MODS.md](DATA-MODS.md): for writers, adding or changing cards (scenes with a text and choices).
+* [FIGURES.md](FIGURES.md): for artists, a mod's battle figures for an enemy type (its own new types or the game's).
 * [LOCALISATION.md](../LOCALISATION.md): for translators, the game's text in another language, and fonts.
 
 ## The kinds of pack and mod

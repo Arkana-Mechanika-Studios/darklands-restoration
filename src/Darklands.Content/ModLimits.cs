@@ -104,7 +104,7 @@ public static class ModLimits
     /// </summary>
     private static readonly (string Folder, string Kind)[] KindFolders =
     [
-        ("pictures", "pictures"), ("sound", "sound"), ("fonts", "fonts"), ("capitals", "fonts"), ("text", "text"),
+        ("pictures", "pictures"), ("figures", "pictures"), ("sound", "sound"), ("fonts", "fonts"), ("capitals", "fonts"), ("text", "text"),
         ("interface", "interface"), ("records", "records"), ("world", "world"),
     ];
 

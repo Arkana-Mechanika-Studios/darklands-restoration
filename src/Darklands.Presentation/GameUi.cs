@@ -139,6 +139,9 @@ public sealed class GameUi
     // Not in the original: a mod's own pictures.
     public Graphics.ModPictures ModPictures { get; set; } = Graphics.ModPictures.None;
 
+    /// <summary>The played mods' battle figures (release 1.3; only seen: the battles' rules never read them).</summary>
+    public Battles.BattleFigures Figures { get; set; } = Battles.BattleFigures.None;
+
     /// <summary>The played mods' own translations of their card texts (docs/MODS.md "Translating a mod"); none without mods. DarklandsGame sets it with the mods.</summary>
     // Not in the original: the 1.3 mods' own texts.
     public ModTranslations ModTexts { get; set; } = ModTranslations.None;

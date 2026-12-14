@@ -421,6 +421,17 @@ public sealed class ModSet
                 set._hashes[mod.Source.Id] = hash;
             }
         }
+        // the battle figures of the played mods (release 1.3, battle seam Q2 and Q3): what their author should know, against the game's
+        //   animations and with the mods' new enemy types in place; the figures leave no mod out (only seen, the game's is drawn instead)
+        if (game is not null && set._played.Any(m => ModFigureFiles.Of(m.Folder).Count > 0))
+        {
+            var withNewTypes = GameData.With(game.Original.Files, set._records);
+            foreach (var (mod, warning) in ModFigures.Warnings(set._played, withNewTypes))
+            {
+                mod.Warn(warning);
+                Write($"{mod.Source.Id}: {warning}");
+            }
+        }
         // a card's menu holds at most 3 mods' lines (V7+V8 Q11): a later one is left out, and the log names it
         ModAttachments.Kept(set.Attachments, out var dropped);
         foreach (var (entry, card) in dropped)

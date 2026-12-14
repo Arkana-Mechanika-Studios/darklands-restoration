@@ -62,11 +62,23 @@ public sealed partial class BattleScreen
         var tb = _battle!;
         var c = tb.Battle[i];
         var (code, posture, weapon) = tb.ShownFile(i);
-        var animation = _library.Drawn(c.AnimationSlot, code, posture, weapon)
-            ?? _library.Drawn(c.AnimationSlot, code, "WK", weapon);
+        var file = posture;
+        var animation = _library.Drawn(c.AnimationSlot, code, posture, weapon);
+        if (animation is null)
+        {
+            file = "WK";
+            animation = _library.Drawn(c.AnimationSlot, code, "WK", weapon);
+        }
         if (animation is null)
         {
             return null;
+        }
+        // Not in the original: a mod's figure for an enemy's sheet (its appearance's high byte), drawn over the game's animation, every rule
+        //   value the game's (release 1.3, battle seam Q2); the party's figures stay the game's
+        if (c.AnimationSlot >= Combatant.PartySlots && _ui.Figures.Any)
+        {
+            var name = file + (file.Equals("DY", StringComparison.OrdinalIgnoreCase) ? "" : weapon);
+            animation = _ui.Figures.Drawn(c.Appearance >> 8, name.ToUpperInvariant(), animation, _ui.Canvas.Color);
         }
         var facing = c.SpriteFacing & 7;
         var (fx, fy) = _view.ToScreen(c.Position.X, c.Position.Y);

@@ -97,6 +97,9 @@ var soundCheck = arguments.Remove("--sound-test");
 Darklands.Presentation.FontPack.ReadImage = Darklands.Rendering.PngCodec.ReadAlpha;
 Darklands.Presentation.Graphics.PackCapitals.ReadImage = path => { var image = Darklands.Rendering.PngCodec.Read(path); return (image.Width, image.Height, image.Argb); };
 Darklands.Presentation.Graphics.ModPictures.ReadImage = path => { var image = Darklands.Rendering.PngCodec.Read(path); return (image.Width, image.Height, image.Argb); };
+// the mods' battle figures: palette PNGs drawn by their indices, and the check's reading of them (release 1.3, battle seam Q2)
+Darklands.Presentation.Battles.BattleFigures.ReadIndexed = path => Darklands.Rendering.PngCodec.ReadIndexed(File.ReadAllBytes(path));
+Darklands.Simulation.Mods.ModFigures.ReadPng = Darklands.Rendering.PngCodec.ReadSizeAndIndices;
 Darklands.Presentation.FontPack.LoadScalable = json => (Darklands.Rendering.TtfFont.Load(json, out var why), why);
 // the translators' commands (docs/LOCALISATION.md): they write or check, then stop
 var translatorTemplate = Option("--translator-template");

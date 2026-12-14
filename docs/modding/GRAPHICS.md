@@ -31,6 +31,9 @@ replacement is stretched over the rectangle its asset covers.
   colours of your PNG, and are not recoloured.
 * **Changing size or layout.** Your picture is fitted to the original's rectangle. You cannot make a picture bigger on
   screen, move it, or add a new one.
+* **One enemy type's figures.** A picture pack replaces an animation file, so every type drawn with it changes, and only in
+  the window's picture layer. A mod draws one type's figures (a new type of its own, or a kind of the game's) in the game's
+  own frame: [FIGURES.md](FIGURES.md).
 
 ## How a file is named
 

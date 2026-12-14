@@ -13,7 +13,7 @@ public static class ModContents
     /// <summary>What the game reads or knows at the top of a mod's folder; anything else is reported as a warning, never read.</summary>
     private static readonly HashSet<string> KnownTop = new(StringComparer.OrdinalIgnoreCase)
     {
-        ModFolders.ManifestName, "pictures", "sound", "fonts", "capitals", "text", "interface", "records", "world", "rules.json",
+        ModFolders.ManifestName, "pictures", ModFigures.Folder, "sound", "fonts", "capitals", "text", "interface", "records", "world", "rules.json",
         "tests", ModZips.ContentsFile,
     };
 

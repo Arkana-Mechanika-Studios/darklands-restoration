@@ -497,6 +497,11 @@ new types with its name, its base picked by name (with the sheets a copy takes),
 or one variant's), every number in a box (empty: the base's, shown beside it), *Remove*, and *Fight a band*, which starts the
 game in a battle on the road against a band of it. *Add a new enemy type* makes one copying the type shown.
 
+**Its figures.** A new type looks like its base until the mod draws it anew: a `figures/` folder holds, for the new type
+and for any of the game's types the mod redraws, one PNG per animation, laid out as the game's frames and drawn in the
+game's colours. Only the pictures change: the type fights as before. The Workshop writes the game's frames as templates
+to draw over. All of it is on [modding/FIGURES.md](modding/FIGURES.md).
+
 ### New saints
 
 A mod can add saints of its own, in its `records/saints.json` beside any changes to the game's saints. A new saint is on one
@@ -1331,5 +1336,6 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (a quest's deadline is read when the quest is read; a card started by it may come later),
 be met on a river trip, in a street at night or in camp (only on the travel map: [encounters](#encounters)), add a line on the travel map or in camp (only on the six [ways in](#attachments)), show a mod's quests in the game itself (the Workshop shows them), or
 change the game's own events and place flags, add places (it changes the game's own, for new games: [modding/RECORDS.md](modding/RECORDS.md#places)), and add items only as [new items](#new-items) with a stand-in (a new item
-cannot be stocked by shops nor drawn by loot, nor named in an expression); expressions have no random numbers. A mod's own pictures are still pictures of cards only: battle
-figures and animations of a mod's own come later.
+cannot be stocked by shops nor drawn by loot, nor named in an expression); expressions have no random numbers. A mod's own pictures are pictures of cards and
+[battle figures drawn over the game's animations](modding/FIGURES.md); animations with frames, steps or sizes of their own,
+and the party's figures, come later.

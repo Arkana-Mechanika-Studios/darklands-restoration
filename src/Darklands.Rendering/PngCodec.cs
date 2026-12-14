@@ -28,6 +28,63 @@ public static class PngCodec
     /// <summary>Decodes a PNG; throws <see cref="InvalidDataException"/> for a broken or unsupported file.</summary>
     public static RgbaImage Read(ReadOnlySpan<byte> file)
     {
+        var (width, height, depth, colorType, palette, transparency, compressed) = Parse(file);
+        return Decode(compressed, width, height, depth, colorType, palette, transparency);
+    }
+
+    /// <summary>
+    /// The palette indices of a palette PNG (colour type 3, any bit depth), a byte a pixel row by row; null for a PNG of another colour
+    /// type (read it with <see cref="Read(ReadOnlySpan{byte})"/>). Throws <see cref="InvalidDataException"/> for a broken file.
+    /// A mod's battle figures are drawn in the game's own colours by their indices (release 1.3, battle seam Q2).
+    /// </summary>
+    public static (int Width, int Height, byte[] Indices)? ReadIndexed(ReadOnlySpan<byte> file)
+    {
+        var (width, height, depth, colorType, _, _, compressed) = Parse(file);
+        if (colorType != 3)
+        {
+            return null;
+        }
+        if (depth is not (1 or 2 or 4 or 8))
+        {
+            throw new InvalidDataException($"PNG bit depth {depth} invalid for colour type 3");
+        }
+        var stride = (width * depth + 7) / 8;
+        var raw = new byte[(stride + 1) * height];
+        using (var z = new ZLibStream(new MemoryStream(compressed), CompressionMode.Decompress))
+        {
+            z.ReadExactly(raw);
+        }
+        var previous = new byte[stride];
+        var current = new byte[stride];
+        var indices = new byte[width * height];
+        for (var y = 0; y < height; y++)
+        {
+            var line = raw.AsSpan(y * (stride + 1), stride + 1);
+            Unfilter(line[0], line[1..], previous, current, 1);
+            for (var x = 0; x < width; x++)
+            {
+                indices[y * width + x] = (byte)Sample(current, x, depth);
+            }
+            (previous, current) = (current, previous);
+        }
+        return (width, height, indices);
+    }
+
+    /// <summary>A PNG file's size, and its palette indices when it is a palette PNG (null otherwise): what a mod check needs of it.</summary>
+    public static (int Width, int Height, byte[]? Indices) ReadSizeAndIndices(string path)
+    {
+        var file = File.ReadAllBytes(path);
+        if (ReadIndexed(file) is { } indexed)
+        {
+            return indexed;
+        }
+        var (width, height, _, _, _, _, _) = Parse(file);
+        return (width, height, null);
+    }
+
+    /// <summary>The header values, palette, transparency and joined image data of a PNG.</summary>
+    private static (int Width, int Height, int Depth, int ColorType, byte[] Palette, byte[]? Transparency, byte[] Compressed) Parse(ReadOnlySpan<byte> file)
+    {
         if (file.Length < Signature.Length || !file[..Signature.Length].SequenceEqual(Signature))
         {
             throw new InvalidDataException("not a PNG file");
@@ -77,7 +134,7 @@ public static class PngCodec
                     compressed.Write(data);
                     break;
                 case "IEND":
-                    return Decode(compressed.ToArray(), width, height, depth, colorType, palette, transparency);
+                    return (width, height, depth, colorType, palette, transparency, compressed.ToArray());
             }
         }
     }
@@ -271,6 +328,39 @@ public static class PngCodec
                     row[3 + x * 4] = (byte)c;
                     row[4 + x * 4] = (byte)(c >> 24);
                 }
+                z.Write(row);
+            }
+        }
+        Chunk(output, "IDAT", raw.ToArray());
+        Chunk(output, "IEND", []);
+    }
+
+    /// <summary>
+    /// Writes an 8-bit palette PNG: the indices row by row and the 256 colours (r, g, b each) of <paramref name="palette"/>, index 0
+    /// transparent (a mod's battle figure template, release 1.3, battle seam Q2).
+    /// </summary>
+    public static void WriteIndexed(int width, int height, ReadOnlySpan<byte> indices, ReadOnlySpan<byte> palette, Stream output)
+    {
+        if (indices.Length != width * height || palette.Length != 256 * 3)
+        {
+            throw new ArgumentException("a palette PNG needs width x height indices and 256 colours");
+        }
+        output.Write(Signature);
+        var header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header, width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        header[8] = 8;
+        header[9] = 3;
+        Chunk(output, "IHDR", header);
+        Chunk(output, "PLTE", palette.ToArray());
+        Chunk(output, "tRNS", [0]);
+        using var raw = new MemoryStream();
+        using (var z = new ZLibStream(raw, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            var row = new byte[1 + width];
+            for (var y = 0; y < height; y++)
+            {
+                indices.Slice(y * width, width).CopyTo(row.AsSpan(1));
                 z.Write(row);
             }
         }
