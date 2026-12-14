@@ -46,6 +46,7 @@ public sealed partial class TacticalBattle
     // plus an offset, the machine's memory layout: the file's value is kept (the restore reads it back; only a shape test compares it).
     // BUG: DS:9084 (Battle.LeaveAfterVictory, set when an enemy that ends the battle dies) is not among what is written (R003 never
     // touches it): a castle battle saved after its lord fell and loaded again does not end with the victory, and leaving counts as fleeing.
+    // Decision: fix, the user's choice (2026-12-14, battle Q14): FixVictoryKeptOnLoad, the flag read back from the levels on a load (Resume). Why: the designers' FAQ (1995) tells players to save often in these battles to be safe, so a load that loses the won battle breaks that; it loses progress as the other data-safety fixes; the other port fixes it in every preset but its bug-for-bug one; the fix reads what the original's file holds, so saves stay compatible both ways.
     // C: the function pointers of a level's objects are written as numbers: the secret door search 0 (a null pointer), thunk 09C0:17F7 1,
     // the spell trap 2, the missile trap 4, thunk 09C0:181F 5, thunk 09C0:1815 6, thunk 09C0:1833 7, thunk 09C0:1829 8 (as longs); another value is left as it is.
     public void WriteBattleFile(BattleFile file, bool inBattle, int clearedLevels, int lastCastleFlags)
@@ -429,6 +430,12 @@ public sealed partial class TacticalBattle
     // level is prepared again; the battle's other start-up runs as for any battle.
     public void Resume()
     {
+        // Not in the original: a data-safety fix (FixVictoryKeptOnLoad, battle Q14, B-61f351): the flag the file lacks is read back
+        //   from what it holds (MasterHasFallen); the original starts a loaded battle with it clear.
+        if (Battle.Behaviour.FixVictoryKeptOnLoad && Battle.Persistent && MasterHasFallen(Field.Forces.Kinds, Levels.Activations))
+        {
+            Battle.LeaveAfterVictory = true;
+        }
         // orig: R014+0x0000 runs fight-state-reset only for a fresh battle (DS:9081 bit 0 clear): the modifiers of DS:A532, which the battle
         // file does not hold, are the program's (zeros in a fresh program: every timer due at the first tick)
         for (var i = 0; i < Combatant.Count; i++)
@@ -505,6 +512,56 @@ public sealed partial class TacticalBattle
         // orig: the next activations check is 120 after the clock of the first pass, the late set-up ticks included (R014+0x3166)
         ActivationsAt = (ushort)(Clock + 120);
         SaveRulesMessage(true);
+    }
+
+    /// <summary>
+    /// Whether an enemy whose death ends the battle (a castle's knight, a mine's leaders, the master of the fortress or
+    /// the citadel) has died, told from the levels a loaded battle has: the enemies are not in the battle file, but every
+    /// one alive is in a group of its level, those not yet met in the battlefield's own groups and those met in the group
+    /// the party's leaving made of them (TacticalBattle.Doors, which never drops such an enemy). So a level's kind marked
+    /// to end the battle that no group nor reinforcement pool of its level holds any more has died.
+    /// </summary>
+    // Not in the original: the read-back of DS:9084 for FixVictoryKeptOnLoad (battle Q14, B-61f351). When such a kind counts more than
+    //   one (no generator makes it so: VictoryKeptOnLoadTests), the death of one of them is not seen; the original's flag is set by it.
+    /// <param name="kinds">Each level's enemy kinds (BattlefieldForces.Kinds).</param>
+    /// <param name="groups">Each level's groups (BattleLevels.Activations, the battlefield's own lists at its start).</param>
+    public static bool MasterHasFallen(IReadOnlyList<List<EnemyKind>?> kinds, IReadOnlyList<List<EnemyGroup>?> groups)
+    {
+        for (var level = 0; level < kinds.Count && level < groups.Count; level++)
+        {
+            if (kinds[level] is not { } onLevel)
+            {
+                continue;
+            }
+            for (var kind = 0; kind < onLevel.Count; kind++)
+            {
+                if (onLevel[kind].EndsBattleWhenKilled != 0 && !IsHeldByAGroup(groups[level] ?? [], kind))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Whether a group of the level still holds one of the kind (in its numbers or its reinforcement pool).</summary>
+    private static bool IsHeldByAGroup(List<EnemyGroup> groups, int kind)
+    {
+        foreach (var g in groups)
+        {
+            for (var j = 0; j < 3; j++)
+            {
+                if (g.Kinds[j] == kind && g.Counts[j] > 0)
+                {
+                    return true;
+                }
+            }
+            if (g.ReinforcementKind == kind && g.ReinforcementPool > 0)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>The modifiers (DS:A532) stay in the program when the battle is left (its end, or a game loaded from it).</summary>

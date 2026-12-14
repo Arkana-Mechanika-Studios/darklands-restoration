@@ -124,3 +124,6 @@ bit,id
 122,fix.battle.damage-queue-stops
 123,fix.battle.corridor-decoration-inside
 124,fix.battle.relics-own-quality
+125,fix.battle.victory-kept-on-load
+126,fix.battle.doors-kept-on-failed-plan
+127,fix.battle.caster-sight-from-caster

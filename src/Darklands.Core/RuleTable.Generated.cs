@@ -382,6 +382,15 @@ public static partial class RuleTable
     /// <summary>The index of <c>restore.prayer.saint-day-refund</c> (<see cref="OriginalBehaviour.RestoreSaintDayRefund"/>).</summary>
     public const int RestoreSaintDayRefund = 124;
 
+    /// <summary>The index of <c>fix.battle.victory-kept-on-load</c> (<see cref="OriginalBehaviour.FixVictoryKeptOnLoad"/>).</summary>
+    public const int FixVictoryKeptOnLoad = 125;
+
+    /// <summary>The index of <c>fix.battle.doors-kept-on-failed-plan</c> (<see cref="OriginalBehaviour.FixDoorsKeptOnFailedPlan"/>).</summary>
+    public const int FixDoorsKeptOnFailedPlan = 126;
+
+    /// <summary>The index of <c>fix.battle.caster-sight-from-caster</c> (<see cref="OriginalBehaviour.FixCasterSightFromCaster"/>).</summary>
+    public const int FixCasterSightFromCaster = 127;
+
     /// <summary>Every fix flag of the switch register, in its order (the index of each is its place here).</summary>
     public static IReadOnlyList<Rule> Flags { get; } =
     [
@@ -510,5 +519,8 @@ public static partial class RuleTable
         new("fix.sheet.panel-leftovers", nameof(OriginalBehaviour.FixSheetPanelLeftovers), "visual", true, true, true, 113),
         new("fix.sheet.drag-highlight", nameof(OriginalBehaviour.FixSheetDragHighlight), "visual", true, true, true, 114),
         new("restore.prayer.saint-day-refund", nameof(OriginalBehaviour.RestoreSaintDayRefund), "restoration", false, false, true, 115),
+        new("fix.battle.victory-kept-on-load", nameof(OriginalBehaviour.FixVictoryKeptOnLoad), "data-safety", true, true, true, 125),
+        new("fix.battle.doors-kept-on-failed-plan", nameof(OriginalBehaviour.FixDoorsKeptOnFailedPlan), "gameplay", false, true, true, 126),
+        new("fix.battle.caster-sight-from-caster", nameof(OriginalBehaviour.FixCasterSightFromCaster), "gameplay", false, true, true, 127),
     ];
 }

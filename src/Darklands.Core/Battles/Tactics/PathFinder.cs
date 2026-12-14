@@ -115,7 +115,9 @@ public sealed class PathFinder
                 // BUG: R014+0x48CA leaves through the common exit (R014+0x4B36): R014+0x4B5A (for an enemy) puts every door that is no twin
                 // back to the open flags DS:E0C0 kept at the last enemy search that opened them, though this search opened none, and copies
                 // those flags back (DS:E0C0 to the level's +0x33D3): a door opened or shut since then is set back.
-                if (enemy)
+                // Decision: fix, the user's choice (2026-12-14, battle Q15): FixDoorsKeptOnFailedPlan, the doors left as they are. Why: the clue book has the party open and close doors in a fight and nothing has doors move by themselves, so a door that flips back is the program's slip, not a rule; it changes play, not saved data, so it belongs to the Fixed rules; the other port fixes it the same way in every preset but its bug-for-bug one.
+                // Not in the original: the Fixed rules (FixDoorsKeptOnFailedPlan, B-e1ca2c): this search opened no door, so none is put back.
+                if (enemy && !battle.Behaviour.FixDoorsKeptOnFailedPlan)
                 {
                     openDoors?.Invoke(false);
                 }

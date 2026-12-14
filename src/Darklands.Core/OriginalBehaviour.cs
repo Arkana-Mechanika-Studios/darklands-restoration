@@ -833,6 +833,18 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rule set, battle Q13 (the user's choice, 2026-12-14); B-ab0e37, B-f20e47
     public bool FixRelicsOwnQuality { get => _on[RuleTable.FixRelicsOwnQuality]; set => _on[RuleTable.FixRelicsOwnQuality] = value; }
 
+    /// <summary>A battle saved after the enemy whose death ends it fell (a castle's knight, a mine's leader) forgets that death when loaded, so it no longer ends with the victory and leaving counts as fleeing; fixed: the death is read back from the levels on a load.</summary>
+    // Not in the original: a data-safety fix, battle Q14 (the user's choice, 2026-12-14); B-61f351
+    public bool FixVictoryKeptOnLoad { get => _on[RuleTable.FixVictoryKeptOnLoad]; set => _on[RuleTable.FixVictoryKeptOnLoad] = value; }
+
+    /// <summary>An enemy's way plan that ends early (its goal blocked) puts the level's doors back as an earlier enemy's plan found them, so a door the party opened or shut since flips back; fixed: such a plan leaves the doors as they are.</summary>
+    // Not in the original: the Fixed rules, battle Q15 (the user's choice, 2026-12-14); B-e1ca2c
+    public bool FixDoorsKeptOnFailedPlan { get => _on[RuleTable.FixDoorsKeptOnFailedPlan]; set => _on[RuleTable.FixDoorsKeptOnFailedPlan] = value; }
+
+    /// <summary>An enemy caster choosing his target draws each sight line, from the second member on, from the member counted before instead of from himself, so a member behind a wall can count as seen; fixed: every line starts at the caster.</summary>
+    // Not in the original: the Fixed rules, battle Q16 (the user's choice, 2026-12-14); B-a2387d
+    public bool FixCasterSightFromCaster { get => _on[RuleTable.FixCasterSightFromCaster]; set => _on[RuleTable.FixCasterSightFromCaster] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }

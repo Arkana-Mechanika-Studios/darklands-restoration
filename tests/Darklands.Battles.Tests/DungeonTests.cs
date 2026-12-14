@@ -1,5 +1,6 @@
 using System.Reflection;
 using Darklands.Cards;
+using Darklands.Core;
 using Darklands.Core.Battles;
 using Darklands.Core.Battles.Tactics;
 using Darklands.Core.Characters;
@@ -148,13 +149,22 @@ public sealed class DungeonTests
     /// <summary>R014+0x48CA: an enemy's path search whose goal is blocked still leaves through R014+0x4B5A, which puts the doors back to the
     /// flags DS:E0C0 kept at the last search that opened them (here none: every door shuts again).</summary>
     [Fact]
-    public void AnEnemySearchWithABlockedGoalPutsTheDoorsBack()
+    public void AnEnemySearchWithABlockedGoalPutsTheDoorsBack() => SearchWithABlockedGoal(fixOn: false, expectedOpen: 0);
+
+    /// <summary>Battle Q15 (B-e1ca2c, FixDoorsKeptOnFailedPlan, the Fixed rules): the search whose goal is blocked opened no door, and puts
+    /// none back: the door the party opened stays open.</summary>
+    [Fact]
+    public void InTheFixedRulesAnEnemySearchWithABlockedGoalLeavesTheDoors() => SearchWithABlockedGoal(fixOn: true, expectedOpen: 1);
+
+    private static void SearchWithABlockedGoal(bool fixOn, int expectedOpen)
     {
         if (GameFolder.Files is null)
         {
             return;
         }
         var (_, tactics) = Start(0x00, 1234);
+        tactics.Battle.Behaviour = OriginalBehaviour.Of(RulePreset.Original);
+        tactics.Battle.Behaviour.FixDoorsKeptOnFailedPlan = fixOn;
         var level = tactics.Levels.Shown;
         const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var twins = (bool[])typeof(TacticalBattle).GetField("_twinDoor", any)!.GetValue(tactics)!;
@@ -170,7 +180,98 @@ public sealed class DungeonTests
         enemy.Destination = b[b.Leader].Position;
         var found = (bool)typeof(TacticalBattle).GetMethod("FindPath", any)!.Invoke(tactics, [Combatant.PartySlots])!;
         Assert.False(found);
-        Assert.Equal(0, level.GetByte(DoorOpenAt + door));
+        Assert.Equal(expectedOpen, level.GetByte(DoorOpenAt + door));
+    }
+
+    /// <summary>
+    /// Battle Q16 (B-a2387d, FixCasterSightFromCaster): an enemy caster with two members to choose from, one he sees (A) and one
+    /// behind a wall from him that A sees (B). In the original the line to B starts at A, so B counts as seen and is chosen
+    /// now and then; in the Fixed rules every line starts at the caster and B is never chosen. The places are searched for on
+    /// a castle level.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEnemyCasterAimsOnlyAtWhomHeSeesInTheFixedRules(bool fixOn)
+    {
+        if (GameFolder.Files is null)
+        {
+            return;
+        }
+        var (_, tactics) = Start(0x00, 1234);
+        var b = tactics.Battle;
+        b.Behaviour = OriginalBehaviour.Of(RulePreset.Original);
+        b.Behaviour.FixCasterSightFromCaster = fixOn;
+        var map = tactics.Map;
+        var centre = b[b.Leader].Position;
+        var points = new List<MapPoint>();
+        for (var dy = -160; dy <= 160; dy += 8)
+        {
+            for (var dx = -240; dx <= 240; dx += 8)
+            {
+                points.Add(new MapPoint(centre.X + dx, centre.Y + dy));
+            }
+        }
+        int Blocked(MapPoint from, MapPoint to) => map.LineBlocked(from, to, residue: new BattleMap.ClipResidue());
+        static bool Far(MapPoint p, MapPoint q) => Math.Abs(p.X - q.X) + Math.Abs(p.Y - q.Y) >= 0x60;
+        (MapPoint C, MapPoint A, MapPoint B)? found = null;
+        foreach (var c in points.Where((_, i) => i % 7 == 0))
+        {
+            foreach (var bp in points.Where(p => Far(c, p) && Blocked(c, p) != 0))
+            {
+                var a = points.FirstOrDefault(p => Far(c, p) && Far(p, bp) && Blocked(c, p) == 0 && Blocked(p, bp) == 0, new MapPoint(-1, -1));
+                if (a.X != -1)
+                {
+                    found = (c, a, bp);
+                    break;
+                }
+            }
+            if (found is not null)
+            {
+                break;
+            }
+        }
+        Assert.NotNull(found);
+        var (casterAt, aAt, bAt) = found.Value;
+        for (var i = 0; i < Combatant.PartySlots; i++)
+        {
+            b[i].Status = i < 2 ? CharacterStatus.Able : CharacterStatus.Empty;
+            b[i].Level = b.LevelShown;
+        }
+        b[0].Position = aAt;
+        b[1].Position = bAt;
+        var e = Combatant.PartySlots;
+        for (var k = e; k < Combatant.Count; k++)
+        {
+            b[k].Status = CharacterStatus.Empty;
+        }
+        var caster = b[e];
+        caster.Status = CharacterStatus.Able;
+        caster.Level = b.LevelShown;
+        caster.Position = casterAt;
+        var list = Enumerable.Range(0, Combatant.PartySlots).Select(k => (Dist: 0x40, Count: 0, Who: k)).ToArray();
+        var seen = new bool[Combatant.Count];
+        seen[0] = seen[1] = true;
+        var cast = typeof(TacticalBattle).GetMethod("Cast", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var chosen = new HashSet<int>();
+        for (var n = 0; n < 40; n++)
+        {
+            Array.Clear(caster.SpellCharges);
+            caster.SpellCharges[0] = 9;
+            caster.SpellsLeft = 9;
+            caster.Target = -1;
+            cast.Invoke(tactics, [e, list, seen]);
+            chosen.Add(caster.Target);
+        }
+        if (fixOn)
+        {
+            Assert.DoesNotContain(1, chosen);
+            Assert.Contains(0, chosen);
+        }
+        else
+        {
+            Assert.Contains(1, chosen);
+        }
     }
 
     /// <summary>A perceptive member steps on a secret door's trigger: the trigger goes off and the door's wall is cleared.</summary>

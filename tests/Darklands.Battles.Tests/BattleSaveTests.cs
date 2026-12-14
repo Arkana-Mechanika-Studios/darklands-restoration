@@ -346,6 +346,55 @@ public sealed class BattleSaveTests
         return (screen, tactics);
     }
 
+    /// <summary>
+    /// Battle Q14 (B-61f351): a battle saved after its master fell (here: his group no longer holds him, as after his death) and
+    /// loaded again knows he fell with FixVictoryKeptOnLoad on (the victory then ends the battle); with it off it starts with the
+    /// flag clear, as the original. Saved before his death, the loaded battle does not take him for dead either way.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Battlefields))]
+    public void ABattleSavedAfterItsMasterFellKeepsTheVictory(int battlefield, int seed)
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var world = WorldData.Load(files);
+        var ui = new GameUi(new BattleScreenTests.SilentHost(), new GameAssets(files));
+        var state = Simulation.NewGame.Quickstart(world, 7);
+        state.Behaviour = OriginalBehaviour.Of(RulePreset.Original);
+        var (_, tactics) = StartBattle(ui, files, state, new BattleRequest(battlefield, seed, NoGroups, Persistent: true));
+        if (tactics.Menus.SaveGame != 1 || !tactics.Battle.Persistent)
+        {
+            return;
+        }
+        var master = Enumerable.Range(0, tactics.Levels.Activations.Length)
+            .SelectMany(level => tactics.Levels.Activations[level].SelectMany(g => Enumerable.Range(0, 3)
+                .Where(j => g.Kinds[j] >= 0 && g.Counts[j] > 0 && tactics.Field.Forces.Kinds[level]![g.Kinds[j]].EndsBattleWhenKilled != 0)
+                .Select(j => (Level: level, Group: g, Slot: j))))
+            .FirstOrDefault();
+        if (master.Group is null)
+        {
+            return;
+        }
+        bool LoadedKnowsHeFell(bool fixOn)
+        {
+            var (sav, bsv) = SaveInBattle(state, tactics);
+            var loaded = OriginalSaves.Read(sav, bsv, "dksave1.sav", world).State;
+            loaded.Behaviour = OriginalBehaviour.Of(RulePreset.Original);
+            loaded.Behaviour.FixVictoryKeptOnLoad = fixOn;
+            var (_, resumed) = StartBattle(ui, files, loaded, new BattleRequest(battlefield, seed, NoGroups, Persistent: true, Resume: true));
+            return resumed.Battle.LeaveAfterVictory;
+        }
+        Assert.False(LoadedKnowsHeFell(true));
+        Assert.False(LoadedKnowsHeFell(false));
+        // his death as the files show it: his level's activation file (the battle file holds the files, not the levels in memory)
+        master.Group.Counts[master.Slot] = 0;
+        tactics.Field.Store.ActivationFiles![master.Level] = tactics.Levels.ActivationFile(master.Level);
+        Assert.True(LoadedKnowsHeFell(true));
+        Assert.False(LoadedKnowsHeFell(false));
+    }
+
     /// <summary>What Alt-S does in a battle (SaveGameDialog with the battle): the party's modifiers end, the battle file and the saved game are written.</summary>
     internal static (byte[] Sav, byte[] Bsv) SaveInBattle(GameState state, TacticalBattle tactics)
     {

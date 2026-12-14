@@ -371,6 +371,7 @@ public sealed partial class TacticalBattle
         // at R018+0x0851); the area test it calls for the enemies (R014+0x469E, 0E76:469E) writes the start itself, from its first
         // instruction on (0E76:46E5/46EC: the centre = the member), so after a member's count the next member's line starts at the previous
         // member, not at the caster. Kept (found by f2witch2f: a member behind a wall counted as seen, the target chosen differed).
+        // Decision: fix, the user's choice (2026-12-14, battle Q16): FixCasterSightFromCaster, each line from the caster. Why: the code sets the line's start at the caster, so the casters are meant to aim at whom they see, and a spell at a target behind a wall is the program's slip; nothing in the documents or the players' reports asks to keep it; the other port fixes it the same way in every preset but its bug-for-bug one; it changes play, so the Fixed rules.
         var lineStart = en.Position;
         for (var j = 0; j < Combatant.PartySlots; j++)
         {
@@ -402,6 +403,12 @@ public sealed partial class TacticalBattle
                         }
                     }
                     candidates[j].Count = n;
+                    // Not in the original: the Fixed rules (FixCasterSightFromCaster, battle Q16, B-a2387d): the next member's line starts
+                    //   at the caster again (the clip tests' leftovers, BattleMap.ClipResidue, still run on from test to test as in the original).
+                    if (Battle.Behaviour.FixCasterSightFromCaster)
+                    {
+                        lineStart = en.Position;
+                    }
                     continue;
                 }
             }

@@ -15,10 +15,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
-| battles | 69 | 45 | 24 |
+| battles | 69 | 48 | 21 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 300 | 148 | 152 |
+| total | 300 | 151 | 149 |
 
 ## Core logic (279)
 
@@ -782,9 +782,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R014+0xE930` (19CD:33C0, draft)  
   why: loot counts wrap at 255: the counts are added in a byte with no limit test, so equal items totalling more than 255 wrap and the excess is lost. (FixLootCountsPast255: splitPast255, above, keeps the excess as a further entry.) Decision: fix, battle Q4 (overnight authority, 2026-12-14): a data-safety fix in every rule set.
   decision: fix: battle Q4 (overnight authority, 2026-12-14): a data-safety fix in every rule set
-- **B-e1ca2c** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/PathFinder.cs:115` `PathFinder.Find`  
+- **B-e1ca2c** `bug`, flag `FixDoorsKeptOnFailedPlan` - `src/Darklands.Core/Battles/Tactics/PathFinder.cs:115` `PathFinder.Find`  
   original: `R014+0x481A` (12F7:000A, draft)  
-  why: R014+0x48CA leaves through the common exit (R014+0x4B36): R014+0x4B5A (for an enemy) puts every door that is no twin back to the open flags DS:E0C0 kept at the last enemy search that opened them, though this search opened none, and copies those flags back (DS:E0C0 to the level's +0x33D3): a door opened or shut since then is set back.
+  why: R014+0x48CA leaves through the common exit (R014+0x4B36): R014+0x4B5A (for an enemy) puts every door that is no twin back to the open flags DS:E0C0 kept at the last enemy search that opened them, though this search opened none, and copies those flags back (DS:E0C0 to the level's +0x33D3): a door opened or shut since then is set back. Decision: fix, the user's choice (2026-12-14, battle Q15): FixDoorsKeptOnFailedPlan, the doors left as they are. Why: the clue book has the party open and close doors in a fight and nothing has doors move by themselves, so a door that flips back is the program's slip, not a rule; it changes play, not saved data, so it belongs to the Fixed rules; the other port fixes it the same way in every preset but its bug-for-bug one. Not in the original: the Fixed rules (FixDoorsKeptOnFailedPlan, B-e1ca2c): this search opened no door, so none is put back.
+  decision: fix: the user's choice (2026-12-14, battle Q15): FixDoorsKeptOnFailedPlan, the doors left as they are. Why: the clue book has the party open and close doors in a fight and nothing has doors move by themselves, so a door that flips back is the program's slip, not a rule; it changes play, not saved data, so it belongs to the Fixed rules; the other port fixes it the same way in every preset but its bug-for-bug one. Not in the original: the Fixed rules (FixDoorsKeptOnFailedPlan, B-e1ca2c): this search opened no door, so none is put back
 - **B-c0fd6c** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Ai.cs:426` `TacticalBattle.Rethink`  
   original: `R014+0x10232` (1DB7:0E22, draft)  
   why: the path costs and the answer to an attacker have no floor test (R014+0xF438, R014+0x10232): a combatant can choose a target on another level, whose path is refused (R014+0x481A returns 2), and stands idle. Kept as the original (party-split audit row 25). Decision: never, harmless: he stands idle until a target is on his level.
@@ -889,9 +890,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-de34f4** `bug`, flag `FixCombatAcrossLevels` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.EnemyTurn.cs:49` `TacticalBattle.EnemySees`  
   original: `R018+0x04B6` (1F43:0006, draft)  
   why: OriginalBehaviour.FixCombatAcrossLevels - the members on the level SHOWN are seen, by enemies on any level: with a lone member's level shown, enemies on the party's level see him and go for him (split audit row 6)
-- **B-a2387d** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.EnemyTurn.cs:370` `TacticalBattle.Cast`  
+- **B-a2387d** `bug`, flag `FixCasterSightFromCaster` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.EnemyTurn.cs:370` `TacticalBattle.Cast`  
   original: `R018+0x0706` (1F43:0256, draft), `R014+0x469E` (0E76:469E, draft), `R014+0xF284` (1D69:0354, draft)  
-  why: the loop sets only the line's end (DS:E0A9/E0A7, R018+0x09D5/0x09DC) and relies on its start (DS:E0A5/E0A3, set to the caster at R018+0x0851); the area test it calls for the enemies (R014+0x469E, 0E76:469E) writes the start itself, from its first instruction on (0E76:46E5/46EC: the centre = the member), so after a member's count the next member's line starts at the previous member, not at the caster. Kept (found by f2witch2f: a member behind a wall counted as seen, the target chosen differed).
+  why: the loop sets only the line's end (DS:E0A9/E0A7, R018+0x09D5/0x09DC) and relies on its start (DS:E0A5/E0A3, set to the caster at R018+0x0851); the area test it calls for the enemies (R014+0x469E, 0E76:469E) writes the start itself, from its first instruction on (0E76:46E5/46EC: the centre = the member), so after a member's count the next member's line starts at the previous member, not at the caster. Kept (found by f2witch2f: a member behind a wall counted as seen, the target chosen differed). Decision: fix, the user's choice (2026-12-14, battle Q16): FixCasterSightFromCaster, each line from the caster. Why: the code sets the line's start at the caster, so the casters are meant to aim at whom they see, and a spell at a target behind a wall is the program's slip; nothing in the documents or the players' reports asks to keep it; the other port fixes it the same way in every preset but its bug-for-bug one; it changes play, so the Fixed rules.
+  decision: fix: the user's choice (2026-12-14, battle Q16): FixCasterSightFromCaster, each line from the caster. Why: the code sets the line's start at the caster, so the casters are meant to aim at whom they see, and a spell at a target behind a wall is the program's slip; nothing in the documents or the players' reports asks to keep it; the other port fixes it the same way in every preset but its bug-for-bug one; it changes play, so the Fixed rules
 - **B-43d98d** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Engagement.cs:232` `TacticalBattle.Approach`  
   original: `R014+0x2CCA` (0E76:2CCA, draft)  
   why: the step queued above from the old route (DS:CA30) is kept through the re-path: fighter-step takes it first, from the new route's index 0, so a walker that re-plans makes one step of its old route and then goes on from the new route's second byte (when that step succeeds); and a walker blocked by somebody re-plans only when RepathAt comes (30..120 ticks after its last good step). Seen in the original (battle oracle fights city24, street, wild40, castle7c with route-hand-over R014+0x5D64 and fighter-step hooked: 8 of 27 re-paths took the old byte at index 0, 5 of them a byte other than the new route's first), the fights agree tick for tick with this code. Kept (not data-damaging).
@@ -943,9 +945,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-fd4e71** `bug`, flag `FixWokenOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:562` `TacticalBattle.PlaceWoken`  
   original: `R014+0x0DEE` (0E76:0DEE, draft)  
   why: OriginalBehaviour.FixWokenOnOtherLevel - the free spot is searched with the walls and sight of the level SHOWN, then next to any able member on any level: a member woken on another level can land in a wall of his own (split audit row 15)
-- **B-61f351** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Saving.cs:47` `TacticalBattle.WriteBattleFile`  
+- **B-61f351** `bug`, flag `FixVictoryKeptOnLoad` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Saving.cs:47` `TacticalBattle.WriteBattleFile`  
   original: `R003+0x00DC` (0E76:00DC, draft), `R024+0x059A` (1EF8:059A, draft), `R014+0x0694` (0E76:0694, draft)  
-  why: DS:9084 (Battle.LeaveAfterVictory, set when an enemy that ends the battle dies) is not among what is written (R003 never touches it): a castle battle saved after its lord fell and loaded again does not end with the victory, and leaving counts as fleeing.
+  why: DS:9084 (Battle.LeaveAfterVictory, set when an enemy that ends the battle dies) is not among what is written (R003 never touches it): a castle battle saved after its lord fell and loaded again does not end with the victory, and leaving counts as fleeing. Decision: fix, the user's choice (2026-12-14, battle Q14): FixVictoryKeptOnLoad, the flag read back from the levels on a load (Resume). Why: the designers' FAQ (1995) tells players to save often in these battles to be safe, so a load that loses the won battle breaks that; it loses progress as the other data-safety fixes; the other port fixes it in every preset but its bug-for-bug one; the fix reads what the original's file holds, so saves stay compatible both ways.
+  decision: fix: the user's choice (2026-12-14, battle Q14): FixVictoryKeptOnLoad, the flag read back from the levels on a load (Resume). Why: the designers' FAQ (1995) tells players to save often in these battles to be safe, so a load that loses the won battle breaks that; it loses progress as the other data-safety fixes; the other port fixes it in every preset but its bug-for-bug one; the fix reads what the original's file holds, so saves stay compatible both ways
 - **B-b189d0** `bug`, flag `FixFloorsOfResumedBattle` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:362` `TacticalBattle.KeepPlaces`  
   original: `R014+0x9C4C` (14F7:343C, draft)  
   why: OriginalBehaviour.FixFloorsOfResumedBattle - mode 1 keeps each member's x/y but puts everybody on the level shown at the end: a member who was alone on another level stands there at his own level's coordinates (split audit row 17)

@@ -847,6 +847,27 @@ Under **To see it**, each entry says how you notice it in play.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-08f8dd](faithfulness/ORIGINAL_BUGS.md).
 
+- **An enemy caster throws his spells only at those he sees.** Witches and other casters choose whom to throw a spell
+  at among the members they can see. In the 1992 game the caster drew the line to each member, from the second on, from
+  the member counted before instead of from himself, so a member hidden behind a wall could be chosen as if in sight.
+
+  **Now:** every line starts at the caster.
+
+  **To see it:** in a fight against casters, a member out of their sight behind a wall is not the one aimed at.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-a2387d](faithfulness/ORIGINAL_BUGS.md).
+
+- **A door the party opened or shut stays so while the enemies plan their way.** In a battle the enemies plan their way
+  through the level's doors. In the 1992 game an enemy whose way was blocked at once put every door back as it stood when
+  an earlier enemy planned, so a door the party had opened or shut since then flipped back by itself: a door shut against
+  the enemies could open again.
+
+  **Now:** that plan leaves the doors as they are.
+
+  **To see it:** shut a door between the party and the enemies in a castle or a mine: it stays shut until someone opens it.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-e1ca2c](faithfulness/ORIGINAL_BUGS.md).
+
 - **Throwing the last javelin trains Thrown Weapons, not Edged Weapons.** After a battle a member can get better at the
   skills he used. In the 1992 game a member who threw his last javelin or axe has no missile weapon left when the battle
   ends, and the game then trains Edged Weapons instead of Thrown Weapons, even for a member who fights with a flail or a
@@ -1434,6 +1455,18 @@ failed in its own way as well, and those say so. All of them are fixed in every 
   [B-fd2f1c](faithfulness/ORIGINAL_BUGS.md).
   *Reported on the Darklands mailing list by Harry ("Inventory management", 2007, [#7894](https://groups.io/g/darklands/message/7894)); merle
   ([#7901](https://groups.io/g/darklands/message/7901)) kept spare armour one point of quality lower so it would not share the line.*
+
+- **A battle saved after its master fell still ends with the victory.** In a castle, a mine, the Templars' monastery or
+  Baphomet's citadel, the death of the enemy who holds the place (the robber knight, the mine's leader, the master)
+  ends the battle with the victory. In the 1992 game a battle saved after he fell and loaded again had forgotten it: the
+  battle no longer ended, and the party had to walk out, which counted as fleeing.
+
+  **Now:** a loaded battle sees that he is gone, and ends with the victory as it would have without the save. Saved
+  games stay as the 1992 game writes them.
+
+  **To see it:** save on a battlefield after its master fell, load the game: the battle ends as a victory.
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.3.0. *Register:* [B-61f351](faithfulness/ORIGINAL_BUGS.md).
 
 ## In every rule set: the window
 
