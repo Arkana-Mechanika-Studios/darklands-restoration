@@ -171,6 +171,16 @@ public sealed class BattlefieldContext
     public GenerationProcessMemory Process { get; init; } = new();
 
     public OriginalBehaviour Behaviour { get; init; } = OriginalBehaviour.Faithful;
+
+    /// <summary>
+    /// The type and quality bytes a relic is put in a pile with, in the fortress monastery and the deepest section of the
+    /// dwarf, kobold and vulcan mines: 0x9F and 35 for any relic in the original (B-ab0e37, B-f20e47); with
+    /// <see cref="OriginalBehaviour.FixRelicsOwnQuality"/>, the relic's own, as the item list gives them (the weapons among
+    /// the relics typed as the weapons they are, qualities 50 to 99), as a relic a card gives the party has them.
+    /// </summary>
+    // Not in the original: FixRelicsOwnQuality (battle Q13, the user's choice, 2026-12-14); the same draws, only the two bytes differ
+    public (int Type, int Quality) RelicInPile(int relic) =>
+        Behaviour.FixRelicsOwnQuality && relic >= 0 && relic < Items.Count ? (Items[relic].Type & 0xFF, Items[relic].Quality) : (0x9F, 0x23);
 }
 
 /// <summary>A generated battlefield: its levels, look, enemies, where the party starts and the combat flags it sets.</summary>

@@ -786,7 +786,13 @@ internal sealed partial class MineBuilder
                     case 12:
                         // BUG: the relic of the deepest section of the dwarf, kobold and vulcan mines (R009+0x4E28..0x4E3B) is forced to quality 35:
                         // any relic 0x96..0xAB gets quality 0x23 and type 0x9F whatever DARKLAND.LST gives it, as the fortress relics (R011+0x096A).
-                        AddPileEntry(pile, RandomSpecialKind(), 0x9F, 0x23, 1);
+                        // Decision: fix, the user's choice (2026-12-14, battle Q13): FixRelicsOwnQuality, the relic as the item list gives it.
+                        // Why: the item list, the manual ("still useful as high quality weapons"), the clue book and the design paper ("Each relic can have
+                        // a unique quality value") give relics their own; players reported the 35 (mailing list, 2000 and 2005); fixing the mines only
+                        // would leave the fortress relics the reports name.
+                        var relic = RandomSpecialKind();
+                        var (relicType, relicQuality) = _g.Context.RelicInPile(relic);
+                        AddPileEntry(pile, relic, relicType, relicQuality, 1);
                         return 1;
                 }
                 break;

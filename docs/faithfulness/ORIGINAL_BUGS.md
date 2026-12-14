@@ -15,10 +15,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
-| battles | 69 | 43 | 26 |
+| battles | 69 | 45 | 24 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 300 | 146 | 154 |
+| total | 300 | 148 | 152 |
 
 ## Core logic (279)
 
@@ -759,17 +759,19 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R007+0x0698` (15AF:0698, draft)  
   why: a corridor's decoration spot can fall past its end: it is counted from the far end (o1, and o3 below) rather than from o0 (o2), so only a roll of 1 falls on the corridor; larger rolls test, and may mark, the cells past its end. Decision: fix, battle Q12 (overnight authority, 2026-12-14): FixCorridorDecorationInside, counted from the start.
   decision: fix: battle Q12 (overnight authority, 2026-12-14): FixCorridorDecorationInside, counted from the start
-- **B-ab0e37** `bug`, no fix flag - `src/Darklands.Core/Battles/Generation/FortressBattlefield.cs:765` `FortressBattlefield.Fortress.SetUpRoom14`  
+- **B-ab0e37** `bug`, flag `FixRelicsOwnQuality` - `src/Darklands.Core/Battles/Generation/FortressBattlefield.cs:765` `FortressBattlefield.Fortress.SetUpRoom14`  
   original: `R011+0x096A` (1432:096A, draft)  
-  why: the fortress relics are forced to quality 35: the three relics get quality 0x23 and type 0x9F whatever DARKLAND.LST gives them (the relic weapons have qualities 50..85 and weapon types).
+  why: the fortress relics are forced to quality 35: the three relics get quality 0x23 and type 0x9F whatever DARKLAND.LST gives them (the relic weapons have qualities 50..85 and weapon types). A relic weapon of type 0x9F readied in a fight reads other tables' bytes: CombatTables keeps them, so it does not stop the program (see CombatTables.FirstOffset). Decision: fix, the user's choice (2026-12-14, battle Q13): FixRelicsOwnQuality, each relic as the item list gives it. Why: the item list, the manual ("still useful as high quality weapons"), the clue book and the design paper ("Each relic can have a unique quality value") give relics their own; players reported the 35 (mailing list, 2000 and 2005); fixing the mines only would leave the fortress relics the reports name.
+  decision: fix: the user's choice (2026-12-14, battle Q13): FixRelicsOwnQuality, each relic as the item list gives it. Why: the item list, the manual ("still useful as high quality weapons"), the clue book and the design paper ("Each relic can have a unique quality value") give relics their own; players reported the 35 (mailing list, 2000 and 2005); fixing the mines only would leave the fortress relics the reports name
 - **B-219beb** `bug`, no fix flag - `src/Darklands.Core/Battles/Generation/MineBuilder.Connections.cs:260` `MineBuilder.CarveGap`  
   original: `R009+0x2C98` (1432:2C98, draft)  
   why: R009+0x2C98 opens the gap even when neither of the two sections the connection names was built (no level slot): the exit then leads to its own level, its own exit number and its own arrival spot, a ladder that puts the party back where it stood. Which shipped mines and floors have such a passage is not established here (a report from play puts one on a floor of the mine of the king's iron door, an exit to its own floor with the arrival beside itself). Reproduced as the original. Decision: later, an optional fixed rule after 1.0.
   decision: later: an optional fixed rule after 1.0
-- **B-f20e47** `bug`, no fix flag - `src/Darklands.Core/Battles/Generation/MineBuilder.Contents.cs:787` `MineBuilder.SetPiece`  
+- **B-f20e47** `bug`, flag `FixRelicsOwnQuality` - `src/Darklands.Core/Battles/Generation/MineBuilder.Contents.cs:787` `MineBuilder.SetPiece`  
   original: `R009+0x4D56` (182C:0DB6, draft)  
-  why: the relic of the deepest section of the dwarf, kobold and vulcan mines (R009+0x4E28..0x4E3B) is forced to quality 35: any relic 0x96..0xAB gets quality 0x23 and type 0x9F whatever DARKLAND.LST gives it, as the fortress relics (R011+0x096A).
-- **B-dbfb68** `bug`, flag `FixKingDoorRiddles` - `src/Darklands.Core/Battles/Generation/MineBuilder.Contents.cs:883` `MineBuilder.ItemOfGap`  
+  why: the relic of the deepest section of the dwarf, kobold and vulcan mines (R009+0x4E28..0x4E3B) is forced to quality 35: any relic 0x96..0xAB gets quality 0x23 and type 0x9F whatever DARKLAND.LST gives it, as the fortress relics (R011+0x096A). Decision: fix, the user's choice (2026-12-14, battle Q13): FixRelicsOwnQuality, the relic as the item list gives it. Why: the item list, the manual ("still useful as high quality weapons"), the clue book and the design paper ("Each relic can have a unique quality value") give relics their own; players reported the 35 (mailing list, 2000 and 2005); fixing the mines only would leave the fortress relics the reports name.
+  decision: fix: the user's choice (2026-12-14, battle Q13): FixRelicsOwnQuality, the relic as the item list gives it. Why: the item list, the manual ("still useful as high quality weapons"), the clue book and the design paper ("Each relic can have a unique quality value") give relics their own; players reported the 35 (mailing list, 2000 and 2005); fixing the mines only would leave the fortress relics the reports name
+- **B-dbfb68** `bug`, flag `FixKingDoorRiddles` - `src/Darklands.Core/Battles/Generation/MineBuilder.Contents.cs:889` `MineBuilder.ItemOfGap`  
   original: `R009+0x5C54` (182C:1CB4, draft)  
   why: the list holds 0xE0 twice and never 0xE1 ($MineT30), so $MineT29 hangs at the king's door twice as often. Fixed (FixKingDoorRiddles): the seventh entry is 0xE1, the same single draw. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)

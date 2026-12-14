@@ -1046,7 +1046,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R004+0x32D6` (1091:1126, draft)  
   divergence: an id outside the table would write elsewhere in the original; skipped.  
   deterministic: **n/a** (checked against the original); action: **document** - TurnObjectExtras (1091:1126) indexes the type-1 (0x3236+12*id) and type-4 (0x316E+10*id) tables by the object's id. I scanned all 143 level images of IMAPS.CAT: type-1 ids are <=8 (table of 23) and type-4 ids <=16 (table of 20), none negative or out of range, so no write outside the image can happen with shipped maps.
-- **D-f11c40** `undefined-memory` - `src/Darklands.Core/Battles/Generation/MineBuilder.Contents.cs:842` `MineBuilder.AddPileEntry`  
+- **D-f11c40** `undefined-memory` - `src/Darklands.Core/Battles/Generation/MineBuilder.Contents.cs:848` `MineBuilder.AddPileEntry`  
   original: `R009+0x50E6` (182C:1146, draft)  
   divergence: an item type outside the item list weighs 0 here (the original reads the bytes beyond the list).  
   deterministic: **n/a** (checked against the original); action: **document** - 182C:1146 reads battlefield-item-table[type].x25 for the item types put in a pile: constants 0x48..0x5A, 0x66, 0x6D, 0x70, 0x73, 0x74 and RandomSpecialKind 0x96..0xAB, all below the 200 item records (the stale stack word in FillPile cannot reach this call because the first pick is always one of the 10 valid kinds). So no type outside the item list is ever weighed.

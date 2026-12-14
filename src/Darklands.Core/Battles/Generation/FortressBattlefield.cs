@@ -764,13 +764,19 @@ public static class FortressBattlefield
             lv[LootGroupAt(0) + 8] |= 0x80;
             // BUG: the fortress relics are forced to quality 35: the three relics get quality 0x23 and type 0x9F
             // whatever DARKLAND.LST gives them (the relic weapons have qualities 50..85 and weapon types).
-            AddLootEntry(lv, 0, a, 0x9F, 0x23, 1);
+            // A relic weapon of type 0x9F readied in a fight reads other tables' bytes: CombatTables keeps them, so it does
+            // not stop the program (see CombatTables.FirstOffset).
+            // Decision: fix, the user's choice (2026-12-14, battle Q13): FixRelicsOwnQuality, each relic as the item list gives it.
+            // Why: the item list, the manual ("still useful as high quality weapons"), the clue book and the design paper ("Each relic can have
+            // a unique quality value") give relics their own; players reported the 35 (mailing list, 2000 and 2005); fixing the mines only
+            // would leave the fortress relics the reports name.
+            AddLootEntry(lv, 0, a, g.Context.RelicInPile(a).Type, g.Context.RelicInPile(a).Quality, 1);
             SetLootGroup(lv, 1, GroupIds++);
             lv[LootGroupAt(1) + 8] = 0xAD;
-            AddLootEntry(lv, 1, b, 0x9F, 0x23, 1);
+            AddLootEntry(lv, 1, b, g.Context.RelicInPile(b).Type, g.Context.RelicInPile(b).Quality, 1);
             SetLootGroup(lv, 2, GroupIds++);
             lv[LootGroupAt(2) + 8] = 0xAD;
-            AddLootEntry(lv, 2, c, 0x9F, 0x23, 1);
+            AddLootEntry(lv, 2, c, g.Context.RelicInPile(c).Type, g.Context.RelicInPile(c).Quality, 1);
             SetDoorValue(lv, 0, 0x1E, flag: false);
             PlaceGroup(g, lv, ReducedGroups, 0, 0x48, 2, 4, -1, 0, 0, negate: false, 0);
             PlaceGroup(g, lv, ReducedGroups, 1, 0x49, 3, 6, -1, 0, 0, negate: false, 0);

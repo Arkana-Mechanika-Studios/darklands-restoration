@@ -271,113 +271,116 @@ public static partial class RuleTable
     /// <summary>The index of <c>fix.battle.corridor-decoration-inside</c> (<see cref="OriginalBehaviour.FixCorridorDecorationInside"/>).</summary>
     public const int FixCorridorDecorationInside = 87;
 
+    /// <summary>The index of <c>fix.battle.relics-own-quality</c> (<see cref="OriginalBehaviour.FixRelicsOwnQuality"/>).</summary>
+    public const int FixRelicsOwnQuality = 88;
+
     /// <summary>The index of <c>fix.saints.patrick-missile-armour</c> (<see cref="OriginalBehaviour.FixPatrickMissileArmour"/>).</summary>
-    public const int FixPatrickMissileArmour = 88;
+    public const int FixPatrickMissileArmour = 89;
 
     /// <summary>The index of <c>fix.saints.charity-fire</c> (<see cref="OriginalBehaviour.FixCharityFire"/>).</summary>
-    public const int FixCharityFire = 89;
+    public const int FixCharityFire = 90;
 
     /// <summary>The index of <c>fix.saints.erasmus-fire</c> (<see cref="OriginalBehaviour.FixErasmusFire"/>).</summary>
-    public const int FixErasmusFire = 90;
+    public const int FixErasmusFire = 91;
 
     /// <summary>The index of <c>fix.saints.pantaleon-fire-and-animals</c> (<see cref="OriginalBehaviour.FixPantaleonFireAndAnimals"/>).</summary>
-    public const int FixPantaleonFireAndAnimals = 91;
+    public const int FixPantaleonFireAndAnimals = 92;
 
     /// <summary>The index of <c>fix.saints.dunstan-metal-armour</c> (<see cref="OriginalBehaviour.FixDunstanMetalArmour"/>).</summary>
-    public const int FixDunstanMetalArmour = 92;
+    public const int FixDunstanMetalArmour = 93;
 
     /// <summary>The index of <c>fix.saves.bank-standings</c> (<see cref="OriginalBehaviour.FixBankStandingsSaved"/>).</summary>
-    public const int FixBankStandingsSaved = 93;
+    public const int FixBankStandingsSaved = 94;
 
     /// <summary>The index of <c>fix.rules.healing-keeps-boosts</c> (<see cref="OriginalBehaviour.FixHealingKeepsBoosts"/>).</summary>
-    public const int FixHealingKeepsBoosts = 94;
+    public const int FixHealingKeepsBoosts = 95;
 
     /// <summary>The index of <c>fix.potions.great-power-quality</c> (<see cref="OriginalBehaviour.FixGreatPowerQuality"/>).</summary>
-    public const int FixGreatPowerQuality = 95;
+    public const int FixGreatPowerQuality = 96;
 
     /// <summary>The index of <c>fix.cards.footpads-potion-used-up</c> (<see cref="OriginalBehaviour.FixFootpadsPotionUsedUp"/>).</summary>
-    public const int FixFootpadsPotionUsedUp = 96;
+    public const int FixFootpadsPotionUsedUp = 97;
 
     /// <summary>The index of <c>fix.saints.dismas-for-the-party</c> (<see cref="OriginalBehaviour.FixDismasForTheParty"/>).</summary>
-    public const int FixDismasForTheParty = 97;
+    public const int FixDismasForTheParty = 98;
 
     /// <summary>The index of <c>fix.saints.christopher-travel</c> (<see cref="OriginalBehaviour.FixChristopherTravelAndHealing"/>).</summary>
-    public const int FixChristopherTravelAndHealing = 98;
+    public const int FixChristopherTravelAndHealing = 99;
 
     /// <summary>The index of <c>fix.saints.michael-arms-quality</c> (<see cref="OriginalBehaviour.FixMichaelArmsQuality"/>).</summary>
-    public const int FixMichaelArmsQuality = 99;
+    public const int FixMichaelArmsQuality = 100;
 
     /// <summary>The index of <c>fix.saints.anthony-healing-only</c> (<see cref="OriginalBehaviour.FixAnthonyHealingOnly"/>).</summary>
-    public const int FixAnthonyHealingOnly = 100;
+    public const int FixAnthonyHealingOnly = 101;
 
     /// <summary>The index of <c>fix.saints.aquinas-religion</c> (<see cref="OriginalBehaviour.FixAquinasReligion"/>).</summary>
-    public const int FixAquinasReligion = 101;
+    public const int FixAquinasReligion = 102;
 
     /// <summary>The index of <c>fix.cards.night-walls-climbers</c> (<see cref="OriginalBehaviour.FixNightWallsClimbers"/>).</summary>
-    public const int FixNightWallsClimbers = 102;
+    public const int FixNightWallsClimbers = 103;
 
     /// <summary>The index of <c>fix.cards.wolf-pack-mount-quality</c> (<see cref="OriginalBehaviour.FixWolfPackMountQuality"/>).</summary>
-    public const int FixWolfPackMountQuality = 103;
+    public const int FixWolfPackMountQuality = 104;
 
     /// <summary>The index of <c>fix.cards.boars-outrun-chance</c> (<see cref="OriginalBehaviour.FixBoarsOutrunChance"/>).</summary>
-    public const int FixBoarsOutrunChance = 104;
+    public const int FixBoarsOutrunChance = 105;
 
     /// <summary>The index of <c>fix.cards.king-door-riddles</c> (<see cref="OriginalBehaviour.FixKingDoorRiddles"/>).</summary>
-    public const int FixKingDoorRiddles = 105;
+    public const int FixKingDoorRiddles = 106;
 
     /// <summary>The index of <c>fix.cards.church-tenth-member</c> (<see cref="OriginalBehaviour.FixChurchTenthMember"/>).</summary>
-    public const int FixChurchTenthMember = 106;
+    public const int FixChurchTenthMember = 107;
 
     /// <summary>The index of <c>fix.rules.teacher-ability-limit</c> (<see cref="OriginalBehaviour.FixTeacherAbilityLimit"/>).</summary>
-    public const int FixTeacherAbilityLimit = 107;
+    public const int FixTeacherAbilityLimit = 108;
 
     /// <summary>The index of <c>fix.events.facts-ignore-quests</c> (<see cref="OriginalBehaviour.FixFactsIgnoreQuests"/>).</summary>
-    public const int FixFactsIgnoreQuests = 108;
+    public const int FixFactsIgnoreQuests = 109;
 
     /// <summary>The index of <c>fix.party-info.town-hover</c> (<see cref="OriginalBehaviour.FixPartyInfoTownHover"/>).</summary>
-    public const int FixPartyInfoTownHover = 109;
+    public const int FixPartyInfoTownHover = 110;
 
     /// <summary>The index of <c>fix.potions.hardarmor-quality</c> (<see cref="OriginalBehaviour.FixHardarmorQuality"/>).</summary>
-    public const int FixHardarmorQuality = 110;
+    public const int FixHardarmorQuality = 111;
 
     /// <summary>The index of <c>fix.rules.brew-mishap-risk</c> (<see cref="OriginalBehaviour.FixBrewMishapRisk"/>).</summary>
-    public const int FixBrewMishapRisk = 111;
+    public const int FixBrewMishapRisk = 112;
 
     /// <summary>The index of <c>fix.saints.nicholas-text</c> (<see cref="OriginalBehaviour.FixNicholasText"/>).</summary>
-    public const int FixNicholasText = 112;
+    public const int FixNicholasText = 113;
 
     /// <summary>The index of <c>fix.saints.theodore-tiro-text</c> (<see cref="OriginalBehaviour.FixTheodoreTiroText"/>).</summary>
-    public const int FixTheodoreTiroText = 113;
+    public const int FixTheodoreTiroText = 114;
 
     /// <summary>The index of <c>fix.saints.eustace-help</c> (<see cref="OriginalBehaviour.FixEustaceHelp"/>).</summary>
-    public const int FixEustaceHelp = 114;
+    public const int FixEustaceHelp = 115;
 
     /// <summary>The index of <c>fix.saints.edward-purse</c> (<see cref="OriginalBehaviour.FixEdwardPurse"/>).</summary>
-    public const int FixEdwardPurse = 115;
+    public const int FixEdwardPurse = 116;
 
     /// <summary>The index of <c>fix.saints.edward-healing-only</c> (<see cref="OriginalBehaviour.FixEdwardHealingOnly"/>).</summary>
-    public const int FixEdwardHealingOnly = 116;
+    public const int FixEdwardHealingOnly = 117;
 
     /// <summary>The index of <c>fix.cards.teacher-fee-told</c> (<see cref="OriginalBehaviour.FixTeacherFeeTold"/>).</summary>
-    public const int FixTeacherFeeTold = 117;
+    public const int FixTeacherFeeTold = 118;
 
     /// <summary>The index of <c>fix.pointer.hot-spot-after-map</c> (<see cref="OriginalBehaviour.FixPointerHotSpotAfterTheMap"/>).</summary>
-    public const int FixPointerHotSpotAfterTheMap = 118;
+    public const int FixPointerHotSpotAfterTheMap = 119;
 
     /// <summary>The index of <c>fix.creation.figure-preview</c> (<see cref="OriginalBehaviour.FixCreationFigurePreview"/>).</summary>
-    public const int FixCreationFigurePreview = 119;
+    public const int FixCreationFigurePreview = 120;
 
     /// <summary>The index of <c>fix.sheet.drop-figure</c> (<see cref="OriginalBehaviour.FixSheetDropFigure"/>).</summary>
-    public const int FixSheetDropFigure = 120;
+    public const int FixSheetDropFigure = 121;
 
     /// <summary>The index of <c>fix.sheet.panel-leftovers</c> (<see cref="OriginalBehaviour.FixSheetPanelLeftovers"/>).</summary>
-    public const int FixSheetPanelLeftovers = 121;
+    public const int FixSheetPanelLeftovers = 122;
 
     /// <summary>The index of <c>fix.sheet.drag-highlight</c> (<see cref="OriginalBehaviour.FixSheetDragHighlight"/>).</summary>
-    public const int FixSheetDragHighlight = 122;
+    public const int FixSheetDragHighlight = 123;
 
     /// <summary>The index of <c>restore.prayer.saint-day-refund</c> (<see cref="OriginalBehaviour.RestoreSaintDayRefund"/>).</summary>
-    public const int RestoreSaintDayRefund = 123;
+    public const int RestoreSaintDayRefund = 124;
 
     /// <summary>Every fix flag of the switch register, in its order (the index of each is its place here).</summary>
     public static IReadOnlyList<Rule> Flags { get; } =
@@ -470,6 +473,7 @@ public static partial class RuleTable
         new("fix.battle.thrown-skill-practised", nameof(OriginalBehaviour.FixThrownSkillPractised), "gameplay", false, true, true, 121),
         new("fix.battle.damage-queue-stops", nameof(OriginalBehaviour.FixDamageQueueStops), "gameplay", false, true, true, 122),
         new("fix.battle.corridor-decoration-inside", nameof(OriginalBehaviour.FixCorridorDecorationInside), "gameplay", false, true, true, 123),
+        new("fix.battle.relics-own-quality", nameof(OriginalBehaviour.FixRelicsOwnQuality), "gameplay", false, true, true, 124),
         new("fix.saints.patrick-missile-armour", nameof(OriginalBehaviour.FixPatrickMissileArmour), "gameplay", false, true, true, 80),
         new("fix.saints.charity-fire", nameof(OriginalBehaviour.FixCharityFire), "gameplay", false, true, true, 81),
         new("fix.saints.erasmus-fire", nameof(OriginalBehaviour.FixErasmusFire), "gameplay", false, true, true, 82),

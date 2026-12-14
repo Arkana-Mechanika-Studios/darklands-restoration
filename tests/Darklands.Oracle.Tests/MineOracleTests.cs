@@ -20,6 +20,8 @@ namespace Darklands.Oracle.Tests;
 /// Compared per scenario: the prepared maps asked for (in order), the number of levels, every saved level image, the tile description,
 /// the kinds and groups of all sixteen levels, the final random state, the combat flags and the battle memory.
 /// </remarks>
+// one collection with every class that builds mines: AFedPileWordIsTheOneTheFillerTakes sets the static MineBuilder.PileWords
+[Collection(MineGeneratorCollection.Name)]
 public sealed class MineOracleTests
 {
     private static readonly Lazy<Corpus> Data = new(() => Corpus.Load(Environment.GetEnvironmentVariable("MINE_CORPUS") ?? "mine.json"));

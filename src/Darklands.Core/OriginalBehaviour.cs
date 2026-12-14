@@ -829,6 +829,10 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rule set, battle Q12 (taken under the overnight authority, 2026-12-14); B-c90740
     public bool FixCorridorDecorationInside { get => _on[RuleTable.FixCorridorDecorationInside]; set => _on[RuleTable.FixCorridorDecorationInside] = value; }
 
+    /// <summary>The relics of the fortress monastery and of the mines' deepest section are quality 35 and of no weapon's type; fixed: each as the item list gives it.</summary>
+    // Not in the original: the Fixed rule set, battle Q13 (the user's choice, 2026-12-14); B-ab0e37, B-f20e47
+    public bool FixRelicsOwnQuality { get => _on[RuleTable.FixRelicsOwnQuality]; set => _on[RuleTable.FixRelicsOwnQuality] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }

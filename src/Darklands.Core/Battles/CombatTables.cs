@@ -15,11 +15,20 @@ namespace Darklands.Core.Battles;
 // orig: weapon tables R136+0x75AC..R136+0x7822 (read by weapon-armed R014+0xAED0, hit-roll, may-shoot)
 public sealed class CombatTables
 {
-    /// <summary>Far offset of the block kept: one byte before the first table (skill category), which a weapon of −1 reads.</summary>
-    public const int FirstOffset = 0x75AB;
+    /// <summary>
+    /// Far offset of the block kept: far enough before the first table for any signed byte index. A weapon type is a char:
+    /// −1 (no missile weapon) reads the byte before each table, and an item whose type byte is not a weapon's (the relics
+    /// of the fortress and the mines are stored as type 0x9F, read back as −97) reads further before it, or past the
+    /// table's end, into the tables around it. The original reads whatever bytes are there; the port keeps them all, so
+    /// such a weapon fights with the same bytes instead of stopping the program (the animation codes, two bytes a weapon,
+    /// reach furthest: 0x75EB − 2 × 128). Every negative char is readied so (OddWeaponTypeTests). A type of 63..127 would
+    /// also take a skill category past the 19 skills, which the original reads from the combatant's bytes after them; no
+    /// item reaches a battle as such a weapon (the stray types are the relics' 0x9F), so that read is not kept.
+    /// </summary>
+    public const int FirstOffset = 0x75EB - 2 * 128;
 
-    /// <summary>Bytes kept: up to the armour table plus any byte index.</summary>
-    public const int Length = 0x781E - FirstOffset + 0x100;
+    /// <summary>Bytes kept: up to the last table (ammunition) plus any unsigned byte index.</summary>
+    public const int Length = 0x7822 + 0x100 - FirstOffset;
 
     public const int BareHands = 9;
 
@@ -39,7 +48,7 @@ public sealed class CombatTables
     private readonly byte[] _lowDamage;
     private readonly byte[] _skillGain;
 
-    /// <param name="bytes">The weapon block (<see cref="Length"/> bytes from 20A5:75AB).</param>
+    /// <param name="bytes">The weapon block (<see cref="Length"/> bytes from 20A5:<see cref="FirstOffset"/>).</param>
     /// <param name="lowDamage">The 16 bytes at DS:1B88: additions (8) then divisors (8) of the low damage levels.</param>
     /// <param name="skillGain">The 7 bytes at DS:22CE: skill-gain additions (4) then dice (3) by difficulty.</param>
     /// <param name="neighbourhoodPatterns">The 32 bytes at DS:13D0 (16 words): see <see cref="NeighbourhoodPatterns"/>; zeros when not given.</param>

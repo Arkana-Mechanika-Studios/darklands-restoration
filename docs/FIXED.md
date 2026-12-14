@@ -465,8 +465,12 @@ not mention included, is in [SAINTS.md](SAINTS.md).
   Since 1.3 a hit also no longer counts fire protection as armour, so a party that got the lasting armour under the
   Original rules, or in a game saved before, loses it when it plays on with the Fixed rules (it keeps the fire protection).
 
+  The clue book says of such protection: "This increases armor quality against flame weapons only."
+
   *Rules:* Fixed, Restored. *Since:* 1.2.0 (the armour of a party carried over: 1.3.0). *Register:*
   [B-44772a](faithfulness/ORIGINAL_BUGS.md), [B-2e264a](faithfulness/ORIGINAL_BUGS.md).
+  *Reported on the Darklands mailing list by diogopdias ("Has anyone experienced this bug before?", 2007, [#8396](https://groups.io/g/darklands/message/8396)),
+  with Matt Wirkkala ([#8415](https://groups.io/g/darklands/message/8415)) and thsimons ([#9099](https://groups.io/g/darklands/message/9099), 2010) in the same thread.*
 - **St. Charity gives fire protection for a day, not a lasting armour charm.** In the 1992 game the one prayed for gets an
   armour bonus against every blow that never wears off, where her description speaks of resistance to fire.
 
@@ -799,6 +803,29 @@ Under **To see it**, each entry says how you notice it in play.
 
 Under **To see it**, each entry says how you notice it in play.
 
+- **The relics of the Templars' monastery and of the mines are as good as the relics themselves.** In the 1992 game
+  the three relics locked in the chests of the Templars' fortress monastery, and the relic in the deepest part of a
+  mine of dwarfs, kobolds or vulcans, always come out at quality 35, whatever relic it is. They are not even of their
+  own kind of thing: St. George's Greatsword or the Spear of Longinus is stored as no weapon at all. The game's own
+  list of items gives each relic its quality (99 for the holy objects, 50 to 85 for the relic weapons) and the weapons
+  their weapon types, and a relic the party is given elsewhere has them. The manual calls such relics "still useful as
+  high quality weapons", and the design papers give each relic "a unique quality value".
+
+  **Now:** a relic found there has its own quality and type, so the relic weapons fight as the weapons they are. The
+  battlefields are otherwise built exactly as before.
+
+  Also, in every rule set: a relic weapon of the old kind (one already in a saved game) used to stop this program when
+  it was readied in a fight; it now fights as in the 1992 game, with whatever values that game read for it.
+
+  **To see it:** open the chests of the Templars' monastery, or reach the deepest part of a dwarfs', kobolds' or vulcans'
+  mine, and look at the relic's quality on the character sheet; ready a relic weapon in a fight.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-ab0e37](faithfulness/ORIGINAL_BUGS.md),
+  [B-f20e47](faithfulness/ORIGINAL_BUGS.md).
+  *Reported on the Darklands mailing list by Chris Fincham ("evil fortress", 2000,
+  [#1737](https://groups.io/g/darklands/message/1737)) and bemaddog ("Relic weirdness", 2005,
+  [#6456](https://groups.io/g/darklands/message/6456)).*
+
 - **A castle corridor's wall decoration is on the corridor.** When the 1992 game builds a castle, it means to hang one
   decoration on a wall of each corridor. It counts the place from the corridor's far end, so it almost always lands
   past the corridor: on the wall of the next room or passage, or nowhere.
@@ -831,6 +858,8 @@ Under **To see it**, each entry says how you notice it in play.
   **To see it:** the skill messages after a battle in which a member threw his only javelin or axe.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-f19453](faithfulness/ORIGINAL_BUGS.md).
+  *Reported on the Darklands mailing list by Sami R ("another 'feature' (weapons training)", 2001, [#2589](https://groups.io/g/darklands/message/2589)), in the
+  thread merle began ([#2587](https://groups.io/g/darklands/message/2587)).*
 
 - **An empty enemy group no longer drops the groups after it.** A battle's enemies come in groups. In the 1992 game, when
   one group turned out to be empty, it took every group after it away too, so a fight laid out with several groups could
@@ -1403,6 +1432,8 @@ failed in its own way as well, and those say so. All of them are fixed in every 
 
   *Rules:* Original, Fixed, Restored. *Since:* 1.3.0. *Register:* [B-8e79e5](faithfulness/ORIGINAL_BUGS.md),
   [B-fd2f1c](faithfulness/ORIGINAL_BUGS.md).
+  *Reported on the Darklands mailing list by Harry ("Inventory management", 2007, [#7894](https://groups.io/g/darklands/message/7894)); merle
+  ([#7901](https://groups.io/g/darklands/message/7901)) kept spare armour one point of quality lower so it would not share the line.*
 
 ## In every rule set: the window
 
