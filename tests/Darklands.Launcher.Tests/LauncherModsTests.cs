@@ -137,8 +137,10 @@ public sealed class LauncherModsTests
     public void ADroppedZipIsAddedAndTicked()
     {
         var mods = new FakeMods();
-        var result = Run(Context(mods), new PathDropped(@"C:\Downloads\new-mod-1.0.0.zip"), Escape);
-        Assert.Equal([@"C:\Downloads\new-mod-1.0.0.zip"], mods.Added);
+        // a path of the machine the test runs on: on Linux a backslash is not a folder separator
+        var zip = Path.Combine(Path.GetTempPath(), "Downloads", "new-mod-1.0.0.zip");
+        var result = Run(Context(mods), new PathDropped(zip), Escape);
+        Assert.Equal([zip], mods.Added);
         Assert.Equal(["new-mod"], result.Settings.Mods);
     }
 
@@ -156,10 +158,15 @@ public sealed class LauncherModsTests
     {
         var mods = new FakeMods();
         var context = Context(mods, "gate-toll", "wayside-shrine", "future-mod");
-        var screen = new LauncherScreen(new LauncherModel(context, null), context, new ScriptedSurface(1280, 720) { Frameless = true });
+        var model = new LauncherModel(context, null);
+        var screen = new LauncherScreen(model, context, new ScriptedSurface(1280, 720) { Frameless = true });
         screen.Handle(NextTab);
         screen.Handle(NextTab);
         Assert.True(screen.ModsShown);
+        screen.Render(new Drawing.Canvas(1280, 720));
+        // the check runs beside the drawing and is waited for only briefly (the launcher draws the tab again until it is in):
+        //   on a slow machine the first frame still says "Checking the mods…", so the test waits for it and draws again
+        Assert.True(SpinWait.SpinUntil(() => !model.ModsChecking, TimeSpan.FromSeconds(30)), "the mod check did not finish");
         screen.Render(new Drawing.Canvas(1280, 720));
         var drawn = string.Join("\n", screen.Blocks.Select(b => b.What));
         Assert.Contains("status Not played: needs a program of version >=2.0.0", drawn, StringComparison.Ordinal);

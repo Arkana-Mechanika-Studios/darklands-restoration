@@ -61,7 +61,9 @@ public sealed class PictureFilterTests
             // read when the renderer is made; SDL_Quit (the host's Dispose) clears it again
             SdlNative.SDL_SetHint(SdlNative.HintRenderDriver, driver);
         }
-        var host = new SdlHost("filter test", width, height, gpu: gpu);
+        // frameless: a framed window larger than its screen is opened smaller (SdlHost.FitOnScreen), and the build machines'
+        //   screens are small (1024x768 on GitHub's Windows runners): the filters are compared at the size asked for
+        var host = new SdlHost("filter test", width, height, frameless: true, gpu: gpu);
         if (gpu && OperatingSystem.IsWindows())
         {
             // Windows has Direct3D 12 and the program its DXIL shader: the GPU renderer starts and draws the filters itself
