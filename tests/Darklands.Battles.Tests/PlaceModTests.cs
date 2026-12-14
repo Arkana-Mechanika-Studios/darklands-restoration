@@ -44,7 +44,8 @@ public sealed class PlaceModTests
         {
             return;
         }
-        var game = GameData.For(files);
+        // the game's own records, whatever layer another test installed on the shared files
+        var game = GameData.For(files).Original;
         Assert.Same(game, GameData.With(files, []));
         var places = game.World.CreateLocations();
         var loc = files.Read("DARKLAND.LOC");
