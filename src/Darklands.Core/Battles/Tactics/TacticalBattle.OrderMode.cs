@@ -646,6 +646,12 @@ public sealed partial class TacticalBattle
             }
             else
             {
+                // the fix (fix.battle.walk-without-destination): W or F with no destination and no target changes nothing; the
+                //   member keeps his order and his weapon until a destination is given
+                if (Battle.Behaviour.FixWalkWithoutDestination && !_targetChosen && spot.X == 0 && (OrderAction & 2) != 2)
+                {
+                    return;
+                }
                 if ((_targetChosen || spot.X != 0) && !_adjacent)
                 {
                     GiveSavedPath(i);
@@ -656,8 +662,10 @@ public sealed partial class TacticalBattle
                 //   target order mode took from the member: the hand weapon is readied and the return below leaves Action (missile), State
                 //   and the target as they were, the missile weapon still at +0x22. The member goes on launching missiles with the hand
                 //   weapon's speed, faster than an aimed shot, until the ammunition runs out, then stands (lockstep missile-prague-flee-60,
-                //   missile-prague-flee-150; the players' "rapid fire", groups.io #9306). Reproduced as the original. Decision: later, an optional
-                //   fixed rule after 1.0.
+                //   missile-prague-flee-150; the players' "rapid fire", groups.io #9306). Decision: fix, the user's choice (2026-12-15,
+                //   battle Q27): OriginalBehaviour.FixWalkWithoutDestination, W or F with no destination changes nothing (the test above).
+                //   Why: an order without its destination is not yet an order; the rapid fire comes from a half-done change (the hand
+                //   weapon readied, the missile order left) that no rule of the game gives, and players reported it as a bug.
                 if (!_targetChosen)
                 {
                     if ((OrderAction & 2) != 2)

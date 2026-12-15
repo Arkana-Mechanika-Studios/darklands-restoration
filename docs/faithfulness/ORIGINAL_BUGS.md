@@ -15,10 +15,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
-| battles | 69 | 56 | 13 |
+| battles | 69 | 57 | 12 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 300 | 159 | 141 |
+| total | 300 | 160 | 140 |
 
 ## Core logic (279)
 
@@ -923,14 +923,14 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R014+0xC33C` (19CD:0DCC, draft)  
   why: with the party split every click on the view gives USE STAIRS (R014+0xC33C), and the walk refusal of command-mode-end (R014+0xBCA8, real combat only) cannot be reached with Walk greyed. Kept as the original (party-split audit row 26). Decision: never, the split mode's own controls, as designed.
   decision: never: the split mode's own controls, as designed
-- **B-dd294a** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.OrderMode.cs:655` `TacticalBattle.LeaveOrderMode`  
+- **B-dd294a** `bug`, flag `FixWalkWithoutDestination` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.OrderMode.cs:661` `TacticalBattle.LeaveOrderMode`  
   original: `R014+0xBCA8` (19CD:0738, draft)  
-  why: F (Flee, action 1) with no destination given to a member whose missile order stands comes here with the cursor target order mode took from the member: the hand weapon is readied and the return below leaves Action (missile), State and the target as they were, the missile weapon still at +0x22. The member goes on launching missiles with the hand weapon's speed, faster than an aimed shot, until the ammunition runs out, then stands (lockstep missile-prague-flee-60, missile-prague-flee-150; the players' "rapid fire", groups.io #9306). Reproduced as the original. Decision: later, an optional fixed rule after 1.0.
-  decision: later: an optional fixed rule after 1.0
-- **B-8d32e1** `bug`, flag `FixLeaveOrderModeWithoutSelection` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.OrderMode.cs:708` `TacticalBattle.LeaveWithNobodySelected`  
+  why: F (Flee, action 1) with no destination given to a member whose missile order stands comes here with the cursor target order mode took from the member: the hand weapon is readied and the return below leaves Action (missile), State and the target as they were, the missile weapon still at +0x22. The member goes on launching missiles with the hand weapon's speed, faster than an aimed shot, until the ammunition runs out, then stands (lockstep missile-prague-flee-60, missile-prague-flee-150; the players' "rapid fire", groups.io #9306). Decision: fix, the user's choice (2026-12-15, battle Q27): OriginalBehaviour.FixWalkWithoutDestination, W or F with no destination changes nothing (the test above). Why: an order without its destination is not yet an order; the rapid fire comes from a half-done change (the hand weapon readied, the missile order left) that no rule of the game gives, and players reported it as a bug.
+  decision: fix: the user's choice (2026-12-15, battle Q27): OriginalBehaviour.FixWalkWithoutDestination, W or F with no destination changes nothing (the test above). Why: an order without its destination is not yet an order; the rapid fire comes from a half-done change (the hand weapon readied, the missile order left) that no rule of the game gives, and players reported it as a bug
+- **B-8d32e1** `bug`, flag `FixLeaveOrderModeWithoutSelection` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.OrderMode.cs:716` `TacticalBattle.LeaveWithNobodySelected`  
   original: `R014+0xBCA8` (19CD:0738, draft)  
   why: OriginalBehaviour.FixLeaveOrderModeWithoutSelection - Enter travelling individually (R016+0x0734) calls it with nobody selected, and a cursor target left by the button held over a member (R014+0xB632..: the target of that member's order) gives the order to record -1: for 0x400 the pause byte loses 0x10; the 0x1BE test clears it too; a missile (0x80) sets 0x02 of the pause byte; a missile or a throw sets exchange[12] = 7 (Ready) and repath[12] = the order clock DS:C867; an attack with bit 1 (or adjacent) sets exchange[12] = 7; a walk to a spot sets exchange[12] = 0 and give-up[12] = the order clock + 30, or, the party split in real combat, shows "USE STAIRS..." (DS:064A) for 150 ticks.
-- **B-2eb386** `bug`, flag `FixEscapeWithoutSelectionPauseByte` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.OrderMode.cs:861` `TacticalBattle.CancelOrder`  
+- **B-2eb386** `bug`, flag `FixEscapeWithoutSelectionPauseByte` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.OrderMode.cs:869` `TacticalBattle.CancelOrder`  
   original: `R016+0x13D4` (1EF8:13D4, draft)  
   why: OriginalBehaviour.FixEscapeWithoutSelectionPauseByte - with nobody selected the xor at R016+0x13F9 (bx = -2) lands on flags[-1]'s high byte, the pause byte DS:A695: its bit 0x10 becomes DS:D6EA (the Following bit before order mode), so a pause byte of 1 with D6EA = 1 turns 0x11, which the tests for paused (== 1) and for running (== 0) both refuse.
 - **B-e9dc75** `bug`, flag `FixFollowersOnShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:232` `TacticalBattle.PlaceInitialEnemies`  

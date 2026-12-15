@@ -932,6 +932,19 @@ Under **To see it**, each entry says how you notice it in play.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-b2de46](faithfulness/ORIGINAL_BUGS.md).
 
+- **No more "rapid fire" with Flee.** Reported on the Darklands list by tiny2884 (Trevor Young, "missile weapons rapidfire
+  bug", 2011, [#9306](https://groups.io/g/darklands/message/9306)), confirmed by tristan_list
+  ([#9310](https://groups.io/g/darklands/message/9310)). Order a shooter to fire, pause as he takes aim, then press F (or W)
+  without choosing a place and resume: in the 1992 game he took out his hand weapon but kept his order to shoot, and fired
+  at the speed of that weapon, far faster than an aimed shot, until his ammunition ran out. Then he stood idle, even when
+  attacked.
+
+  **Now:** Walk or Flee changes nothing until you choose where to go; the shooter goes on aiming as before.
+
+  **To see it:** try the steps above: the shots keep their usual pace.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-dd294a](faithfulness/ORIGINAL_BUGS.md).
+
 - **A fighter who finds a new way takes it from its first step.** Members and enemies walking in a battle plan their way
   again every few moments. In the 1992 game a fighter who did so first took the step he had planned on his old way, then
   went on along the new way from its second step: a stray step, sometimes away from where he was going.

@@ -880,6 +880,13 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rules, battle Q26 (the user's choice, 2026-12-15); B-b2de46
     public bool FixDissolveByOwnPlace { get => _on[RuleTable.FixDissolveByOwnPlace]; set => _on[RuleTable.FixDissolveByOwnPlace] = value; }
 
+    /// <summary>
+    /// Walk or Flee given with no destination readies the hand weapon and leaves a standing missile order: the member shoots at the
+    /// hand weapon's speed ("rapid fire"); fixed: the order changes nothing until a destination is given.
+    /// </summary>
+    // Not in the original: the Fixed rules, battle Q27 (the user's choice, 2026-12-15); B-dd294a
+    public bool FixWalkWithoutDestination { get => _on[RuleTable.FixWalkWithoutDestination]; set => _on[RuleTable.FixWalkWithoutDestination] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }
