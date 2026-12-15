@@ -279,7 +279,10 @@ public sealed partial class TacticalBattle
         var result = false;
         // BUG: the encounters of the party's level are checked at the places of every member (trigger-check R014+0x4442, only while
         //   DS:11CA == DS:C623): a lone member on another level, at the coordinates of an encounter's sight on the party's level,
-        //   finds it. Kept as the original (party-split audit row 23). Decision: later, an optional fixed rule after 1.0.
+        //   finds it (party-split audit row 23): its enemies appear on the party's level, facing a spot where nobody stands.
+        //   Decision: fix, the user's choice (2026-12-15, battle Q28): OriginalBehaviour.FixEncountersFoundOnPartyFloor, only members
+        //   on the party's level find its encounters (Finds). Why: an encounter is found by someone who can see it or come near it,
+        //   on its own level; a member on another level waking it is the one-level slip again; it changes play, so the Fixed rules.
         var list = Levels.Activations[Levels.ShownIndex];
         if (Battle.PartyLevel == Levels.ShownIndex && ActivationsEnabled && Running && list.Count != 0)
         {
@@ -294,7 +297,7 @@ public sealed partial class TacticalBattle
                     for (var i = 0; i < Combatant.PartySlots && found < 0; i++)
                     {
                         var c = Battle[i];
-                        if (c.IsAble && Map.LineBlocked(spot, c.Position) == 0)
+                        if (Finds(c) && Map.LineBlocked(spot, c.Position) == 0)
                         {
                             found = i;
                         }
@@ -302,7 +305,7 @@ public sealed partial class TacticalBattle
                     for (var i = 0; i < Combatant.PartySlots && found < 0; i++)
                     {
                         var c = Battle[i];
-                        if (c.IsAble && Distance((rec.X - c.Position.X) / 2, rec.Y - c.Position.Y) < c.Skills[15] + c.Skills[16])
+                        if (Finds(c) && Distance((rec.X - c.Position.X) / 2, rec.Y - c.Position.Y) < c.Skills[15] + c.Skills[16])
                         {
                             found = i;
                         }
@@ -323,6 +326,9 @@ public sealed partial class TacticalBattle
         ClockPhase?.Invoke(-8);
         ActivationsAt = (ushort)(Clock + 120);
         return result;
+
+        // an able member; in the fixed rules (fix.battle.encounters-party-floor) only one on the party's level
+        bool Finds(Combatant c) => c.IsAble && (!Battle.Behaviour.FixEncountersFoundOnPartyFloor || c.Level == Battle.PartyLevel);
     }
 
     /// <summary>

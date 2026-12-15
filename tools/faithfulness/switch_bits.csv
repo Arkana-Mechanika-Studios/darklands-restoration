@@ -136,3 +136,4 @@ bit,id
 134,fix.battle.dissolve-lock-without-eater-water
 135,fix.battle.dissolve-by-own-place
 136,fix.battle.walk-without-destination
+137,fix.battle.encounters-party-floor

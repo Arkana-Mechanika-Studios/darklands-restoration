@@ -945,6 +945,17 @@ Under **To see it**, each entry says how you notice it in play.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-dd294a](faithfulness/ORIGINAL_BUGS.md).
 
+- **A member on another floor no longer wakes hidden enemies.** Some enemies wait hidden on a floor until someone sees
+  their spot or comes near it. The 1992 game looked at every member's place for this, without asking on which floor he
+  was: a member alone on another floor, standing where such enemies would see him on the party's floor, woke them. They
+  appeared on the party's floor, facing a place where nobody stood, and came for the party.
+
+  **Now:** only members on the party's floor find its hidden enemies.
+
+  **To see it:** rare: with one member alone on another floor.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-7ac4d6](faithfulness/ORIGINAL_BUGS.md).
+
 - **A fighter who finds a new way takes it from its first step.** Members and enemies walking in a battle plan their way
   again every few moments. In the 1992 game a fighter who did so first took the step he had planned on his old way, then
   went on along the new way from its second step: a stray step, sometimes away from where he was going.

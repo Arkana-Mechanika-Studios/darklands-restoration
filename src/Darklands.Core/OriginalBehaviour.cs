@@ -887,6 +887,10 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rules, battle Q27 (the user's choice, 2026-12-15); B-dd294a
     public bool FixWalkWithoutDestination { get => _on[RuleTable.FixWalkWithoutDestination]; set => _on[RuleTable.FixWalkWithoutDestination] = value; }
 
+    /// <summary>A lone member on another level, at the place of a hidden encounter of the party's level, finds it; fixed: only members on the party's level do.</summary>
+    // Not in the original: the Fixed rules, battle Q28 (the user's choice, 2026-12-15); B-7ac4d6
+    public bool FixEncountersFoundOnPartyFloor { get => _on[RuleTable.FixEncountersFoundOnPartyFloor]; set => _on[RuleTable.FixEncountersFoundOnPartyFloor] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }

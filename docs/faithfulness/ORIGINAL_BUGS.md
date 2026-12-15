@@ -15,10 +15,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
-| battles | 69 | 57 | 12 |
+| battles | 69 | 58 | 11 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 300 | 160 | 140 |
+| total | 300 | 161 | 139 |
 
 ## Core logic (279)
 
@@ -936,15 +936,15 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-e9dc75** `bug`, flag `FixFollowersOnShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:232` `TacticalBattle.PlaceInitialEnemies`  
   original: `R025+0x0CFC` (1EF8:0CFC, draft)  
   why: OriginalBehaviour.FixFollowersOnShownLevel - the followers are placed on the level SHOWN when the delay ends: with the view on a member left on the old level they appear there, and the end test turns him Away (split audit row 9)
-- **B-7ac4d6** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:280` `TacticalBattle.CheckActivations`  
+- **B-7ac4d6** `bug`, flag `FixEncountersFoundOnPartyFloor` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:280` `TacticalBattle.CheckActivations`  
   original: `R014+0x4442` (0E76:4442, draft)  
-  why: the encounters of the party's level are checked at the places of every member (trigger-check R014+0x4442, only while DS:11CA == DS:C623): a lone member on another level, at the coordinates of an encounter's sight on the party's level, finds it. Kept as the original (party-split audit row 23). Decision: later, an optional fixed rule after 1.0.
-  decision: later: an optional fixed rule after 1.0
-- **B-6212cc** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:339` `TacticalBattle.PlaceEnemies`  
+  why: the encounters of the party's level are checked at the places of every member (trigger-check R014+0x4442, only while DS:11CA == DS:C623): a lone member on another level, at the coordinates of an encounter's sight on the party's level, finds it (party-split audit row 23): its enemies appear on the party's level, facing a spot where nobody stands. Decision: fix, the user's choice (2026-12-15, battle Q28): OriginalBehaviour.FixEncountersFoundOnPartyFloor, only members on the party's level find its encounters (Finds). Why: an encounter is found by someone who can see it or come near it, on its own level; a member on another level waking it is the one-level slip again; it changes play, so the Fixed rules.
+  decision: fix: the user's choice (2026-12-15, battle Q28): OriginalBehaviour.FixEncountersFoundOnPartyFloor, only members on the party's level find its encounters (Finds). Why: an encounter is found by someone who can see it or come near it, on its own level; a member on another level waking it is the one-level slip again; it changes play, so the Fixed rules
+- **B-6212cc** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:345` `TacticalBattle.PlaceEnemies`  
   original: `R025+0x0000` (1EF8:0000, draft)  
   why: a reinforcement wave (mode 1, after a kill) is placed on the level SHOWN from its .enm (R025+0x0000, DS:A6B4 = DS:11CA): with a lone member's level shown it lands on his level. Kept as the original (party-split audit row 8). Decision: later, an optional fixed rule after 1.0.
   decision: later: an optional fixed rule after 1.0
-- **B-fd4e71** `bug`, flag `FixWokenOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:568` `TacticalBattle.PlaceWoken`  
+- **B-fd4e71** `bug`, flag `FixWokenOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:574` `TacticalBattle.PlaceWoken`  
   original: `R014+0x0DEE` (0E76:0DEE, draft)  
   why: OriginalBehaviour.FixWokenOnOtherLevel - the free spot is searched with the walls and sight of the level SHOWN, then next to any able member on any level: a member woken on another level can land in a wall of his own (split audit row 15)
 - **B-61f351** `bug`, flag `FixVictoryKeptOnLoad` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Saving.cs:47` `TacticalBattle.WriteBattleFile`  
