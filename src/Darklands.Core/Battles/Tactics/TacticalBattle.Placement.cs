@@ -244,6 +244,12 @@ public sealed partial class TacticalBattle
             {
                 continue;
             }
+            // the fix (fix.battle.arrival-foes-stay, B-4595d9): the original places every enemy at the stairs, also one already on the party's floor;
+            //   fixed: the followers only, those on the party's floor stay where they are
+            if (Battle.Behaviour.FixArrivalFoesStay && c.Level == Battle.PartyLevel)
+            {
+                continue;
+            }
             c.Level = Levels.ShownIndex;
             if (!PlaceAround(i, InitialEnemySpot.Position, InitialEnemySpot.Direction))
             {

@@ -15,10 +15,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
-| battles | 69 | 52 | 17 |
+| battles | 69 | 53 | 16 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 300 | 155 | 145 |
+| total | 300 | 156 | 144 |
 
 ## Core logic (279)
 
@@ -840,13 +840,13 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-d4d9e6** `bug`, flag `FixExitedMemberStrandsTheRest`, `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:777` `TacticalBattle.TakeStairs`  
   original: `R023+0x1618` (1EF8:1618, draft)  
   why: OriginalBehaviour.FixExitedMemberStrandsTheRest - a member gone through an exit (status 1, floor -99) counts as one on another level: once anyone has left, the party never comes together by the stairs (split audit row 10)
-- **B-fcc034** `bug`, flag `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:804` `TacticalBattle.TakeStairs`  
+- **B-fcc034** `bug`, flag `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:806` `TacticalBattle.TakeStairs`  
   original: `R023+0x1618` (1EF8:1618, draft)  
   why: OriginalBehaviour.FixStairsArrivalWithoutPlace - when no place around the arrival spot is free, place-nearby fails and he keeps the coordinates of his old level (some generated mines: an arrival spot away from its stairs, amid cells that are not ground; he stands in the void; lockstep of direct use-exit calls, split audit fuzz)
-- **B-4595d9** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:840` `TacticalBattle.LeaveLevel`  
+- **B-4595d9** `bug`, flag `FixArrivalFoesStay` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:842` `TacticalBattle.LeaveLevel`  
   original: `R023+0x17D2` (1EF8:17D2, draft)  
-  why: when the last member's stairs bring the party together, the enemies fighting on the level he arrives on count as left behind with the level left (R023+0x17D2): those of a following kind freeze and come again at his arrival spot, the others vanish. Kept as the original (party-split audit row 12). Decision: later, an optional fixed rule after 1.0.
-  decision: later: an optional fixed rule after 1.0
+  why: OriginalBehaviour.FixArrivalFoesStay - when the last member's stairs bring the party together, the enemies fighting on the level he arrives on count as left behind with the level left (R023+0x17D2): those of a following kind freeze and come again at his arrival spot, the others vanish (party-split audit row 12). Decision: fix, the user's choice (2026-12-14, battle Q23): FixArrivalFoesStay, only the enemies away from the floor the party now stands on count as left behind (LeftBehind); those on it stay where they are and the fight with them goes on (TakeStairs). Why: leaving a floor is what makes its enemies left behind, and the member who rejoins leaves only his own floor; foes the party is fighting where he arrives vanishing or freezing is a slip of that bookkeeping, not a rule; when the whole party leaves a floor its foes are all away from the new one, so nothing changes there.
+  decision: fix: the user's choice (2026-12-14, battle Q23): FixArrivalFoesStay, only the enemies away from the floor the party now stands on count as left behind (LeftBehind); those on it stay where they are and the fight with them goes on (TakeStairs). Why: leaving a floor is what makes its enemies left behind, and the member who rejoins leaves only his own floor; foes the party is fighting where he arrives vanishing or freezing is a slip of that bookkeeping, not a rule; when the whole party leaves a floor its foes are all away from the new one, so nothing changes there
 - **B-55c416** `bug`, flag `FixPlaceActionsOnOwnLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Places.cs:25` `TacticalBattle.PartyLocations`  
   original: `R014+0xDC14` (19CD:26A4, draft)  
   why: OriginalBehaviour.FixPlaceActionsOnOwnLevel - the place tests read the level SHOWN for every member: one on another level standing at a door, stairs or chest box of the shown level's map takes its index (split audit row 1)
@@ -936,15 +936,15 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-e9dc75** `bug`, flag `FixFollowersOnShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:232` `TacticalBattle.PlaceInitialEnemies`  
   original: `R025+0x0CFC` (1EF8:0CFC, draft)  
   why: OriginalBehaviour.FixFollowersOnShownLevel - the followers are placed on the level SHOWN when the delay ends: with the view on a member left on the old level they appear there, and the end test turns him Away (split audit row 9)
-- **B-7ac4d6** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:274` `TacticalBattle.CheckActivations`  
+- **B-7ac4d6** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:280` `TacticalBattle.CheckActivations`  
   original: `R014+0x4442` (0E76:4442, draft)  
   why: the encounters of the party's level are checked at the places of every member (trigger-check R014+0x4442, only while DS:11CA == DS:C623): a lone member on another level, at the coordinates of an encounter's sight on the party's level, finds it. Kept as the original (party-split audit row 23). Decision: later, an optional fixed rule after 1.0.
   decision: later: an optional fixed rule after 1.0
-- **B-6212cc** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:333` `TacticalBattle.PlaceEnemies`  
+- **B-6212cc** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:339` `TacticalBattle.PlaceEnemies`  
   original: `R025+0x0000` (1EF8:0000, draft)  
   why: a reinforcement wave (mode 1, after a kill) is placed on the level SHOWN from its .enm (R025+0x0000, DS:A6B4 = DS:11CA): with a lone member's level shown it lands on his level. Kept as the original (party-split audit row 8). Decision: later, an optional fixed rule after 1.0.
   decision: later: an optional fixed rule after 1.0
-- **B-fd4e71** `bug`, flag `FixWokenOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:562` `TacticalBattle.PlaceWoken`  
+- **B-fd4e71** `bug`, flag `FixWokenOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:568` `TacticalBattle.PlaceWoken`  
   original: `R014+0x0DEE` (0E76:0DEE, draft)  
   why: OriginalBehaviour.FixWokenOnOtherLevel - the free spot is searched with the walls and sight of the level SHOWN, then next to any able member on any level: a member woken on another level can land in a wall of his own (split audit row 15)
 - **B-61f351** `bug`, flag `FixVictoryKeptOnLoad` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Saving.cs:47` `TacticalBattle.WriteBattleFile`  

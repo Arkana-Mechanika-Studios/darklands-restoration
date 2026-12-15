@@ -785,8 +785,10 @@ public sealed partial class TacticalBattle
         if (alone)
         {
             Battle.PartyLevel = newLevel;
+            // the fix (fix.battle.arrival-foes-stay): a fight with foes on the floor he arrives on goes on
+            var fightGoesOn = Battle.RealCombat && ArrivalFoesStay();
             LeaveLevel(who, record);
-            Battle.RealCombat = false;
+            Battle.RealCombat = fightGoesOn;
         }
         SwitchLevel(newLevel);
         if (wall != -1)
@@ -837,16 +839,21 @@ public sealed partial class TacticalBattle
     //   a battle file saved after the change; the battle-call adapter of R023+0x17D2 takes the original's bytes there (local/batch/b2).
     private void LeaveLevel(int who, byte[] exit)
     {
-        // BUG: when the last member's stairs bring the party together, the enemies fighting on the level he arrives on count as left
-        //   behind with the level left (R023+0x17D2): those of a following kind freeze and come again at his arrival spot, the others
-        //   vanish. Kept as the original (party-split audit row 12). Decision: later, an optional fixed rule after 1.0.
+        // BUG: OriginalBehaviour.FixArrivalFoesStay - when the last member's stairs bring the party together, the enemies fighting on the
+        //   level he arrives on count as left behind with the level left (R023+0x17D2): those of a following kind freeze and come again at
+        //   his arrival spot, the others vanish (party-split audit row 12). Decision: fix, the user's choice (2026-12-14, battle Q23):
+        //   FixArrivalFoesStay, only the enemies away from the floor the party now stands on count as left behind (LeftBehind); those on
+        //   it stay where they are and the fight with them goes on (TakeStairs). Why: leaving a floor is what makes its enemies left
+        //   behind, and the member who rejoins leaves only his own floor; foes the party is fighting where he arrives vanishing or
+        //   freezing is a slip of that bookkeeping, not a rule; when the whole party leaves a floor its foes are all away from the new
+        //   one, so nothing changes there.
         var seen = new bool[7];
         var cnt = 0;
         var any = false;
         for (var i = Combatant.PartySlots; i < Combatant.Count; i++)
         {
             var p = Battle[i];
-            if (p.IsAble)
+            if (p.IsAble && LeftBehind(p))
             {
                 cnt++;
                 if (p.AnimationSlot is >= 0 and < 7 && (EnemyFollows(p.AnimationSlot) & (1 << Battle.PartyLevel)) != 0)
@@ -869,7 +876,7 @@ public sealed partial class TacticalBattle
                 {
                     for (var i = Combatant.PartySlots; i < Combatant.Count; i++)
                     {
-                        if (Battle[i].AnimationSlot - k == 4)
+                        if (Battle[i].AnimationSlot - k == 4 && LeftBehind(Battle[i]))
                         {
                             Battle[i].Status = CharacterStatus.Empty;
                         }
@@ -880,7 +887,7 @@ public sealed partial class TacticalBattle
             for (var i = Combatant.PartySlots; i < Combatant.Count; i++)
             {
                 var p = Battle[i];
-                if (p.IsAble)
+                if (p.IsAble && LeftBehind(p))
                 {
                     best = Math.Min(best, Distance((me.X - p.Position.X) / 2, me.Y - p.Position.Y));
                 }
@@ -903,7 +910,7 @@ public sealed partial class TacticalBattle
         for (var i = Combatant.PartySlots; i < Combatant.Count; i++)
         {
             var p = Battle[i];
-            if (!p.IsAble)
+            if (!p.IsAble || !LeftBehind(p))
             {
                 continue;
             }
@@ -931,7 +938,7 @@ public sealed partial class TacticalBattle
                 for (var i = Combatant.PartySlots; i < Combatant.Count; i++)
                 {
                     var p = Battle[i];
-                    if (!p.IsAble)
+                    if (!p.IsAble || !LeftBehind(p))
                     {
                         continue;
                     }
@@ -957,7 +964,7 @@ public sealed partial class TacticalBattle
         for (var i = Combatant.PartySlots; i < Combatant.Count; i++)
         {
             var p = Battle[i];
-            if (p.IsAble && p.AnimationSlot is >= 0 and < 7)
+            if (p.IsAble && LeftBehind(p) && p.AnimationSlot is >= 0 and < 7)
             {
                 types[p.AnimationSlot] = EnemyKindOfSlot(p.AnimationSlot);
                 counts[p.AnimationSlot]++;
@@ -976,10 +983,45 @@ public sealed partial class TacticalBattle
         Levels.Activations[Levels.ShownIndex].Add(group);
         Levels.Changed = true;
         WavesEnabled = false;
+        var stay = false;
         for (var i = Combatant.PartySlots; i < Combatant.Count; i++)
         {
-            Battle[i].Status = CharacterStatus.Empty;
+            if (LeftBehind(Battle[i]))
+            {
+                Battle[i].Status = CharacterStatus.Empty;
+            }
+            else
+            {
+                stay |= Battle[i].IsAble;
+            }
         }
-        FreeEnemySlots();
+        // the fix: foes staying on the party's floor keep their animation slots
+        if (!stay)
+        {
+            FreeEnemySlots();
+        }
+    }
+
+    /// <summary>
+    /// Whether enemy <paramref name="p"/> counts as left behind when the party changes floor: every enemy in the original; in the
+    /// fixed rules only one away from the floor the party now stands on (<see cref="Battle.PartyLevel"/>, set before the call).
+    /// </summary>
+    private bool LeftBehind(Combatant p) => !Battle.Behaviour.FixArrivalFoesStay || p.Level != Battle.PartyLevel;
+
+    /// <summary>Fixed rules only: an able enemy stands on the floor the party now stands on, so the fight there goes on.</summary>
+    private bool ArrivalFoesStay()
+    {
+        if (!Battle.Behaviour.FixArrivalFoesStay)
+        {
+            return false;
+        }
+        for (var i = Combatant.PartySlots; i < Combatant.Count; i++)
+        {
+            if (Battle[i].IsAble && !LeftBehind(Battle[i]))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

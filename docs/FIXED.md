@@ -886,6 +886,18 @@ Under **To see it**, each entry says how you notice it in play.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-69078f](faithfulness/ORIGINAL_BUGS.md).
 
+- **A member rejoining the party no longer makes its foes vanish.** When the party is split across floors and the member
+  alone on another floor takes the stairs back to the others, the 1992 game handled his arrival as the whole party leaving
+  a floor: every enemy in the battle counted as left behind, also those the party was fighting where he arrived. They
+  vanished, or froze and came back later at the stairs, and the fight ended.
+
+  **Now:** only the enemies away from the party's floor count as left behind; the foes the party is fighting stay where they
+  are and the fight goes on.
+
+  **To see it:** rare: send one member down the stairs during a fight, then bring him back up while the others still fight.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-4595d9](faithfulness/ORIGINAL_BUGS.md).
+
 - **A fighter who finds a new way takes it from its first step.** Members and enemies walking in a battle plan their way
   again every few moments. In the 1992 game a fighter who did so first took the step he had planned on his old way, then
   went on along the new way from its second step: a stray step, sometimes away from where he was going.

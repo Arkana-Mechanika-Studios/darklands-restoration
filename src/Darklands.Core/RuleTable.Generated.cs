@@ -403,6 +403,9 @@ public static partial class RuleTable
     /// <summary>The index of <c>fix.battle.best-lock-picks</c> (<see cref="OriginalBehaviour.FixBestLockPicks"/>).</summary>
     public const int FixBestLockPicks = 131;
 
+    /// <summary>The index of <c>fix.battle.arrival-foes-stay</c> (<see cref="OriginalBehaviour.FixArrivalFoesStay"/>).</summary>
+    public const int FixArrivalFoesStay = 132;
+
     /// <summary>Every fix flag of the switch register, in its order (the index of each is its place here).</summary>
     public static IReadOnlyList<Rule> Flags { get; } =
     [
@@ -538,5 +541,6 @@ public static partial class RuleTable
         new("fix.battle.group-move-short-route", nameof(OriginalBehaviour.FixGroupMoveShortRoute), "gameplay", false, true, true, 129),
         new("fix.battle.fallen-leader-takes-no-stairs", nameof(OriginalBehaviour.FixFallenLeaderTakesNoStairs), "gameplay", false, true, true, 130),
         new("fix.battle.best-lock-picks", nameof(OriginalBehaviour.FixBestLockPicks), "gameplay", false, true, true, 131),
+        new("fix.battle.arrival-foes-stay", nameof(OriginalBehaviour.FixArrivalFoesStay), "gameplay", false, true, true, 132),
     ];
 }

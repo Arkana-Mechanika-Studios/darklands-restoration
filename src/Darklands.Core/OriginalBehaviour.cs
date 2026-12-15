@@ -861,6 +861,13 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rules, battle Q22 (the user's choice, 2026-12-14); B-9bc071
     public bool FixBestLockPicks { get => _on[RuleTable.FixBestLockPicks]; set => _on[RuleTable.FixBestLockPicks] = value; }
 
+    /// <summary>
+    /// A member rejoining the party by the stairs makes the foes the party is fighting where he arrives count as left behind (they
+    /// freeze and come again at the stairs, or vanish); fixed: only the enemies away from the party's new floor count as left behind.
+    /// </summary>
+    // Not in the original: the Fixed rules, battle Q23 (the user's choice, 2026-12-14); B-4595d9
+    public bool FixArrivalFoesStay { get => _on[RuleTable.FixArrivalFoesStay]; set => _on[RuleTable.FixArrivalFoesStay] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }
