@@ -909,6 +909,18 @@ Under **To see it**, each entry says how you notice it in play.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-9116a9](faithfulness/ORIGINAL_BUGS.md).
 
+- **Dissolve Lock needs the Eater-Water.** The Dissolve Lock order opens a lock with the alchemical Eater-Water. In the
+  1992 game, if the Eater-Water was given away or dropped on the character sheet while the order waited, the lock opened
+  all the same, and the stack that then lay in that place in the pack was used up instead. Since 0.9.5 no other stack is
+  used up, so the lock opened for free.
+
+  **Now:** a member who has no Eater-Water left when he reaches the lock does nothing: the order ends and the lock stays
+  shut.
+
+  **To see it:** give a member's last Eater-Water away while his Dissolve Lock order waits: the lock stays shut.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-12142a](faithfulness/ORIGINAL_BUGS.md).
+
 - **A fighter who finds a new way takes it from its first step.** Members and enemies walking in a battle plan their way
   again every few moments. In the 1992 game a fighter who did so first took the step he had planned on his old way, then
   went on along the new way from its second step: a stray step, sometimes away from where he was going.
@@ -1022,20 +1034,6 @@ Under **To see it**, each entry says how you notice it in play.
   **To see it:** use such stairs, leave the level and come back: the wall stays as you left it.
 
   *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-e7ca8e](faithfulness/ORIGINAL_BUGS.md).
-
-### Planned, not in 1.2
-
-A fix that is planned is listed here so you know it is known. It is not part of 1.2: the game does as the original.
-
-- **Dissolve Lock without the Eater-Water.** The Dissolve Lock order opens a lock with the alchemical Eater-Water. In the
-  1992 game, if the Eater-Water is moved away from its place in the pack (given away, or dropped on the character sheet)
-  while the order waits, the lock opens all the same, and the stack that now lies in that place is used up instead. The
-  fix against that stack being used up is already in 1.2, so in 1.2 the lock opens and nothing is used up.
-  **Planned:** the order is cancelled and the lock stays shut. This is planned for a later 1.2.x or 1.3, with the other battle fixes.
-
-  **To see it:** in 1.2, move the Eater-Water away while the order waits: the lock still opens.
-
-  *Rules:* none yet (planned for Fixed and Restored). *Since:* not yet. *Register:* [B-12142a](faithfulness/ORIGINAL_BUGS.md).
 
 ## In every rule set: where our game differed from the original
 
@@ -1329,6 +1327,8 @@ failed in its own way as well, and those say so. All of them are fixed in every 
 - **The D key outside order mode uses up the wrong item.** Press D in a battle outside order mode. The
   1992 game takes an item from the member under the pointer (or from nobody at all), by a slot number that is not his:
   another member's stack, or memory that holds no pack.
+  A player noticed it on the Darklands list: dissolving locks used none of her Eater-Water (Mary-Lou Quick, 1999,
+  [#728](https://groups.io/g/darklands/message/728)), most likely this slip.
 
   **Now:** it uses up the leader's Eater-Water.
 

@@ -343,6 +343,11 @@ public sealed partial class TacticalBattle
             }
             CancelAction(i);
         }
+        if (c.Place == PlaceAction.DissolveLock && Battle.Behaviour.FixDissolveWithoutEaterWater && WeakestEaterWater(c) < 0)
+        {
+            // the fix (fix.battle.dissolve-lock-without-eater-water): no Eater-Water left, so the order ends and the lock stays shut
+            CancelAction(i);
+        }
         if (c.Place == PlaceAction.DissolveLock)
         {
             _view.Message(EaterWaterText, 150);

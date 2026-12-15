@@ -241,9 +241,11 @@ public sealed partial class TacticalBattle
         // BUG: the order is carried out without a look at the pack: when the Eater-Water has been moved away since the order was given
         //   (given or dropped on the character sheet while the order waits), the lock opens all the same and the stack that now lies at
         //   the old slot pays for it (lockstep sessions dissolve-free-control / dissolve-free-moved: the stack that slid into the slot is
-        //   used up, the chest opens). With OriginalBehaviour.FixStaleDissolveSlot nothing is used up and the lock opens for free; the
-        //   switch of the rule is planned as FixDissolveWithoutEaterWater (fix.battle.dissolve-lock-without-eater-water, switches.csv).
-        //   Decision: later, in the Fixed rule set the order is cancelled and the lock stays shut (1.1 step 7, after the battle seam); Classic keeps the original.
+        //   used up, the chest opens). With the stale-slot switch (fix.battle.dissolve-lock-stale-slot) nothing is used up and the lock opens for free.
+        //   Decision: fix, the user's choice (2026-12-15, battle Q25): OriginalBehaviour.FixDissolveWithoutEaterWater, with no
+        //   Eater-Water left in his pack the order is cancelled silently, nothing used up and the lock shut (DoPlaceAction). Why: the
+        //   manual makes the Eater-Water the price of the dissolve and offers the order only to a member who carries one; a lock
+        //   opening for free once the potion is gone is the slip, not a rule; a silent cancel needs no new text.
         if (Battle.Behaviour.FixStaleDissolveSlot)
         {
             // DIVERGENCE: with the fix (data safety, switchable; on in the player's game) only an Eater-Water is used up: the slot's stack
