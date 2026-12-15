@@ -835,15 +835,17 @@ public sealed partial class TacticalBattle : IBattleEndActions
         TimerCallbacks = 0;
         Ticks++;
         GroupMoveAllowed = !Battle.RealCombat;
-        var first = Array.FindIndex(Battle.Combatants, 0, Combatant.PartySlots, c => c.IsAble);
+        var first = Array.FindIndex(Battle.Combatants, 0, Combatant.PartySlots, OnTheField);
         if (first >= 0)
         {
             for (var j = first + 1; j < Combatant.PartySlots; j++)
             {
                 // BUG: a member gone through the exit keeps status 1 with floor -99, so after one has left the members are never on
-                //   one floor and Group / Single file stay greyed (R014+0x0F58, DS:D610). Kept as the original (party-split audit row
-                //   28). Decision: later, an optional fixed rule after 1.0.
-                if (Battle[j].IsAble && Battle[j].Level != Battle[first].Level)
+                //   one floor and Group / Single file stay greyed (R014+0x0F58, DS:D610; party-split audit row 28). Decision: fix, the
+                //   user's choice (2026-12-15, battle Q30): OriginalBehaviour.FixGroupMoveAfterExit, a member gone out by the way out is
+                //   left out of the one-floor test (OnTheField), so Group and Single file come back for those still on the field. Why:
+                //   the menus are greyed because the party is split over floors; a member who has left the field is on no floor.
+                if (OnTheField(Battle[j]) && Battle[j].Level != Battle[first].Level)
                 {
                     GroupMoveAllowed = false;
                     break;
@@ -852,6 +854,9 @@ public sealed partial class TacticalBattle : IBattleEndActions
         }
         GroupEntries();
         _arrivedShown.Clear();
+
+        // an able member; in the fixed rules (fix.battle.group-move-after-exit) not one gone out through the exit
+        bool OnTheField(Combatant c) => c.IsAble && (!Battle.Behaviour.FixGroupMoveAfterExit || c.Level != BattleEnd.LeftThroughExit);
         // orig: R014+0x1035 (== 0)
         if (Running)
         {

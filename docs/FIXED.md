@@ -956,6 +956,17 @@ Under **To see it**, each entry says how you notice it in play.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-7ac4d6](faithfulness/ORIGINAL_BUGS.md).
 
+- **Group and Single file come back after a member has left by the way out.** Group and Single file are greyed while the
+  party is split over two floors. The 1992 game kept a member who had gone out by the battle's way out as standing on a
+  floor of his own, so once one had left, the others were never all on one floor again and the two orders stayed greyed
+  to the end of the battle.
+
+  **Now:** a member who has gone out is left out of the test: Group and Single file come back for those still fighting.
+
+  **To see it:** in a battle with a way out, send one member out and keep fighting with the others.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-d94fc5](faithfulness/ORIGINAL_BUGS.md).
+
 - **A fighter who finds a new way takes it from its first step.** Members and enemies walking in a battle plan their way
   again every few moments. In the 1992 game a fighter who did so first took the step he had planned on his old way, then
   went on along the new way from its second step: a stray step, sometimes away from where he was going.

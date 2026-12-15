@@ -15,10 +15,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
-| battles | 69 | 59 | 10 |
+| battles | 69 | 60 | 9 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 300 | 162 | 138 |
+| total | 300 | 163 | 137 |
 
 ## Core logic (279)
 
@@ -953,11 +953,11 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-b189d0** `bug`, flag `FixFloorsOfResumedBattle` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:362` `TacticalBattle.KeepPlaces`  
   original: `R014+0x9C4C` (14F7:343C, draft)  
   why: OriginalBehaviour.FixFloorsOfResumedBattle - mode 1 keeps each member's x/y but puts everybody on the level shown at the end: a member who was alone on another level stands there at his own level's coordinates (split audit row 17)
-- **B-d94fc5** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:843` `TacticalBattle.Tick`  
+- **B-d94fc5** `bug`, flag `FixGroupMoveAfterExit` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:843` `TacticalBattle.Tick`  
   original: `R014+0x0F58` (0E76:0F58, draft)  
-  why: a member gone through the exit keeps status 1 with floor -99, so after one has left the members are never on one floor and Group / Single file stay greyed (R014+0x0F58, DS:D610). Kept as the original (party-split audit row 28). Decision: later, an optional fixed rule after 1.0.
-  decision: later: an optional fixed rule after 1.0
-- **B-6737a3** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:873` `TacticalBattle.Tick`  
+  why: a member gone through the exit keeps status 1 with floor -99, so after one has left the members are never on one floor and Group / Single file stay greyed (R014+0x0F58, DS:D610; party-split audit row 28). Decision: fix, the user's choice (2026-12-15, battle Q30): OriginalBehaviour.FixGroupMoveAfterExit, a member gone out by the way out is left out of the one-floor test (OnTheField), so Group and Single file come back for those still on the field. Why: the menus are greyed because the party is split over floors; a member who has left the field is on no floor.
+  decision: fix: the user's choice (2026-12-15, battle Q30): OriginalBehaviour.FixGroupMoveAfterExit, a member gone out by the way out is left out of the one-floor test (OnTheField), so Group and Single file come back for those still on the field. Why: the menus are greyed because the party is split over floors; a member who has left the field is on no floor
+- **B-6737a3** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:878` `TacticalBattle.Tick`  
   original: `R014+0x0F58` (0E76:0F58, draft)  
   why: the view follows the active member by his place in the last frame, which is set only for combatants on the level SHOWN (R014+0x99F6): once he is on a level not shown it stops following him. Kept as the original (party-split audit row 21). Decision: never, display only: the view stops following him.
   decision: never: display only: the view stops following him

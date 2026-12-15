@@ -895,6 +895,10 @@ public sealed class OriginalBehaviour
     // Data safety, battle Q29 (the user's choice, 2026-12-15); B-6212cc
     public bool FixWaveOnPartyFloor { get => _on[RuleTable.FixWaveOnPartyFloor]; set => _on[RuleTable.FixWaveOnPartyFloor] = value; }
 
+    /// <summary>A member gone out through the exit keeps the floor -99, so Group and Single file stay greyed; fixed: he is left out of the one-floor test.</summary>
+    // Not in the original: the Fixed rules, battle Q30 (the user's choice, 2026-12-15); B-d94fc5
+    public bool FixGroupMoveAfterExit { get => _on[RuleTable.FixGroupMoveAfterExit]; set => _on[RuleTable.FixGroupMoveAfterExit] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }
