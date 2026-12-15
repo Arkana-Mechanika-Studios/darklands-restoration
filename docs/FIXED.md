@@ -1456,6 +1456,16 @@ failed in its own way as well, and those say so. All of them are fixed in every 
   **To see it:** hard to set up: we have shown it in our tests, but no play session has met it yet.
 
   *Rules:* Original, Fixed, Restored. *Since:* 1.0.0. *Register:* [B-e9dc75](faithfulness/ORIGINAL_BUGS.md).
+- **A wave of reinforcements arrives on the party's level.** In some battles, more enemies come in waves after a kill.
+  The 1992 game puts each wave on the level shown at that moment, with that level's kinds of enemy, walls and sight. If
+  the screen shows a member alone on another level, the wave lands there, sometimes inside its walls or of another kind.
+  An enemy stuck in a wall cannot be reached, so the battle never ends: the party must flee and leaves the field's loot.
+
+  **Now:** the wave arrives on the party's level; the screen stays on the level you were looking at.
+
+  **To see it:** rare: with one member alone on another level, and his level on the screen when an enemy falls.
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.3.0. *Register:* [B-6212cc](faithfulness/ORIGINAL_BUGS.md).
 - **A woken member can land inside a wall.** After a fight, the unconscious are woken and put on a free spot near where
   they lay. The 1992 game looks for that spot with the walls of the level shown, so a member woken on another level can
   land in a wall of his own level.

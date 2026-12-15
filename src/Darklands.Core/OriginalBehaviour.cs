@@ -891,6 +891,10 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rules, battle Q28 (the user's choice, 2026-12-15); B-7ac4d6
     public bool FixEncountersFoundOnPartyFloor { get => _on[RuleTable.FixEncountersFoundOnPartyFloor]; set => _on[RuleTable.FixEncountersFoundOnPartyFloor] = value; }
 
+    /// <summary>A reinforcement wave is placed on the level shown, a lone member's when the view is on him; fixed: on the party's level.</summary>
+    // Data safety, battle Q29 (the user's choice, 2026-12-15); B-6212cc
+    public bool FixWaveOnPartyFloor { get => _on[RuleTable.FixWaveOnPartyFloor]; set => _on[RuleTable.FixWaveOnPartyFloor] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }

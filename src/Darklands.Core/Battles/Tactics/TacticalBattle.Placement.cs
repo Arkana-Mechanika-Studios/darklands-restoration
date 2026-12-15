@@ -343,8 +343,30 @@ public sealed partial class TacticalBattle
     private bool PlaceEnemies(int mode, EnemyGroup? encounter, int who)
     {
         // BUG: a reinforcement wave (mode 1, after a kill) is placed on the level SHOWN from its .enm (R025+0x0000, DS:A6B4 =
-        //   DS:11CA): with a lone member's level shown it lands on his level. Kept as the original (party-split audit row 8).
-        //   Decision: later, an optional fixed rule after 1.0.
+        //   DS:11CA): with a lone member's level shown it lands on his level (party-split audit row 8), with that level's enemy
+        //   kinds, walls and sight: inside walls there, or another kind. Decision: fix as data safety, the user's choice (2026-12-15,
+        //   battle Q29): OriginalBehaviour.FixWaveOnPartyFloor, the wave is placed on the party's level, the view switched to it for
+        //   the placement and back (as the followers' switch, fix.battle.followers-shown-level). Why: the same slip in the same
+        //   placement code as the followers and the woken, both data safety; a wave stuck in a wall keeps the battle from ending, so
+        //   the party must flee and loses the field's loot.
+        int? shownBefore = null;
+        if (mode == 1 && Battle.Behaviour.FixWaveOnPartyFloor && Levels.ShownIndex != Battle.PartyLevel
+            && Battle.PartyLevel >= 0 && Battle.PartyLevel < Levels.Count)
+        {
+            shownBefore = Levels.ShownIndex;
+            SwitchLevel(Battle.PartyLevel);
+        }
+        var placed = PlaceEnemiesOnShownLevel(mode, encounter, who);
+        if (shownBefore is { } before)
+        {
+            SwitchLevel(before);
+        }
+        return placed;
+    }
+
+    /// <summary>enemy-placement-entry itself: the placement on the level shown.</summary>
+    private bool PlaceEnemiesOnShownLevel(int mode, EnemyGroup? encounter, int who)
+    {
         MapPoint origin;
         int spread, facing;
         sbyte[] types, counts;

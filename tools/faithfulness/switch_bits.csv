@@ -137,3 +137,4 @@ bit,id
 135,fix.battle.dissolve-by-own-place
 136,fix.battle.walk-without-destination
 137,fix.battle.encounters-party-floor
+138,fix.battle.wave-party-floor
