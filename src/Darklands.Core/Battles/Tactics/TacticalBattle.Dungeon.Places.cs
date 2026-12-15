@@ -79,9 +79,13 @@ public sealed partial class TacticalBattle
         }
         for (var k = 0; k < Levels.Shown.GetByte(DoorCountAt); k++)
         {
-            // BUG: the enemies open the unlocked doors of the level SHOWN that they walk into, from any level (party-place-table
-            //   R014+0xDC14, the door-assign at R014+0xDDE1). Kept as the original (party-split audit row 24). Decision: later, an
-            //   optional fixed rule after 1.0.
+            // BUG: OriginalBehaviour.FixEnemyDoorsOnOwnFloor - the enemies open the unlocked doors of the level SHOWN that they walk
+            //   into, from any level (party-place-table R014+0xDC14, the door-assign at R014+0xDDE1; party-split audit row 24): a door
+            //   swings open on screen with nobody in it. Decision: fix, the user's choice (2026-12-15, battle Q24):
+            //   FixEnemyDoorsOnOwnFloor, only an enemy on the level shown opens its doors. Why: an enemy can only walk through a door
+            //   of his own floor; a door opening with nobody in it is a slip of the one-floor memory, the one the members' switch
+            //   (fix.battle.place-actions-own-level) puts right for the party; it changes which doors stand open, play rather than
+            //   saved data, so the Fixed rules.
             var at = DoorsAt + 14 * k;
             if (Levels.Shown.GetByte(DoorOpenAt + k) != 0 || Levels.Shown.GetByte(at + 7) != 0 || Levels.Shown.GetWord(at) <= 0)
             {
@@ -90,7 +94,8 @@ public sealed partial class TacticalBattle
             var (x, y, w, h) = Box(at);
             for (var m = Combatant.PartySlots; m < Combatant.Count; m++)
             {
-                if (Battle[m].IsAble && Inside(Battle[m].Position, x, y, w, h))
+                if (Battle[m].IsAble && Inside(Battle[m].Position, x, y, w, h)
+                    && (!Battle.Behaviour.FixEnemyDoorsOnOwnFloor || Battle[m].Level == Levels.ShownIndex))
                 {
                     SetDoor(k, true, true);
                     _view.MapChanged();

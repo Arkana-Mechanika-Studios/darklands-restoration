@@ -406,6 +406,9 @@ public static partial class RuleTable
     /// <summary>The index of <c>fix.battle.arrival-foes-stay</c> (<see cref="OriginalBehaviour.FixArrivalFoesStay"/>).</summary>
     public const int FixArrivalFoesStay = 132;
 
+    /// <summary>The index of <c>fix.battle.enemy-doors-own-floor</c> (<see cref="OriginalBehaviour.FixEnemyDoorsOnOwnFloor"/>).</summary>
+    public const int FixEnemyDoorsOnOwnFloor = 133;
+
     /// <summary>Every fix flag of the switch register, in its order (the index of each is its place here).</summary>
     public static IReadOnlyList<Rule> Flags { get; } =
     [
@@ -542,5 +545,6 @@ public static partial class RuleTable
         new("fix.battle.fallen-leader-takes-no-stairs", nameof(OriginalBehaviour.FixFallenLeaderTakesNoStairs), "gameplay", false, true, true, 130),
         new("fix.battle.best-lock-picks", nameof(OriginalBehaviour.FixBestLockPicks), "gameplay", false, true, true, 131),
         new("fix.battle.arrival-foes-stay", nameof(OriginalBehaviour.FixArrivalFoesStay), "gameplay", false, true, true, 132),
+        new("fix.battle.enemy-doors-own-floor", nameof(OriginalBehaviour.FixEnemyDoorsOnOwnFloor), "gameplay", false, true, true, 133),
     ];
 }

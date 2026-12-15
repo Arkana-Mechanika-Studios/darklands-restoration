@@ -15,10 +15,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
-| battles | 69 | 53 | 16 |
+| battles | 69 | 54 | 15 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 300 | 156 | 144 |
+| total | 300 | 157 | 143 |
 
 ## Core logic (279)
 
@@ -850,18 +850,18 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-55c416** `bug`, flag `FixPlaceActionsOnOwnLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Places.cs:25` `TacticalBattle.PartyLocations`  
   original: `R014+0xDC14` (19CD:26A4, draft)  
   why: OriginalBehaviour.FixPlaceActionsOnOwnLevel - the place tests read the level SHOWN for every member: one on another level standing at a door, stairs or chest box of the shown level's map takes its index (split audit row 1)
-- **B-9116a9** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Places.cs:82` `TacticalBattle.PartyLocations`  
+- **B-9116a9** `bug`, flag `FixEnemyDoorsOnOwnFloor` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Places.cs:82` `TacticalBattle.PartyLocations`  
   original: `R014+0xDC14` (19CD:26A4, draft)  
-  why: the enemies open the unlocked doors of the level SHOWN that they walk into, from any level (party-place-table R014+0xDC14, the door-assign at R014+0xDDE1). Kept as the original (party-split audit row 24). Decision: later, an optional fixed rule after 1.0.
-  decision: later: an optional fixed rule after 1.0
-- **B-12142a** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Places.cs:236` `TacticalBattle.UseUpDissolveSlot`  
+  why: OriginalBehaviour.FixEnemyDoorsOnOwnFloor - the enemies open the unlocked doors of the level SHOWN that they walk into, from any level (party-place-table R014+0xDC14, the door-assign at R014+0xDDE1; party-split audit row 24): a door swings open on screen with nobody in it. Decision: fix, the user's choice (2026-12-15, battle Q24): FixEnemyDoorsOnOwnFloor, only an enemy on the level shown opens its doors. Why: an enemy can only walk through a door of his own floor; a door opening with nobody in it is a slip of the one-floor memory, the one the members' switch (fix.battle.place-actions-own-level) puts right for the party; it changes which doors stand open, play rather than saved data, so the Fixed rules.
+  decision: fix: the user's choice (2026-12-15, battle Q24): FixEnemyDoorsOnOwnFloor, only an enemy on the level shown opens its doors. Why: an enemy can only walk through a door of his own floor; a door opening with nobody in it is a slip of the one-floor memory, the one the members' switch (fix.battle.place-actions-own-level) puts right for the party; it changes which doors stand open, play rather than saved data, so the Fixed rules
+- **B-12142a** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Places.cs:241` `TacticalBattle.UseUpDissolveSlot`  
   original: `R014+0x2170` (0E76:2170, draft), `R014+0xB434` (18BF:0FA4, draft), `R014+0xDF28` (19CD:29B8, draft) +2 more  
   why: the order is carried out without a look at the pack: when the Eater-Water has been moved away since the order was given (given or dropped on the character sheet while the order waits), the lock opens all the same and the stack that now lies at the old slot pays for it (lockstep sessions dissolve-free-control / dissolve-free-moved: the stack that slid into the slot is used up, the chest opens). With OriginalBehaviour.FixStaleDissolveSlot nothing is used up and the lock opens for free; the switch of the rule is planned as FixDissolveWithoutEaterWater (fix.battle.dissolve-lock-without-eater-water, switches.csv). Decision: later, in the Fixed rule set the order is cancelled and the lock stays shut (1.1 step 7, after the battle seam); Classic keeps the original.
   decision: later: in the Fixed rule set the order is cancelled and the lock stays shut (1.1 step 7, after the battle seam); Classic keeps the original
-- **B-dce22a** `bug`, flag `FixStaleDissolveSlot` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Places.cs:256` `TacticalBattle.UseUpDissolveSlot`  
+- **B-dce22a** `bug`, flag `FixStaleDissolveSlot` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Places.cs:261` `TacticalBattle.UseUpDissolveSlot`  
   original: `R014+0x2170` (0E76:2170, draft), `R014+0xB434` (18BF:0FA4, draft), `R014+0xDF28` (19CD:29B8, draft) +2 more  
   why: OriginalBehaviour.FixStaleDissolveSlot - the stack at the slot is used up whatever it is now; past the last stack it is the stale entry there (its count byte decremented, and when that was 0 or 1 the pack's count goes down: the last stack is lost, an empty pack's count becomes −1).
-- **B-bf6904** `bug`, flag `FixStaleDissolveSlot` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Places.cs:277` `TacticalBattle.ConsumeSlotAsOriginal`  
+- **B-bf6904** `bug`, flag `FixStaleDissolveSlot` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Places.cs:282` `TacticalBattle.ConsumeSlotAsOriginal`  
   original: `R014+0xB434` (18BF:0FA4, draft)  
   why: OriginalBehaviour.FixStaleDissolveSlot - slot 255 is entry m × 64 + 255 of the five packs (2E38:003E): for members 0 and 1 entry 63 of member m + 3's pack, for member −1 (nobody selected) member 2's entry 63, whose count byte is decremented; when it was 0 or 1, use-up-slot's removal (no shift, k past the count) lowers member m's own count.
 - **B-3f56bf** `bug`, flag `FixTriggersOfOtherLevels` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Triggers.cs:16` `TacticalBattle.Triggers`  

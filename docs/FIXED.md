@@ -898,6 +898,17 @@ Under **To see it**, each entry says how you notice it in play.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-4595d9](faithfulness/ORIGINAL_BUGS.md).
 
+- **Doors no longer open by themselves in a fight.** The 1992 game keeps only the floor on screen in its memory, and it
+  opened a closed door of that floor whenever an enemy stood in its doorway, without asking on which floor the enemy
+  was. An enemy on another floor, at the same place there, made the door on screen swing open with nobody in it, and it
+  stayed open.
+
+  **Now:** only an enemy on the floor shown opens its doors.
+
+  **To see it:** rare: with the party split across floors, or in the moments after the party has gone down the stairs.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-9116a9](faithfulness/ORIGINAL_BUGS.md).
+
 - **A fighter who finds a new way takes it from its first step.** Members and enemies walking in a battle plan their way
   again every few moments. In the 1992 game a fighter who did so first took the step he had planned on his old way, then
   went on along the new way from its second step: a stray step, sometimes away from where he was going.

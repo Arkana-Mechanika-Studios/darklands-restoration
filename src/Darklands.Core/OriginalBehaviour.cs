@@ -868,6 +868,10 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rules, battle Q23 (the user's choice, 2026-12-14); B-4595d9
     public bool FixArrivalFoesStay { get => _on[RuleTable.FixArrivalFoesStay]; set => _on[RuleTable.FixArrivalFoesStay] = value; }
 
+    /// <summary>An enemy on any floor opens a closed, unlocked door of the floor shown when he stands in its doorway; fixed: only one on that floor.</summary>
+    // Not in the original: the Fixed rules, battle Q24 (the user's choice, 2026-12-15); B-9116a9
+    public bool FixEnemyDoorsOnOwnFloor { get => _on[RuleTable.FixEnemyDoorsOnOwnFloor]; set => _on[RuleTable.FixEnemyDoorsOnOwnFloor] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }
