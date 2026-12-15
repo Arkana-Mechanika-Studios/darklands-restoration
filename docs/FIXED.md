@@ -921,6 +921,17 @@ Under **To see it**, each entry says how you notice it in play.
 
   *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-12142a](faithfulness/ORIGINAL_BUGS.md).
 
+- **Dissolve Lock works on the member's own lock.** When members move one by one, a member can be ordered to dissolve the
+  lock of the door or chest he stands at. In the 1992 game, whether he then dissolved a door or opened a chest followed
+  where the party's leader stood, not where he stood: with the leader at another locked chest or door, the member opened
+  some other chest or door instead, and his own lock stayed shut while his Eater-Water was used up.
+
+  **Now:** the member's own place decides: the door of the doorway he stands in, otherwise his chest.
+
+  **To see it:** rare: with the leader at a locked chest, order another member to dissolve a locked door's lock.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-b2de46](faithfulness/ORIGINAL_BUGS.md).
+
 - **A fighter who finds a new way takes it from its first step.** Members and enemies walking in a battle plan their way
   again every few moments. In the 1992 game a fighter who did so first took the step he had planned on his old way, then
   went on along the new way from its second step: a stray step, sometimes away from where he was going.

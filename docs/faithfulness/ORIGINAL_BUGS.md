@@ -15,10 +15,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
-| battles | 69 | 55 | 14 |
+| battles | 69 | 56 | 13 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 300 | 158 | 142 |
+| total | 300 | 159 | 141 |
 
 ## Core logic (279)
 
@@ -813,37 +813,37 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-25f2a4** `bug`, flag `FixPlaceActionsOnOwnLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:292` `TacticalBattle.DoPlaceAction`  
   original: `R014+0x2170` (0E76:2170, draft)  
   why: OriginalBehaviour.FixPlaceActionsOnOwnLevel - the door or chest index of a member on another level is used on the level SHOWN (door-flip, lock-picking, chest-opening, R023+0x153E read the image of DS:11CA): another level's door or chest is toggled, picked, opened or disarmed, and his own is untouched (split audit row 1)
-- **B-afe397** `bug`, flag `FixLeaderKeysOnOtherLevel`, `FixLeaderStairsRecordOfShownLevel`, `FixStairsKeyWithoutSelection` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:422` `TacticalBattle.UseKey`  
+- **B-afe397** `bug`, flag `FixLeaderKeysOnOtherLevel`, `FixLeaderStairsRecordOfShownLevel`, `FixStairsKeyWithoutSelection` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:424` `TacticalBattle.UseKey`  
   original: `R016+0x1182` (1EF8:1182, draft), `R016+0x0000` (1EF8:0000, draft)  
   why: OriginalBehaviour.FixStairsKeyWithoutSelection - R016+0x0165..0x0169 copies entry [DS:A6B2] of the two member tables without testing it: with nobody selected (0xFF) entry -1, DS:C77D = DS:C8B1 (the bytes before the tables).
-- **B-cbc59a** `bug`, flag `FixLeaderKeysOnOtherLevel`, `FixLeaderStairsRecordOfShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:445` `TacticalBattle.UseKey`  
+- **B-cbc59a** `bug`, flag `FixLeaderKeysOnOtherLevel`, `FixLeaderStairsRecordOfShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:447` `TacticalBattle.UseKey`  
   original: `R016+0x1182` (1EF8:1182, draft), `R016+0x0000` (1EF8:0000, draft)  
   why: OriginalBehaviour.FixLeaderStairsRecordOfShownLevel - with the party split and the battle running, U (R016+0x014E, not paused) sends the LEADER through his stairs-back record number (DS:C8B2[leader]) read on the level SHOWN, not his own: with the view on the lone member's floor (he was selected, then deselected) and the leader with the party on another, the leader leaves through a record of a floor he is not on (GitHub issue 3: from Rotenburg level 3 to level 1; past the count, whatever the generator left there) and the lone member stays. Only paused, with the member selected, does U or Orders > Use Stairs bring the member back (the menu's Use Stairs is greyed while the battle runs).
-- **B-b02169** `bug`, flag `FixLeaderKeysOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:493` `TacticalBattle.UseKey`  
+- **B-b02169** `bug`, flag `FixLeaderKeysOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:495` `TacticalBattle.UseKey`  
   original: `R016+0x137A` (1EF8:137A, draft), `R016+0x1590` (1EF8:1590, draft)  
   why: OriginalBehaviour.FixLeaderKeysOnOtherLevel - travelling together U sends every able member, on whatever level, through the leader's stairs record (split audit row 3)
-- **B-d71b85** `bug`, flag `FixDissolveKeyMember` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:616` `TacticalBattle.DissolveKey`  
+- **B-d71b85** `bug`, flag `FixDissolveKeyMember` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:618` `TacticalBattle.DissolveKey`  
   original: `R016+0x0F76` (1EF8:0F76, draft), `R014+0xB434` (18BF:0FA4, draft)  
   why: OriginalBehaviour.FixDissolveKeyMember - R016+0x0FAF..0x0FBA: use-up-slot(DS:A6B2, DS:C7CD): the selected member (outside order mode the party member under the pointer, R014+0xB785, else −1, R014+0xB7F5) with member 0's slot byte (absolute, not indexed), no test of either: another member's stack, or the entries before the packs.
-- **B-bdd7dd** `bug`, flag `FixStairsRecordOfShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:657` `TacticalBattle.TakeStairsOrder`  
+- **B-bdd7dd** `bug`, flag `FixStairsRecordOfShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:659` `TacticalBattle.TakeStairsOrder`  
   original: `R014+0x2170` (0E76:2170, draft), `R014+0x116E` (0E76:116E, draft)  
   why: OriginalBehaviour.FixStairsRecordOfShownLevel - use-exit reads record n of the level SHOWN (R023+0x162B, no count test): a member alone on another level whose order is given with the view back on the party's level (another member selected after Use Stairs, then Space: GitHub issue 3) takes that level's record n, past its count as a rule, whatever the generator left there (zeros: level 0 at (0, 0); another level's record; stale bytes): the wrong place or level, or back by chance (the Rotenburg keep: slot 2 of level 3 holds level 2's record to level 3).
-- **B-2a15e1** `bug`, flag `FixLeaderKeysOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:673` `TacticalBattle.LeaderAway`  
+- **B-2a15e1** `bug`, flag `FixLeaderKeysOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:675` `TacticalBattle.LeaderAway`  
   original: `R014+0x2170` (0E76:2170, draft), `R014+0x116E` (0E76:116E, draft)  
   why: OriginalBehaviour.FixLeaderKeysOnOtherLevel - the leader's U, O, P and D use his stairs record, door or chest index from the place tests of the level SHOWN: alone on another level he acts on the party's level by remote (split audit row 3)
-- **B-5e9887** `bug`, flag `FixStaleStairsBackRecord` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:712` `TacticalBattle.StaleStairsRecord`  
+- **B-5e9887** `bug`, flag `FixStaleStairsBackRecord` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:714` `TacticalBattle.StaleStairsRecord`  
   original: `R014+0x2170` (0E76:2170, draft), `R014+0x116E` (0E76:116E, draft)  
   why: OriginalBehaviour.FixStaleStairsBackRecord - the stairs-back record number (DS:C8B2) is written after use-exit's level switch: the new level's record when the party came together, 0 for a member who never went alone; Use Stairs then takes record n of his level past its count (a zero record: level 0 at (0, 0), outside the map; split audit row 14)
-- **B-e7ca8e** `bug`, flag `FixExitedMemberStrandsTheRest`, `FixStairsArrivalWithoutPlace`, `FixStairsWallMarkLost` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:763` `TacticalBattle.TakeStairs`  
+- **B-e7ca8e** `bug`, flag `FixExitedMemberStrandsTheRest`, `FixStairsArrivalWithoutPlace`, `FixStairsWallMarkLost` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:765` `TacticalBattle.TakeStairs`  
   original: `R023+0x1618` (1EF8:1618, draft)  
   why: OriginalBehaviour.FixStairsWallMarkLost - the write below goes to the level's buffer, and level-change (R024+0x05B4, called at R023+0x16C7) saves the level it leaves only when DS:D4E4 is set (Levels.Changed: any change of the level sets it; level-change and the battle's end R014+0x069A clear it), which this write does not do: after a switch with DS:D4E4 clear the original reloads the old level without the 0xFF (the levels stay in memory here, the mark is taken back by BattleLevels.SaveOrLoseUnsaved).
-- **B-d4d9e6** `bug`, flag `FixExitedMemberStrandsTheRest`, `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:782` `TacticalBattle.TakeStairs`  
+- **B-d4d9e6** `bug`, flag `FixExitedMemberStrandsTheRest`, `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:784` `TacticalBattle.TakeStairs`  
   original: `R023+0x1618` (1EF8:1618, draft)  
   why: OriginalBehaviour.FixExitedMemberStrandsTheRest - a member gone through an exit (status 1, floor -99) counts as one on another level: once anyone has left, the party never comes together by the stairs (split audit row 10)
-- **B-fcc034** `bug`, flag `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:811` `TacticalBattle.TakeStairs`  
+- **B-fcc034** `bug`, flag `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:813` `TacticalBattle.TakeStairs`  
   original: `R023+0x1618` (1EF8:1618, draft)  
   why: OriginalBehaviour.FixStairsArrivalWithoutPlace - when no place around the arrival spot is free, place-nearby fails and he keeps the coordinates of his old level (some generated mines: an arrival spot away from its stairs, amid cells that are not ground; he stands in the void; lockstep of direct use-exit calls, split audit fuzz)
-- **B-4595d9** `bug`, flag `FixArrivalFoesStay` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:847` `TacticalBattle.LeaveLevel`  
+- **B-4595d9** `bug`, flag `FixArrivalFoesStay` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:849` `TacticalBattle.LeaveLevel`  
   original: `R023+0x17D2` (1EF8:17D2, draft)  
   why: OriginalBehaviour.FixArrivalFoesStay - when the last member's stairs bring the party together, the enemies fighting on the level he arrives on count as left behind with the level left (R023+0x17D2): those of a following kind freeze and come again at his arrival spot, the others vanish (party-split audit row 12). Decision: fix, the user's choice (2026-12-14, battle Q23): FixArrivalFoesStay, only the enemies away from the floor the party now stands on count as left behind (LeftBehind); those on it stay where they are and the fight with them goes on (TakeStairs). Why: leaving a floor is what makes its enemies left behind, and the member who rejoins leaves only his own floor; foes the party is fighting where he arrives vanishing or freezing is a slip of that bookkeeping, not a rule; when the whole party leaves a floor its foes are all away from the new one, so nothing changes there.
   decision: fix: the user's choice (2026-12-14, battle Q23): FixArrivalFoesStay, only the enemies away from the floor the party now stands on count as left behind (LeftBehind); those on it stay where they are and the fight with them goes on (TakeStairs). Why: leaving a floor is what makes its enemies left behind, and the member who rejoins leaves only his own floor; foes the party is fighting where he arrives vanishing or freezing is a slip of that bookkeeping, not a rule; when the whole party leaves a floor its foes are all away from the new one, so nothing changes there
@@ -867,10 +867,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-3f56bf** `bug`, flag `FixTriggersOfOtherLevels` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.Triggers.cs:16` `TacticalBattle.Triggers`  
   original: `R014+0xD6DA` (19CD:216A, draft)  
   why: OriginalBehaviour.FixTriggersOfOtherLevels - the shown level's triggers are tested at the place of a combatant on any level: an alarm ends the battle, a dart or spell trap fires, a secret door or trap is found by remote (split audit row 4)
-- **B-b2de46** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.cs:62` `TacticalBattle.LockIsDoor`  
+- **B-b2de46** `bug`, flag `FixDissolveByOwnPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Dungeon.cs:62` `TacticalBattle.LockIsDoor`  
   original: `R024+0x0000` (1EF8:0000, draft)  
-  why: DS:CA99 follows the leader's place tests, so a member's Dissolve Lock order dissolves a door or a chest by the leader's last place, not his own (fighter-goto-action R014+0x2170 case 7). Kept as the original (party-split audit row 20). Decision: later, an optional fixed rule after 1.0.
-  decision: later: an optional fixed rule after 1.0
+  why: DS:CA99 follows the leader's place tests, so a member's Dissolve Lock order dissolves a door or a chest by the leader's last place, not his own (fighter-goto-action R014+0x2170 case 7; party-split audit row 20): sent to a door with the leader at a locked chest he opens his last chest, sent to a chest with the leader at a locked door he toggles his last door, and his own lock stays shut. Decision: fix, the user's choice (2026-12-15, battle Q26): OriginalBehaviour.FixDissolveByOwnPlace, the member's own place decides when the order is carried out (DoPlaceAction: the door of the doorway he stands in, else his chest, door first as his menu). Why: the order is the member's, given for the lock he stands at; the flag rewritten by the leader's place is a slip of a shared global, as the Pick Lock orders show by carrying the kind themselves.
+  decision: fix: the user's choice (2026-12-15, battle Q26): OriginalBehaviour.FixDissolveByOwnPlace, the member's own place decides when the order is carried out (DoPlaceAction: the door of the doorway he stands in, else his chest, door first as his menu). Why: the order is the member's, given for the lock he stands at; the flag rewritten by the leader's place is a slip of a shared global, as the Pick Lock orders show by carrying the kind themselves
 - **B-71d98a** `bug`, flag `FixCombatAcrossLevels` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:18` `EffectField.EffectLevel`  
   original: `R019+0x0000` (1EF8:0000, matched)  
   why: OriginalBehaviour.FixCombatAcrossLevels - a spell or potion effect lands on the level SHOWN, whatever level its missile flew on (split audit row 7)

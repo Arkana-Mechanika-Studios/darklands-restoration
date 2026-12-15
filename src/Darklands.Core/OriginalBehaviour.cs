@@ -876,6 +876,10 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rules, battle Q25 (the user's choice, 2026-12-15); B-12142a
     public bool FixDissolveWithoutEaterWater { get => _on[RuleTable.FixDissolveWithoutEaterWater]; set => _on[RuleTable.FixDissolveWithoutEaterWater] = value; }
 
+    /// <summary>A member's Dissolve Lock order works on a door or a chest by the leader's last place; fixed: by the member's own place.</summary>
+    // Not in the original: the Fixed rules, battle Q26 (the user's choice, 2026-12-15); B-b2de46
+    public bool FixDissolveByOwnPlace { get => _on[RuleTable.FixDissolveByOwnPlace]; set => _on[RuleTable.FixDissolveByOwnPlace] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }

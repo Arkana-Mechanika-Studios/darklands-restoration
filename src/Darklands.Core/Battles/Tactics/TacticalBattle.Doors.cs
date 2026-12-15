@@ -352,7 +352,9 @@ public sealed partial class TacticalBattle
         {
             _view.Message(EaterWaterText, 150);
             UseUpDissolveSlot(i);
-            if (!LockIsDoor)
+            // the fix (fix.battle.dissolve-by-own-place): a door when he stands in a doorway, else his chest
+            var isDoor = Battle.Behaviour.FixDissolveByOwnPlace ? (c.Flags & TacticalFlags.InDoorway) != 0 : LockIsDoor;
+            if (!isDoor)
             {
                 OpenChest(i);
             }

@@ -60,8 +60,12 @@ public sealed partial class TacticalBattle
 
     /// <summary>DS:CA99: the pick/dissolve entries are about a door (1) or a chest (0).</summary>
     // BUG: DS:CA99 follows the leader's place tests, so a member's Dissolve Lock order dissolves a door or a chest by the leader's
-    //   last place, not his own (fighter-goto-action R014+0x2170 case 7). Kept as the original (party-split audit row 20). Decision:
-    //   later, an optional fixed rule after 1.0.
+    //   last place, not his own (fighter-goto-action R014+0x2170 case 7; party-split audit row 20): sent to a door with the leader at
+    //   a locked chest he opens his last chest, sent to a chest with the leader at a locked door he toggles his last door, and his
+    //   own lock stays shut. Decision: fix, the user's choice (2026-12-15, battle Q26): OriginalBehaviour.FixDissolveByOwnPlace,
+    //   the member's own place decides when the order is carried out (DoPlaceAction: the door of the doorway he stands in, else
+    //   his chest, door first as his menu). Why: the order is the member's, given for the lock he stands at; the flag rewritten by
+    //   the leader's place is a slip of a shared global, as the Pick Lock orders show by carrying the kind themselves.
     public bool LockIsDoor { get; private set; }
 
     /// <summary>DS:C865: the selected member stands next to a loot pile.</summary>
