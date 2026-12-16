@@ -84,7 +84,9 @@ letter case:
 * `BC/CAVE.FLC@1A40.png`: a battlefield sprite (member and offset);
 * `dropcap_D.png`: a drop capital of the card text;
 * `mod_wayside-shrine_pictures_shrine.png`: a mod's own card picture, `mod:wayside-shrine/pictures/shrine.png` (since
-  1.3, [MODS.md](MODS.md#pictures-picture-of-the-mods-own)); the pack's file wins over the mod's own large picture.
+  1.3, [MODS.md](MODS.md#pictures-picture-of-the-mods-own)); the pack's file wins over the mod's own large picture;
+* `PICS/MAPICON2.PIC#r12c9.png`: a cut picture of the travel map, its sheet's name, `#r` its row and `c` its column (since
+  1.3, [The travel map](#the-travel-map)).
 
 To find the names on a screen, take a shot with the headless host and any pack (an empty folder is enough):
 
@@ -106,6 +108,63 @@ A replaced picture follows the palette: it fades, greys or lightens with the ori
 yet: colour cycling, and sprites drawn in other colours (recoloured figures, markers) keep the replacement's own
 colours.
 
+### The travel map
+
+Since 1.3 (decisions PACKS-Q2 to Q7, MAPTILES-Q1 and Q2). Display only: the game's own view of the map keeps the original's
+numbers, so travel, encounters and saved games are the same with any pack.
+
+| Asset | File | Meaning |
+|---|---|---|
+| terrain codes 1..15 | `PICS/MAPICONS.PIC#r<row>c<column>.png` | row = the code (1..15), column = the neighbour mask (0..15) |
+| terrain codes 16..31 | `PICS/MAPICON2.PIC#r<row>c<column>.png` | row = the code - 16 (0..15), column = the neighbour mask |
+| place icons (codes 50 and up) | `PICS/MAPICON2.PIC#r12c0.png` .. `#r12c15.png` | code 28's row: one picture serves both |
+| party | `PICS/CHARICON.PIC#r<direction>c<frame>.png` | direction 0 standing, 1 north .. 8 north-west, 9 waiting; frame 0..7 |
+| header | `PICS/MAPHEADA.PIC.png` | the strip above the map |
+| clock | `PICS/MAPBRS00.PIC.png`, `03`, `06` .. `21` | one picture every three hours |
+
+The neighbour mask adds 1 (the diagonal neighbour up-left continues the tile), 2 (up-right), 4 (down-left), 8 (down-right).
+The whole sheets `PICS/MAPICONS.PIC.png` and `PICS/MAPICON2.PIC.png` are never drawn: a picture of a whole sheet does
+nothing.
+
+The map's pictures are drawn in the original's order (row by row, the party between the rows the 1992 game draws it
+between), each with its own outline (its alpha), not cut to the original icon's pixels; an icon the pack does not
+replace takes its place in that order in its own pixels. What is drawn over the map (the pointer, boxes, text) stays on
+top.
+
+`pack.json` may give the map's tile size and how its pictures follow the seasons:
+
+```json
+{ "map": { "tile": [32, 24], "rowStep": 8, "oddShift": 16, "party": [26, 26], "seasons": "files" } }
+```
+
+* `tile`: `[width, height]` of a cell on the 320x200 frame; any even width and any height divisible by 3, from 8x6 to
+  260x184. Without it the map is the original's 16x12.
+* `rowStep` (default a third of the height) and `oddShift` (default half the width): the rows' distance and the odd
+  rows' shift, for unusual art only.
+* `party`: `[width, height]` of the party sprite (default 13/16 of the width and 13/12 of the height, rounded).
+* `seasons`: `"files"` (the default) or `"palette"`, see below.
+* A bad value is reported on the console and the map stays 16x12; an unknown key is reported and ignored. Of several
+  packs played at once, the last that has a valid `map` wins.
+* With a bigger tile, an icon the pack does not replace shows the original scaled up; the console lists the icons that
+  have no picture when the pack is loaded.
+* A recording keeps the tile size (`map.geometry`), and its replay draws the map at it whether the pack is there or not:
+  a click on the map points where it pointed when it was recorded.
+
+Seasons. With `"seasons": "files"`, a picture is never recoloured; the pack may give season files beside the base picture
+`<name>.png` (the summer look):
+
+| File | When |
+|---|---|
+| `<name>.winter.png` | December to March |
+| `<name>.spring.png` | April |
+| `<name>.autumn1.png`, `.autumn2.png`, `.autumn3.png` | September from the 3rd, the 5th, the 7th |
+| `<name>.autumn.png` | October, 1 and 2 November, and any autumn step without its own file |
+| `<name>.autumn4.png`, `.autumn5.png`, `.autumn6.png` | November from the 3rd, the 4th, the 5th |
+
+The game takes the step's file, else the season's, else the base (the same month and day the original's season palette
+reads). With `"seasons": "palette"` the base picture follows the season's palette change by the colour fit, as other
+replaced pictures follow a fade: for packs drawn in the original's colours.
+
 ### `pack.json`
 
 Optional; it names files that are not called after their asset, and its entries win over the file names:
@@ -114,7 +173,8 @@ Optional; it names files that are not called after their asset, and its entries 
 { "assets": { "PICS\\STARTSCR.PIC": "title.png", "COMMONSP.IMG#12": "icons/sword.png" } }
 ```
 
-Comments and trailing commas are allowed; paths are relative to the pack folder.
+Comments and trailing commas are allowed; paths are relative to the pack folder. Its `map` key is the travel map's
+([The travel map](#the-travel-map)).
 
 ## Sound packs
 

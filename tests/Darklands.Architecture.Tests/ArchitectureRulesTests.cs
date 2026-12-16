@@ -192,6 +192,22 @@ public sealed class ArchitectureRulesTests
     /// plain hook the hosts set (Darklands.Presentation TesterHooks.Apply, given the host's environment reader). Time and chance come in through IRandomSource and the
     /// game's own clock; files come in through Content.
     /// </summary>
+    /// <summary>
+    /// The travel map's tile geometry (a picture pack's bigger cells, release 1.3) is display only: no assembly of the game uses it, nor
+    /// the map layer or the season files drawn with it, so a pack can never change where the party goes, what it meets or what is saved
+    /// (DESIGN-map-tiles-2026-12-15, section 1; the logical view the steps read keeps the original's numbers in the screen).
+    /// </summary>
+    [Fact]
+    public void TheGameNeverUsesTheMapsTileGeometry()
+    {
+        string[] display = ["Darklands.Platform.TileGeometry", "Darklands.Platform.MapLayer", "Darklands.Platform.MapLayerItem",
+            "Darklands.Platform.MapSeasons", "Darklands.Platform.MapSeasonMode", "Darklands.Platform.MapIcons"];
+        foreach (var name in Game)
+        {
+            Assert.DoesNotContain(Dependencies.Uses(name), use => display.Contains(use.Target.FullName));
+        }
+    }
+
     [Fact]
     public void TheRulesDoNoIoAndReadNoClock()
     {

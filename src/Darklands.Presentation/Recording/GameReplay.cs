@@ -119,6 +119,18 @@ public static class GameReplay
                 notes.Add($"the mods {string.Join(", ", names)} are not here: the replay plays without them and may part early");
             }
         }
+        // the map's geometry the recording was made at (MAPTILES-Q1): the clicks on the map were read through it
+        if (settings.TryGetValue(GameRecording.MapGeometryKey, out var geometryText))
+        {
+            if (Platform.TileGeometry.Parse(geometryText) is { } geometry)
+            {
+                game.Ui.MapGeometry = geometry;
+            }
+            else
+            {
+                notes.Add($"the map geometry \"{geometryText}\" is not one this build reads: the replay draws the map at 16x12 and may part early");
+            }
+        }
         GameSettingsNote.Apply(game, Setting("game"));
         game.Ui.PressedButtonMilliseconds = int.Parse(Setting("pressedButtonMilliseconds") is { Length: > 0 } p ? p : "0", CultureInfo.InvariantCulture);
         game.Ui.EdgeScrollMilliseconds = int.Parse(Setting("edgeScrollMilliseconds") is { Length: > 0 } edge ? edge : "0", CultureInfo.InvariantCulture);

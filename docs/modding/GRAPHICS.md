@@ -13,7 +13,9 @@ Anything the game draws from a picture file, as a whole picture or as one image 
 * the **start screen**, the card pictures (cities, inns, gates, roads, encounters), and other full-screen pictures;
 * **sprites and icons** from the image banks (small icons and the like);
 * the **battle**: the animation frames of fighters and the sprites of the battlefield;
-* the **drop capitals**, the big first letter of a card's text.
+* the **drop capitals**, the big first letter of a card's text;
+* the **travel map**: its terrain tiles, the place icons, the party's sprites, the header and the clock (since 1.3), and
+  even the size of its tiles: see [The travel map](#the-travel-map).
 
 What you replace is always an asset, a picture the game loads as one piece. The game draws the screen at 320x200; a
 replacement is stretched over the rectangle its asset covers.
@@ -30,7 +32,8 @@ replacement is stretched over the rectangle its asset covers.
 * **Recoloured figures and markers**: sprites the game draws in other colours (for example coloured markers) keep the
   colours of your PNG, and are not recoloured.
 * **Changing size or layout.** Your picture is fitted to the original's rectangle. You cannot make a picture bigger on
-  screen, move it, or add a new one.
+  screen, move it, or add a new one. The one exception is the travel map, whose tiles a pack may draw bigger
+  ([The travel map](#the-travel-map)).
 * **One enemy type's figures.** A picture pack replaces an animation file, so every type drawn with it changes, and only in
   the window's picture layer. A mod draws one type's figures (a new type of its own, or a kind of the game's) in the game's
   own frame: [FIGURES.md](FIGURES.md).
@@ -128,9 +131,103 @@ and paths are relative to the pack folder:
 }
 ```
 
-The only key for pictures is `assets`: an object of asset name to file. In JSON, write a `\` in a name as `\\`. A pack's
+The keys for pictures are `assets`, an object of asset name to file, and `map`, the travel map's tile size and seasons
+([The travel map](#the-travel-map)). In JSON, write a `\` in a name as `\\`. A pack's
 `pack.json` may also hold the sound pack's `soundfont` and `card:` keys ([AUDIO.md](AUDIO.md)); the picture loader leaves
 those alone, and any other unknown key is reported and ignored.
+
+## The travel map
+
+Since 1.3 a pack can replace every picture of the travel map, and draw its tiles at a bigger size. The map is still the
+game's: where the party goes, what it meets and how long it takes are the same whatever the pack (the game's own view of
+the map keeps the original's numbers; only the drawing changes).
+
+### The names
+
+The map's pictures are cut from three sheets; each cut picture is named after its sheet, its row and its column
+(`#r<row>c<column>`). The whole sheets (`PICS/MAPICONS.PIC.png`, `PICS/MAPICON2.PIC.png`) are never drawn as they are,
+so a picture of a whole sheet does nothing.
+
+| What | File | Count |
+|---|---|---|
+| terrain codes 1 to 15 | `PICS/MAPICONS.PIC#r<code>c<mask>.png` (rows 1..15) | 15 x 16 |
+| terrain codes 16 to 31 | `PICS/MAPICON2.PIC#r<code - 16>c<mask>.png` (rows 0..15) | 16 x 16 |
+| the place icons (villages, castles, lairs...) | `PICS/MAPICON2.PIC#r12c0.png` to `#r12c15.png` | 16 |
+| the party | `PICS/CHARICON.PIC#r<direction>c<frame>.png` | 10 x 8 |
+| the header strip | `PICS/MAPHEADA.PIC.png` | 1 |
+| the clock (every three hours) | `PICS/MAPBRS00.PIC.png`, `MAPBRS03`, `06` ... `21` | 8 |
+
+* A terrain tile's **column is its neighbour mask**, which of its four diagonal neighbours continue it: add 1 for the
+  one up-left, 2 up-right, 4 down-left, 8 down-right. A road with neighbours up-left and down-right is column 9.
+  Rivers continue into rivers, fords and bridges; lakes into lakes; the road into anything from the road up.
+* The **place icons** are row 12 of the second sheet, which is also terrain code 28's row: one picture serves both.
+* The party's **direction** row is 0 standing, 1 north, 2 north-east ... 8 north-west, 9 waiting; the **frame** 0..7
+  is the step of its walk.
+* Not every mask of every code is drawn on the map; a picture of one never seen is simply unused.
+
+`start.assets.txt` of a shot on the map lists the names it shows (the map's background colour is listed as
+`map:background`; it is not a picture).
+
+### Your own outlines, in the original's order
+
+On the map, each of your pictures is drawn with its own outline (its alpha), not the original icon's: a tree may be taller
+or wider than the original's, inside its cell's rectangle. The tiles are drawn in the original's order, row by row from the
+top, so a row in front covers the row behind it, and the party is drawn between the rows exactly where the 1992 game
+puts it (behind a tree it walks behind, in front of the field it stands on). An icon your pack does not replace is drawn
+in its place in the same order, in its own pixels. Everything drawn over the map (the pointer, a message box, the
+coordinates) stays on top.
+
+### Bigger tiles
+
+The original's tiles are 16x12 on the 320x200 frame, rows 4 pixels apart, odd rows shifted 8 to the right. A pack may
+declare another size in its `pack.json`:
+
+```json
+{ "map": { "tile": [32, 24] } }
+```
+
+* Any **even width** and any **height divisible by 3** (24x18, 32x24, 40x30 ...), from 8x6 up to the map's area (260x184).
+* Bigger tiles mean fewer of them in the map's area: at 32x24 the window shows a quarter of the cells, and the view
+  follows the party. Your pictures are then stretched over a 32x24 rectangle of the frame; draw them at 2x or 4x of that
+  (64x48, 128x96) for a sharp window.
+* An icon your pack does not replace shows the original **scaled up**. The console lists the icons that have no picture
+  when the pack is loaded, so you can make a pack a few tiles at a time.
+* `rowStep` (default a third of the height) and `oddShift` (default half the width) are for unusual art only;
+  `party: [w, h]` sets the party's size (default 13/16 of the width by 13/12 of the height: 26x26 for 32x24).
+* A recording (a problem report) keeps the tile size, so a replay plays the clicks on the map the same, with or without
+  your pack.
+
+### The seasons
+
+The original turns the map's seasons by changing its palette (snow in winter, autumn colours from September). A PNG has no
+palette, so by default your pictures are **never recoloured**: you draw the seasons yourself, as extra files beside the
+base picture.
+
+| File | When |
+|---|---|
+| `<name>.png` | the base picture: summer, and any season you give no file for |
+| `<name>.winter.png` | December to March |
+| `<name>.spring.png` | April |
+| `<name>.autumn.png` | October, and 1-2 November; also any autumn step you give no file for |
+| `<name>.autumn1.png`, `.autumn2`, `.autumn3` | September from the 3rd, from the 5th, from the 7th |
+| `<name>.autumn4.png`, `.autumn5`, `.autumn6` | November from the 3rd, from the 4th, from the 5th |
+
+The game picks the step's file, else the season's (`autumn` for the six steps), else the base. Without any season file a
+tile stays as drawn all year. A pack drawn in the original's own colours (touched-up originals) may instead follow the
+palette as the original does:
+
+```json
+{ "map": { "seasons": "palette" } }
+```
+
+Then the base picture alone goes through the season's colour change.
+
+### Known limits
+
+* The party and the place icons are not changed by the seasons in the original either; the party's sprites keep your
+  colours.
+* With season files the map's pictures do not fade with the palette.
+* The header and the clock keep their size and place whatever the tile size.
 
 ## Step by step: a new title screen
 

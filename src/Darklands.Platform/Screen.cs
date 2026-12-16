@@ -39,9 +39,17 @@ public sealed class Screen
     // Not in the original, like Owners (the 1.1.4 fix of the pointer under a font pack's text: a Discord report). It never changes Pixels.
     public Dictionary<int, int> OnTop { get; } = [];
 
-    /// <summary>Copies <see cref="Owners"/>, <see cref="Texels"/> and <see cref="OnTop"/> to another screen.</summary>
+    /// <summary>
+    /// The travel map's pictures in drawing order while the map is on the screen (null otherwise): a host's high-resolution layer
+    /// draws a picture pack's map tiles with their own outlines in that order (<see cref="Platform.MapLayer"/>).
+    /// </summary>
+    // Not in the original, like Owners (MAPTILES-Q2). It never changes Pixels.
+    public MapLayer? MapLayer { get; set; }
+
+    /// <summary>Copies <see cref="Owners"/>, <see cref="Texels"/>, <see cref="OnTop"/> and <see cref="MapLayer"/> to another screen.</summary>
     public void CopyOwnershipTo(Screen other)
     {
+        other.MapLayer = MapLayer;
         Owners.CopyTo(other.Owners, 0);
         Texels.CopyTo(other.Texels, 0);
         other.OnTop.Clear();
@@ -158,6 +166,36 @@ public static class ScreenOwners
         lock (Gate)
         {
             return OwnColors.TryGetValue(id, out var known) ? known : null;
+        }
+    }
+
+    private static readonly Dictionary<int, (int Width, int Height, byte[] Pixels)> OwnPixels = [];
+
+    /// <summary>
+    /// Records an asset's own palette indices (row by row, <paramref name="width"/> by <paramref name="height"/>; 0 transparent), for a
+    /// host that draws the asset itself (the map layer draws an icon the pack does not replace from them).
+    /// </summary>
+    public static void SetPixels(int id, int width, int height, ReadOnlySpan<byte> pixels)
+    {
+        if (id == 0)
+        {
+            return;
+        }
+        lock (Gate)
+        {
+            if (!OwnPixels.TryGetValue(id, out var known) || known.Width < width || known.Height < height)
+            {
+                OwnPixels[id] = (width, height, pixels.ToArray());
+            }
+        }
+    }
+
+    /// <summary>The asset's own palette indices (<see cref="SetPixels"/>, the largest given), null when none were recorded.</summary>
+    public static (int Width, int Height, byte[] Pixels)? PixelsOf(int id)
+    {
+        lock (Gate)
+        {
+            return OwnPixels.TryGetValue(id, out var known) ? known : null;
         }
     }
 

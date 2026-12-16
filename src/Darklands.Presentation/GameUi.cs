@@ -1020,6 +1020,18 @@ public sealed class GameUi
     public bool ComfortInterface { get; set; }
 
     /// <summary>
+    /// The size the travel map's cells are drawn at: the picture pack's (<c>"map"</c> in its <c>pack.json</c>, docs/PACKS.md), given by the
+    /// host; the original's 16x12 without one. Display only: the game's view of the map keeps the original's numbers, but a click on the
+    /// map is read through it (OverlandPage.ViewTarget), so a recording keeps it (<c>map.geometry</c>) and its replay draws at it.
+    /// </summary>
+    // Not in the original: the 1.3 map tiles in picture packs (PACKS-Q4, MAPTILES-Q1).
+    public TileGeometry MapGeometry { get; set; } = TileGeometry.Original;
+
+    /// <summary>How the picture pack's map tiles follow the seasons (its season files by default); display only.</summary>
+    // Not in the original: PACKS-Q7.
+    public MapSeasonMode MapSeasons { get; set; } = MapSeasonMode.Files;
+
+    /// <summary>
     /// Opens the settings screen (1.2, a registry view the host runs with the game paused; null: no host offers it). The Game menu ends with a
     /// line that calls it, in both interfaces (MenuBar.WithSettingsLine).
     /// </summary>

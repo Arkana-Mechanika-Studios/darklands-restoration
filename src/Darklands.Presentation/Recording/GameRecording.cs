@@ -100,7 +100,16 @@ public sealed class GameRecording : IDisposable
         StartSettings["pressedButtonMilliseconds"] = game.Ui.PressedButtonMilliseconds.ToString(CultureInfo.InvariantCulture);
         StartSettings["edgeScrollMilliseconds"] = game.Ui.EdgeScrollMilliseconds.ToString(CultureInfo.InvariantCulture);
         StartSettings["keyScrollMilliseconds"] = game.Ui.KeyScrollMilliseconds.ToString(CultureInfo.InvariantCulture);
+        // the picture pack's map geometry by value (MAPTILES-Q1): a click on the map is read through it, so the replay draws at it, the
+        //   pack there or not; none for the original's 16x12 (a recording made before 1.3 has none either)
+        if (!game.Ui.MapGeometry.IsOriginal)
+        {
+            StartSettings[MapGeometryKey] = game.Ui.MapGeometry.ToString();
+        }
     }
+
+    /// <summary>The setting that keeps the map's geometry (<see cref="Platform.TileGeometry.ToString"/>).</summary>
+    public const string MapGeometryKey = "map.geometry";
 
     /// <summary>The settings that change what the game does at the start (by name; packs and mods by their folders' names).</summary>
     public Dictionary<string, string> StartSettings { get; } = new(StringComparer.Ordinal);

@@ -605,6 +605,12 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
         var scalable = game.Ui.PackFonts.Values.Any(f => f is Darklands.Platform.IScalableFont);
         _ = pictures.PreloadAsync();
         host.Renderer = pictureFolders.Count > 0 || cardPictures || scalable ? new HdRenderer(pictures) : null;
+        // the map's tile size is the start's (a recording keeps it); its seasons are display only and follow the packs read again
+        game.Ui.MapSeasons = pictures.Map.Seasons;
+        if (!pictures.Map.Geometry.Equals(game.Ui.MapGeometry))
+        {
+            lines.Add($"map tiles: the packs now draw the map at {pictures.Map.Geometry.CellWidth}x{pictures.Map.Geometry.CellHeight}; restart the game to use it");
+        }
         // the sound: the mixer plays the pack read again from the next cue (none at the start: a restart gives one)
         var soundLayers = (settings.AudioPack is { } audio ? [audio] : Array.Empty<string>()).Concat(again.SoundLayers).ToList();
         if (soundMixer is null)
@@ -718,6 +724,10 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
             + " (set savesFolder in the settings file, DARKLANDS_SAVES or --saves to choose another folder).");
     }
     game.SaveDirectory = saves.Folder;
+    // the picture pack's travel map (docs/PACKS.md, "The travel map"): its tile size and seasons, given to the game, which draws the map
+    //   at it (display only; the recording keeps the size, GameRecording.Attach)
+    game.Ui.MapGeometry = (host.Renderer?.Pack ?? HdPack.Empty).Map.Geometry;
+    game.Ui.MapSeasons = (host.Renderer?.Pack ?? HdPack.Empty).Map.Seasons;
     // the recording's start: the packs by their folders' names (no path of the player's), the saves folder as it is now, the game's setup
     if (settings.LanguagePack is { } recordedLanguage)
     {

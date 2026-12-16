@@ -737,6 +737,13 @@ host.Inspect = (frame, x, y, step) =>
     }
 };
 #endif
+// the picture pack's travel map (docs/PACKS.md, "The travel map"): the game draws the map at its tile size (display only; a recording
+//   keeps the size, GameRecording.Attach)
+if (ScriptedHost.HdRenderer?.Pack.Map is { } mapTiles)
+{
+    game.Ui.MapGeometry = mapTiles.Geometry;
+    game.Ui.MapSeasons = mapTiles.Seasons;
+}
 var recordingWritten = false;
 void WriteRecording()
 {

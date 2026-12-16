@@ -15,6 +15,8 @@ namespace Darklands.Rendering;
 /// <para>A drawing whose rectangle holds no pixel of another replaced drawing is drawn whole and the overlay cuts it to
 /// its pixels: its picture changes only when its colours do, so a pointer moving over it costs nothing. Drawings
 /// overlapping another replaced drawing are masked to their own pixels instead (rebuilt when those change).</para>
+/// <para>The travel map (<see cref="Screen.MapLayer"/>) is drawn again as one layer in the map drawing's order, each replaced tile
+/// with its own outline (<see cref="MapLayerPainter"/>); the map's pixels are never separate drawings.</para>
 /// <para>Without a pack, or when nothing on the screen has a replacement, the frame is the base layer alone: exactly the
 /// picture hosts showed before (<see cref="FrameCompositor"/>).</para>
 /// <para>Palette effects: for an asset whose own colours are known (<see cref="ScreenOwners.OwnColorsOf"/>: pictures), each
@@ -31,6 +33,7 @@ public sealed class HdRenderer(HdPack pack)
     private readonly int[] _drawingAt = new int[Screen.Width * Screen.Height];
     private Dictionary<DrawingKey, DrawingCache> _cache = [];
     private readonly TextLayer _text = new();
+    private readonly MapLayerPainter _map = new(pack);
 
     public HdPack Pack => pack;
 
@@ -60,8 +63,14 @@ public sealed class HdRenderer(HdPack pack)
         {
             return new HdFrame(output, items);
         }
+        // the travel map's pictures in their drawing order, when the pack replaces any (MapLayerPainter): over the frame, under the rest
+        var map = _map.Item(screen, output);
+        if (map is not null)
+        {
+            items.Add(map);
+        }
         var drawings = FindDrawings(screen);
-        if (drawings.Count == 0)
+        if (drawings.Count == 0 && map is null)
         {
             _cache = [];
             return new HdFrame(output, items);
@@ -80,9 +89,22 @@ public sealed class HdRenderer(HdPack pack)
             items.Add(new DrawItem(texture, Destination(placement, output), DrawFilter.Linear, placement));
         }
         _cache = newCache;
+        var (lastOwner, lastMapOwned) = (0, false);
+        var (areaX, areaY, areaWidth, areaHeight) = MapLayer.Area;
         for (var i = 0; i < _overlay.Argb.Length; i++)
         {
-            _overlay.Argb[i] = _drawingAt[i] >= 0 ? 0 : _base.Argb[i];
+            // with the map layer, the frame's map pixels inside the map's area are the layer's (everything drawn over them stays)
+            var mapOwned = false;
+            if (map is not null && i % Screen.Width - areaX is var x && (uint)x < areaWidth && i / Screen.Width - areaY is var y && (uint)y < areaHeight)
+            {
+                var owner = screen.Owners[i];
+                if (owner != lastOwner)
+                {
+                    (lastOwner, lastMapOwned) = (owner, MapIcons.IsMapOwner(owner));
+                }
+                mapOwned = owner != 0 && lastMapOwned;
+            }
+            _overlay.Argb[i] = _drawingAt[i] >= 0 || mapOwned ? 0 : _base.Argb[i];
         }
         _overlay.Changed();
         items.Add(new DrawItem(_overlay, output, DrawFilter.Nearest, null));
@@ -104,7 +126,7 @@ public sealed class HdRenderer(HdPack pack)
     }
 
     /// <summary>The output coordinate of a screen coordinate (rounded down, as nearest-pixel scaling places pixel edges).</summary>
-    private static int Edge(int screen, int outputStart, int outputSize, int screenSize) =>
+    internal static int Edge(int screen, int outputStart, int outputSize, int screenSize) =>
         outputStart + (int)FrameCompositor.FloorDiv((long)screen * outputSize, screenSize);
 
     /// <summary>
@@ -134,7 +156,8 @@ public sealed class HdRenderer(HdPack pack)
             }
             else if (!owners.TryGetValue(owner, out asset))
             {
-                asset = Replacement(owner) is { } replacement && ScreenOwners.SizeOf(owner) is var (w, h)
+                // the travel map's pictures are the map layer's (MapLayerPainter), drawn in their order, never as separate drawings
+                asset = !MapIcons.IsMapOwner(owner) && Replacement(owner) is { } replacement && ScreenOwners.SizeOf(owner) is var (w, h)
                     ? new Asset(ScreenOwners.NameOf(owner)!, w, h, replacement, ScreenOwners.OwnColorsOf(owner) is { } c && c.Pixels.Length == w * h ? c : null)
                     : null;
                 owners[owner] = asset;

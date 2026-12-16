@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Darklands.Platform;
 
 namespace Darklands.Rendering;
 
@@ -28,12 +29,19 @@ public sealed class HdPack
     private readonly List<string> _problems;
     private readonly Lock _gate = new();
 
-    private HdPack(string? folder, Dictionary<string, string> files, List<string> problems)
+    private HdPack(string? folder, Dictionary<string, string> files, List<string> problems, MapTiles? map = null)
     {
         Folder = folder;
         _files = files;
         _problems = problems;
+        Map = map ?? MapTiles.Original;
     }
+
+    /// <summary>
+    /// The travel map's tiles as the pack declares them (<c>"map"</c> in <c>pack.json</c>, docs/PACKS.md): the geometry the map is
+    /// drawn at and how its pictures follow the seasons; the original's 16x12 with season files when the pack says nothing.
+    /// </summary>
+    public MapTiles Map { get; }
 
     /// <summary>No replacements: the frame is drawn as it is.</summary>
     public static HdPack Empty { get; } = new(null, new Dictionary<string, string>(StringComparer.Ordinal), []);
@@ -87,7 +95,9 @@ public sealed class HdPack
         : _files.ContainsKey(Key(assetName)) ? Key(assetName) : null;
 
     /// <summary>Indexes the folder's PNG files and its manifest (the pictures are read later).</summary>
-    public static HdPack Load(string folder)
+    public static HdPack Load(string folder) => WithMapWarning(LoadLayer(folder));
+
+    private static HdPack LoadLayer(string folder)
     {
         var problems = new List<string>();
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -115,11 +125,12 @@ public sealed class HdPack
             }
         }
         var manifest = Path.Combine(full, ManifestName);
+        MapTiles? map = null;
         if (File.Exists(manifest))
         {
-            ReadManifest(full, manifest, files, problems);
+            map = ReadManifest(full, manifest, files, problems);
         }
-        return new HdPack(full, files, problems);
+        return new HdPack(full, files, problems, map) { _declaresMap = map is not null };
     }
 
     /// <summary>
@@ -136,27 +147,60 @@ public sealed class HdPack
         }
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
         var problems = new List<string>();
+        MapTiles? map = null;
         foreach (var folder in folders.Where(Directory.Exists))
         {
-            var layer = Load(folder);
+            var layer = LoadLayer(folder);
             problems.AddRange(layer.Problems);
             foreach (var (key, path) in layer._files)
             {
                 files[key] = path;
             }
+            // the last layer that declares a valid map wins, as a picture does (MAPTILES, packs as mods)
+            if (layer._declaresMap)
+            {
+                map = layer.Map;
+            }
         }
-        return new HdPack(folders.Count > 0 ? Path.GetFullPath(folders[0]) : "", files, problems);
+        return WithMapWarning(new HdPack(folders.Count > 0 ? Path.GetFullPath(folders[0]) : "", files, problems, map));
     }
 
-    private static void ReadManifest(string folder, string manifest, Dictionary<string, string> files, List<string> problems)
+    // whether the layer's manifest declared a valid "map" (a stacked pack keeps the last one)
+    private bool _declaresMap;
+
+    /// <summary>
+    /// The pack with a warning (in <see cref="Problems"/>) when it declares a bigger map tile than the original's and does not replace
+    /// every map icon: those show the original scaled up (PACKS-Q6), and the warning names them for the artist.
+    /// </summary>
+    private static HdPack WithMapWarning(HdPack pack)
     {
+        if (pack.Map.Geometry.IsOriginal)
+        {
+            return pack;
+        }
+        var missing = MapIcons.All.Where(name => !pack.Has(name)).ToList();
+        if (missing.Count > 0)
+        {
+            const int Named = 12;
+            pack._problems.Add($"HD pack: map tiles {pack.Map.Geometry.CellWidth}x{pack.Map.Geometry.CellHeight}: {missing.Count} of "
+                + $"{MapIcons.All.Count()} map icons have no picture and show the original scaled up: "
+                + string.Join(", ", missing.Take(Named).Select(name => Key(name) + ".png"))
+                + (missing.Count > Named ? $" and {missing.Count - Named} more" : "") + " (docs/PACKS.md, \"The travel map\")");
+        }
+        return pack;
+    }
+
+    /// <summary>Reads the manifest's asset names into <paramref name="files"/>; returns its valid <c>map</c> (null: none, or not valid).</summary>
+    private static MapTiles? ReadManifest(string folder, string manifest, Dictionary<string, string> files, List<string> problems)
+    {
+        MapTiles? map = null;
         try
         {
             using var document = JsonDocument.Parse(File.ReadAllText(manifest), ManifestOptions);
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
                 problems.Add($"HD pack: {manifest}: the top level must be an object; ignored");
-                return;
+                return null;
             }
             foreach (var property in document.RootElement.EnumerateObject())
             {
@@ -167,6 +211,12 @@ public sealed class HdPack
                 if (property.Name is "name" or "author" or "description")
                 {
                     continue;   // what the pack is, for the launcher and the Mods tab (a pack folder played as a mod, release 1.3 step L2)
+                }
+                if (property.Name == "map")
+                {
+                    // the travel map's tile size and seasons (release 1.3, PACKS-Q4/Q5/Q7)
+                    map = MapTiles.Read(property.Value, problem => problems.Add($"HD pack: {manifest}: \"map\": {problem}"));
+                    continue;
                 }
                 if (property.Name != "assets")
                 {
@@ -198,7 +248,9 @@ public sealed class HdPack
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
             problems.Add($"HD pack: {manifest}: {e.Message}; manifest ignored");
+            return null;
         }
+        return map;
     }
 
     /// <summary>
@@ -220,7 +272,7 @@ public sealed class HdPack
         }
         lock (_gate)
         {
-            return new HdPack(Folder, files, [.. _problems]);
+            return new HdPack(Folder, files, [.. _problems], Map) { _declaresMap = _declaresMap };
         }
     }
 

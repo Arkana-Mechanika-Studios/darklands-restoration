@@ -5,7 +5,11 @@ using Darklands.Simulation.Overland;
 
 namespace Darklands.Presentation;
 
-/// <summary>The travel map's pictures: the terrain tiles (code by neighbour mask), the place icons and the party's sprites.</summary>
+/// <summary>
+/// The travel map's pictures: the terrain tiles (code by neighbour mask), the place icons and the party's sprites, each named for
+/// picture packs (<see cref="MapIcons"/>: <c>PICS\MAPICON2.PIC#r12c9</c>) and drawn at a <see cref="TileGeometry"/>'s size (the
+/// original's 16x12 and 13x13, or a pack's bigger cell, the original's pixels scaled up).
+/// </summary>
 // orig: R030+0x1F30 (1462:1F30, matched): MAPICONS.PIC rows 1..15 and MAPICON2.PIC rows 0..15 cut into 16x12 icons, CHARICON.PIC into 13x13 sprites at (c * 14 + 1, r * 14 + 1) (10 rows of 8), then mapheada and mapbrs00..21
 public sealed class OverlandTiles
 {
@@ -15,14 +19,22 @@ public sealed class OverlandTiles
     private readonly IndexedImage[] _tiles = new IndexedImage[32 * 16];
     private readonly IndexedImage[] _party = new IndexedImage[10 * 8];
 
-    public OverlandTiles(IndexedImage first, IndexedImage second, IndexedImage party)
+    /// <summary>The pictures at the original's sizes.</summary>
+    public OverlandTiles(IndexedImage first, IndexedImage second, IndexedImage party) : this(first, second, party, TileGeometry.Original)
     {
+    }
+
+    /// <summary>The pictures at <paramref name="geometry"/>'s sizes (the original's pixels scaled up when it is bigger).</summary>
+    public OverlandTiles(IndexedImage first, IndexedImage second, IndexedImage party, TileGeometry geometry)
+    {
+        Geometry = geometry;
         for (var code = 1; code < 32; code++)
         {
             var (sheet, sheetRow) = code < 16 ? (first, code) : (second, code - 16);
             for (var mask = 0; mask < 16; mask++)
             {
-                _tiles[code * 16 + mask] = Cut(sheet, mask * 16, sheetRow * TileHeight, 16, TileHeight);
+                _tiles[code * 16 + mask] = Named(Cut(sheet, mask * 16, sheetRow * TileHeight, 16, TileHeight), MapIcons.Tile(code, mask),
+                    geometry.CellWidth, geometry.CellHeight);
             }
         }
         // Place icons sit in MAPICON2 row 12, which is also code 28's row.
@@ -30,10 +42,14 @@ public sealed class OverlandTiles
         {
             for (var frame = 0; frame < 8; frame++)
             {
-                _party[direction * 8 + frame] = Cut(party, frame * 14 + 1, direction * 14 + 1, SpriteSize, SpriteSize);
+                _party[direction * 8 + frame] = Named(Cut(party, frame * 14 + 1, direction * 14 + 1, SpriteSize, SpriteSize), MapIcons.Party(direction, frame),
+                    geometry.PartyWidth, geometry.PartyHeight);
             }
         }
     }
+
+    /// <summary>The size the pictures are drawn at.</summary>
+    public TileGeometry Geometry { get; }
 
     /// <summary>The icon of terrain <paramref name="code"/> (1..31) with neighbour mask <paramref name="mask"/>.</summary>
     // orig: the icon strip is ICONS[r][c] = R136+0xF92C[r * 16 + c]: MAPICONS rows 1..15 are ICONS[0..14], MAPICON2 rows 0..15 are ICONS[15..30]
@@ -46,6 +62,26 @@ public sealed class OverlandTiles
     /// <summary>The picture of a place icon (codes 50 and up).</summary>
     // orig: place icons (codes 50 and up) are R136+0xF92C[code + 382] = ICONS[27][code - 50]
     public IndexedImage Icon(int code) => _tiles[28 * 16 + Math.Min(15, code - Core.World.Terrain.FirstPlaceIcon)];
+
+    /// <summary>
+    /// The cut picture under its name (<see cref="MapIcons"/>), at <paramref name="width"/> by <paramref name="height"/> (whole source
+    /// pixels, nearest), with its pixels recorded for the renderer's map layer (it draws an icon the pack does not replace from them).
+    /// </summary>
+    // Not in the original: the names and the sizes of the 1.3 map tiles in picture packs (PACKS-Q2, Q6).
+    private static IndexedImage Named(IndexedImage cut, string name, int width, int height)
+    {
+        var pixels = new byte[width * height];
+        for (var row = 0; row < height; row++)
+        {
+            for (var column = 0; column < width; column++)
+            {
+                pixels[row * width + column] = cut.Pixels[row * cut.Height / height * cut.Width + column * cut.Width / width];
+            }
+        }
+        var image = new IndexedImage(width, height, pixels, name);
+        ScreenOwners.SetPixels(ScreenOwners.IdOf(name, width, height), width, height, pixels);
+        return image;
+    }
 
     private static IndexedImage Cut(IndexedImage sheet, int x, int y, int width, int height)
     {
@@ -69,6 +105,10 @@ public sealed class OverlandTiles
 /// </summary>
 // orig: the screen page 0 of the driver (the window at DS:27F4): R030+0x20D2 draws the map and the header there when the view moved or after a
 //   redraw, R030+0x1300 the clock picture when an hour passed, R030+0x16C6 the party's 17 x 21 rectangle every pass of 0c44
+// Not in the original (1.3, the map tiles in picture packs): beside the pixels the page records which picture drew each (the frame's
+//   owners and texels, as Canvas.Draw does) and the pictures in drawing order (Layer, for the renderer's map layer); a pack's bigger
+//   cells (TileGeometry) are drawn by DrawScaled, from the world map around a camera of its own. The original's numbers and pixels
+//   are those of DrawMap and DrawParty, untouched.
 public sealed class OverlandPage
 {
     public const int Left = 60;
@@ -118,12 +158,45 @@ public sealed class OverlandPage
     private readonly Screen _page = new();
     private readonly Canvas _canvas;
     private readonly byte[] _patch = new byte[PatchWidth * PatchHeight];
+    // the owner and texel of each pixel of the party's buffer, carried with the pixels to the page (Not in the original)
+    private readonly int[] _patchOwners = new int[PatchWidth * PatchHeight];
+    private readonly int[] _patchTexels = new int[PatchWidth * PatchHeight];
     private CellBuffer? _cells;
+    private readonly TileGeometry _geometry;
 
-    public OverlandPage()
+    // the map's pictures as DrawMap drew them, with the cell buffer's row of each (the party is put between them: Layer)
+    private readonly List<(int Row, MapLayerItem Item)> _cellItems = [];
+
+    // DrawScaled's camera: the map column and row of its first cell (a pack's geometry follows the marker with it, not the view)
+    private int _cameraColumn;
+    private int _cameraRow;
+    private bool _cameraPlaced;
+
+    /// <summary>A page of the original's geometry.</summary>
+    public OverlandPage() : this(TileGeometry.Original)
+    {
+    }
+
+    /// <summary>A page that draws the map at <paramref name="geometry"/> (the original's: DrawMap and DrawParty; another: DrawScaled).</summary>
+    public OverlandPage(TileGeometry geometry)
     {
         _canvas = new Canvas(_page);
+        _geometry = geometry;
     }
+
+    /// <summary>The size the map's cells are drawn at.</summary>
+    public TileGeometry Geometry => _geometry;
+
+    /// <summary>The season step of the pictures the next <see cref="Layer"/> asks for (<see cref="MapSeasons.StepOf"/>; null: the base pictures).</summary>
+    public string? Season { get; set; }
+
+    /// <summary>The map icons' own colours for a pack whose seasons follow the palette (<see cref="MapLayer.OwnPalette"/>); null otherwise.</summary>
+    public uint[]? OwnPalette { get; set; }
+
+    /// <summary>The map's pictures in the order the last <see cref="DrawParty"/> or <see cref="DrawScaled"/> drew them (null before).</summary>
+    public MapLayer? Layer { get; private set; }
+
+    private static int BackgroundOwner => ScreenOwners.IdOf(MapIcons.Background);
 
     /// <summary>The page's pixels (only the columns from <see cref="Left"/> on are drawn).</summary>
     public Screen Screen => _page;
@@ -160,11 +233,21 @@ public sealed class OverlandPage
     //   row buffer as the original reads and scrolls it).
     public void DrawMap(WorldMap map, OverlandTiles tiles, int viewColumn, int viewTop, int viewRows, byte background, IndexedImage? header, IndexedImage? clock)
     {
+        map.Buffer.Fill(viewColumn, viewTop, viewRows);
+        DrawCells(map, tiles, viewColumn, viewTop, viewRows, background, header, clock);
+    }
+
+    /// <summary>
+    /// <see cref="DrawMap"/> without the fill of the cell buffer: the map screen fills it itself (<see cref="CellBuffer.Fill"/>), at the
+    /// same moments whatever the geometry, as the simulation reads it.
+    /// </summary>
+    public void DrawCells(WorldMap map, OverlandTiles tiles, int viewColumn, int viewTop, int viewRows, byte background, IndexedImage? header, IndexedImage? clock)
+    {
         _cells = map.Buffer;
-        _cells.Fill(viewColumn, viewTop, viewRows);
+        _cellItems.Clear();
         viewColumn = Math.Max(viewColumn, 1);
         var firstRow = viewTop + Math.Max(viewRows, 1);
-        _canvas.Fill(Left, AreaY, AreaWidth, AreaHeight, background);
+        FillBackground(background);
         for (var y = 1; y <= 48; y++)
         {
             var odd = (firstRow + y - 1) % 2;
@@ -172,15 +255,33 @@ public sealed class OverlandPage
             {
                 if (CellAt(y, x) != 0)
                 {
-                    DrawClipped(TileAt(tiles, y, x, odd), Left - BufferCrop + (x - 1) * 16 + odd * 8, AreaY - BufferCrop + (y - 1) * 4);
+                    DrawClipped(TileAt(tiles, y, x, odd), Left - BufferCrop + (x - 1) * 16 + odd * 8, AreaY - BufferCrop + (y - 1) * 4, y);
                 }
             }
         }
+        DrawChrome(header, clock);
+    }
+
+    /// <summary>The header picture at (60, 0) and the clock (DrawMap's last two pictures; a pack's geometry draws the area alone).</summary>
+    public void DrawChrome(IndexedImage? header, IndexedImage? clock)
+    {
         if (header is not null)
         {
             _canvas.Draw(header, Left, 0, transparent: true);
         }
         DrawClock(clock);
+    }
+
+    // the area cleared to the background colour, its pixels the map background's (Not in the original: the owner, for the map layer)
+    private void FillBackground(byte background)
+    {
+        _canvas.Fill(Left, AreaY, AreaWidth, AreaHeight, background);
+        var owner = BackgroundOwner;
+        for (var y = AreaY; y < AreaY + AreaHeight; y++)
+        {
+            Array.Fill(_page.Owners, owner, y * Screen.Width + Left, AreaWidth);
+            Array.Fill(_page.Texels, 0, y * Screen.Width + Left, AreaWidth);
+        }
     }
 
     /// <summary>The clock picture at (289, 0), as the step draws it when an hour passed.</summary>
@@ -223,6 +324,8 @@ public sealed class OverlandPage
         var terrain = code > 50 ? 28 : code;
         var lift = Lift(terrain, fy, fx);
         Array.Fill(_patch, background, 0, _patch.Length);
+        Array.Fill(_patchOwners, BackgroundOwner);
+        Array.Fill(_patchTexels, 0);
         var sprite = tiles.Party(direction, frame);
         for (var r = row - 6; r <= row + 3; r++)
         {
@@ -259,11 +362,33 @@ public sealed class OverlandPage
                 var at = offset + dx + i;
                 if ((uint)at < Screen.Width * Screen.Height)
                 {
-                    _canvas[at % Screen.Width, at / Screen.Width] = _patch[(sy + j) * PatchWidth + sx + i];
+                    var from = (sy + j) * PatchWidth + sx + i;
+                    _canvas.Plot(at % Screen.Width, at / Screen.Width, _patch[from], _patchOwners[from], _patchTexels[from]);
                 }
             }
         }
+        // Not in the original: the map's pictures in drawing order, the sprite after the rows DrawnAfter names (the map layer)
+        var spriteItem = Item(sprite, x + 0x34 + 2, y - lift + 9);
+        var after = Enumerable.Range(row - 6, 10).Where(r => DrawnAfter(row, r, terrain, fy)).ToList();
+        var items = new List<MapLayerItem>(_cellItems.Count + 2);
+        var k = 0;
+        foreach (var (cellRow, item) in _cellItems)
+        {
+            for (; k < after.Count && after[k] < cellRow; k++)
+            {
+                items.Add(spriteItem);
+            }
+            items.Add(item);
+        }
+        for (; k < after.Count; k++)
+        {
+            items.Add(spriteItem);
+        }
+        Layer = new MapLayer(background, items, Season, OwnPalette);
     }
+
+    private static MapLayerItem Item(IndexedImage image, int x, int y) =>
+        new(ScreenOwners.IdOf(image.AssetName, image.Width, image.Height), x, y, image.Width, image.Height);
 
     // C: 20d2's cell buffer read as one array (CellBuffer's flat index, 19 per row): a column past the row's end is the next row's first cell,
     //   rows 50 and 51 (16c6's last rows and masks for a marker at the view's bottom, DS:2868 0xAD..0xB1) the 70 bytes after the buffer (zeros
@@ -297,6 +422,113 @@ public sealed class OverlandPage
         _ => neighbour == code,
     };
 
+    // ---- A pack's geometry (Not in the original: the 1.3 map tiles in picture packs, PACKS-Q3..Q6, DESIGN-map-tiles-2026-12-15) ----
+    // The map is drawn whole every pass at the pack's cell size, from the world map's own cells (WorldMap.Cell, the masks of
+    //   WorldMap.NeighbourMask: the same tests as TileAt) around a camera of its own that follows the marker; the party is drawn between
+    //   the rows as 16c6 orders it (DrawnAfter), at its place in its cell (fx, fy and the lift, in the original's map pixels) scaled to
+    //   the cell. Nothing here is read by the game: the cell buffer, the marker and the view keep the original's numbers.
+
+    /// <summary>Places the camera on the marker again at the next <see cref="DrawScaled"/> (a new visit of the map).</summary>
+    public void ResetCamera() => _cameraPlaced = false;
+
+    /// <summary>Puts the camera's first cell at map column <paramref name="column"/> and row <paramref name="row"/> (it follows the marker from there).</summary>
+    public void PlaceCamera(int column, int row) => (_cameraColumn, _cameraRow, _cameraPlaced) = (column, row, true);
+
+    /// <summary>The camera's first cell (map column and row).</summary>
+    public (int Column, int Row) Camera => (_cameraColumn, _cameraRow);
+
+    /// <summary>
+    /// The map's area at the page's geometry, the party at map pixel (<paramref name="markerX"/>, <paramref name="markerY"/>) (the
+    /// marker's absolute position, 16 to a column and 4 to a row), the sprite of <paramref name="direction"/> and <paramref name="frame"/>.
+    /// </summary>
+    public void DrawScaled(WorldMap map, OverlandTiles tiles, int markerX, int markerY, int direction, int frame, byte background)
+    {
+        var g = _geometry;
+        var (partyColumn, partyRow) = WorldMap.CellAt(markerX, markerY);
+        // the party's place in its cell and its lift, as 16c6 takes them (DrawParty): logical map pixels
+        var fy = (markerY + 11) % 4;
+        var fx = (markerX + (partyRow % 2 != 0 ? 16 : 24)) % 16;
+        var code = map.Cell(partyColumn, partyRow);
+        var terrain = code > 50 ? 28 : code;
+        var lift = Lift(terrain, fy, fx);
+        FollowMarker(map, markerX, markerY, partyColumn, partyRow);
+        var sprite = tiles.Party(direction, frame);
+        // the sprite's corner is 2 map pixels right of the marker and 1 - lift below it (DrawParty's x + 0x36, y - lift + 9 on the frame)
+        var spriteX = FrameX(markerX + 2);
+        var spriteY = FrameY(markerY + 1 - lift);
+        _cellItems.Clear();
+        FillBackground(background);
+        var items = new List<MapLayerItem>();
+        // rows above the camera's first one may reach into the area when a pack's cell is more than three rows high
+        var first = _cameraRow - Math.Max(0, (g.CellHeight - 1) / g.RowStep - 2);
+        for (var row = first; row < _cameraRow + g.Rows; row++)
+        {
+            var odd = row & 1;
+            var y = FrameY(row * WorldMap.RowHeight);
+            for (var column = _cameraColumn; column < _cameraColumn + g.Columns; column++)
+            {
+                var cell = map.Cell(column, row);
+                if (cell != 0)
+                {
+                    var image = cell >= Core.World.Terrain.FirstPlaceIcon ? tiles.Icon(cell) : tiles.Tile(cell, map.NeighbourMask(column, row));
+                    DrawClipped(image, TileGeometry.AreaX - g.CropX + (column - _cameraColumn) * g.CellWidth + odd * g.OddShift, y, row);
+                }
+            }
+            if (DrawnAfter(partyRow, row, terrain, fy))
+            {
+                DrawClipped(sprite, spriteX, spriteY, row);
+            }
+        }
+        items.AddRange(_cellItems.Select(c => c.Item));
+        Layer = new MapLayer(background, items, Season, OwnPalette);
+    }
+
+    // a map pixel's place on the frame at the page's geometry: the area's corner less the crop, the camera's first cell at it
+    private int FrameX(int mapX) => TileGeometry.AreaX - _geometry.CropX + _geometry.ScaleX(mapX - _cameraColumn * WorldMap.TileWidth);
+
+    private int FrameY(int mapY) => TileGeometry.AreaY - _geometry.CropY + _geometry.ScaleY(mapY - _cameraRow * WorldMap.RowHeight);
+
+    /// <summary>
+    /// The camera: placed with the marker in the middle of the area at a visit's first draw, and again whenever the marker comes within
+    /// two cells of the area's edge (it moves in whole cells), kept inside the map.
+    /// </summary>
+    private void FollowMarker(WorldMap map, int markerX, int markerY, int column, int row)
+    {
+        var g = _geometry;
+        var (x, y) = (FrameX(markerX), FrameY(markerY));
+        var near = x < TileGeometry.AreaX + 2 * g.CellWidth || x > TileGeometry.AreaX + TileGeometry.AreaWidth - 2 * g.CellWidth
+            || y < TileGeometry.AreaY + 2 * g.CellHeight || y > TileGeometry.AreaY + TileGeometry.AreaHeight - 2 * g.CellHeight;
+        if (_cameraPlaced && !near)
+        {
+            return;
+        }
+        var (columns, rows) = (TileGeometry.AreaWidth / g.CellWidth, TileGeometry.AreaHeight / g.RowStep);
+        _cameraColumn = Math.Clamp(column - columns / 2, 0, Math.Max(0, map.Width - columns));
+        _cameraRow = Math.Clamp(row - rows / 2 - 2, 0, Math.Max(0, map.Height - rows));
+        _cameraPlaced = true;
+    }
+
+    /// <summary>
+    /// Where a click on the frame at (<paramref name="mouseX"/>, <paramref name="mouseY"/>) points in the game's own view (the target the
+    /// marker walks towards), for the marker at map pixel (<paramref name="markerX"/>, <paramref name="markerY"/>) of a view whose corner is
+    /// map pixel (<paramref name="originX"/>, <paramref name="originY"/>). The original's geometry: the original's own line. A pack's: the
+    /// click's offset from the marker on the frame, taken back to map pixels, so that a click on a point of the map gives the direction a
+    /// click on the same point gives at 16x12.
+    /// </summary>
+    // C: the original's target is (pointer-column - 0x41, pointer-row - 0x15): the marker at view (vx, vy) stands where a click at
+    //   (vx + 0x41, vy + 0x15) points, i.e. 13 map pixels right of and below its own corner on the frame
+    public (int X, int Y) ViewTarget(int mouseX, int mouseY, int markerX, int markerY, int originX, int originY)
+    {
+        if (_geometry.IsOriginal)
+        {
+            return (mouseX - Left - 5, mouseY - AreaY - 5);
+        }
+        var x = markerX - originX + _geometry.UnscaleX(mouseX - FrameX(markerX + 13));
+        var y = markerY - originY + _geometry.UnscaleY(mouseY - FrameY(markerY + 13));
+        // the targets a click can give at 16x12 (a point right of the panel, on the frame): any other is on the same side of the marker
+        return (Math.Clamp(x, Left + 1 - Left - 5, Screen.Width - 1 - Left - 5), Math.Clamp(y, -AreaY - 5, Screen.Height - 1 - AreaY - 5));
+    }
+
     /// <summary>The page's columns from <see cref="Left"/> on, onto the screen.</summary>
     public void CopyTo(Canvas canvas) =>
         canvas.CopyFrom(new SavedScreen(_page.Pixels, _page.Palette, _page.Owners, _page.Texels), Left, 0, Screen.Width - Left, Screen.Height);
@@ -304,6 +536,7 @@ public sealed class OverlandPage
     // C: the driver's entry 6 (MGRAPHIC.EXE 0C67): a picture clipped to the window (columns 0..0x37, rows 0..0x32), colour 0 transparent
     private void Patch(IndexedImage image, int x, int y)
     {
+        var owner = ScreenOwners.IdOf(image.AssetName, image.Width, image.Height);
         for (var row = 0; row < image.Height; row++)
         {
             var sy = y + row;
@@ -318,13 +551,19 @@ public sealed class OverlandPage
                 if (color != 0 && (uint)sx < PatchWidth)
                 {
                     _patch[sy * PatchWidth + sx] = color;
+                    _patchOwners[sy * PatchWidth + sx] = owner;
+                    _patchTexels[sy * PatchWidth + sx] = ScreenTexel.Pack(column, row);
                 }
             }
         }
     }
 
-    private void DrawClipped(IndexedImage image, int x, int y)
+    // a picture clipped to the map's area, colour 0 transparent; its owner and texels recorded, and the picture listed (with its cell row)
+    //   for the map layer
+    private void DrawClipped(IndexedImage image, int x, int y, int cellRow)
     {
+        var owner = ScreenOwners.IdOf(image.AssetName, image.Width, image.Height);
+        _cellItems.Add((cellRow, new MapLayerItem(owner, x, y, image.Width, image.Height)));
         for (var row = 0; row < image.Height; row++)
         {
             var sy = y + row;
@@ -338,7 +577,7 @@ public sealed class OverlandPage
                 var color = image.Pixels[row * image.Width + column];
                 if (color != 0 && sx >= Left && sx < Left + AreaWidth)
                 {
-                    _canvas[sx, sy] = color;
+                    _canvas.Plot(sx, sy, color, owner, ScreenTexel.Pack(column, row));
                 }
             }
         }

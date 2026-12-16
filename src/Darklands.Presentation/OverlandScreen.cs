@@ -47,7 +47,11 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     private const int WaitingDirection = 9;
 
     private OverlandTiles? _pictures;
-    private readonly OverlandPage _page = new();
+    // Not in the original: the page draws at the picture pack's geometry (GameUi.MapGeometry; the original's 16x12 without one)
+    private OverlandPage _page = new();
+
+    // Not in the original: the map icons' colours before the season changed them (UseMapPalette), for a pack whose seasons follow the palette
+    private uint[]? _unseasoned;
 
     /// <summary>Whether R030+0x20D2 (map drawing) is due: the view moved, the background changed or the screen is drawn again after another one.</summary>
     // orig: `if (occ != DS:286C || DS:286A != oad) 20d2(...)` after the scroll block of R030+0x0C44, `if (m != DS:2860) 20d2(...)` after an hour in
@@ -134,6 +138,8 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         finally
         {
             ui.Redraw = null;
+            // Not in the original: the map's pictures leave the screen with the map (the renderer's map layer, MAPTILES-Q2)
+            ui.Canvas.Screen.MapLayer = null;
             DrawTheHandWhereTheMouseActs(state);
             PassHook?.Invoke(false);
         }
@@ -174,6 +180,12 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         //   the last visit shows its new icon
         map.LayIcons(state.Locations);
         map.Rows.Open(_viewTop);
+        // Not in the original: the picture pack's map geometry (display only), the camera of a pack's geometry on the marker again
+        if (!_page.Geometry.Equals(ui.MapGeometry))
+        {
+            _page = new OverlandPage(ui.MapGeometry);
+        }
+        _page.ResetCamera();
         LoadPictures();
         // orig: world-map-start R030+0x0242: pointer-shape-set(5, 0, DS:9C42) after the pictures: the map's gauntlet stands 5 pixels left of the
         //   mouse, and stays so after the map (GameUi.PointerHotSpot); tests: PointerHotSpotTests
@@ -287,7 +299,10 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
                 {
                     // C: mxe = pointer-column - 0x41; mye = pointer-row - 0x15: a point of the view (world-map-loop's locals), not of the map: when the view
                     //   jumps (0c44 moves DS:2866 / DS:2868 by 128 / 92 pixels) the target stays where it was in the view
-                    target = (mouse.X - AreaX - 5, mouse.Y - AreaY - 5);
+                    // Not in the original: with a picture pack's bigger cells the click is taken back to the view's map pixels
+                    //   (OverlandPage.ViewTarget), so that it points where it does at 16x12
+                    target = _page.Geometry.IsOriginal ? (mouse.X - AreaX - 5, mouse.Y - AreaY - 5)
+                        : _page.ViewTarget(mouse.X, mouse.Y, _markerX, _markerY, _originX, _originY);
                 }
                 else if (action is { IsLeftClick: true })
                 {
@@ -471,6 +486,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         {
             // orig: world-map-loop R030+0x0318..0x0337: the cell buffer freed (05BA:00C2(7E3E:1FFC, "S")) before the sheet
             FreeBuffer(state, "S");
+            ui.Canvas.Screen.MapLayer = null;
             CharacterSheet?.Invoke(member);
             UseMapPalette(state);
         }
@@ -533,6 +549,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         //   border the block starts one cell east / south (WorldMap.BufferOffset), and it is read flat (CellBuffer.CampWatch)
         var (row, column) = CellBuffer.MarkerCell(_markerX - _originX, _markerY - _originY, _viewTop, _viewRows);
         DrawTheHandWhereTheMouseActs(state);
+        ui.Canvas.Screen.MapLayer = null;
         Camp?.Invoke(map.Buffer.CampWatch(state.Party.Slots.Count, row, column));
         DrawTheHandAsTheMapDoes();
         UseMapPalette(state);
@@ -745,12 +762,33 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         if (_mapDirty)
         {
             _mapDirty = false;
-            // C: 20d2 fills the cell buffer from the row buffer as it draws (the camp watch reads it): OverlandPage.DrawMap
-            _page.DrawMap(map, _pictures!, _viewColumn, _viewTop, _viewRows, (byte)_background,
-                ui.Assets.PictureExists("mapheada") ? ui.Assets.Picture("mapheada").Image : null, Clock(state));
+            // C: 20d2 fills the cell buffer from the row buffer as it draws (the camp watch and the steps read it); here the fill comes first,
+            //   at the same moments whatever geometry the map is drawn at, then the drawing (OverlandPage.DrawMap = this fill and DrawCells)
+            map.Buffer.Fill(_viewColumn, _viewTop, _viewRows);
+            var header = ui.Assets.PictureExists("mapheada") ? ui.Assets.Picture("mapheada").Image : null;
+            if (_page.Geometry.IsOriginal)
+            {
+                _page.DrawCells(map, _pictures!, _viewColumn, _viewTop, _viewRows, (byte)_background, header, Clock(state));
+            }
+            else
+            {
+                _page.DrawChrome(header, Clock(state));
+            }
         }
-        _page.DrawParty(_pictures!, firstRow, _markerX - _originX, _markerY - _originY, _markerDirection, _markerFrame, (byte)_background);
+        // Not in the original: the season of a picture pack's map pictures (its season files), or the own colours its palette seasons follow
+        _page.Season = ui.MapSeasons == MapSeasonMode.Files ? MapSeasons.StepOf(state.Date.Month, state.Date.Day) : null;
+        _page.OwnPalette = ui.MapSeasons == MapSeasonMode.Palette ? _unseasoned : null;
+        if (_page.Geometry.IsOriginal)
+        {
+            _page.DrawParty(_pictures!, firstRow, _markerX - _originX, _markerY - _originY, _markerDirection, _markerFrame, (byte)_background);
+        }
+        else
+        {
+            // Not in the original: a pack's bigger cells, the whole area every pass around the page's own camera (display only)
+            _page.DrawScaled(map, _pictures!, _markerX, _markerY, _markerDirection, _markerFrame, (byte)_background);
+        }
         _page.CopyTo(canvas);
+        canvas.Screen.MapLayer = _page.Layer;
         panel.Draw(canvas, state.Party);
         if (_coordinates.Length > 0)
         {
@@ -770,6 +808,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     {
         _mapDirty = true;
         ui.Canvas.UsePalette(ui.Assets.Picture("mapicons"));
+        _unseasoned = (uint[])ui.Canvas.Screen.Palette.Clone();
         ApplySeason(state);
     }
 
@@ -883,7 +922,10 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     // orig: R030+0x1F30 (1462:1F30, matched), see OverlandTiles
     private void LoadPictures()
     {
-        _pictures ??= new OverlandTiles(ui.Assets.Picture("mapicons").Image, ui.Assets.Picture("mapicon2").Image, ui.Assets.Picture("charicon").Image);
+        if (_pictures is null || !_pictures.Geometry.Equals(_page.Geometry))
+        {
+            _pictures = new OverlandTiles(ui.Assets.Picture("mapicons").Image, ui.Assets.Picture("mapicon2").Image, ui.Assets.Picture("charicon").Image, _page.Geometry);
+        }
     }
 
     // orig: the key cases of 0c44: 0x4b00 left (sprite row 7), 0x4d00 right (3), 0x4800 up (1), 0x5000 down (5), 0x4700 Home (8), 0x4900 PgUp (2), 0x5100 PgDn (4), 0x4f00 End (6), 0x4c35 centre (0, standing)
