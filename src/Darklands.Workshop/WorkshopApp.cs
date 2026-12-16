@@ -28,9 +28,9 @@ internal sealed class WorkshopApp : Application
     /// </summary>
     public static string SamplesFolder { get; internal set; } = Path.Combine(AppContext.BaseDirectory, "examples", "sample-languages");
 
-    /// <summary>Is <paramref name="folder"/> one of the samples (inside <see cref="SamplesFolder"/>)?</summary>
+    /// <summary>Is <paramref name="folder"/> one of the samples (inside <see cref="SamplesFolder"/>)? A blank folder is not.</summary>
     public static bool IsSample(string folder) =>
-        Path.GetFullPath(folder).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(SamplesFolder)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        !string.IsNullOrWhiteSpace(folder) && Path.GetFullPath(folder).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(SamplesFolder)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     private static (string Path, DateTime Written, string? Version)? _gameVersion;
 

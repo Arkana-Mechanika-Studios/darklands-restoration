@@ -40,10 +40,11 @@ internal sealed record CardsOptions
     /// <summary>The options from the Workshop's command line and environment.</summary>
     public static CardsOptions From(IReadOnlyList<string> args, string? game, Func<string, string?> environment)
     {
+        // an option's value; a blank one ("" or "   ") counts as not given, so the folder is looked for as without the option
         string? Option(string name)
         {
             var i = args.ToList().IndexOf(name);
-            return i >= 0 && i + 1 < args.Count ? args[i + 1] : null;
+            return i >= 0 && i + 1 < args.Count && !string.IsNullOrWhiteSpace(args[i + 1]) ? args[i + 1] : null;
         }
         var research = ResearchSwitch.IsOn(args, environment);
         var root = environment("DARKLANDS_ROOT");

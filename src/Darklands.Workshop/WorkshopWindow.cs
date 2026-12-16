@@ -73,6 +73,8 @@ internal sealed class WorkshopWindow : Window
         Background = WorkshopTheme.Brush(WorkshopTheme.Bg);
         Foreground = WorkshopTheme.Brush(WorkshopTheme.Text);
         KeyDown += OnKey;
+        // a blank argument ("" or "   ") is taken as not given, said in one line on the error output (StartArguments)
+        args = StartArguments.WithoutBlankPaths(args, ValueFlags, Console.Error.WriteLine);
         var gameArg = Array.IndexOf(args, "--game") is var g and >= 0 && g + 1 < args.Length ? args[g + 1] : null;
         _game = gameArg is not null && Darklands.Content.GameFiles.IsGameFolder(gameArg) ? gameArg : settings.FindGame();
         Content = Build();
