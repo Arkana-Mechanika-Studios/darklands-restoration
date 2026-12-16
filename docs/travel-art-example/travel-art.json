@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "terrain": { "directory": "travel-art/PICS", "footprintPx": [16, 12], "extraTopPx": 4 },
+  "traveller": {
+    "atlas": "travel-art/traveller.png", "cellPx": [16, 16], "columns": 8, "rows": 9,
+    "footPx": [8, 14], "anchorIn13": [6.38, 9.44], "pixelsPerUnit": 1, "scalePermille": 1000,
+    "layer": "aboveTerrain", "shadow": true
+  }
+}

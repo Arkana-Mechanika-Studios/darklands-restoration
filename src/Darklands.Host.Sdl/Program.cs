@@ -159,6 +159,9 @@ var cli = new CommandLineOptions
     CleanDrawing = arguments.Remove("--clean-drawing"),
     Filter = Option("--filter"),
     ModPictures = Option("--mod-pictures"),
+    NoNaturalTerrain = arguments.Remove("--no-natural-terrain"),
+    NoSmoothTravel = arguments.Remove("--no-smooth-travel"),
+    NoTravellerShadow = arguments.Remove("--no-traveller-shadow"),
     NoConsole = arguments.Remove("--no-console"),
     Dev = arguments.Remove("--dev"),
     NoMouseWheel = arguments.Remove("--no-mouse-wheel"),
@@ -375,6 +378,8 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     host.Renderer = null;
     host.Filter = settings.Filter;   // the picture filter (docs/SETTINGS.md, display.filter): only how the window shows the frame
     host.Curvature = settings.CrtCurvature;
+    // a picture pack's travel art (docs/PACKS.md "Travel art"): presentation only, every renderer the host gets follows these
+    host.TravelArt = new TravelArtOptions(settings.NaturalTerrain, settings.SmoothTravel, settings.TravellerShadow);
     // input.mouseWheel (docs/SETTINGS.md): the wheel gives up / down where they move a selection; the game plays the same
     host.MouseWheelArrows = settings.MouseWheel;
     var textFont = settings.TextFont ?? LocalPaths.Get("textfont", "DARKLANDS_TEXT_FONT");
@@ -563,6 +568,8 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
             {
                 shots = new HdRenderer(windowRenderer.Pack);
             }
+            // the screenshot draws the committed pose (no presentation clock): the same screen gives the same picture
+            shots.TravelArt = windowRenderer.TravelArt;
             var output = new Darklands.Platform.DisplayRectangle(0, 0, 4 * Darklands.Platform.Screen.Width, 4 * Darklands.Platform.Screen.Height);
             var frame = shots.Render(screen, output);
             if (frame.Items.Count > 1)

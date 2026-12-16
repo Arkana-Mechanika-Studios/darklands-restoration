@@ -265,6 +265,11 @@ public static class SettingsFile
                     }
                     break;
                 case "crtCurvature": settings.CrtCurvature = Boolean(key, property.Value) ?? settings.CrtCurvature; break;
+                // a picture pack's travel art (docs/PACKS.md "Travel art"): presentation only, not in the written template (an older build
+                //   would call them unknown); true by default
+                case "naturalTerrain": settings.NaturalTerrain = Boolean(key, property.Value) ?? settings.NaturalTerrain; break;
+                case "smoothTravel": settings.SmoothTravel = Boolean(key, property.Value) ?? settings.SmoothTravel; break;
+                case "travellerShadow": settings.TravellerShadow = Boolean(key, property.Value) ?? settings.TravellerShadow; break;
                 case "modPictures":
                     if (Text(key, property.Value) is { } modPictures && !string.IsNullOrWhiteSpace(modPictures))
                     {

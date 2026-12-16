@@ -1048,6 +1048,9 @@ the mod's own sounds, which its cards play).
   own translations of its cards (`text/<language>/` beside its cards, [Translating a mod](#translating-a-mod)) are not a
   language: they are read for the language in use, whichever gives it.
 * A cosmetic mod never marks a saved game, and the game plays the same with it or without it.
+* A picture pack may also carry **travel art** (taller terrain pictures and a smoothly walking traveller on the travel map):
+  an optional extra of the renderer, described in [PACKS.md](PACKS.md#travel-art-optional). It is not part of the mod
+  spec: no field of `mod.json` or `pack.json` names it, and a build without it plays such a pack with its standard pictures.
 
 Laying one translation over another key by key, or one font pack over another slot by slot, is a later possibility.
 

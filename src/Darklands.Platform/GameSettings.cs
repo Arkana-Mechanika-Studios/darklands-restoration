@@ -36,6 +36,17 @@ public sealed class GameSettings
     /// <summary>How a mod's own card pictures are shown: one of <see cref="ModPictureModes.Names"/> (null: full).</summary>
     public string? ModPictures { get; set; }
 
+    // Not in the original: a picture pack's optional travel art (docs/PACKS.md "Travel art"); presentation only, never a game rule
+
+    /// <summary>false: a pack's taller terrain pictures are not used (null/true: used when a pack has them).</summary>
+    public bool? NaturalTerrain { get; set; }
+
+    /// <summary>false: a pack's traveller atlas is not used, the eight original frames are (null/true: used when a pack has one).</summary>
+    public bool? SmoothTravel { get; set; }
+
+    /// <summary>false: the traveller casts no shadow (null/true: it does when the pack allows it).</summary>
+    public bool? TravellerShadow { get; set; }
+
     /// <summary>One of <see cref="SoundCards"/>.</summary>
     public string? SoundCard { get; set; }
 

@@ -25,6 +25,15 @@ public sealed class CommandLineOptions
     /// <summary>--mod-pictures: one of <see cref="ModPictureModes.Names"/>.</summary>
     public string? ModPictures { get; set; }
 
+    /// <summary>--no-natural-terrain: a pack's taller terrain pictures not used (display.naturalTerrain false).</summary>
+    public bool NoNaturalTerrain { get; set; }
+
+    /// <summary>--no-smooth-travel: a pack's traveller atlas not used (display.smoothTravel false).</summary>
+    public bool NoSmoothTravel { get; set; }
+
+    /// <summary>--no-traveller-shadow: no shadow under the traveller (display.travellerShadow false).</summary>
+    public bool NoTravellerShadow { get; set; }
+
     public string? Sound { get; set; }
 
     public bool NoAudio { get; set; }
@@ -104,6 +113,9 @@ public sealed class CommandLineOptions
         By("display.cleanDrawing", CleanDrawing, "--clean-drawing");
         By("display.filter", Given(Filter), "--filter");
         By("display.modPictures", Given(ModPictures), "--mod-pictures");
+        By("display.naturalTerrain", NoNaturalTerrain, "--no-natural-terrain");
+        By("display.smoothTravel", NoSmoothTravel, "--no-smooth-travel");
+        By("display.travellerShadow", NoTravellerShadow, "--no-traveller-shadow");
         By("sound.card", NoAudio, "--no-audio");
         By("sound.card", Given(Sound), "--sound");
         By("sound.mt32Roms", Given(Mt32Roms), "--mt32-roms");
@@ -158,6 +170,15 @@ public sealed class ResolvedSettings
 
     /// <summary>How a mod's own card pictures are shown (display.modPictures; presentation only; default <see cref="ModPictureMode.Full"/>).</summary>
     public ModPictureMode ModPictures { get; private init; }
+
+    /// <summary>A picture pack's taller terrain pictures drawn when it has them (display.naturalTerrain; presentation only; default true).</summary>
+    public bool NaturalTerrain { get; private init; } = true;
+
+    /// <summary>A picture pack's traveller atlas drawn, moving smoothly, when it has one (display.smoothTravel; presentation only; default true).</summary>
+    public bool SmoothTravel { get; private init; } = true;
+
+    /// <summary>The traveller's ground shadow, when the pack allows it (display.travellerShadow; presentation only; default true).</summary>
+    public bool TravellerShadow { get; private init; } = true;
 
     /// <summary>adlib, sb, sbpro2, mt32, cm32l or speaker; null: the game's own choice from CONFIG.DRK.</summary>
     public string? SoundChoice { get; private init; }
@@ -304,6 +325,9 @@ public sealed class ResolvedSettings
             Filter = filter,
             CrtCurvature = file.CrtCurvature ?? false,
             ModPictures = modPictures,
+            NaturalTerrain = !cli.NoNaturalTerrain && (file.NaturalTerrain ?? true),
+            SmoothTravel = !cli.NoSmoothTravel && (file.SmoothTravel ?? true),
+            TravellerShadow = !cli.NoTravellerShadow && (file.TravellerShadow ?? true),
             SoundChoice = sound is null or "config" or "none" ? null : sound,
             // no audio device at all: from --no-audio, from --sound none, or from sound.card none in the settings file (unless --sound names a card)
             NoAudio = cli.NoAudio || (cli.Sound is null && sound == "none") || cli.Sound == "none",

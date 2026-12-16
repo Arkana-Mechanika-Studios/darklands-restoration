@@ -222,12 +222,27 @@ palette as the original does:
 
 Then the base picture alone goes through the season's colour change.
 
+### Taller trees and a walking traveller (optional)
+
+A pack can also carry **travel art**: taller terrain pictures whose upper part rises above the cell (so a tree or a
+church keeps its proportions instead of being squeezed into the cell) and a traveller drawn from an atlas of walking
+poses, moving smoothly with a soft shadow. Keep your standard pictures as they are in `PICS/` (older builds show those);
+put the taller ones, under the same file names, in a separate folder such as `travel-art/PICS/`, and describe them in a
+small `travel-art.json` beside `pack.json`. Never put a taller picture in `PICS/` under a standard name: a build without
+travel art would squeeze it into the cell. The file's format, the atlas layout and the fallback rules are in
+[PACKS.md, "Travel art"](../PACKS.md#travel-art-optional); a minimal example is in `docs/travel-art-example/`.
+
+Draw a taller picture as the standard one with room above it: the bottom part (96x72 at 32x24) must match the cell
+exactly, the extra rows on top (24 for 96x96) are for crowns, roofs and peaks, transparent where the ground shows.
+
 ### Known limits
 
 * The party and the place icons are not changed by the seasons in the original either; the party's sprites keep your
   colours.
 * With season files the map's pictures do not fade with the palette.
 * The header and the clock keep their size and place whatever the tile size.
+* Travel art: with `"seasons": "palette"` taller pictures are not used; at the original's 16x12 the top of a taller picture
+  whose cell lies just below the map's area is not shown (at bigger tiles it is).
 
 ## Step by step: a new title screen
 

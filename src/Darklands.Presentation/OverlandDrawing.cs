@@ -479,6 +479,24 @@ public sealed class OverlandPage
                 DrawClipped(sprite, spriteX, spriteY, row);
             }
         }
+        // Not in the original (display only, DESIGN-canopy-travel-art): the rows just below the area listed for the map layer and not drawn,
+        //   so that a picture pack's taller terrain picture whose cell starts below the area can show its top in it; the frame, the game's
+        //   cells and the camera are untouched, and a picture wholly below the area is never painted by the layer without that art
+        for (var row = _cameraRow + g.Rows; FrameY(row * WorldMap.RowHeight) - g.CellHeight < TileGeometry.AreaY + TileGeometry.AreaHeight; row++)
+        {
+            var odd = row & 1;
+            var y = FrameY(row * WorldMap.RowHeight);
+            for (var column = _cameraColumn; column < _cameraColumn + g.Columns; column++)
+            {
+                var cell = map.Cell(column, row);
+                if (cell != 0)
+                {
+                    var image = cell >= Core.World.Terrain.FirstPlaceIcon ? tiles.Icon(cell) : tiles.Tile(cell, map.NeighbourMask(column, row));
+                    _cellItems.Add((row, new MapLayerItem(ScreenOwners.IdOf(image.AssetName, image.Width, image.Height),
+                        TileGeometry.AreaX - g.CropX + (column - _cameraColumn) * g.CellWidth + odd * g.OddShift, y, image.Width, image.Height)));
+                }
+            }
+        }
         items.AddRange(_cellItems.Select(c => c.Item));
         Layer = new MapLayer(background, items, Season, OwnPalette);
     }

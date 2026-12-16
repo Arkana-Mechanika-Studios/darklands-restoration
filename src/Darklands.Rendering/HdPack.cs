@@ -25,16 +25,24 @@ public sealed class HdPack
     private static readonly JsonDocumentOptions ManifestOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private readonly Dictionary<string, string> _files;
+    // the pictures read, by file path (a key names one file in a pack; the travel art's pictures share this cache)
     private readonly Dictionary<string, RgbaImage?> _loaded = new(StringComparer.Ordinal);
     private readonly List<string> _problems;
     private readonly Lock _gate = new();
+    // the travel art (travel-art.json) of each picture layer in load order, and the layer each key's file comes from (a key added by
+    //   WithLayer: none); a picture's enhancement is only ever taken from the layer that supplied the picture (DESIGN-canopy-travel-art)
+    private readonly IReadOnlyList<TravelArt?> _art;
+    private readonly Dictionary<string, int> _origin;
 
-    private HdPack(string? folder, Dictionary<string, string> files, List<string> problems, MapTiles? map = null)
+    private HdPack(string? folder, Dictionary<string, string> files, List<string> problems, MapTiles? map = null,
+        IReadOnlyList<TravelArt?>? art = null, Dictionary<string, int>? origin = null)
     {
         Folder = folder;
         _files = files;
         _problems = problems;
         Map = map ?? MapTiles.Original;
+        _art = art ?? [];
+        _origin = origin ?? new Dictionary<string, int>(StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -130,7 +138,10 @@ public sealed class HdPack
         {
             map = ReadManifest(full, manifest, files, problems);
         }
-        return new HdPack(full, files, problems, map) { _declaresMap = map is not null };
+        // the optional travel art beside the manifest (presentation only; it never declares the map's geometry)
+        var art = TravelArt.Read(full, problems);
+        var origin = files.Keys.ToDictionary(key => key, _ => 0, StringComparer.Ordinal);
+        return new HdPack(full, files, problems, map, [art], origin) { _declaresMap = map is not null };
     }
 
     /// <summary>
@@ -147,14 +158,19 @@ public sealed class HdPack
         }
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
         var problems = new List<string>();
+        var art = new List<TravelArt?>();
+        var origin = new Dictionary<string, int>(StringComparer.Ordinal);
         MapTiles? map = null;
         foreach (var folder in folders.Where(Directory.Exists))
         {
             var layer = LoadLayer(folder);
             problems.AddRange(layer.Problems);
+            // each key remembers the layer its winning file came from, with that layer's travel art
+            art.Add(layer._art[0]);
             foreach (var (key, path) in layer._files)
             {
                 files[key] = path;
+                origin[key] = art.Count - 1;
             }
             // the last layer that declares a valid map wins, as a picture does (MAPTILES, packs as mods)
             if (layer._declaresMap)
@@ -162,7 +178,7 @@ public sealed class HdPack
                 map = layer.Map;
             }
         }
-        return WithMapWarning(new HdPack(folders.Count > 0 ? Path.GetFullPath(folders[0]) : "", files, problems, map));
+        return WithMapWarning(new HdPack(folders.Count > 0 ? Path.GetFullPath(folders[0]) : "", files, problems, map, art, origin));
     }
 
     // whether the layer's manifest declared a valid "map" (a stacked pack keeps the last one)
@@ -272,7 +288,8 @@ public sealed class HdPack
         }
         lock (_gate)
         {
-            return new HdPack(Folder, files, [.. _problems], Map) { _declaresMap = _declaresMap };
+            // the added pictures come from no picture layer: they never take a layer's travel art
+            return new HdPack(Folder, files, [.. _problems], Map, _art, new Dictionary<string, int>(_origin, StringComparer.Ordinal)) { _declaresMap = _declaresMap };
         }
     }
 
@@ -289,14 +306,49 @@ public sealed class HdPack
     /// Reads every picture of the pack on worker threads, so that a picture's first appearance does not wait for its
     /// file (a large PNG takes a tenth of a second). The pictures then stay in memory, as the ones read on demand do.
     /// </summary>
-    public Task PreloadAsync() => Task.Run(() => Parallel.ForEach(_files.OrderBy(f => f.Key, StringComparer.Ordinal), f => Load(f.Key, f.Value, f.Key)));
+    /// <remarks>The travel art's pictures are read as the drawing reads them (<see cref="LoadSized"/>): one whose header gives another size
+    /// than its sidecar's is refused before it is decoded and told once, whether the preload or a drawing meets it first.</remarks>
+    public Task PreloadAsync() => Task.Run(() =>
+    {
+        var sized = SizedFiles();
+        // the travel art's pictures are read below with their size checked; the ones its sidecar refused are not read at all
+        var known = new HashSet<string>(sized.Select(f => Path.GetFullPath(f.Path)).Concat(_art.SelectMany(a => a?.Refused ?? []).Select(Path.GetFullPath)),
+            StringComparer.OrdinalIgnoreCase);
+        Parallel.ForEach(_files.Where(f => !known.Contains(Path.GetFullPath(f.Value))).OrderBy(f => f.Key, StringComparer.Ordinal),
+            f => Load(f.Key, f.Value, f.Key));
+        Parallel.ForEach(sized, f => LoadSized(f.Path, f.Width, f.Height, f.What));
+    });
+
+    /// <summary>
+    /// The travel art's pictures with the size each must have: every layer's taller pictures and traveller atlas, under the very path
+    /// string the drawing reads them by (<see cref="Taller"/>, <see cref="Atlas"/>), so that both share one cache entry.
+    /// </summary>
+    private List<(string Path, int Width, int Height, string What)> SizedFiles()
+    {
+        var sized = new List<(string, int, int, string)>();
+        foreach (var art in _art)
+        {
+            if (art?.Terrain is { } terrain)
+            {
+                sized.AddRange(terrain.Files.Select(file => (file, terrain.FootprintWidth, terrain.FootprintHeight + terrain.ExtraTop, TallerPicture)));
+            }
+            if (art?.Traveller is { } traveller)
+            {
+                sized.Add((traveller.Atlas, traveller.CellWidth * traveller.Columns, traveller.CellHeight * traveller.Rows, TravellerAtlas));
+            }
+        }
+        return sized;
+    }
+
+    // what a size problem names (the file's path is in the line too): the same words whichever reader meets the picture first
+    private const string TallerPicture = "the taller picture", TravellerAtlas = "the traveller's atlas";
 
     /// <summary>The picture of a key, read once (outside the lock, so that a reader on another thread never waits for it).</summary>
     private RgbaImage? Load(string key, string path, string assetName)
     {
         lock (_gate)
         {
-            if (_loaded.TryGetValue(key, out var known))
+            if (_loaded.TryGetValue(path, out var known))
             {
                 return known;
             }
@@ -314,7 +366,7 @@ public sealed class HdPack
         }
         lock (_gate)
         {
-            if (_loaded.TryGetValue(key, out var first))
+            if (_loaded.TryGetValue(path, out var first))
             {
                 return first;
             }
@@ -322,8 +374,100 @@ public sealed class HdPack
             {
                 _problems.Add(problem);
             }
-            _loaded[key] = image;
+            _loaded[path] = image;
             return image;
         }
+    }
+
+    // ---- the travel art (travel-art.json; New code, DESIGN-canopy-travel-art-2026-12-16) ----
+
+    /// <summary>The travel art of the layer the asset's replacement comes from; null when it has none or the asset no replacement.</summary>
+    private TravelArt? ArtOf(string assetName) =>
+        FileKey(assetName) is { } key && _origin.TryGetValue(key, out var layer) && layer >= 0 && layer < _art.Count ? _art[layer] : null;
+
+    /// <summary>
+    /// The taller terrain picture of an asset name exactly as the pack resolved it (a season file's name for a season file), from the
+    /// layer that supplied the asset's standard picture only, with that layer's terrain art; null when there is none, or it cannot be
+    /// read or does not have the size its sidecar gives (told once). A later layer's standard picture of the same name therefore has no
+    /// taller picture unless that layer brings its own.
+    /// </summary>
+    internal (RgbaImage Picture, TerrainArt Art)? Taller(string assetName)
+    {
+        if (ArtOf(assetName)?.Terrain is not { } terrain || terrain.FileOf(assetName) is not { } file)
+        {
+            return null;
+        }
+        return LoadSized(file, terrain.FootprintWidth, terrain.FootprintHeight + terrain.ExtraTop, TallerPicture) is { } picture
+            ? (picture, terrain)
+            : null;
+    }
+
+    /// <summary>
+    /// The traveller's atlas: the one of the layer every replaced party pose comes from (null when no pose is replaced, when the poses
+    /// come from more than one layer, or when that layer has no valid traveller: the standard poses are then drawn).
+    /// </summary>
+    internal TravellerArt? Traveller
+    {
+        get
+        {
+            int? owner = null;
+            foreach (var pose in MapIcons.All.Where(name => name.StartsWith(MapIcons.PartySheet + "#", StringComparison.Ordinal)))
+            {
+                if (FileKey(pose) is not { } key)
+                {
+                    continue;
+                }
+                var layer = _origin.TryGetValue(key, out var l) ? l : -1;
+                if (owner is { } known && known != layer)
+                {
+                    return null;    // a later layer overrides some poses: whose atlas they belong to is not clear, the standard poses win
+                }
+                owner = layer;
+            }
+            return owner is { } found && found >= 0 && found < _art.Count ? _art[found]?.Traveller : null;
+        }
+    }
+
+    /// <summary>The traveller's atlas picture (read once; null when it cannot be read, told once).</summary>
+    internal RgbaImage? Atlas(TravellerArt traveller) =>
+        LoadSized(traveller.Atlas, traveller.CellWidth * traveller.Columns, traveller.CellHeight * traveller.Rows, TravellerAtlas);
+
+    /// <summary>A picture of the travel art, refused (told once) when its header gives another size than its sidecar's, before decoding.</summary>
+    private RgbaImage? LoadSized(string path, int width, int height, string what)
+    {
+        lock (_gate)
+        {
+            if (_loaded.TryGetValue(path, out var known))
+            {
+                return known is { } image && image.Width == width && image.Height == height ? image : null;
+            }
+        }
+        try
+        {
+            var (w, h) = PngCodec.ReadSize(path);
+            if (w != width || h != height)
+            {
+                lock (_gate)
+                {
+                    if (_loaded.TryAdd(path, null))
+                    {
+                        _problems.Add($"travel art: {path}: {what} is {w}x{h}, not {width}x{height}; the standard picture is drawn");
+                    }
+                }
+                return null;
+            }
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            lock (_gate)
+            {
+                if (_loaded.TryAdd(path, null))
+                {
+                    _problems.Add($"travel art: {path}: {e.Message}; the standard picture is drawn");
+                }
+            }
+            return null;
+        }
+        return Load(path, path, what) is { } read && read.Width == width && read.Height == height ? read : null;
     }
 }

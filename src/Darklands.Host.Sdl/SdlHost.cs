@@ -242,9 +242,46 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
 
     /// <summary>
     /// Replacement graphics (null: none): each frame is drawn as the renderer's items, the game's frame first and the
-    /// replacements over it. The host only puts the items on the graphics card.
+    /// replacements over it. The host only puts the items on the graphics card. A renderer set here gets the host's
+    /// <see cref="TravelArt"/> options and the window's own presentation clock (<see cref="HdRenderer.PresentationClock"/>).
     /// </summary>
-    public HdRenderer? Renderer { get; set; }
+    public HdRenderer? Renderer
+    {
+        get => _hdRenderer;
+        set
+        {
+            _hdRenderer = value;
+            if (value is not null)
+            {
+                value.TravelArt = TravelArt;
+                value.PresentationClock = PresentationMilliseconds;
+            }
+        }
+    }
+
+    private HdRenderer? _hdRenderer;
+
+    /// <summary>The player's options for a picture pack's travel art (display.naturalTerrain, smoothTravel, travellerShadow).</summary>
+    public TravelArtOptions TravelArt
+    {
+        get => _travelArt;
+        set
+        {
+            _travelArt = value;
+            if (_hdRenderer is not null)
+            {
+                _hdRenderer.TravelArt = value;
+            }
+        }
+    }
+
+    private TravelArtOptions _travelArt = TravelArtOptions.Standard;
+
+    // Not in the original: the clock the travel art's traveller moves by between the game's positions (presentation only). It is the
+    //   window's own: not the game's clock (Clock), never recorded, read only when a frame is drawn.
+    private readonly System.Diagnostics.Stopwatch _presentationClock = System.Diagnostics.Stopwatch.StartNew();
+
+    private double PresentationMilliseconds() => _presentationClock.Elapsed.TotalMilliseconds;
 
     /// <summary>
     /// How the graphics screen's picture is drawn on the window (docs/SETTINGS.md display.filter); Ctrl+F11 goes to the next one.

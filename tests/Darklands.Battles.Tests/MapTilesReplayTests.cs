@@ -22,7 +22,7 @@ public sealed class MapTilesReplayTests
     /// <summary>A frame of the host: the keys it gives, and where the left button is held (null: not held).</summary>
     private sealed record Frame(int[] Keys, (int X, int Y)? Left = null);
 
-    private sealed class ScriptHost(IReadOnlyList<Frame> frames, Action? atEnd = null) : IHost, IVideo, IInput, IClock
+    private sealed class ScriptHost(IReadOnlyList<Frame> frames, Action? atEnd = null, Action<Screen>? present = null) : IHost, IVideo, IInput, IClock
     {
         private readonly Queue<int> _keys = new();
         private int _next;
@@ -37,7 +37,7 @@ public sealed class MapTilesReplayTests
         public bool ShiftHeld => false;
         public long Milliseconds => _now;
 
-        public void Present(Screen screen) { }
+        public void Present(Screen screen) => present?.Invoke(screen);
 
         public void Sleep(int milliseconds) => _now += Math.Max(1, milliseconds);
 
@@ -91,14 +91,14 @@ public sealed class MapTilesReplayTests
 
     private sealed record Travelled(List<string> Trace, List<string> Passes, List<int> Watches, int Card, string Final);
 
-    private static Travelled? Travel(TileGeometry geometry, List<Frame> frames, uint seed)
+    private static Travelled? Travel(TileGeometry geometry, List<Frame> frames, uint seed, Action<Screen>? present = null)
     {
         if (GameFolder.Files is not { } files)
         {
             return null;
         }
         var world = WorldData.Load(files);
-        var ui = new GameUi(new ScriptHost(frames), new GameAssets(files)) { MapGeometry = geometry };
+        var ui = new GameUi(new ScriptHost(frames, present: present), new GameAssets(files)) { MapGeometry = geometry };
         var state = NewGame.Quickstart(world, seed, () => 1);
         state.Data = world;
         var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
@@ -141,6 +141,79 @@ public sealed class MapTilesReplayTests
         Assert.Equal(small.Watches, big.Watches);
         Assert.Equal(small.Card, big.Card);
         Assert.Equal(small.Final, big.Final);
+    }
+
+    /// <summary>
+    /// A synthetic picture pack with travel art (DESIGN-canopy-travel-art): every map icon a solid picture, a taller companion for each
+    /// terrain icon, all 80 party poses and a small traveller atlas.
+    /// </summary>
+    private static string TravelArtPack(string folder)
+    {
+        static void Png(string path, int width, int height, uint argb)
+        {
+            var image = new Rendering.RgbaImage(width, height);
+            Array.Fill(image.Argb, argb);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            Rendering.PngCodec.Write(image, path);
+        }
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(folder).FullName, "pack.json"), "{ \"name\": \"synthetic\" }");
+        File.WriteAllText(Path.Combine(folder, "travel-art.json"), """
+            { "version": 1,
+              "terrain": { "directory": "travel-art/PICS", "footprintPx": [4, 3], "extraTopPx": 1 },
+              "traveller": { "atlas": "travel-art/traveller.png", "cellPx": [16, 16], "columns": 8, "rows": 9, "footPx": [8, 14],
+                             "anchorIn13": [6.38, 9.44], "pixelsPerUnit": 1, "scalePermille": 735, "layer": "aboveTerrain", "shadow": true } }
+            """);
+        foreach (var name in MapIcons.All)
+        {
+            var key = Rendering.HdPack.Key(name);
+            Png(Path.Combine(folder, key + ".png"), 4, 3, 0xFF336633);
+            if (!name.StartsWith(MapIcons.PartySheet, StringComparison.Ordinal))
+            {
+                Png(Path.Combine(folder, "travel-art", "PICS", Path.GetFileName(key) + ".png"), 4, 4, 0xFF668866);
+            }
+        }
+        Png(Path.Combine(folder, "travel-art", "traveller.png"), 8 * 16, 9 * 16, 0xFFC08040);
+        return folder;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TravelArtOnTheWindowChangesNothingTheGameDoes(bool big)
+    {
+        // the same keys travel the same whether every frame is drawn with a travel-art pack on a running clock or not drawn at all: the
+        //   renderer reads the completed frames only (DESIGN-canopy-travel-art: no feedback into the game)
+        var geometry = big ? Big : TileGeometry.Original;
+        var walk = Walk();
+        if (Travel(geometry, walk, 3) is not { } plain)
+        {
+            return;
+        }
+        var folder = TravelArtPack(Path.Combine(AppContext.BaseDirectory, "scratch-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var renderer = new Rendering.HdRenderer(Rendering.HdPack.Load(folder)) { PresentationClock = () => clock.Elapsed.TotalMilliseconds };
+            var mapFrames = 0;
+            var drawn = Travel(geometry, walk, 3, screen =>
+            {
+                if (renderer.Render(screen, new DisplayRectangle(0, 0, 640, 400)).Items.Count > 2)
+                {
+                    mapFrames++;
+                }
+            })!;
+            Assert.True(mapFrames > 100, $"only {mapFrames} frames drew the map layer");
+            Assert.Empty(renderer.Pack.Problems);
+            Assert.Equal(plain.Trace, drawn.Trace);
+            Assert.Equal(plain.Passes, drawn.Passes);
+            Assert.Equal(plain.Watches, drawn.Watches);
+            Assert.Equal(plain.Card, drawn.Card);
+            Assert.Equal(plain.Final, drawn.Final);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     /// <summary>Puts on <paramref name="game"/> a hook that adds the party's cell to <paramref name="cells"/> at every pass of its map.</summary>

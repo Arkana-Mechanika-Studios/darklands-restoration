@@ -41,6 +41,9 @@ internal static class CommandLineUsage
           --clean-drawing            the cleaner drawing of 0.9.5
           --filter <name>            how the picture is drawn: sharp (default), even, soft, softcrt, hq, crt, crtplus
           --mod-pictures <how>       a mod's own card pictures: full (default, as large as made) or matched (320x200)
+          --no-natural-terrain       a picture pack's taller terrain pictures not used (its standard ones are)
+          --no-smooth-travel         a picture pack's traveller atlas not used (the eight original frames, original order)
+          --no-traveller-shadow      no shadow under a picture pack's traveller
           --no-banner | --no-intro   skip the start-up screen | the opening animation
           --saves <folder>           where the saved games go
           --screenshots <folder>     where the screenshots go

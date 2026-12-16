@@ -35,8 +35,41 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
     /// <summary>The text font of --settings (the environment variable and local/paths.json come after it).</summary>
     public static string? SettingsTextFont { get; set; }
 
-    /// <summary>The hdpack step's replacement graphics (null: none): each shot also saves the frame drawn with them.</summary>
-    public static HdRenderer? HdRenderer { get; set; }
+    /// <summary>
+    /// The hdpack step's replacement graphics (null: none): each shot also saves the frame drawn with them. A renderer set here gets
+    /// <see cref="TravelArt"/>; it has no presentation clock, so a pack's traveller is drawn at its committed pose (the same run, the
+    /// same shots).
+    /// </summary>
+    public static HdRenderer? HdRenderer
+    {
+        get => _hdRenderer;
+        set
+        {
+            _hdRenderer = value;
+            if (value is not null)
+            {
+                value.TravelArt = TravelArt;
+            }
+        }
+    }
+
+    private static HdRenderer? _hdRenderer;
+
+    /// <summary>The travel-art options of the shots (the settings' display.naturalTerrain, smoothTravel, travellerShadow; the travelart step).</summary>
+    public static TravelArtOptions TravelArt
+    {
+        get => _travelArt;
+        set
+        {
+            _travelArt = value;
+            if (_hdRenderer is not null)
+            {
+                _hdRenderer.TravelArt = value;
+            }
+        }
+    }
+
+    private static TravelArtOptions _travelArt = TravelArtOptions.Standard;
 
     /// <summary>The HD shots' size: this many times 320x200.</summary>
     public static int HdScale { get; set; } = 4;

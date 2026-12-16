@@ -33,6 +33,8 @@ using Darklands.Rendering;
 //   hdpack:<folder>              replacement graphics (an HD pack, docs/SETTINGS.md display.hdPack; also from --settings): each
 //                                shot also saves <name>.hd.png, the frame with the replacements at hdscale:<n> (default 4) x 320x200,
 //                                and <name>.assets.txt, the asset names on the screen (the names a pack's PNG files take)
+//   travelart:<parts>            a picture pack's travel art in the HD shots (docs/PACKS.md): the parts on among terrain,
+//                                traveller, shadow (e.g. travelart:terrain,traveller; travelart:off for none); default: the settings' display keys
 //   languagepack:<folder>        a translation pack (docs/LOCALISATION.md; also from --settings): the screens' words in its language
 //   fontpack:<folder>            a font pack (pack.json "fonts": true; also from --settings): the text in its fonts
 //
@@ -261,6 +263,12 @@ var traceStep = TakeStep("trace:");
 var romsStep = TakeStep("mt32roms:") ?? resolved.Mt32Roms;
 var hdPackStep = TakeStep("hdpack:") ?? fileSettings.HdPack;
 var hdScaleStep = TakeStep("hdscale:");
+// a picture pack's travel art in the HD shots (docs/PACKS.md "Travel art"): the settings' display keys, or travelart:<list> naming the
+//   parts on (terrain, traveller, shadow; "off" for none)
+ScriptedHost.TravelArt = TakeStep("travelart:") is { } travelArtStep
+    ? new TravelArtOptions(travelArtStep.Contains("terrain", StringComparison.Ordinal), travelArtStep.Contains("traveller", StringComparison.Ordinal),
+        travelArtStep.Contains("shadow", StringComparison.Ordinal))
+    : new TravelArtOptions(resolved.NaturalTerrain, resolved.SmoothTravel, resolved.TravellerShadow);
 if (hdPackStep is not null)
 {
     var pack = HdPack.Load(hdPackStep);

@@ -13,6 +13,35 @@ public static class PngCodec
 
     public static RgbaImage Read(string path) => Read(File.ReadAllBytes(path));
 
+    /// <summary>
+    /// A PNG file's size from its header alone (the signature and the IHDR chunk), so that a picture can be refused before it is
+    /// decoded; throws <see cref="InvalidDataException"/> when the file does not start as a PNG.
+    /// </summary>
+    // New code: the travel-art sidecar checks its atlas and companions before allocating them (DESIGN-canopy-travel-art).
+    public static (int Width, int Height) ReadSize(string path)
+    {
+        Span<byte> head = stackalloc byte[24];
+        using (var stream = File.OpenRead(path))
+        {
+            if (stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) < head.Length)
+            {
+                throw new InvalidDataException("not a PNG file (too short)");
+            }
+        }
+        // 8 bytes of signature, then the first chunk: its length (4), its type "IHDR" (4), width (4) and height (4), big-endian
+        if (!head[..8].SequenceEqual(Signature) || head[12] != (byte)'I' || head[13] != (byte)'H' || head[14] != (byte)'D' || head[15] != (byte)'R')
+        {
+            throw new InvalidDataException("not a PNG file (no PNG signature and header)");
+        }
+        var width = BinaryPrimitives.ReadInt32BigEndian(head[16..]);
+        var height = BinaryPrimitives.ReadInt32BigEndian(head[20..]);
+        if (width <= 0 || height <= 0)
+        {
+            throw new InvalidDataException($"PNG size {width}x{height} out of range");
+        }
+        return (width, height);
+    }
+
     /// <summary>A PNG's size and one alpha byte a pixel (a font pack's glyphs, Presentation.FontPack.ReadImage).</summary>
     public static (int Width, int Height, byte[] Alpha) ReadAlpha(string path)
     {

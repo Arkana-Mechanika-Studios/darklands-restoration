@@ -165,6 +165,94 @@ The game takes the step's file, else the season's, else the base (the same month
 reads). With `"seasons": "palette"` the base picture follows the season's palette change by the colour fit, as other
 replaced pictures follow a fade: for packs drawn in the original's colours.
 
+### Travel art (optional)
+
+Since 1.3 (an optional extra of the renderer, not part of the mod spec). A picture pack may add, beside its `pack.json`, a
+`travel-art.json` that makes the travel map look more natural: **taller terrain pictures** with room above their cell
+(trees, roofs and peaks keep their proportions) and a **traveller** drawn from an atlas of walking poses, moving smoothly,
+drawn over the map with a soft ground shadow. It is presentation only: travel, encounters, the camera, clicks, saved games
+and recordings are the same with it, without it, and with another style; a recording replays whether the art is there or
+not. Nothing in `pack.json` changes, so the pack stays an ordinary picture pack (and an ordinary cosmetic mod).
+
+```text
+my-map-style/
+  pack.json                 the standard pack.json ("map": { "tile": [32, 24] } ...)
+  PICS/                     the standard pictures: 96x72 terrain (at 32x24), 78x78 party poses
+  travel-art.json
+  travel-art/
+    PICS/                   the taller terrain pictures only, under the same file names as in PICS/ (96x96)
+    traveller.png           the traveller's atlas
+  CONTENTS.sha256           (a zip's packing list, as any mod's)
+```
+
+```json
+{
+  "version": 1,
+  "terrain": { "directory": "travel-art/PICS", "footprintPx": [96, 72], "extraTopPx": 24 },
+  "traveller": {
+    "atlas": "travel-art/traveller.png", "cellPx": [112, 128], "columns": 32, "rows": 9,
+    "footPx": [56, 105], "anchorIn13": [6.38, 9.44], "pixelsPerUnit": 8, "scalePermille": 735,
+    "layer": "aboveTerrain", "shadow": true
+  }
+}
+```
+
+* `version`: 1. A file of another version is ignored whole (said on the console).
+* `terrain` (optional): `directory` holds taller versions of pictures of `PICS/`, under the same file names (season files
+  included: `MAPICONS.PIC#r9c0.winter.png`). Each is the standard picture's `footprintPx` with `extraTopPx` more rows on
+  top: the bottom `footprintPx` rows sit exactly where the standard picture does, the rows above rise out of the cell.
+  At 32x24 a 96x96 picture is drawn 32x32, raised 8 pixels of the 320x200 frame; at 16x12 16x16, raised 4. Only the map's
+  terrain and place icons (`MAPICONS`, `MAPICON2`) are looked up; draw order, outlines (alpha), neighbour masks, roads,
+  bridges and places are the standard ones. The folder must be inside the pack and not `PICS` itself.
+* `traveller` (optional): an atlas of `columns` walking phases (one whole walk cycle; a multiple of 8, every
+  `columns / 8`-th column is one of the original's eight frames) by 9 `rows`: row 0 standing (column 0), rows 1 to 8 the
+  directions north to north-west as the party's rows. The original's waiting row (9) keeps its standard frames. Each cell
+  is `cellPx`, the boots at `footPx` of the cell. The figure's boots stand at `anchorIn13` of the original 13x13 marker,
+  scaled to `scalePermille` / 1000 of a marker drawn `pixelsPerUnit` atlas pixels to a marker pixel, both ways alike. For a
+  marker `S` wide at `(X, Y)`: `z = scale * S / (13 * pixelsPerUnit)`, the cell's corner at
+  `(X + ax * S / 13 - footX * z, Y + ay * S / 13 - footY * z)`, its size `(cellW * z, cellH * z)`. `layer` must be
+  `"aboveTerrain"`: the traveller is drawn once after all the map's pictures (in front of trees and roofs), under what is
+  drawn over the map (boxes, text, the pointer). `shadow`: whether the pack allows its ground shadow.
+* The atlas is used only when every party pose the packs replace comes from the pack that carries it (a later pack that
+  replaces any pose keeps the standard poses), for a square party rectangle and a pose the pack replaces.
+
+Which picture gets a taller version (the fallback rules):
+
+1. The standard picture is chosen as ever: the step's season file, else the season's, else the base; of several packs the
+   later one wins a name.
+2. Only **the pack that supplied that picture** is asked for a taller version, and only under **that very name**: a later
+   pack's standard picture wins over an earlier pack's taller one; a winter picture never gets a summer or another pack's
+   taller version; a later pack that replaces other names leaves the pairing alone.
+3. The standard picture is drawn instead when the taller one is missing, cannot be read, does not measure
+   `footprintPx` plus `extraTopPx`, the cell has another shape than the footprint (or the raise would not be a whole number
+   of frame pixels), or the pack's seasons are `"palette"` (a taller picture has no own colours to follow the palette).
+4. A broken part of `travel-art.json` (a bad path, a missing file, a bad number, an atlas of the wrong size) is said once on
+   the console and only that part is left out; the other part, the pack, its geometry and its standard pictures work as
+   before. A bad atlas never shows a second traveller: the standard poses are drawn.
+
+**Known limit:** at the original's 16x12 tiles, the top of a taller picture whose cell lies just below the map's area is not
+shown (the original's own drawing is kept exactly at that size); at bigger tiles (`map.tile`) it is.
+
+The player chooses in the settings file ([SETTINGS.md](SETTINGS.md); all on by default; each acts only with a pack that carries travel art; none of them
+is a game rule, goes into a saved game or into a recording):
+
+| Setting | Command line | Off |
+|---|---|---|
+| `display.naturalTerrain` | `--no-natural-terrain` | the standard terrain pictures |
+| `display.smoothTravel` | `--no-smooth-travel` | the standard eight frames in the original's order (trees may hide the party again) |
+| `display.travellerShadow` | `--no-traveller-shadow` | no shadow |
+
+The traveller follows the game's own position: it walks towards each position the game has committed, over about one
+movement step (1/18.2 s), so it is at most one step behind, never ahead; on a stop it settles on the marker; it jumps with
+the marker (a camera shift, a load, a long pause). Screenshots (F12) and headless shots draw the committed position.
+
+**Builds without travel art** read such a pack as a plain picture pack: they show the standard `PICS/`
+pictures and the original eight frames, do not read `travel-art.json`, and never draw the `travel-art/` pictures (their
+names are no game picture's). They do count and load them (more memory, a higher picture count in the launcher).
+
+A minimal working example (16x12, one taller tree and a 9x8-cell traveller, all written by hand) is
+`docs/travel-art-example/`.
+
 ### `pack.json`
 
 Optional; it names files that are not called after their asset, and its entries win over the file names:

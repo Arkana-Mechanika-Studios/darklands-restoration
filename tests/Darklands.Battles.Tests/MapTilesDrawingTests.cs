@@ -229,6 +229,57 @@ public sealed class MapTilesDrawingTests
     }
 
     [Fact]
+    public void TheRowsBelowTheAreaAreListedForTallerArtAndChangeNoStandardPicture()
+    {
+        // DESIGN-canopy-travel-art: a pack's geometry lists the rows just below the area (a taller picture's top may show), never draws them
+        if (Load() is not { } game)
+        {
+            return;
+        }
+        var tiles = Tiles(game.Assets, Big);
+        var (column, top, rows) = (game.Map.Width / 2, 400, 40);
+        game.Map.Rows.Open(top);
+        var page = new OverlandPage(Big);
+        var origin = (X: column * WorldMap.TileWidth, Y: (top + rows) * WorldMap.RowHeight);
+        page.DrawScaled(game.Map, tiles, origin.X + 0x82, origin.Y + 0x40, 1, 0, 0x68);
+        var layer = page.Layer!;
+        var bottom = TileGeometry.AreaY + TileGeometry.AreaHeight;
+        var below = layer.Items.Where(i => i.Y >= bottom).ToList();
+        Assert.NotEmpty(below);
+        Assert.All(below, i => Assert.True(i.Y - Big.CellHeight < bottom, $"an item at {i.Y} is more than a cell below the area"));
+        // listed after every row of the area, and none of their pixels is on the frame (the area's last row keeps its own owners)
+        Assert.Equal(below, layer.Items.Skip(layer.Items.Count - below.Count));
+        // a pack without travel art (every terrain icon a solid picture of its own colour) draws the layer exactly as without those rows
+        var folder = Path.Combine(AppContext.BaseDirectory, "scratch-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var colour = 0u;
+            foreach (var name in MapIcons.All.Where(n => !n.StartsWith(MapIcons.PartySheet, StringComparison.Ordinal)))
+            {
+                var picture = new RgbaImage(4, 3);
+                Array.Fill(picture.Argb, 0xFF000000u | (colour += 0x010307));
+                var path = Path.Combine(folder, HdPack.Key(name) + ".png");
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                PngCodec.Write(picture, path);
+            }
+            var pack = HdPack.Load(folder);
+            RgbaImage Drawn(MapLayer l)
+            {
+                var screen = page.Screen;
+                screen.MapLayer = l;
+                var texture = new HdRenderer(pack).Render(screen, new DisplayRectangle(0, 0, 640, 400)).Items[1].Texture;
+                return new RgbaImage(texture.Width, texture.Height, (uint[])texture.Argb.Clone());
+            }
+            var without = layer with { Items = [.. layer.Items.Take(layer.Items.Count - below.Count)] };
+            Assert.Equal(Drawn(without).Argb, Drawn(layer).Argb);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public void AClickOnAPointOfTheMapGivesTheSameDirectionAtEitherGeometry()
     {
         // design test 4's click: the frame pixel of one map point at 16x12 and at 32x24 gives the same target (the click on the 16x12

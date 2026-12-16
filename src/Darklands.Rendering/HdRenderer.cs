@@ -37,6 +37,27 @@ public sealed class HdRenderer(HdPack pack)
 
     public HdPack Pack => pack;
 
+    /// <summary>
+    /// The player's options for a pack's travel art (docs/PACKS.md "Travel art"); presentation only. Default: everything the pack
+    /// offers. A pack without travel art draws the same with any options.
+    /// </summary>
+    public TravelArtOptions TravelArt
+    {
+        get => _map.Options;
+        set => _map.Options = value;
+    }
+
+    /// <summary>
+    /// A clock of the renderer's own (milliseconds, only ever going forward) that the travel art's traveller moves by between the
+    /// game's committed positions. It is not the game's clock and nothing reads it but this renderer. Null (the default: headless
+    /// runs, captures, tests): the committed pose is drawn, so the same screens give the same pictures.
+    /// </summary>
+    public Func<double>? PresentationClock
+    {
+        get => _map.Clock;
+        set => _map.Clock = value;
+    }
+
     /// <summary>The draw items of the screen for an output rectangle (the host's window area for the 320×200 picture).</summary>
     public HdFrame Render(Screen screen, DisplayRectangle output)
     {
