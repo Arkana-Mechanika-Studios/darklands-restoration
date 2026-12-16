@@ -10,8 +10,6 @@ namespace Darklands.Battles.Tests;
 /// The overland map takes a second waiting key in the same pass (R030+0x0566..0x057B): the two presses a held arrow leaves in
 /// the keyboard buffer make one step, so the party stops within a pass of the key's release.
 /// </summary>
-// the map's trace (OverlandScreen.Trace) is static: the classes that set it run one after the other
-[Collection("OverlandTrace")]
 public sealed class OverlandKeyTests
 {
     /// <summary>A host whose keyboard is the BIOS buffer: each Pump plays the next frame's key events into it.</summary>
@@ -108,18 +106,13 @@ public sealed class OverlandKeyTests
         state.Data = world;
         var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
         var steps = new List<string>();
-        var trace = OverlandScreen.Trace;
-        OverlandScreen.Trace = steps.Add;
+        ui.MapTrace = steps.Add;
         try
         {
             new OverlandScreen(ui, new PartyPanel(ui.Assets), map).Travel(state);
         }
         catch (QuitGameException)
         {
-        }
-        finally
-        {
-            OverlandScreen.Trace = trace;
         }
         // the buffer kept two of the ten presses (BiosKeyBuffer); one pass takes both: a single step (two without the second read, ten without the collapse)
         Assert.Equal(["step d=1,0"], steps.Select(s => s[..10]));
@@ -144,18 +137,13 @@ public sealed class OverlandKeyTests
         state.MapPosition = new Core.World.MapPosition(162, 928);
         var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
         var steps = new List<string>();
-        var trace = OverlandScreen.Trace;
-        OverlandScreen.Trace = steps.Add;
+        ui.MapTrace = steps.Add;
         try
         {
             new OverlandScreen(ui, new PartyPanel(ui.Assets), map).Travel(state);
         }
         catch (QuitGameException)
         {
-        }
-        finally
-        {
-            OverlandScreen.Trace = trace;
         }
         // R030+0x0D34: the first up pass does not move and does not clamp (y stays 180); the second takes a pixel (179); the clamp to 0xD is
         //   one-sided, so nothing pulls the marker to 0xB1
@@ -229,18 +217,13 @@ public sealed class OverlandKeyTests
         state.Data = world;
         var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
         var steps = new List<string>();
-        var trace = OverlandScreen.Trace;
-        OverlandScreen.Trace = steps.Add;
+        ui.MapTrace = steps.Add;
         try
         {
             new OverlandScreen(ui, new PartyPanel(ui.Assets), map).Travel(state);
         }
         catch (QuitGameException)
         {
-        }
-        finally
-        {
-            OverlandScreen.Trace = trace;
         }
         return steps;
     }
@@ -313,18 +296,13 @@ public sealed class OverlandKeyTests
         state.Data = world;
         var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
         var steps = new List<string>();
-        var trace = OverlandScreen.Trace;
-        OverlandScreen.Trace = steps.Add;
+        ui.MapTrace = steps.Add;
         try
         {
             new OverlandScreen(ui, new PartyPanel(ui.Assets), map).Travel(state);
         }
         catch (QuitGameException)
         {
-        }
-        finally
-        {
-            OverlandScreen.Trace = trace;
         }
         Assert.Equal(["rest step -> Walked"], steps);
         Assert.Equal(3, state.MapLeaveMode);
@@ -350,18 +328,13 @@ public sealed class OverlandKeyTests
         state.Data = world;
         var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
         var times = new List<long>();
-        var trace = OverlandScreen.Trace;
-        OverlandScreen.Trace = line => times.Add(host.Milliseconds);
+        ui.MapTrace = line => times.Add(host.Milliseconds);
         try
         {
             new OverlandScreen(ui, new PartyPanel(ui.Assets), map).Travel(state);
         }
         catch (QuitGameException)
         {
-        }
-        finally
-        {
-            OverlandScreen.Trace = trace;
         }
         Assert.True(times.Count >= 2);
         Assert.All(times, t => Assert.True(DosClock.BiosTicks(t) > DosClock.BiosTicks(t - 1), $"a rest step at {t} ms, inside a BIOS tick"));
@@ -422,19 +395,10 @@ public sealed class OverlandKeyTests
         state.Data = world;
         var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
         var passes = new List<(long Ms, bool Step)>();
-        var (trace, hook) = (OverlandScreen.Trace, OverlandScreen.PassHook);
-        // the hooks are static: only this thread's map (other test classes may run theirs meanwhile)
-        var thread = Environment.CurrentManagedThreadId;
-        OverlandScreen.Trace = line =>
+        ui.MapTrace = line => passes[^1] = (passes[^1].Ms, line.StartsWith("step d=1,0", StringComparison.Ordinal) || passes[^1].Step);
+        ui.MapPassHook = read =>
         {
-            if (Environment.CurrentManagedThreadId == thread)
-            {
-                passes[^1] = (passes[^1].Ms, line.StartsWith("step d=1,0", StringComparison.Ordinal) || passes[^1].Step);
-            }
-        };
-        OverlandScreen.PassHook = read =>
-        {
-            if (read && Environment.CurrentManagedThreadId == thread)
+            if (read)
             {
                 passes.Add((host.Milliseconds, false));
             }
@@ -445,10 +409,6 @@ public sealed class OverlandKeyTests
         }
         catch (QuitGameException)
         {
-        }
-        finally
-        {
-            (OverlandScreen.Trace, OverlandScreen.PassHook) = (trace, hook);
         }
         return passes;
     }

@@ -1032,6 +1032,18 @@ public sealed class GameUi
     public MapSeasonMode MapSeasons { get; set; } = MapSeasonMode.Files;
 
     /// <summary>
+    /// A tester's trace of this game's map: each step of the marker (OverlandScreen.Trace), as tools/oracle/lockstep.py prints the
+    /// original's. Per game, so that games played at the same time (tests) never see each other's steps; null in play.
+    /// </summary>
+    public Action<string>? MapTrace { get; set; }
+
+    /// <summary>
+    /// A tester's hook on this game's map loop (the headless host's mapclick, tools/oracle/lockstep.py): true when a pass of the loop has
+    /// read the left button (before it acts on it: a portrait's sheet opens after), false when the loop is left. Per game; null in play.
+    /// </summary>
+    public Action<bool>? MapPassHook { get; set; }
+
+    /// <summary>
     /// Opens the settings screen (1.2, a registry view the host runs with the game paused; null: no host offers it). The Game menu ends with a
     /// line that calls it, in both interfaces (MenuBar.WithSettingsLine).
     /// </summary>

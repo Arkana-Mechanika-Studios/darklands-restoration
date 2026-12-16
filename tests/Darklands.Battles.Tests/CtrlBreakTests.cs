@@ -12,8 +12,6 @@ namespace Darklands.Battles.Tests;
 /// the program; and R030+0x0C44's default case, which steps again in place after a walk (R030+0x10AB) and leaves the marker's frame for
 /// key 0 (R030+0x12E7). Lockstep sessions kbreak-map-walk, tk-map-walk-key, kbreak-card-quit, kbreak-menu-quit.
 /// </summary>
-// the map's trace (OverlandScreen.Trace) is static: the classes that set it run one after the other
-[Collection("OverlandTrace")]
 public sealed class CtrlBreakTests
 {
     /// <summary>A host whose keyboard is a key queue; the test presses keys and Ctrl-Break when it likes, as a scripted host does.</summary>
@@ -154,8 +152,7 @@ public sealed class CtrlBreakTests
         state.Data = world;
         var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
         var steps = new List<string>();
-        var trace = OverlandScreen.Trace;
-        OverlandScreen.Trace = line =>
+        ui.MapTrace = line =>
         {
             steps.Add(line);
             onStep(ui, steps);
@@ -166,10 +163,6 @@ public sealed class CtrlBreakTests
         }
         catch (QuitGameException)
         {
-        }
-        finally
-        {
-            OverlandScreen.Trace = trace;
         }
         return steps;
     }

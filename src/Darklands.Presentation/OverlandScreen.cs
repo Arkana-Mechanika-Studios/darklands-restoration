@@ -22,8 +22,11 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     /// <see cref="TesterHooks.Apply"/> before the game starts); each is what its variable gave when the screen read it itself.</summary>
     internal static void FromEnvironment(Func<string, string?> environment)
     {
-        Trace = environment("DARKLANDS_TRACE_MAP") is null ? null : Console.WriteLine;
+        _environmentTrace = environment("DARKLANDS_TRACE_MAP") is null ? null : Console.WriteLine;
     }
+
+    /// <summary>DARKLANDS_TRACE_MAP's trace to the console, for every game of the process that has no trace of its own (GameUi.MapTrace).</summary>
+    private static Action<string>? _environmentTrace;
     private const int AreaX = 60;
     private const int AreaY = 16;
     private const int AreaWidth = 260;
@@ -59,12 +62,12 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     private bool _mapDirty = true;
     // orig: the view of R030: DS:286A the first column shown, DS:286E the first row of the row buffer, DS:286C the first row shown in it; the
     //   marker's position in the view is DS:2866 / DS:2868 (here _markerX - _originX, _markerY - _originY)
-    /// <summary>A debugging aid: each step of the marker, as tools/oracle/lockstep.py prints the original's (DARKLANDS_TRACE_MAP).</summary>
-    public static Action<string>? Trace { get; set; }
+    /// <summary>A debugging aid: each step of the marker, as tools/oracle/lockstep.py prints the original's: the game's own trace
+    /// (GameUi.MapTrace), else DARKLANDS_TRACE_MAP's.</summary>
+    private Action<string>? Trace => ui.MapTrace ?? _environmentTrace;
 
-    /// <summary>A tester's hook (the headless host, tools/oracle/lockstep.py's mapclick): true when a pass of the map's loop has read the left
-    /// button (before it acts on it: a portrait's sheet opens after), false when the loop is left. Not set in play.</summary>
-    public static Action<bool>? PassHook { get; set; }
+    /// <summary>A tester's hook on the map's loop, the game's own (GameUi.MapPassHook).</summary>
+    private Action<bool>? PassHook => ui.MapPassHook;
 
     /// <summary>The map's program globals (DarklandsGame keeps one); a fresh one for a screen made alone.</summary>
     public OverlandMemory Memory { get; init; } = new();

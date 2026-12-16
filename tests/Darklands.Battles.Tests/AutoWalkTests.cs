@@ -13,8 +13,6 @@ namespace Darklands.Battles.Tests;
 /// that way with the map's own key, until a key of the player's or the map's edge; Classic makes one step a tap as the original. A
 /// recording of it (its keys, make codes and clock) plays back the same walk.
 /// </summary>
-// the map's trace (OverlandScreen.Trace) is static: the classes that set it run one after the other
-[Collection("OverlandTrace")]
 public sealed class AutoWalkTests
 {
     /// <summary>
@@ -105,18 +103,13 @@ public sealed class AutoWalkTests
         setUp?.Invoke(state);
         var map = new WorldMap(Content.Formats.Maps.WorldMapData.Decode(files.Read("DARKLAND.MAP")), state.Locations);
         var steps = new List<string>();
-        var trace = OverlandScreen.Trace;
-        OverlandScreen.Trace = steps.Add;
+        ui.MapTrace = steps.Add;
         try
         {
             new OverlandScreen(ui, new PartyPanel(ui.Assets), map).Travel(state);
         }
         catch (QuitGameException)
         {
-        }
-        finally
-        {
-            OverlandScreen.Trace = trace;
         }
         return new Walked(steps, state.MapPosition.X, state.MapPosition.Y, state.Date.Hour, state.Date.Day, state.Random.Below(1_000_000).ToString(System.Globalization.CultureInfo.InvariantCulture));
     }

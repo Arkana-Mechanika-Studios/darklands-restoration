@@ -335,7 +335,7 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
 
     private int _clickPumps;
 
-    // mapclick:<x>,<y>,<n>: the left button stays down until n passes of the map's loop have read it (OverlandScreen.PassHook), as the
+    // mapclick:<x>,<y>,<n>: the left button stays down until n passes of the map's loop have read it (GameUi.MapPassHook), as the
     // original's click spanned n map passes (tools/oracle/lockstep.py map_holds); let go too when the map is left
     private int _mapHold;
 
@@ -345,7 +345,7 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
     private bool _onMap;
     private bool _clickRead;
 
-    /// <summary>OverlandScreen.PassHook: a map pass read the button (true) or the map was left (false).</summary>
+    /// <summary>GameUi.MapPassHook: a map pass read the button (true) or the map was left (false).</summary>
     public void MapPass(bool read)
     {
         _onMap = read;

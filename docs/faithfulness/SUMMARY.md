@@ -1096,7 +1096,7 @@ map keys, clicks, held keys, Shift and Ctrl F-keys, the seasons; replayed from R
 R032+0x1A94..0x1AD1, sell +0x1C86..0x1CC3, the clamp R029+0x4F76: a 16-bit `imul` by 50, `idiv` by 100 truncating) and compared on 820 original-byte cases over reputations from -32768 to 32767
 (both 16-bit wrap sides, -655 and -656, 654 to 656, +-99 and 100): all agree with `Trading.BuyPrice` and `SellPrice` (`TradingRepOracleTests`; one altered result makes it fail). R2's five leads
 (a click on the map's bottom edge, states taken inside an encounter's battle, three sessions' waits) were the tester's: the original keeps aiming while the button is held (the C#'s hold was one map
-pass short; change 05 of the original-side queue counts the frames, not applied; the host's `OverlandScreen.PassHook` and `DarklandsGame.Fighting` are opt-in tester hooks and change nothing in
+pass short; change 05 of the original-side queue counts the frames, not applied; the host's `GameUi.MapPassHook` and `DarklandsGame.Fighting` are opt-in tester hooks and change nothing in
 play), a state taken in a battle compares the card only and writes no coverage, and the generated clicks wait 2,000 frames. Replay of everything on the merged tree: 768 of 768 agree; the card
 corpora, the world calls and the battle call jobs as above. The golden card traces moved in two state digests (card 0x76) besides the earlier ones of a2fix.
 

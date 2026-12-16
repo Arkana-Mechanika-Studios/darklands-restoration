@@ -528,8 +528,6 @@ if (startAtStep is not null)
 }
 List<string> commandLine = [.. resolved.CommandLine, .. TakeArguments(steps)];
 using var sound = soundStep is null ? null : HeadlessSound.Attach(host, OpenGame(), soundStep, romsStep, wavStep, traceStep, commandLine);
-// the map's passes: mapclick's holds, and a click into the map's view stays down until a pass has read it (ScriptedHost.MapPass)
-OverlandScreen.PassHook = host.MapPass;
 // the battle's passes: still:<n> waits for n passes at one combat clock (ScriptedHost.BattlePass)
 Darklands.Presentation.Battles.BattleScreen.PassHook = host.BattlePass;
 // the Interface switch (interface:comfort): Classic without it, as the oracles play
@@ -563,6 +561,8 @@ var game = new DarklandsGame(recording?.Host ?? (Darklands.Platform.IHost)host, 
 //   (fontpack:) their fonts
 UsePacks(game.Ui);
 game.Ui.ComfortInterface = comfortInterface;
+// the map's passes: mapclick's holds, and a click into the map's view stays down until a pass has read it (ScriptedHost.MapPass)
+game.Ui.MapPassHook = host.MapPass;
 // the card menu keys come with Comfort, as on the player's host (ResolvedSettings.CardMenuKeys; GitHub issue 11's pictures)
 game.Ui.KeyboardCardMenus = comfortInterface;
 // the settings screen (settings: steps): its rows over this game, its changes logged (no window, no settings file written)
