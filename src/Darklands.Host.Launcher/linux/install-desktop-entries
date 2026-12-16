@@ -1,43 +1,48 @@
 #!/bin/sh
-# Adds Darklands to the desktop's application menu (the freedesktop.org menus of GNOME, KDE, Xfce, the Steam Deck's desktop
-# mode ...) for this user: a "Darklands Restoration Project" entry that opens the launcher, and, when the Workshop is in
-# the Workshop folder beside this script, a "Darklands Workshop" entry. The entries point to this folder: run the script
-# again after moving it. Nothing is written outside ~/.local/share/applications. --remove takes the entries away.
+# Adds Walpurgis to the desktop's application menu (the freedesktop.org menus of GNOME, KDE, Xfce, the Steam Deck's desktop
+# mode ...) for this user: a "Walpurgis" entry that opens the launcher, and, when the Workshop is in the Workshop folder beside
+# this script, a "Walpurgis Workshop" entry. The entries point to this folder: run the script again after moving it. Nothing is
+# written outside ~/.local/share/applications. --remove takes the entries away.
+# The entries a version before 1.3 added (darklandsrp.desktop, darklands-workshop.desktop: the same entries under the old
+# names) are taken away too, so the menu does not show the game twice.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-game="$apps/darklandsrp.desktop"
-workshop="$apps/darklands-workshop.desktop"
+game="$apps/walpurgis.desktop"
+workshop="$apps/walpurgis-workshop.desktop"
+earlier_game="$apps/darklandsrp.desktop"
+earlier_workshop="$apps/darklands-workshop.desktop"
 
 if [ "$1" = "--remove" ]; then
-  rm -f "$game" "$workshop"
-  echo "Removed the Darklands entries from $apps."
+  rm -f "$game" "$workshop" "$earlier_game" "$earlier_workshop"
+  echo "Removed the Walpurgis entries from $apps."
   exit 0
 fi
 
 mkdir -p "$apps"
+rm -f "$earlier_game" "$earlier_workshop"
 cat > "$game" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Darklands Restoration Project
-Comment=Darklands (1992), restored: the launcher, whose Play starts the game
-Exec="$here/DarklandsRP-Launcher"
+Name=Walpurgis
+Comment=Darklands (1992) on a native engine: the launcher, whose Play starts the game
+Exec="$here/Walpurgis-Launcher"
 Path=$here
-Icon=$here/DarklandsRP.png
+Icon=$here/Walpurgis.png
 Terminal=false
 Categories=Game;RolePlaying;
 EOF
 echo "Added $game"
 
-if [ -f "$here/Workshop/DarklandsWorkshop" ]; then
+if [ -f "$here/Workshop/WalpurgisWorkshop" ]; then
   cat > "$workshop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Darklands Workshop
+Name=Walpurgis Workshop
 Comment=Translate and mod Darklands
-Exec="$here/Workshop/DarklandsWorkshop"
+Exec="$here/Workshop/WalpurgisWorkshop"
 Path=$here/Workshop
-Icon=$here/Workshop/DarklandsWorkshop.png
+Icon=$here/Workshop/WalpurgisWorkshop.png
 Terminal=false
 Categories=Development;Translation;
 EOF

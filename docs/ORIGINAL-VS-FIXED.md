@@ -1,6 +1,6 @@
 # Original, Fixed and Restored: which rules do you play?
 
-Darklands Restoration plays the 1992 game. The game has bugs, some small and some that change what happens to you, and it holds
+Walpurgis plays the 1992 game. The game has bugs, some small and some that change what happens to you, and it holds
 a few things in its files that it never lets you reach. Since 1.2 you choose, for each new game, how the program treats them.
 
 | | What it is | For whom |

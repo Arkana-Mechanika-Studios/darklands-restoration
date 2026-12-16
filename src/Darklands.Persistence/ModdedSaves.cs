@@ -185,7 +185,7 @@ public static class ModdedSaves
             // the mod spec's major version the mods were read under (mod spec §8, release 1.3 L1)
             ["spec"] = SpecVersion,
             ["modded"] = active.Count > 0 || ModsUsed(state).Count > 0,
-            ["note"] = "Written by the Darklands Restoration beside a game saved with mods. The .SAV is in the original format and names only the game's own cards (savedAs); this file keeps the mods' card numbers (cards).",
+            ["note"] = "Written by Walpurgis beside a game saved with mods. The .SAV is in the original format and names only the game's own cards (savedAs); this file keeps the mods' card numbers (cards).",
             ["save"] = savName.ToUpperInvariant(),
             ["sha256"] = Convert.ToHexString(SHA256.HashData(sav)),
             ["mods"] = MarksToJson(active),

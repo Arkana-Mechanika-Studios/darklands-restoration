@@ -7,8 +7,8 @@ namespace Darklands.Host.Sdl;
 internal static class CommandLineUsage
 {
     public const string Text = """
-        Usage: DarklandsRP [game folder] [options] [-- <the game's DOS command line: -Q, -O, -A<letter>>]
-          --settings <file>          the settings file (else next to the program, else %APPDATA%\DarklandsRestoration)
+        Usage: Walpurgis [game folder] [options] [-- <the game's DOS command line: -Q, -O, -A<letter>>]
+          --settings <file>          the settings file (else next to the program, else %APPDATA%\Walpurgis)
           --write-settings <file>    write a commented settings file there and stop
           --setup | --no-launcher    always show the launcher | never (or hold Shift as the program starts)
           --sound <card>             adlib, sb, sbpro2, mt32, cm32l, speaker or none

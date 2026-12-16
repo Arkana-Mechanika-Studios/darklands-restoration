@@ -61,39 +61,39 @@ jobs:
 
       # the Workshop (the translators' editor): a download of its own beside the game's package, published into
       # artifacts/workshop-<rid>/Workshop: its archive's root is the Workshop folder, so unzipped into the game's folder it lands
-      # in DarklandsRP/Workshop (docs/PACKS.md, "The release's folders"). Always a release build: without DarklandsRelease=true
+      # in Walpurgis/Workshop (docs/PACKS.md, "The release's folders"). Always a release build: without DarklandsRelease=true
       # the research layer (the developers' side-by-side tools, Darklands.Workshop.Cards) would ship in it
       - name: Publish the Workshop ${{ matrix.rid }}
         run: dotnet publish src/Darklands.Workshop -p:PublishProfile=${{ matrix.rid }} -p:DarklandsRelease=true
 
       # the developer's inspector ships since 1.3, used in developer mode only (dev.mode, --dev; loader question 8): no check that it is absent
 
-      # tar keeps DarklandsRP executable on Linux; a zip is the usual form on Windows
+      # tar keeps Walpurgis executable on Linux; a zip is the usual form on Windows
       - name: Pack (Linux)
         if: runner.os == 'Linux'
         run: |
-          tar -czf DarklandsRP-${{ matrix.rid }}.tar.gz -C artifacts/${{ matrix.rid }} .
-          tar -czf DarklandsWorkshop-${{ matrix.rid }}.tar.gz -C artifacts/workshop-${{ matrix.rid }} Workshop
+          tar -czf Walpurgis-${{ matrix.rid }}.tar.gz -C artifacts/${{ matrix.rid }} .
+          tar -czf WalpurgisWorkshop-${{ matrix.rid }}.tar.gz -C artifacts/workshop-${{ matrix.rid }} Workshop
 
       - name: Pack (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Compress-Archive -Path artifacts/${{ matrix.rid }}/* -DestinationPath DarklandsRP-${{ matrix.rid }}.zip
-          Compress-Archive -Path artifacts/workshop-${{ matrix.rid }}/Workshop -DestinationPath DarklandsWorkshop-${{ matrix.rid }}.zip
+          Compress-Archive -Path artifacts/${{ matrix.rid }}/* -DestinationPath Walpurgis-${{ matrix.rid }}.zip
+          Compress-Archive -Path artifacts/workshop-${{ matrix.rid }}/Workshop -DestinationPath WalpurgisWorkshop-${{ matrix.rid }}.zip
 
       - uses: actions/upload-artifact@v7
         with:
-          name: DarklandsRP-${{ matrix.rid }}
+          name: Walpurgis-${{ matrix.rid }}
           path: |
-            DarklandsRP-${{ matrix.rid }}.tar.gz
-            DarklandsRP-${{ matrix.rid }}.zip
+            Walpurgis-${{ matrix.rid }}.tar.gz
+            Walpurgis-${{ matrix.rid }}.zip
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
         with:
-          name: DarklandsWorkshop-${{ matrix.rid }}
+          name: WalpurgisWorkshop-${{ matrix.rid }}
           path: |
-            DarklandsWorkshop-${{ matrix.rid }}.tar.gz
-            DarklandsWorkshop-${{ matrix.rid }}.zip
+            WalpurgisWorkshop-${{ matrix.rid }}.tar.gz
+            WalpurgisWorkshop-${{ matrix.rid }}.zip
           if-no-files-found: error

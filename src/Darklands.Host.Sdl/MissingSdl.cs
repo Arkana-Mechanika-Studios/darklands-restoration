@@ -11,18 +11,18 @@ namespace Darklands.Host.Sdl;
 /// </summary>
 internal static partial class MissingSdl
 {
-    internal const string Title = "Darklands Restoration: SDL 3 is missing";
+    internal const string Title = Darklands.Platform.ProgramNames.Name + ": SDL 3 is missing";
 
     /// <summary>The message for this system.</summary>
     internal static string Message(bool windows) => windows
-        ? "SDL3.dll was not found next to DarklandsRP.exe, or it could not be loaded.\n\n"
-          + "It comes with the game's zip: unpack the whole zip again into a folder of its own, and start DarklandsRP.exe from there."
-        : "Darklands Restoration needs SDL 3 (libSDL3.so.0, SDL 3.2 or later), and this system does not have it.\n\n"
+        ? "SDL3.dll was not found next to Walpurgis.exe, or it could not be loaded.\n\n"
+          + "It comes with the game's zip: unpack the whole zip again into a folder of its own, and start Walpurgis.exe from there."
+        : "Walpurgis needs SDL 3 (libSDL3.so.0, SDL 3.2 or later), and this system does not have it.\n\n"
           + "Install it:\n"
           + "  Debian 13, Ubuntu 25.04 or later: sudo apt install libsdl3-0\n"
           + "  Fedora: sudo dnf install SDL3\n"
           + "  Arch: sudo pacman -S sdl3\n\n"
-          + "Ubuntu 24.04 and Debian 12 have no SDL 3: add DarklandsRP to Steam as a non-Steam game (the Steam runtime has it), "
+          + "Ubuntu 24.04 and Debian 12 have no SDL 3: add Walpurgis to Steam as a non-Steam game (the Steam runtime has it), "
           + "or put a libSDL3.so.0 beside the program.";
 
     /// <summary>Tells the player; returns the program's exit code.</summary>

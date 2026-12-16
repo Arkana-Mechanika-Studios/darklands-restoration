@@ -69,27 +69,37 @@ key in the original); what is different and which side shows what. If you cannot
 
 * [x] **A0 Version.** Before the release: `Version` in `Directory.Build.props` raised to the release's (1.1.0 for 1.1; the window
   title, the console's banner, `--version`, the logs and the problem reports all say it). Compare: the window title reads
-  "Darklands Restoration Project 1.1.0", and so does the log's first line. Proven by: `GameVersionAndExamplesTests` (the build's
+  "Walpurgis 1.3.0" (before the 1.3 rename: "Darklands Restoration Project 1.1.0"), and the log's first line gives the same
+  version. Proven by: `GameVersionAndExamplesTests` (the build's
   version is 1.1.0), `DarklandsRP --version` on the release build (2026-11-22: "Darklands Restoration Project 1.1.0"); the
   title on screen: UNPROVEN (by hand). The release notes: the final `releases/<version>/release-notes.md` committed in the
   repository (the same path on every checkout and in CI); a release build (`-p:DarklandsRelease=true`, the build workflow on
   a `v*` tag) stops with a message without it, an ordinary build goes on without. Proven by: `ReleaseNotesTests`. The README's
   status line (`## Status: version <version>`) says the same version, with a line for what the release brought (a hotfix
   too). Proven by: `GameVersionAndExamplesTests` (the README's status is the build's version).
-* [ ] **A1 First run, Windows.** Do: unpack the release in an empty folder with no settings file, start `DarklandsRP`.
+* [ ] **A1 First run, Windows.** Do: unpack the release in an empty folder with no settings file, start `Walpurgis`.
   Compare: the launcher comes up, finds the game (GOG, Steam or a typed folder), Play starts the game and writes
-  `darklands.settings.json`. Proven by: UNPROVEN.
+  `walpurgis.settings.json`. Proven by: UNPROVEN.
 * [ ] **A2 First run, Linux and Steam Deck.** Do: untar the Linux build, start it (desktop mode; once as a non-Steam game).
   Compare: SDL3 found, the game folder found in Steam/Heroic/Wine, keyboard and mouse work, music plays. Proven by:
   Linux: tested by the user (2026-12-13). Steam Deck: UNPROVEN (not yet tried).
 * [ ] **A3 Launcher rows.** Do: window size, fullscreen, sound card, Roland ROM folder with the sound test, Shift at start,
-  the SoundFont row, `--setup`, `--no-launcher`, `DarklandsRP Launcher.exe`. Compare: each choice is kept in the settings file and takes effect at the next start. Proven by: `LauncherTests`, `LauncherPackTests`, `SettingsTests` (each choice is kept and read back); how it looks: UNPROVEN.
+  the SoundFont row, `--setup`, `--no-launcher`, `Walpurgis Launcher.exe`. Compare: each choice is kept in the settings file and takes effect at the next start. Proven by: `LauncherTests`, `LauncherPackTests`, `SettingsTests` (each choice is kept and read back); how it looks: UNPROVEN.
 * [ ] **A4 Start screen and opening.** Do: let the intro run once, then skip it with a key. Compare: pictures, music, the
   three start buttons (new, quickstart, load). Proven by: `scr1-load-1` (start screen to load screen), `pressburg-map`.
 * [ ] **A5 Saves folder.** Do: install under a read-only folder. Compare: the start-up line names the fallback
-  `%APPDATA%\DarklandsRestoration\SAVES` and saving works. Proven by: `SaveLocationTests` (an unwritable folder falls back to the user folder); the start-up line itself: UNPROVEN.
+  `%APPDATA%\Walpurgis\SAVES` and saving works. Proven by: `SaveLocationTests` (an unwritable folder falls back to the user folder); the start-up line itself: UNPROVEN.
 * [ ] **A6 Another game program.** Do: point the launcher at a German or an older `DARKLAND.EXE`. Compare: the launcher
   stays open and says why the game cannot start. Proven by: `ExeVersionTests`.
+* [ ] **A7 The name change (1.3).** Do: on a computer where 1.2 was played (a `%APPDATA%\DarklandsRestoration` folder with
+  saves and settings), unpack 1.3 over the 1.2 folder (a portable `darklands.settings.json` beside the program) and start
+  `Walpurgis.exe`; then start it again. Compare: the first start says, in the console and the session log, that the portable
+  file was renamed to `walpurgis.settings.json` and that `%APPDATA%\DarklandsRestoration` was copied to `%APPDATA%\Walpurgis`;
+  the settings and the saves are the same as in 1.2; the old folder is unchanged; the second start says nothing of it. The
+  Workshop the same: its data from `DarklandsWorkshop` found in `WalpurgisWorkshop`. On Linux, `install-desktop-entries`
+  replaces the 1.2 menu entries with the Walpurgis ones. Proven by: `EarlierNamesTests`, `WorkshopDataFolderTests`,
+  `PackLayoutTests` (an older game beside the Workshop); a first start with a copy of a 1.2-style folder in a test profile
+  (2026-12-16); on a real 1.2 computer: UNPROVEN.
 
 ## B. Character creation and the party
 

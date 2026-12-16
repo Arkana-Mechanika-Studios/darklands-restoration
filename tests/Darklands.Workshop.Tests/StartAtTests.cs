@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 namespace Darklands.Workshop.Tests;
 
 /// <summary>
-/// The translation test's start (DarklandsRP --start-at): every card and screen text the Workshop lists opens, at its passage, at its
+/// The translation test's start (Walpurgis --start-at): every card and screen text the Workshop lists opens, at its passage, at its
 /// card's start (the passage needs a story state the search does not set up), or not at all (with the reason), and the counts do not
 /// fall below the ones recorded here.
 /// </summary>

@@ -39,12 +39,12 @@ public sealed class StartPageDataTests
     [Fact]
     public void TheMakersGuidesComeWithTheWorkshopAndItLooksForTheGameBesideOrAbove()
     {
-        // in a release: DarklandsRP/Workshop/docs (the game's own docs folder keeps the players' guides only)
+        // in a release: Walpurgis/Workshop/docs (the game's own docs folder keeps the players' guides only)
         Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "docs", "LOCALISATION.md")));
         Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "docs", "modding", "README.md")));
         Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "Inter-OFL.txt")));
         Assert.Equal(Darklands.Platform.PackLayout.GameProgramFolder(AppContext.BaseDirectory), WorkshopApp.GameProgramFolder);
-        Assert.Equal(Path.Combine(WorkshopApp.GameProgramFolder, OperatingSystem.IsWindows() ? "DarklandsRP.exe" : "DarklandsRP"), WorkshopApp.GameProgram);
+        Assert.Equal(Path.Combine(WorkshopApp.GameProgramFolder, Darklands.Platform.ProgramNames.ProgramFile()), WorkshopApp.GameProgram);
     }
 
     [Fact]
@@ -56,8 +56,8 @@ public sealed class StartPageDataTests
             dir = dir.Parent;
         }
         Assert.NotNull(dir);
-        var ico = File.ReadAllBytes(Path.Combine(dir.FullName, "src", "Darklands.Workshop", "Assets", "DarklandsWorkshop.ico"));
-        var game = File.ReadAllBytes(Path.Combine(dir.FullName, "src", "Darklands.Host.Sdl", "Resources", "DarklandsRP.ico"));
+        var ico = File.ReadAllBytes(Path.Combine(dir.FullName, "src", "Darklands.Workshop", "Assets", "WalpurgisWorkshop.ico"));
+        var game = File.ReadAllBytes(Path.Combine(dir.FullName, "src", "Darklands.Host.Sdl", "Resources", "Walpurgis.ico"));
         Assert.Equal([0, 0, 1, 0], ico[..4]);
         var sizes = Enumerable.Range(0, BitConverter.ToUInt16(ico, 4)).Select(i => ico[6 + i * 16] == 0 ? 256 : ico[6 + i * 16]).ToArray();
         Assert.Equal([16, 24, 32, 48, 64, 128, 256], sizes);

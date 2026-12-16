@@ -1,7 +1,7 @@
 # Settings file
 
 The SDL host (and, on request, the headless host) reads its options from a JSON file,
-`darklands.settings.json`. Every key is optional; the commented template written on the first run
+`walpurgis.settings.json`. Every key is optional; the commented template written on the first run
 documents each one with its default and the equivalent command-line option.
 
 ## Format
@@ -18,12 +18,26 @@ in paths are expanded.
 First found wins:
 
 1. `--settings <file>` (an explicit file that cannot be read is reported and the defaults are used);
-2. `darklands.settings.json` next to the executable;
-3. `%APPDATA%\DarklandsRestoration\darklands.settings.json`.
+2. `walpurgis.settings.json` next to the executable;
+3. `%APPDATA%\Walpurgis\walpurgis.settings.json`.
 
 With none of them, the first run writes the commented template next to the executable if that
-folder is writable, else to `%APPDATA%\DarklandsRestoration`, and says where. `--write-settings <file>`
+folder is writable, else to `%APPDATA%\Walpurgis`, and says where. `--write-settings <file>`
 writes the template to a place of your choice (it never overwrites an existing file).
+
+**From 1.2 and earlier (the rename to Walpurgis).** Up to 1.2 the file was `darklands.settings.json` and the per-user
+folder `%APPDATA%\DarklandsRestoration` (on Linux `~/.config/DarklandsRestoration`). On the first start of 1.3:
+
+* a `darklands.settings.json` next to the program is renamed in place to `walpurgis.settings.json`, when no file of the new
+  name is there yet; if both are there, the new one is used and the old one is left as it is. Where the program's folder
+  cannot be written, the old file is read under its old name (between 2 and 3 above);
+* when `%APPDATA%\DarklandsRestoration` holds something and `%APPDATA%\Walpurgis` is missing or empty, the whole folder
+  (settings, `SAVES`, `reports`, `logs`) is copied into `%APPDATA%\Walpurgis`, the settings file under its new name. The old
+  folder is never moved, changed or deleted.
+
+Nothing is ever overwritten, and each step says what it did in one line (in the console and the session log). Going back to
+1.2 in the same portable folder afterwards starts 1.2 with its default settings, as it looks only for the old name; your
+saved games are not affected.
 
 The headless host (a test and tooling program) reads only an explicit `--settings <file>`, so that
 scripted runs never depend on a file found by chance; it never writes a template.
@@ -40,7 +54,7 @@ not meant for players.
 | Key | Default | Command line / environment | Meaning |
 |---|---|---|---|
 | `gameFolder` | searched (below) | first argument; `DARKLANDS_DIR` | folder with `DARKLAND.EXE` and the game data; the GOG or Steam install folder is fine (its `DARKLAND` subfolder is taken) |
-| `savesFolder` | the game folder's `SAVES` (shared with the original); `%APPDATA%\DarklandsRestoration\SAVES` when that cannot be written | `--saves`, `DARKLANDS_SAVES` | saved games; set a folder to keep this program's saves elsewhere |
+| `savesFolder` | the game folder's `SAVES` (shared with the original); `%APPDATA%\Walpurgis\SAVES` when that cannot be written | `--saves`, `DARKLANDS_SAVES` | saved games; set a folder to keep this program's saves elsewhere |
 | `display.scale` | 1 | `--scale N` | window = N x 720x400; larger than the screen: the largest scale that fits, the setting kept (the log says so) |
 | `display.resolution` | | `--resolution WxH` | window size, e.g. `"1440x800"`; when set it replaces `scale` |
 | `display.fullscreen` | false | `--fullscreen` | |
@@ -215,7 +229,7 @@ page on GitHub (the only place the notes are when the file is missing), and a wo
 * on the first run (no settings file was found);
 * when the game cannot be found;
 * when the game could not start (a damaged HD pack, a missing file …), with the reason;
-* when started through `DarklandsRP Launcher.exe` (Linux: `DarklandsRP-Launcher`), the small program beside `DarklandsRP.exe`
+* when started through `Walpurgis Launcher.exe` (Linux: `Walpurgis-Launcher`), the small program beside `Walpurgis.exe`
   that starts it with `--setup`; its Play starts the game;
 * with `--setup`, or while **Shift** is held as the program starts;
 
@@ -467,8 +481,8 @@ The session log and a problem report say whether developer mode was on (`Develop
 
 ## Logs and reports folders
 
-Beside the settings file (or, when that folder cannot be written, in `%APPDATA%\DarklandsRestoration`) the program keeps a `logs`
-folder (one `darklands-<date>-<time>.log` per run, the newest 5) and a `reports` folder (the report zips, the newest 10);
+Beside the settings file (or, when that folder cannot be written, in `%APPDATA%\Walpurgis`) the program keeps a `logs`
+folder (one `walpurgis-<date>-<time>.log` per run, the newest 5) and a `reports` folder (the report zips, the newest 10);
 `logs\session` holds the helper files of the reports (the last frame, the copy of the saved game last loaded). Nothing in them
 is sent anywhere; see [REPORTING.md](REPORTING.md).
 

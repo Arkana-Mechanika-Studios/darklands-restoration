@@ -329,7 +329,7 @@ internal sealed class ScenarioWindow : Window
         if (file?.TryGetLocalPath() is { } path)
         {
             File.WriteAllText(path, _scenario.ToJson());
-            _status.Text = $"Saved: {path}. Start it with DarklandsRP --scenario <file>.";
+            _status.Text = $"Saved: {path}. Start it with Walpurgis --scenario <file>.";
         }
     }
 

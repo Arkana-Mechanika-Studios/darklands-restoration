@@ -10,21 +10,26 @@ internal sealed record WorkshopDataChoice(string Folder, bool FellBack, string? 
 
 /// <summary>
 /// The Workshop is portable, as the game is (PLAN-1.3 decision 19): its data lives in <c>workshop-data</c> next to
-/// DarklandsWorkshop.exe while that folder can be written, so a Workshop unpacked onto a USB stick or into its own folder takes
+/// WalpurgisWorkshop.exe while that folder can be written, so a Workshop unpacked onto a USB stick or into its own folder takes
 /// everything with it. Where it cannot be written (under Program Files, a read-only share), the data goes to the per-user
 /// folder: Windows' Local AppData (not Roaming: the card database and the unpacked engine are large and belong to this
-/// machine), on Linux <c>~/.local/share</c>, each with a <c>DarklandsWorkshop</c> folder.
+/// machine), on Linux <c>~/.local/share</c>, each with a <c>WalpurgisWorkshop</c> folder.
 /// </summary>
 /// <remarks>
-/// New code (host configuration, not a reconstruction). Versions before 1.3 kept their data in the roaming folder
-/// (<c>%APPDATA%\DarklandsWorkshop</c>, on Linux <c>~/.config/DarklandsWorkshop</c>). On the first start that finds the new
-/// folder empty or missing, that old folder is copied into it once and left where it was, so nothing is lost and an older
-/// Workshop still finds its own. docs/TRANSLATING.md ("Where the Workshop keeps its things") describes it.
+/// New code (host configuration, not a reconstruction). Versions before 1.3 kept their data in the roaming folder under the
+/// name before the rename to Walpurgis (<c>%APPDATA%\DarklandsWorkshop</c>, on Linux <c>~/.config/DarklandsWorkshop</c>); the
+/// 1.3 development builds before the rename kept it in <c>DarklandsWorkshop</c> in the per-user place above. On the first start
+/// that finds the new folder empty or missing, the first of those that holds something (<see cref="EarlierFolders"/>) is
+/// copied into it once and left where it was, so nothing is lost and an older Workshop still finds its own. docs/TRANSLATING.md
+/// ("Where the Workshop keeps its things") describes it.
 /// </remarks>
 internal static class WorkshopDataFolder
 {
-    /// <summary>The name of the Workshop's own folder in the per-user places.</summary>
-    public const string Name = "DarklandsWorkshop";
+    /// <summary>The name of the Workshop's own folder in the per-user places (since the 1.3 rename, RENAME-Q3).</summary>
+    public const string Name = "WalpurgisWorkshop";
+
+    /// <summary>The name of that folder before the rename: only to copy an older Workshop's data over once.</summary>
+    public const string EarlierName = "DarklandsWorkshop";
 
     /// <summary>The name of the portable data folder next to the program.</summary>
     public const string PortableName = "workshop-data";
@@ -40,11 +45,15 @@ internal static class WorkshopDataFolder
         Path.Combine(localAppData ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Name);
 
     /// <summary>
-    /// The folder versions before 1.3 used: Roaming AppData on Windows, <c>$XDG_CONFIG_HOME</c> or <c>~/.config</c> on Linux
-    /// (.NET's <see cref="Environment.SpecialFolder.ApplicationData"/>).
+    /// The folders an older Workshop used, newest first: the 1.3 development builds' <c>DarklandsWorkshop</c> in the per-user
+    /// place (<see cref="PerUser"/>'s, under the old name), then the released versions' before 1.3: Roaming AppData on Windows,
+    /// <c>$XDG_CONFIG_HOME</c> or <c>~/.config</c> on Linux (.NET's <see cref="Environment.SpecialFolder.ApplicationData"/>).
     /// </summary>
-    public static string Earlier(string? appData = null) =>
-        Path.Combine(appData ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Name);
+    public static IReadOnlyList<string> EarlierFolders(string? localAppData = null, string? appData = null) =>
+    [
+        Path.Combine(localAppData ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), EarlierName),
+        Path.Combine(appData ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), EarlierName),
+    ];
 
     /// <summary>
     /// The data folder to use: <paramref name="portable"/> when <paramref name="canWrite"/> says it can be written (default
@@ -86,16 +95,19 @@ internal static class WorkshopDataFolder
     }
 
     /// <summary>
-    /// Decides the folder for this run and copies the earlier versions' data into it once (<see cref="Choose"/>,
-    /// <see cref="CopyEarlierOnce"/>). The folders are parameters only for the tests; the program passes none.
+    /// Decides the folder for this run and copies an older Workshop's data into it once (<see cref="Choose"/>,
+    /// <see cref="CopyEarlierOnce"/>): from the first of <see cref="EarlierFolders"/> that holds something. The folders are
+    /// parameters only for the tests; the program passes none.
     /// </summary>
     public static WorkshopDataChoice Decide(string? programFolder = null, string? localAppData = null, string? appData = null,
         Func<string, bool>? canWrite = null, Action<string>? log = null)
     {
         var choice = Choose(Portable(programFolder), PerUser(localAppData), canWrite);
-        var earlier = Earlier(appData);
-        return CopyEarlierOnce(earlier, choice.Folder, log) ? choice with { CopiedFrom = earlier } : choice;
+        var earlier = EarlierFolders(localAppData, appData).FirstOrDefault(HoldsSomething);
+        return earlier is not null && CopyEarlierOnce(earlier, choice.Folder, log) ? choice with { CopiedFrom = earlier } : choice;
     }
+
+    private static bool HoldsSomething(string folder) => Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any();
 
     private static bool SamePlace(string a, string b) =>
         string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),

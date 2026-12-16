@@ -6,7 +6,7 @@ using Darklands.Platform;
 namespace Darklands.Host.Sdl;
 
 /// <summary>
-/// DarklandsRP --sound-test: the sound checked step by step without the game window, each step with a plain verdict. SDL's audio
+/// Walpurgis --sound-test: the sound checked step by step without the game window, each step with a plain verdict. SDL's audio
 /// drivers, the default device and its own format; then a tone through each of the three ways the program can feed SDL
 /// (<see cref="SdlAudioMode"/>: one beep through the callback, two through the queue, three in the device's native format); then a
 /// little of the game's music as the game plays it. For each: what SDL gave when opened, how much it took and the loudest sample,
@@ -41,7 +41,7 @@ internal static class SoundCheck
         if (!SdlNative.SDL_InitSubSystem(SdlNative.InitAudio))
         {
             log.WriteLine("RESULT: SDL could not start its audio: " + SdlNative.GetErrorText());
-            log.WriteLine("        Try: SDL_AUDIODRIVER=pulseaudio SDL_AUDIO_DRIVER=pulseaudio ./DarklandsRP --sound-test");
+            log.WriteLine("        Try: SDL_AUDIODRIVER=pulseaudio SDL_AUDIO_DRIVER=pulseaudio ./Walpurgis --sound-test");
             return 2;
         }
         log.WriteLine("SDL audio driver in use: " + (SdlNative.Text(SdlNative.SDL_GetCurrentAudioDriver()) ?? "none"));
@@ -69,14 +69,14 @@ internal static class SoundCheck
         {
             log.WriteLine("RESULT: every step handed sound to SDL normally. What did you hear?");
             log.WriteLine("  - 1 beep, 2 beeps, 3 beeps" + (music is null ? "" : " and the music") + ": sound works.");
-            log.WriteLine("  - not the 1 beep: play with the way you did hear, e.g. DARKLANDS_AUDIO_MODE=queue ./DarklandsRP ~/Games/DARKLAND (2 beeps)");
-            log.WriteLine("    or DARKLANDS_AUDIO_MODE=native ./DarklandsRP ~/Games/DARKLAND (3 beeps), and send this log.");
+            log.WriteLine("  - not the 1 beep: play with the way you did hear, e.g. DARKLANDS_AUDIO_MODE=queue ./Walpurgis ~/Games/DARKLAND (2 beeps)");
+            log.WriteLine("    or DARKLANDS_AUDIO_MODE=native ./Walpurgis ~/Games/DARKLAND (3 beeps), and send this log.");
             log.WriteLine("  - nothing at all: the system did not play it: check the volume and the default output (wpctl status), and send this log.");
             return 0;
         }
         var working = results.Where(r => r.Value).Select(r => r.Key.ToString().ToLowerInvariant()).ToList();
         log.WriteLine(working.Count > 0
-            ? $"RESULT: a step failed (see its line). The way(s) that worked: {string.Join(", ", working)}: try DARKLANDS_AUDIO_MODE={working[0]} ./DarklandsRP ..., and send this whole output."
+            ? $"RESULT: a step failed (see its line). The way(s) that worked: {string.Join(", ", working)}: try DARKLANDS_AUDIO_MODE={working[0]} ./Walpurgis ..., and send this whole output."
             : "RESULT: a step failed (see its line): send this whole output.");
         return 1;
     }
@@ -133,13 +133,13 @@ internal static class SoundCheck
         log.WriteLine($"Step 4: the game's own music (8 seconds), as the game plays it ({SdlAudioOutput.ModeAsked.ToString().ToLowerInvariant()} way).");
         if (gameFolder is null)
         {
-            log.WriteLine("  skipped: no game folder (give it: ./DarklandsRP --sound-test ~/Games/DARKLAND).");
+            log.WriteLine("  skipped: no game folder (give it: ./Walpurgis --sound-test ~/Games/DARKLAND).");
             verdicts.Add("Step 4 (game music): not tried, no game folder given or found.");
             return null;
         }
         if (settings.NoAudio)
         {
-            verdicts.Add("Step 4 (game music): FAILED, the settings turn the sound off (sound.card \"none\" in darklands.settings.json, or --no-audio).");
+            verdicts.Add("Step 4 (game music): FAILED, the settings turn the sound off (sound.card \"none\" in walpurgis.settings.json, or --no-audio).");
             return false;
         }
         var output = SdlAudioOutput.TryOpen(out var error);
@@ -261,7 +261,7 @@ internal sealed class SoundWatch : IDisposable
         if (_seconds == 4 && _output.FramesPulled == 0)
         {
             Console.Error.WriteLine($"Sound: SDL has taken no sound in 4 seconds ({_output.Driver}, device {_output.Status}): nothing will be heard. "
-                + "Try DARKLANDS_AUDIO_MODE=queue or native, and ./DarklandsRP --sound-test.");
+                + "Try DARKLANDS_AUDIO_MODE=queue or native, and ./Walpurgis --sound-test.");
         }
         if (_seconds == 20)
         {

@@ -4,7 +4,7 @@ using System.Text;
 namespace Darklands.Host.Sdl;
 
 /// <summary>
-/// Where the program's messages go on Windows. DarklandsRP.exe is a windowed program (no console window opens with the game);
+/// Where the program's messages go on Windows. Walpurgis.exe is a windowed program (no console window opens with the game);
 /// its messages still reach a file or pipe its output is redirected to (kept as it is), the terminal it was started from (the
 /// program attaches to its parent's console: --version, --help and the start messages show there as before), and the session
 /// log in every case (docs/REPORTING.md). --log-window opens a console window of its own for them when there is no terminal.

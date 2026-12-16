@@ -18,7 +18,7 @@ internal static class WorkshopReport
         ("Game folder", game ?? "not found"),
         ("Pack", project?.Folder ?? "none open"),
         ("Pack language", project?.Language ?? "none"),
-        ("Pack written by", project is null ? "none" : Darklands.Localization.LanguagePack.WorkshopOf(project.Folder) is { } w ? "Darklands Workshop " + w : "not said"),
+        ("Pack written by", project is null ? "none" : Darklands.Localization.LanguagePack.WorkshopOf(project.Folder) is { } w ? Darklands.Platform.ProgramNames.Workshop + " " + w : "not said"),
         ("Pack texts translated", project is null ? "none" : $"{project.Progress().Translated} of {project.Progress().All}"),
     ];
 

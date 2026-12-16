@@ -11,7 +11,7 @@ public sealed class LauncherLayoutTests
 {
     private const string Game = @"D:\GOG Games\Darklands";
 
-    private const string LongFolder = @"C:\Users\A Player With A Long Name\Games\Darklands Restoration 1.0\packs\a-pack-with-a-rather-long-name-for-testing";
+    private const string LongFolder = @"C:\Users\A Player With A Long Name\Games\Walpurgis 1.3 (Darklands)\packs\a-pack-with-a-rather-long-name-for-testing";
 
     /// <summary>The launcher's window sizes (the smallest is its minimum), and odd shapes a resized window takes.</summary>
     public static readonly TheoryData<int, int> Sizes = new()
@@ -30,7 +30,7 @@ public sealed class LauncherLayoutTests
             HdPack = LongFolder + "-pictures",
             AudioPack = LongFolder,
             SoundFont = @"E:\Somewhere\Far\Away\In\A\Deep\Folder\Of\SoundFonts\missing-soundfont-with-a-long-name.sf2",
-            Mt32Roms = @"C:\Users\A Player With A Long Name\Games\Darklands Restoration 1.0\MT32_ROMS",
+            Mt32Roms = @"C:\Users\A Player With A Long Name\Games\Walpurgis 1.3 (Darklands)\MT32_ROMS",
         },
         new Dictionary<string, string>(),
         "1.0.0-rc2",
@@ -48,7 +48,7 @@ public sealed class LauncherLayoutTests
         "https://example.org/PACKS.md",
         null,
         _ => null,
-        () => "Report saved: " + LongFolder + @"\darklands-report-2026-11-08-120000.zip. The folder and the report form are open; attach the zip to the form. Nothing was sent.");
+        () => "Report saved: " + LongFolder + @"\walpurgis-report-2026-11-08-120000.zip. The folder and the report form are open; attach the zip to the form. Nothing was sent.");
 
     private static void AssertLaidOut(LauncherScreen screen, string state)
     {

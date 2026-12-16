@@ -388,7 +388,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     /// A translation test's steps to a card's passage (StartAt.Steps): each text passed over (-1) is not drawn, each menu takes its
     /// planned choice without being drawn. A step the game does not offer as planned ends the plan: the card goes on as played.
     /// </summary>
-    // Not in the original: the 1.1 Workshop's translation test (DarklandsRP --start-at); null in normal play.
+    // Not in the original: the 1.1 Workshop's translation test (Walpurgis --start-at); null in normal play.
     public Queue<int>? Planned { get; set; }
 
     /// <summary>

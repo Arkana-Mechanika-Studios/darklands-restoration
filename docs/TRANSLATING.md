@@ -7,13 +7,14 @@ full reference, with every detail, is [LOCALISATION.md](LOCALISATION.md).
 
 * **Darklands itself**, the English version (GOG or Steam). Your translation is built on your own copy of the game: the
   Workshop reads the English from it, and nothing of the game comes with the Workshop.
-* **The Darklands Restoration Project, 1.2 or later** (the `DarklandsRP` download): it plays your translation.
-* **The Darklands Workshop** (its own download): the editor.
+* **Walpurgis, the game's program, 1.2 or later** (the `Walpurgis` download; before 1.3 it was called the Darklands
+  Restoration Project, `DarklandsRP`): it plays your translation.
+* **The Walpurgis Workshop** (its own download): the editor.
 
 ## Installing the Workshop
 
-Unzip the Workshop's download into the `DarklandsRP` folder. It makes a `Workshop` folder there, holding
-`DarklandsWorkshop`. Start it. The first time, it looks for your game as the launcher does; if it cannot find it, click
+Unzip the Workshop's download into the `Walpurgis` folder. It makes a `Workshop` folder there, holding
+`WalpurgisWorkshop`. Start it. The first time, it looks for your game as the launcher does; if it cannot find it, click
 **Choose the game folder…** and pick the folder that holds `DARKLAND.EXE`.
 
 If the game beside the Workshop is older than 1.2, the start page says so: download the newer game from the releases
@@ -25,7 +26,7 @@ only playing it waits.
 ### Where the Workshop keeps its things
 
 The Workshop is portable, as the game is. It keeps its own things in a `workshop-data` folder next to
-`DarklandsWorkshop`, so a Workshop copied onto a USB stick or another computer takes them along:
+`WalpurgisWorkshop`, so a Workshop copied onto a USB stick or another computer takes them along:
 
 * `settings.json`: the game folder, the packs opened lately and the author's name;
 * `cards`: the card database the Cards page builds from your game, and the Workshop's own copy of the card files;
@@ -36,12 +37,13 @@ The Workshop is portable, as the game is. It keeps its own things in a `workshop
 Your packs are never in it: each lives in the folder you made it in.
 
 If the folder next to the Workshop cannot be written (for example under Program Files), the Workshop uses a folder of
-your own instead: `%LOCALAPPDATA%\DarklandsWorkshop` on Windows (AppData\Local), `~/.local/share/DarklandsWorkshop` on
+your own instead: `%LOCALAPPDATA%\WalpurgisWorkshop` on Windows (AppData\Local), `~/.local/share/WalpurgisWorkshop` on
 Linux. It checks this each time it starts, by writing and deleting a small test file.
 
 A Workshop older than 1.3 kept these things in `%APPDATA%\DarklandsWorkshop` (AppData\Roaming; on Linux
-`~/.config/DarklandsWorkshop`). The first time the new Workshop starts, it copies that folder into its own once, and
-leaves the old one where it was: you can delete it yourself when you no longer use the older Workshop.
+`~/.config/DarklandsWorkshop`); a 1.3 test build from before the rename to Walpurgis, in `%LOCALAPPDATA%\DarklandsWorkshop`.
+The first time the new Workshop starts, it copies that folder into its own once (the test build's, when there are both),
+and leaves the old one where it was: you can delete it yourself when you no longer use the older Workshop.
 
 `--cards-db <folder>` still puts the card database in a folder of your choice.
 
@@ -187,7 +189,7 @@ A card's code file opens when you click its name. The Workshop carries its own c
 data folder (`workshop-data\cards` next to the Workshop, see [Where the Workshop keeps its
 things](#where-the-workshop-keeps-its-things)), and that is the copy it opens. If you work on the game's code in your own clone
 or fork, start the Workshop with `--sources` and that folder (the one with `Darklands.slnx` and `src` in it), for example
-`DarklandsWorkshop.exe --sources C:\path\to\darklands-restoration`. The Cards page is then built from your code, and the
+`WalpurgisWorkshop.exe --sources C:\path\to\darklands-restoration`. The Cards page is then built from your code, and the
 links open your files. A Workshop built from your clone finds it by itself.
 
 ## Export, import and Copy for AI
@@ -208,7 +210,7 @@ Zip the pack's folder (in the game's `packs\languages`) **without** its `.worksh
 unzip it into the game's
 `packs/languages` folder and choose it in the launcher's **Language pack** row (Advanced tab). A pack without a font of
 its own can be played with the game's **HD fonts** (the launcher's **Font pack** row), or its pixel font built from the
-player's own game (the Workshop's **… › Font pack…**, or `DarklandsRP --make-font-pack <pack folder>`, with
+player's own game (the Workshop's **… › Font pack…**, or `Walpurgis --make-font-pack <pack folder>`, with
 `--scripts latin,cyrillic` or `--scripts latin,greek` for those alphabets).
 
 A sample can be played from the launcher too: copy its folder from `Workshop\examples\sample-languages` into

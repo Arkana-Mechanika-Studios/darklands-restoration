@@ -6,7 +6,7 @@ namespace Darklands.Presentation;
 /// The boxes the program ships (docs/LOCALISATION.md): the texts' widths, fonts and screens as the developer run of the recorded
 /// sessions drew them, without the game's words (TextBoxes.Strip: each argument is filler of its length). The translator's
 /// template, the pack check and the Workshop use them when no other boxes are given (a pack's own <c>boxes.json</c> or
-/// <c>--text-boxes</c> win over them). Regenerated with <c>DarklandsRP --text-boxes &lt;run&gt;/boxes --strip-text-boxes
+/// <c>--text-boxes</c> win over them). Regenerated with <c>Walpurgis --text-boxes &lt;run&gt;/boxes --strip-text-boxes
 /// src/Darklands.Presentation/Resources/boxes.json</c>.
 /// </summary>
 // Not in the original: the 1.1 translations.

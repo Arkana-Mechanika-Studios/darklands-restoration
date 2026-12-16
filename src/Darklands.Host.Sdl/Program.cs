@@ -9,14 +9,14 @@ using Darklands.Presentation;
 using Darklands.Rendering;
 
 // Darklands, on SDL3.
-//   DarklandsRP [game folder] [options] [-- <the game's DOS command line: -Q, -O, -A<letter>>]
+//   Walpurgis [game folder] [options] [-- <the game's DOS command line: -Q, -O, -A<letter>>]
 // The options are listed by --help (CommandLineUsage.Text); hold Shift as the program starts for the launcher.
 // --sound-test checks the sound without the game window: SDL's audio driver and devices, beeps through each way of feeding SDL,
 // then a little of the game's
 // music on the card the settings choose, each with a plain verdict (SoundCheck). DARKLANDS_AUDIO_MODE=queue or native feeds the
 // audio device another way than SDL's callback (SdlAudioOutput), for a system where that stays silent.
-// The options come from the command line, else the environment variables, else the settings file darklands.settings.json
-// (--settings, else next to the program, else %APPDATA%\DarklandsRestoration; without one a commented template is written on the
+// The options come from the command line, else the environment variables, else the settings file walpurgis.settings.json
+// (--settings, else next to the program, else %APPDATA%\Walpurgis; without one a commented template is written on the
 // first run, --write-settings writes it where asked; docs/SETTINGS.md), else the defaults.
 // The window is 720x400 (the text screen's own resolution; the 320x200 graphics screen is doubled to 640x400 and centred),
 // N times that with --scale N, or any size with --resolution (both pictures keep their aspect).
@@ -24,7 +24,7 @@ using Darklands.Rendering;
 // DARKLANDS_TEXT_FONT (a 4096-byte VGA BIOS font dump, or its base64), else a built-in one.
 // The saved games (DKSAVEn.SAV) go to the game folder's SAVES, shared with the original; savesFolder in the settings file,
 // DARKLANDS_SAVES or --saves <folder> put them elsewhere. When none is set and the game folder's SAVES cannot be written (a game
-// under Program Files), they go to %APPDATA%\DarklandsRestoration\SAVES, with a warning on the error output (SaveLocation).
+// under Program Files), they go to %APPDATA%\Walpurgis\SAVES, with a warning on the error output (SaveLocation).
 // The sound is the game's choice: CONFIG.DRK's card and the driver files of its letter, or of the DOS command line's -A<letter>
 // (a/p/r/i/n + SOUND.DLC/.DLB; i: the PC speaker; in the GOG release these are the Roland driver for "Roland + Sound Blaster");
 // --sound names another card. The Roland driver's MIDI is played
@@ -50,7 +50,7 @@ var version = typeof(SdlHost).Assembly
     .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "";
 if (args.Contains("--version"))
 {
-    Console.WriteLine("Darklands Restoration Project " + version);
+    Console.WriteLine(ProgramNames.Name + " " + version);
     return 0;
 }
 if (args.TakeWhile(a => a != "--").Any(a => a is "--help" or "-h" or "-?" or "/?"))
@@ -86,7 +86,7 @@ if (writeSettings is not null)
     (written ? Console.Out : Console.Error).WriteLine(writeMessage);
     return written ? 0 : 1;
 }
-// the launcher (Darklands.Launcher, the settings screen before the game): --setup (DarklandsRP Launcher) or Shift held as the
+// the launcher (Darklands.Launcher, the settings screen before the game): --setup (Walpurgis Launcher) or Shift held as the
 // program starts show it, --no-launcher never; else it comes on the first run, when the game cannot be
 // found and when the game could not start
 var setup = arguments.Remove("--setup");
@@ -194,10 +194,18 @@ if (CommandLineUsage.Unknown(arguments) is { } unknown)
     Console.Error.WriteLine(CommandLineUsage.Text);
     return 2;
 }
+// the first start after the rename to Walpurgis (1.3): an older version's portable darklands.settings.json is renamed in place,
+// its %APPDATA%\DarklandsRestoration copied to %APPDATA%\Walpurgis, once and without overwriting (EarlierNames); said below
+var carriedOver = EarlierNames.CarryOver();
 var settingsPath = SettingsFile.Locate(settingsFile);
 // the session log (logs folder beside the settings file) and the crash handler: docs/REPORTING.md
 var reports = ReportHost.Start(settingsPath, version, args, logIt: !soundCheck);
 new CrashHandler(reports, CrashHandler.ShowWithSdl, Console.Error.WriteLine).Install();
+// what was carried over, now that the session log takes the error output too
+foreach (var line in carriedOver)
+{
+    Console.Error.WriteLine(line);
+}
 var firstRun = settingsPath is null;
 GameSettings fileSettings = new();
 if (settingsPath is null && !soundCheck && translatorTemplate is null && checkLanguagePack is null && pseudoLanguagePack is null && editionPack is null && makeFontPack is null
@@ -228,7 +236,7 @@ if (translatorTemplate is not null || checkLanguagePack is not null || pseudoLan
 {
     if (folder is null)
     {
-        Console.Error.WriteLine("The game's files were not found: give the game folder (DarklandsRP <game folder> ...).");
+        Console.Error.WriteLine("The game's files were not found: give the game folder (Walpurgis <game folder> ...).");
         return 1;
     }
     return makeFontPack is not null ? Darklands.Presentation.TranslatorCommands.MakeFontPack(folder, makeFontPack, fontScripts, Console.Out)
@@ -261,11 +269,11 @@ LauncherReason? launch = noLauncher ? null
 if (folder is null && launch is null)
 {
     Console.Error.WriteLine("Darklands needs the original game files (DARKLAND.EXE and its data).");
-    Console.Error.WriteLine("Usage: DarklandsRP <game folder>, or set gameFolder in the settings file or DARKLANDS_DIR.");
+    Console.Error.WriteLine("Usage: Walpurgis <game folder>, or set gameFolder in the settings file or DARKLANDS_DIR.");
     return 1;
 }
 
-var title = "Darklands Restoration Project " + version
+var title = ProgramNames.Name + " " + version
     + (startAt is not null && cli.LanguagePack is { } tested ? " - translation test (" + Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(tested))) + ")" : "");
 var window = settings.Window ?? DisplayLayout.WindowSize(null, null);
 // a picture filter drawn by shaders (display.filter) asks for SDL's GPU renderer as the window opens
@@ -973,7 +981,7 @@ static ConsoleOverlay CreateConsole(DarklandsGame game, ResolvedSettings setting
         }
         return Darklands.DevConsole.ConsoleResult.Ok("music " + (on ? "on (from the next piece)" : "off"));
     }));
-    console.Write($"Darklands Restoration Project {version} developer console. Type help for the commands; F11 or Esc closes it.");
+    console.Write($"{ProgramNames.Introduction} ({version}). The developer console: type help for the commands; F11 or Esc closes it.");
     return new ConsoleOverlay(console, settings.ConsoleFont, settings.ConsoleFontSize, Console.Error.WriteLine);
 }
 

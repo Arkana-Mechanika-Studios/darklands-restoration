@@ -80,7 +80,7 @@ public sealed class SamplePacksTests
         Assert.All(fontLines, l => Assert.Contains("ExcludeFromSingleFile=\"true\"", l, StringComparison.Ordinal));
     }
 
-    // every shipped sample passes the game's own check (DarklandsRP --check-language-pack) with no error: the template's variables
+    // every shipped sample passes the game's own check (Walpurgis --check-language-pack) with no error: the template's variables
     //   (a coin's money text chooses its plural by $count) are the ones the samples use
     [Fact]
     public void EverySampleChecksWithNoError()
@@ -111,7 +111,7 @@ public sealed class SamplePacksTests
         var shots = Environment.GetEnvironmentVariable("DARKLANDS_WORKSHOP_SHOTS");
         // a game program's folder of its own (its packs: fonts/hd-fonts, languages), the Workshop's own folder, and a pack elsewhere
         var root = Path.Combine(Path.GetTempPath(), "dl-samples-" + Guid.NewGuid().ToString("N"));
-        var program = Path.Combine(root, "DarklandsRP");
+        var program = Path.Combine(root, "Walpurgis");
         var languages = Path.Combine(program, "packs", "languages");
         var hd = Directory.CreateDirectory(Path.Combine(program, "packs", "fonts", "hd-fonts")).FullName;
         Directory.CreateDirectory(languages);

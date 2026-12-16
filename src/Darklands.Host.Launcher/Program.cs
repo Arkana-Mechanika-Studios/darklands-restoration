@@ -8,21 +8,21 @@ using System.Windows.Forms;
 namespace Darklands.Host.Launcher;
 
 /// <summary>
-/// DarklandsRP Launcher: the launcher (the settings screen) as a program of its own. It starts DarklandsRP.exe, beside it, with
-/// --setup and whatever it was given, and ends: DarklandsRP shows the launcher, and its Play starts the game in the same window.
-/// DarklandsRP.exe started directly goes straight to the game (unless the launcher is needed: a first run, no game found ...).
+/// Walpurgis Launcher: the launcher (the settings screen) as a program of its own. It starts Walpurgis.exe, beside it, with
+/// --setup and whatever it was given, and ends: Walpurgis shows the launcher, and its Play starts the game in the same window.
+/// Walpurgis.exe started directly goes straight to the game (unless the launcher is needed: a first run, no game found ...).
 /// </summary>
 internal static class Program
 {
-    private const string Title = "Darklands Restoration Project";
+    private const string Title = "Walpurgis";
 
     [STAThread]
     private static int Main(string[] args)
     {
-        var program = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DarklandsRP.exe");
+        var program = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Walpurgis.exe");
         if (!File.Exists(program))
         {
-            return Fail(program + " was not found. DarklandsRP Launcher starts it, so the two must stay side by side in the program's folder.");
+            return Fail(program + " was not found. Walpurgis Launcher starts it, so the two must stay side by side in the program's folder.");
         }
         var start = new ProcessStartInfo(program, string.Join(" ", new[] { "--setup" }.Concat(args).Select(Quoted)))
         {

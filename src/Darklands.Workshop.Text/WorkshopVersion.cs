@@ -22,8 +22,8 @@ public static class WorkshopVersion
     /// <summary>A beta: the Workshop shows its Beta badge.</summary>
     public static bool IsBeta => Current.Contains("-beta", StringComparison.Ordinal);
 
-    /// <summary>The name and version, as a pack and an export record it: "Darklands Workshop 1.1.0-beta.1".</summary>
-    public static string Label => "Darklands Workshop " + Current;
+    /// <summary>The name and version, as an export records it: "Walpurgis Workshop 1.2.0-beta.3".</summary>
+    public static string Label => Darklands.Platform.ProgramNames.Workshop + " " + Current;
 
     /// <summary>
     /// The oldest game program the Workshop plays with (the build's <c>WorkshopNeedsGame</c>, 1.2.0): the Cards page's "Play this
@@ -52,7 +52,7 @@ public static class WorkshopVersion
     public static string OlderGameWords(string game) =>
         $"The game beside the Workshop is version {Clean(game)}, and this Workshop plays only with version {NeedsGame} or later: "
         + $"playing a card from the Cards page came with {NeedsGame}, and an older game does not know the Workshop's ways of "
-        + $"starting it, so it quits at once. Download Darklands Restoration {NeedsGame} (or a later release) from the project's "
+        + $"starting it, so it quits at once. Download {Darklands.Platform.ProgramNames.Name} {NeedsGame} (or a later release) from the project's "
         + "releases page and unzip it over the old one: your saved games and settings stay. Until then the editor and the Cards "
         + "page work as usual; only playing waits.";
 

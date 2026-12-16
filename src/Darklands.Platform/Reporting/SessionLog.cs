@@ -4,9 +4,10 @@ using System.Text;
 namespace Darklands.Platform.Reporting;
 
 /// <summary>
-/// The log of one run: a file <c>darklands-yyyyMMdd-HHmmss.log</c> in the logs folder that gets everything written to the
+/// The log of one run: a file <c>walpurgis-yyyyMMdd-HHmmss.log</c> in the logs folder that gets everything written to the
 /// console's output and error (and, by <see cref="WriteLine"/>, anything else), each line stamped with the time and flushed at
-/// once, so a crash leaves the last lines. The newest <see cref="Keep"/> logs are kept, older ones deleted at the start.
+/// once, so a crash leaves the last lines. The newest <see cref="Keep"/> logs are kept, older ones deleted at the start (the
+/// logs of a version before 1.3, <c>darklands-…log</c>, count with them: <see cref="TimeNamedFiles"/>).
 /// New code (host feature); nothing is sent anywhere.
 /// </summary>
 public sealed class SessionLog : IDisposable
@@ -39,7 +40,7 @@ public sealed class SessionLog : IDisposable
             var stamp = (now ?? DateTime.Now).ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
             for (var n = 1; n < 100; n++)
             {
-                var path = System.IO.Path.Combine(folder, "darklands-" + stamp + (n == 1 ? "" : "-" + n) + ".log");
+                var path = System.IO.Path.Combine(folder, TimeNamedFiles.LogPrefix + stamp + (n == 1 ? "" : "-" + n) + ".log");
                 try
                 {
                     var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
@@ -62,20 +63,9 @@ public sealed class SessionLog : IDisposable
         return null;
     }
 
-    /// <summary>The logs in a folder, newest first (the names carry the time).</summary>
-    public static IReadOnlyList<string> Logs(string folder)
-    {
-        try
-        {
-            return Directory.Exists(folder)
-                ? [.. Directory.EnumerateFiles(folder, "darklands-*.log").OrderByDescending(f => System.IO.Path.GetFileName(f), StringComparer.Ordinal)]
-                : [];
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
+    /// <summary>The logs in a folder, newest first (the names carry the time), of the new name and of the name before 1.3.</summary>
+    public static IReadOnlyList<string> Logs(string folder) =>
+        TimeNamedFiles.NewestFirst(folder, ".log", TimeNamedFiles.LogPrefix, TimeNamedFiles.EarlierLogPrefix);
 
     /// <summary>Deletes all but the newest <paramref name="keep"/> logs of the folder.</summary>
     public static void Prune(string folder, int keep)

@@ -8,7 +8,7 @@ using Darklands.Rendering;
 
 // Plays a scripted session without a window and saves screenshots.
 //   Darklands.Host.Headless [--settings <file>] <game folder> <output folder> <step> [<step> ...]
-// --settings <file>: a darklands.settings.json (docs/SETTINGS.md), the only settings source here (a scripted run does not read
+// --settings <file>: a walpurgis.settings.json (docs/SETTINGS.md), the only settings source here (a scripted run does not read
 //   a file found by chance): game folder (write - for <game folder>), saves folder, sound card, configDrk, mt32Roms, text font and
 //   the startup keys; the steps win over it.
 //
@@ -56,8 +56,8 @@ using Darklands.Rendering;
 //
 // Debug steps:
 //   card:<hex>                   starts a Quickstart game at that card (key:q still chooses Quickstart)
-//   startat:<card:$FILE#n|screen:Name>   (with languagepack:) the translation test's start (DarklandsRP --start-at): no start screen
-//   scenario:<file>                       a scenario of the Workshop's Cards page (DarklandsRP --scenario): a Quick Start party at its card
+//   startat:<card:$FILE#n|screen:Name>   (with languagepack:) the translation test's start (Walpurgis --start-at): no start screen
+//   scenario:<file>                       a scenario of the Workshop's Cards page (Walpurgis --scenario): a Quick Start party at its card
 //   option:<n>                   the pointer onto line n of the card menu being chosen from (then key:enter chooses it)
 //   state:<name>                 writes the game being played as a saved game, <name>.sav in the output folder (the comment
 //                                "Darklands"; tools/oracle/lockstep.py compares it with the original's at the same point)
@@ -512,14 +512,14 @@ if (cardStep is not null)
     steps.Remove(cardStep);
     host = new ScriptedHost(steps, output);
 }
-// scenario:<file>: a scenario of the Workshop's Cards page (darklands-scenario/1), as DarklandsRP --scenario
+// scenario:<file>: a scenario of the Workshop's Cards page (darklands-scenario/1), as Walpurgis --scenario
 var scenarioStep = steps.FirstOrDefault(s => s.StartsWith("scenario:", StringComparison.Ordinal));
 if (scenarioStep is not null)
 {
     steps.Remove(scenarioStep);
     host = new ScriptedHost(steps, output);
 }
-// startat:<card:$FILE#n | screen:Name> (with languagepack:): the translation test's start, as DarklandsRP --start-at
+// startat:<card:$FILE#n | screen:Name> (with languagepack:): the translation test's start, as Walpurgis --start-at
 var startAtStep = steps.FirstOrDefault(s => s.StartsWith("startat:", StringComparison.Ordinal));
 if (startAtStep is not null)
 {

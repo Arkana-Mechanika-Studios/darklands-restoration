@@ -63,7 +63,7 @@ public sealed class Glossary
     /// <summary>Writes the glossary to the pack in <paramref name="folder"/>.</summary>
     public void Save(string folder)
     {
-        var text = new StringBuilder("# term\ttranslation\tnote (the Darklands Workshop's glossary; the game does not read it)\n");
+        var text = new StringBuilder("# term\ttranslation\tnote (Walpurgis Workshop's glossary; the game does not read it)\n");
         foreach (var t in _terms.OrderBy(t => t.Term, StringComparer.OrdinalIgnoreCase))
         {
             text.Append(Clean(t.Term)).Append('\t').Append(Clean(t.Translation)).Append('\t').Append(Clean(t.Note)).Append('\n');

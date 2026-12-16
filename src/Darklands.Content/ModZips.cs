@@ -26,12 +26,12 @@ public static class ModZips
 
     /// <summary>
     /// The folder of the program's own data the unpacked copies go to when the mods folder cannot be written (tests set it; null:
-    /// <c>%LOCALAPPDATA%\DarklandsRestoration\unpacked-mods</c>).
+    /// <c>%LOCALAPPDATA%\Walpurgis\unpacked-mods</c>).
     /// </summary>
     public static string? FallbackFolder { get; set; }
 
     private static string Fallback =>
-        FallbackFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DarklandsRestoration", "unpacked-mods");
+        FallbackFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Walpurgis", "unpacked-mods");
 
     /// <summary>Whether a path names a zip file (by its ending).</summary>
     public static bool IsZip(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);

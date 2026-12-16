@@ -161,18 +161,25 @@ internal sealed partial class LauncherScreen
         }
     }
 
-    /// <summary>"Darklands" and "Restoration Project" over the painting, with a fleuron rule under them.</summary>
+    /// <summary>
+    /// The program's name over the painting: "Walpurgis" large and "a native engine for Darklands" under it (the 1.3 rename; until
+    /// 1.2 "Darklands" and "Restoration Project"), with a fleuron rule under them.
+    /// </summary>
     private void DrawTitle(Canvas canvas, View v)
     {
-        // as in the art direction: "Restoration Project" as wide as "Darklands" under it, both in cream on a soft shadow
+        // as in the art direction: the line under the name as wide as the name (never larger than its design size of 40), both in
+        // cream on a soft shadow. The longer line takes a smaller size than "Restoration Project" did, so it stays within the name.
+        const string Name = Darklands.Platform.ProgramNames.Name;
+        const string Line = Darklands.Platform.ProgramNames.Tagline;
         var big = Face(Assets.Display, 80, v);
-        var sub = Face(Assets.Strong, 40, v);
+        var subAtDesign = Face(Assets.Strong, 40, v);
+        var sub = Face(Assets.Strong, 40 * Math.Min(1.0, (double)big.Measure(Name) / Math.Max(1, subAtDesign.Measure(Line))), v);
         var centre = v.OffsetX + v.Len(343);
         var y = v.OffsetY + v.Len(18);
         var shadow = Math.Max(1, v.Len(2.5));
-        big.Draw(canvas, "Darklands", centre - big.Measure("Darklands") / 2, y, Cream, shadow, Black);
+        big.Draw(canvas, Name, centre - big.Measure(Name) / 2, y, Cream, shadow, Black);
         y += (int)(big.LineHeight * 0.80);
-        sub.Draw(canvas, "Restoration Project", centre - sub.Measure("Restoration Project") / 2, y, Cream, shadow, Black);
+        sub.Draw(canvas, Line, centre - sub.Measure(Line) / 2, y, Cream, shadow, Black);
         y += sub.LineHeight + v.Len(10);
         Fleuron(canvas, v, centre, y, v.Len(190), Cream, onDark: true);
     }
@@ -202,7 +209,7 @@ internal sealed partial class LauncherScreen
             }
         }
         // the notes' first items, as many as leave room for the rest of the card; each with its line of detail when all of them fit so
-        var about = "MicroProse’s 1992 Darklands, rebuilt from the original program for today’s computers. "
+        var about = Darklands.Platform.ProgramNames.Introduction + ": the 1992 game rebuilt from its original program. "
             + "It plays from your own copy of the game: none of it is included.";
         var links = 1 + (_context.PackGuide is null ? 0 : 1) + (_context.ReportProblem is null ? 0 : 1);
         var headingHeight = Math.Max(v.Len(46), Face(Assets.Strong, 25, v).LineHeight - v.Len(3) + Face(Assets.Italic, 14, v).LineHeight);

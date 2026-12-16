@@ -1,6 +1,6 @@
-# Darklands Restoration Project
+# Walpurgis
 
-*Darklands* — MicroProse's 1992 role-playing game of 15th-century Germany, its saints, alchemy,
+**Walpurgis, a native engine for Darklands.** *Darklands* — MicroProse's 1992 role-playing game of 15th-century Germany, its saints, alchemy,
 witches and robber knights — rebuilt to run on today's Windows and Linux (the Steam Deck still needs
 testers), without DOSBox, and to play exactly like the original.
 
@@ -35,7 +35,12 @@ your own copy of the game.
 **You need your own copy of Darklands** (version 483.07, for example the GOG release). Nothing from
 the game is included here: the program reads your installation.
 
-## Darklands in your language: language packs and the Darklands Workshop
+Up to 1.2 the program was the Darklands Restoration Project's `DarklandsRP`; since 1.3 it is called Walpurgis, and its
+first start copies your settings and saves over from the old name (the release notes say what moves). The name the
+Darklands Restoration Project stays with the research around the game: the FAQ, the file formats, Bugs & Oddities and
+the history series.
+
+## Darklands in your language: language packs and the Walpurgis Workshop
 
 Since 1.1, language packs can change the words the game writes: the card texts, the screens, the names of items,
 places and saints, and the battle messages. They work in Latin, Greek and Cyrillic letters, and in Chinese, Japanese
@@ -44,11 +49,11 @@ and their own decorated capitals. Put a pack in `packs/languages` and choose it 
 **Language** row). No full translation ships yet: they come from translators.
 
 <p>
-<img src="docs/screenshots/workshop-samples.jpg" width="49%" alt="The Darklands Workshop's start page, with its sample packs in seven languages" />
+<img src="docs/screenshots/workshop-samples.jpg" width="49%" alt="The Walpurgis Workshop's start page, with its sample packs in seven languages" />
 <img src="docs/screenshots/game/church-korean-sample.jpg" width="49%" alt="The city church card in Korean, from a sample pack" />
 </p>
 
-**The Darklands Workshop** is the translators' editor, a separate download:
+**The Walpurgis Workshop** is the translators' editor, a separate download:
 **[Workshop 1.2.0-beta.3](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/releases/tag/v1.2.0)**,
 in the files of the 1.2.0 release; it needs the game 1.2.0 or later (Windows; Linux experimental). Unzip it into the
 game's folder; it makes a `Workshop` folder there. It:
@@ -72,14 +77,14 @@ Watch the **[video tutorial](https://youtu.be/tPzPl-0qWg4)** (4½ minutes). The 
 
 ## Getting started
 
-1. Get a release (`DarklandsRP.exe` and `DarklandsRP Launcher.exe` with `SDL3.dll`, `libmt32emu.dll`, `RELEASE_NOTES.md`,
+1. Get a release (`Walpurgis.exe` and `Walpurgis Launcher.exe` with `SDL3.dll`, `libmt32emu.dll`, `RELEASE_NOTES.md`,
    the HD fonts in `packs/fonts`, and empty `packs/languages`, `packs/audio`, `mods`, `MT32_ROMS` and `SOUNDFONT`
    folders) and unpack it into a folder of its own.
-2. Start **`DarklandsRP Launcher.exe`** (on Linux `DarklandsRP-Launcher`), a settings screen before the game. It
+2. Start **`Walpurgis Launcher.exe`** (on Linux `Walpurgis-Launcher`), a settings screen before the game. It
    finds your Darklands by itself (GOG, Steam, or a folder next to it); check the game folder, the window and picture
    filter, the sound card and the Roland ROM folder, try the sound, then press **Play**. The choices go into
-   `darklands.settings.json`, next to the program.
-   Once set up, `DarklandsRP.exe` goes straight to the game (on its very first run it opens the launcher itself; hold
+   `walpurgis.settings.json`, next to the program.
+   Once set up, `Walpurgis.exe` goes straight to the game (on its very first run it opens the launcher itself; hold
    **Shift** while it starts, or start it with `--setup`, to get the launcher again). If the game can't be found or
    can't start, the launcher comes up by itself and says why.
 3. Play. It starts like the original: the banner, the opening, then the start screen with Quickstart,
@@ -87,7 +92,7 @@ Watch the **[video tutorial](https://youtu.be/tPzPl-0qWg4)** (4½ minutes). The 
 
 Saved games go to the game folder's `SAVES`, the same place the original uses, so the two share their
 saves both ways. If that folder can't be written (a game under Program Files, as GOG Galaxy installs
-it), the saves go to `%APPDATA%\DarklandsRestoration\SAVES` instead and a line at start-up says so; copy
+it), the saves go to `%APPDATA%\Walpurgis\SAVES` instead and a line at start-up says so; copy
 your existing saves (`DKSAVEn.SAV` and `.BSV`) there to keep playing them, or set `"savesFolder"` to
 another folder you can write to.
 
@@ -155,7 +160,7 @@ the Workshop, `Workshop/examples/example-mod-wayside-shrine` (copy it into `mods
 
 ## Settings
 
-`darklands.settings.json`, next to the program, is commented and shows every default. The ones you may
+`walpurgis.settings.json`, next to the program, is commented and shows every default. The ones you may
 want:
 
 | Setting | What |
@@ -196,7 +201,7 @@ every bug included, against the original. Things not done yet are listed where t
 
 ## License
 
-The Darklands Restoration Project is free software: you can redistribute it and/or modify it under the
+Walpurgis is free software: you can redistribute it and/or modify it under the
 terms of the GNU General Public License as published by the Free Software Foundation, either version 3
 of the License, or (at your option) any later version. See `LICENSE`.
 
@@ -223,11 +228,11 @@ dotnet build
 dotnet run --project src/Darklands.Host.Sdl -- "C:/GOG Games/Darklands"
 ```
 
-A release for Windows (`DarklandsRP.exe`, self-contained, with `DarklandsRP Launcher.exe`, `SDL3.dll`, `libmt32emu.dll`,
+A release for Windows (`Walpurgis.exe`, self-contained, with `Walpurgis Launcher.exe`, `SDL3.dll`, `libmt32emu.dll`,
 `RELEASE_NOTES.md` and empty `MT32_ROMS` and `SOUNDFONT` folders beside it, in `artifacts/win-x64`; no .NET installation
-needed to run it). `DarklandsRP Launcher.exe` (`src/Darklands.Host.Launcher`) only starts `DarklandsRP.exe --setup`; it is
+needed to run it). `Walpurgis Launcher.exe` (`src/Darklands.Host.Launcher`) only starts `Walpurgis.exe --setup`; it is
 built for the .NET Framework that every Windows 10 and 11 has, so it stays a few kilobytes. The Linux release has the
-script `DarklandsRP-Launcher` in its place:
+script `Walpurgis-Launcher` in its place:
 
 ```
 dotnet publish src/Darklands.Host.Sdl -p:PublishProfile=win-x64
@@ -239,15 +244,15 @@ A release for Linux x64 (also the Steam Deck: desktop mode and Steam as a non-St
 dotnet publish src/Darklands.Host.Sdl -p:PublishProfile=linux-x64
 ```
 
-The Linux release ships SDL 3.4.20 as `libSDL3.so.0` beside the program, built on Ubuntu 22.04 from SDL's source release (`src/Darklands.Host.Sdl/Native/linux-x64`, made by `tools/linux/build_sdl3.sh` in an `ubuntu:22.04` container), so it runs on Ubuntu 22.04 and later, Debian 12 and later and SteamOS, including systems that have no SDL3 of their own such as Ubuntu 24.04. The copy beside the program is loaded first; without it the program uses the system's `libSDL3.so.0` (SDL 3.2 or later: Debian 13 / Ubuntu 25.04 and later `libsdl3-0`, Fedora `SDL3`, Arch and SteamOS `sdl3`; the Steam Linux Runtime has it). Pack it with `tar` so `DarklandsRP` stays executable (or `chmod +x DarklandsRP`). `./install-desktop-entries` (beside the program)
+The Linux release ships SDL 3.4.20 as `libSDL3.so.0` beside the program, built on Ubuntu 22.04 from SDL's source release (`src/Darklands.Host.Sdl/Native/linux-x64`, made by `tools/linux/build_sdl3.sh` in an `ubuntu:22.04` container), so it runs on Ubuntu 22.04 and later, Debian 12 and later and SteamOS, including systems that have no SDL3 of their own such as Ubuntu 24.04. The copy beside the program is loaded first; without it the program uses the system's `libSDL3.so.0` (SDL 3.2 or later: Debian 13 / Ubuntu 25.04 and later `libsdl3-0`, Fedora `SDL3`, Arch and SteamOS `sdl3`; the Steam Linux Runtime has it). Pack it with `tar` so `Walpurgis` stays executable (or `chmod +x Walpurgis`). `./install-desktop-entries` (beside the program)
 adds the game, and the Workshop when it is in the `Workshop` folder, to the desktop's application menu with their icons
-(`DarklandsRP.png`, `Workshop/DarklandsWorkshop.png`); `--remove` takes them away. Without a game folder named, the program looks in Steam's libraries (including the Deck's SD card), Heroic's installed games, the usual GOG/Lutris folders and Wine prefixes (`~/.wine`, `WINEPREFIX`, Lutris, Heroic, Bottles, Proton) before asking. The workflow `.github/workflows/build.yml` builds, tests and publishes both systems.
+(`Walpurgis.png`, `Workshop/WalpurgisWorkshop.png`); `--remove` takes them away. Without a game folder named, the program looks in Steam's libraries (including the Deck's SD card), Heroic's installed games, the usual GOG/Lutris folders and Wine prefixes (`~/.wine`, `WINEPREFIX`, Lutris, Heroic, Bottles, Proton) before asking. The workflow `.github/workflows/build.yml` builds, tests and publishes both systems.
 
 The launcher shows the release notes: write `releases/<version>/release-notes.md` (beside the repository) before
 publishing, and the build puts it next to the program as `RELEASE_NOTES.md`; without it the launcher only links to the
 release's page, `releases/tag/v<version>` on GitHub, so tag each release `v<version>`.
 
-The version is set once, in `Directory.Build.props` (`DarklandsRP --version` prints it).
+The version is set once, in `Directory.Build.props` (`Walpurgis --version` prints it).
 
 The release's folders (docs/PACKS.md, "The release's folders"): the program, `docs`, `packs/fonts` (HD fonts),
 `packs/languages`, `packs/audio` (the example), `mods`, `SOUNDFONT` and `MT32_ROMS`. The Workshop

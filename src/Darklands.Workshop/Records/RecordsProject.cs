@@ -551,7 +551,7 @@ internal sealed partial class RecordsProject
         var text = new StringBuilder();
         text.Append(name).Append(version.Length > 0 ? " " + version : "").Append('\n').Append('\n');
         text.Append(description).Append('\n').Append('\n');
-        text.Append("A mod for the Darklands Restoration. Put the folder ").Append(Id).Append(" in a mods folder next to the program and start the game with --mod ")
+        text.Append("A mod for Walpurgis (Darklands). Put the folder ").Append(Id).Append(" in a mods folder next to the program and start the game with --mod ")
             .Append(Id).Append(" (docs/modding/DATA-MODS.md).\n");
         var changes = ChangeList(withGameValues: false);
         if (changes.Count > 0)

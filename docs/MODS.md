@@ -21,7 +21,7 @@ of records only needs no `cards`.
 Name the mod when the game starts:
 
 * the launcher's **Mods** tab (since 1.3: [below](#the-launchers-mods-tab)): tick it;
-* command line: `DarklandsRP --mod wayside-shrine` (one `--mod` per mod; they load in that order, corrected for the mods
+* command line: `Walpurgis --mod wayside-shrine` (one `--mod` per mod; they load in that order, corrected for the mods
   each one [requires or loads after](#the-order-of-mods));
 * settings file ([SETTINGS.md](SETTINGS.md)): `"mods": ["wayside-shrine"]`;
 * headless host (for testing): the step `mod:<folder or name>`.
@@ -1059,12 +1059,12 @@ program checks it (one folder named as the id, every path inside it, at most 2 G
 lists, when it has one), unpacks it once into `mods/.unpacked/<id>-<version>-<start of its checksum>/` and plays it from
 there. A changed zip is unpacked again into a new folder; the game never deletes the old ones (the launcher's Mods tab
 offers to: **Remove old copies**). When the `mods` folder
-cannot be written, the copy goes to `%LOCALAPPDATA%\DarklandsRestoration\unpacked-mods` instead. A folder of the same mod
+cannot be written, the copy goes to `%LOCALAPPDATA%\Walpurgis\unpacked-mods` instead. A folder of the same mod
 wins over its zip, with a line in the log. When several versions of a zip are there, the highest is played.
 
 ### The mod check
 
-`DarklandsRP --check-mod <folder, name or zip>` reads and checks a mod as the game would, without starting it, then says
+`Walpurgis --check-mod <folder, name or zip>` reads and checks a mod as the game would, without starting it, then says
 whether it would be played and why not, its kinds, whether it is gameplay or cosmetic, its content hash, and warnings for
 its author (an older mod.json, a kind named with nothing behind it, files the game does not read). Name several with one
 `--check-mod` each to check them together, in that order (their order, conflicts and shared cards included); when the game

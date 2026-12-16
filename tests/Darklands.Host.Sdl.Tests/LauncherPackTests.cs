@@ -64,7 +64,7 @@ public sealed class LauncherPackTests : IDisposable
     [Fact]
     public void APackBesideTheSettingsFileIsStoredRelativeToItAndOneElsewhereWhole()
     {
-        var settings = Path.Combine(_root, "DarklandsRP");
+        var settings = Path.Combine(_root, "Walpurgis");
         var inside = Path.Combine(settings, "packs", "languages", "zh-Hans");
         var elsewhere = Path.Combine(_root, "Packs", "fr");
         var changes = new Dictionary<string, System.Text.Json.Nodes.JsonNode?>(StringComparer.Ordinal)
@@ -84,7 +84,7 @@ public sealed class LauncherPackTests : IDisposable
     [Fact]
     public void ARelativePacksEdgesAreKeptRight()
     {
-        var settings = Path.Combine(_root, "DarklandsRP");
+        var settings = Path.Combine(_root, "Walpurgis");
         var above = Path.Combine(_root, "Packs", "fr");
         var dotted = Path.Combine(settings, "..old", "fr");
         var changes = new Dictionary<string, System.Text.Json.Nodes.JsonNode?>(StringComparer.Ordinal)

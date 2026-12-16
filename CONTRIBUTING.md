@@ -1,4 +1,4 @@
-# Contributing to the Darklands Restoration Project
+# Contributing to Walpurgis
 
 Thank you for wanting to help. This guide says what the project is, how to build it, which kind of work suits you,
 how a change gets in, and the few rules that are not negotiable. Read the first section and the track you want;
@@ -17,7 +17,7 @@ Contents:
 
 ## 1. What the project is
 
-The Darklands Restoration Project is a C# reimplementation of *Darklands*, MicroProse's 1992 role-playing game,
+Walpurgis, a native engine for Darklands, is a C# reimplementation of *Darklands*, MicroProse's 1992 role-playing game,
 version 483.07. It is not a remake and not an emulator: every rule of the original program was rewritten in C#
 and is checked against the original program running.
 
@@ -375,7 +375,7 @@ original) to compare.
 
 **A good report contains:**
 
-* the program version (`DarklandsRP --version`), your system, and your settings file if it is not the default;
+* the program version (`Walpurgis --version`), your system, and your settings file if it is not the default;
 * **a save file**: the `DKSAVEn.SAV` and its `DKSAVEn.BSV`, from as close before the problem as you can (saves are
   the original's own files, so the same save can be loaded in both programs);
 * **the steps** from that save to the problem, as exact keys and clicks;

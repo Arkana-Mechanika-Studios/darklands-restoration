@@ -57,18 +57,27 @@ public static class PackLayout
     }
 
     /// <summary>
-    /// The folder of the game's program (DarklandsRP) for a tool shipped in a folder of its own beside it (the Workshop, in
+    /// The folder of the game's program (Walpurgis) for a tool shipped in a folder of its own beside it (the Workshop, in
     /// <c>Workshop</c>): <paramref name="toolFolder"/> itself when the program is there (a developer's build, the tests), else the
-    /// folder above when it is there, else <paramref name="toolFolder"/>.
+    /// folder above when it is there, else <paramref name="toolFolder"/>. An older game's program (DarklandsRP, before 1.3) counts
+    /// too, so the Workshop can say that it is too old instead of not finding it.
     /// </summary>
     public static string GameProgramFolder(string toolFolder)
     {
-        var name = OperatingSystem.IsWindows() ? "DarklandsRP.exe" : "DarklandsRP";
-        if (File.Exists(Path.Combine(toolFolder, name)))
+        if (GameProgramIn(toolFolder) is not null)
         {
             return toolFolder;
         }
         var above = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(toolFolder));
-        return above is not null && File.Exists(Path.Combine(above, name)) ? above : toolFolder;
+        return above is not null && GameProgramIn(above) is not null ? above : toolFolder;
     }
+
+    /// <summary>
+    /// The game's program in <paramref name="folder"/>: <c>Walpurgis.exe</c> (Linux <c>Walpurgis</c>), else an older version's
+    /// <c>DarklandsRP.exe</c> (<c>DarklandsRP</c>); null when neither is there.
+    /// </summary>
+    public static string? GameProgramIn(string folder) =>
+        new[] { ProgramNames.ProgramStem, ProgramNames.EarlierProgramStem }
+            .Select(stem => Path.Combine(folder, ProgramNames.ProgramFile(stem)))
+            .FirstOrDefault(File.Exists);
 }

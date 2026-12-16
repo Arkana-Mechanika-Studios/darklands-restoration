@@ -15,7 +15,7 @@
          CI): copied next to the program for the launcher's What's new. A release build (DarklandsRelease=true: CI on a v* tag)
          fails without them; an ordinary build goes on without (docs/RC-CHECKLIST.md, A0) -->
     <ReleaseNotesFile>$(MSBuildThisFileDirectory)releases\$(Version)\release-notes.md</ReleaseNotesFile>
-    <Copyright>Darklands Restoration Project contributors, GPL-3.0-or-later</Copyright>
+    <Copyright>Walpurgis contributors, GPL-3.0-or-later</Copyright>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

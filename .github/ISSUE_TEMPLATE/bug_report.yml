@@ -63,7 +63,7 @@ body:
     attributes:
       label: Report zip (Ctrl+F12) and screenshots
       description: |
-        Drag the report zip (`reports/darklands-report-....zip`, made by Ctrl+F12 and opened for you by the program) into this box.
+        Drag the report zip (`reports/walpurgis-report-....zip`, made by Ctrl+F12 and opened for you by the program) into this box.
         For a difference, add a screenshot of each side at the same moment (F12 in this program, DOSBox's capture key in the original).
         GitHub takes attachments only from a signed-in account.
     validations:

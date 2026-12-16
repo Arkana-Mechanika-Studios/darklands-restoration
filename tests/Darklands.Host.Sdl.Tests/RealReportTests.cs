@@ -32,12 +32,12 @@ public sealed class RealReportTests
         {
             File.Copy(file, Path.Combine(game, "SAVES", Path.GetFileName(file)));
         }
-        var settingsFile = Path.Combine(scratch, "program", "darklands.settings.json");
+        var settingsFile = Path.Combine(scratch, "program", "walpurgis.settings.json");
         Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
         File.WriteAllText(settingsFile, "{ \"gameFolder\": " + System.Text.Json.JsonSerializer.Serialize(game) + " }");
 
         var locations = ReportLocations.Choose(settingsFile, canWrite: _ => true);
-        using var log = SessionLog.Start(locations.Logs, ["Darklands Restoration Project (real check)"]);
+        using var log = SessionLog.Start(locations.Logs, ["Walpurgis (real check)"]);
         var tracker = new SaveTracker(locations.Session);
         var saves = Path.Combine(game, "SAVES");
         var first = Directory.EnumerateFiles(saves, "*.SAV").Order().FirstOrDefault();

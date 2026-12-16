@@ -25,8 +25,8 @@ be used keeps the game's own picture or sound.
 ### The release's folders
 
 ```text
-DarklandsRP/
-  DarklandsRP.exe, DarklandsRP Launcher.exe, …   (the program; on Linux DarklandsRP, DarklandsRP-Launcher, DarklandsRP.png
+Walpurgis/
+  Walpurgis.exe, Walpurgis Launcher.exe, …   (the program; on Linux Walpurgis, Walpurgis-Launcher, Walpurgis.png
                                                   and install-desktop-entries, which adds the game and the Workshop to the
                                                   desktop's menu)
   LICENSE, THIRD_PARTY_NOTICES.md, OFL.txt
@@ -37,7 +37,7 @@ DarklandsRP/
     audio/         sound packs (yours; empty but for a README)
   mods/            mods (yours; empty but for a README; a mod is played only when named)
   SOUNDFONT/, MT32_ROMS/
-  Workshop/        the Darklands Workshop, if you downloaded it: DarklandsWorkshop.exe, its guides in Workshop/docs,
+  Workshop/        the Walpurgis Workshop, if you downloaded it: WalpurgisWorkshop.exe, its guides in Workshop/docs,
                    and a read-only shelf of examples in Workshop/examples: example-audio-pack,
                    example-mod-wayside-shrine, sample-languages (the translation samples)
 ```
@@ -49,7 +49,7 @@ from, never changed. Since 1.1 the example sound pack and the example mod come w
 Keep a zip of every pack you make (the Workshop's **… › Export texts…**, or zip its folder): deleting the game's folder deletes the packs in it. Unpacking a new version of the game over the old one leaves `packs\languages` (and your other packs and mods) alone.
 
 The Workshop (the translators' and modders' editor) is a download of its own whose archive holds the `Workshop` folder:
-unzip it into the `DarklandsRP` folder and it lands there, finding the game one folder up.
+unzip it into the `Walpurgis` folder and it lands there, finding the game one folder up.
 
 ### Choosing a pack in the launcher
 
@@ -324,7 +324,7 @@ A **font pack** draws the game's text, English included, in TrueType fonts at th
 `packs/fonts/hd-fonts` ("HD fonts") is one, chosen in the "Font pack" row (`text.fontPack`). It goes with a language
 pack, whose own fonts win.
 
-To **make** a translation, use the Darklands Workshop (above: its `Workshop` folder); its guide, `LOCALISATION.md`, is in
+To **make** a translation, use the Walpurgis Workshop (above: its `Workshop` folder); its guide, `LOCALISATION.md`, is in
 `Workshop/docs` and in the repository's [`docs/LOCALISATION.md`](LOCALISATION.md). The Workshop makes new packs in
 `packs/languages`.
 

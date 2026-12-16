@@ -29,7 +29,7 @@ public sealed class ConsoleOverlayTests
         try
         {
             var console = new GameConsole();
-            console.Write("Darklands Restoration Project developer console. Type help for the commands.");
+            console.Write("Walpurgis, a native engine for Darklands (1.3.0). The developer console: type help for the commands.");
             console.Execute("help");
             console.Execute("nonsense");
             console.Type("money add 10");
@@ -106,7 +106,7 @@ public sealed class ConsoleOverlayTests
         try
         {
             var console = new GameConsole();
-            console.Write("Darklands Restoration Project developer console. Type help for the commands.");
+            console.Write("Walpurgis, a native engine for Darklands (1.3.0). The developer console: type help for the commands.");
             using var overlay = new ConsoleOverlay(console, null, 14, _ => { });
             var target = SdlNative.SDL_CreateTexture(renderer, SdlNative.PixelFormatArgb8888, SdlNative.TextureAccessTarget, Width, Height);
             Assert.True(SdlNative.SDL_SetRenderTarget(renderer, target));

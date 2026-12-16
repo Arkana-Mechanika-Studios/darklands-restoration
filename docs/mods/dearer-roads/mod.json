@@ -1,5 +1,5 @@
 // The example data mod of docs/modding/DATA-MODS.md: no new cards, only some of the game's records changed.
-// Play with it: DarklandsRP --mod dearer-roads (or "mods": ["dearer-roads"] in the settings file).
+// Play with it: Walpurgis --mod dearer-roads (or "mods": ["dearer-roads"] in the settings file).
 // The format of the records files is provisional (release 1.3, beta): it may still change before the mod format is final.
 {
   // spec 1 (docs/MODS.md, "mod.json"): the mod's id is its folder's name; engine: the program versions it runs on; kinds: what it holds
@@ -8,7 +8,7 @@
   "name": "Dearer roads",
   "version": "1.0.0",
   "description": "Travelling gear, beasts of burden and a traveller's sword cost more, and one city's merchant and tinker keep better wares.",
-  "authors": ["Darklands Restoration Project contributors"],
+  "authors": ["Walpurgis contributors"],
   "licence": "MIT",
   "engine": ">=1.3.0 <2.0.0",
   "kinds": ["records"]

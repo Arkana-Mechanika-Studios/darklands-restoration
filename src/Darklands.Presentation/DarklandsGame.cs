@@ -196,7 +196,7 @@ public sealed class DarklandsGame
     public string? StartWithSave { get; set; }
 
     /// <summary>
-    /// A translation test (DarklandsRP --start-at, with a language pack only): the game starts at that card text or screen on a
+    /// A translation test (Walpurgis --start-at, with a language pack only): the game starts at that card text or screen on a
     /// Quick Start party instead of the start screen, and plays on from there (null: the start screen, as the game does).
     /// </summary>
     // Not in the original: the 1.1 Workshop's translation test.

@@ -40,7 +40,7 @@ public sealed record ReportInput(
 public sealed record ReportResult(string Zip, IReadOnlyList<string> Entries, IReadOnlyList<string> Notes, string ReportText);
 
 /// <summary>
-/// Makes the report package <c>reports/darklands-report-yyyyMMdd-HHmmss.zip</c>: report.txt, the newest logs, the settings file,
+/// Makes the report package <c>reports/walpurgis-report-yyyyMMdd-HHmmss.zip</c>: report.txt, the newest logs, the settings file,
 /// the last frame, the saved game last used (as it is, and as it was when loaded), the newest save, CACHE.TMP and CHARACTR.TMP.
 /// Text files are scrubbed of the player's name; saves and the picture are copied as they are. Nothing is sent anywhere. The
 /// newest <see cref="Keep"/> reports are kept. New code (host feature); docs/REPORTING.md describes it.
@@ -63,10 +63,10 @@ public static class ReportBuilder
         var notes = new List<string>();
         var total = 0L;
         var stamp = now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        var zipPath = Path.Combine(input.ReportsFolder, "darklands-report-" + stamp + ".zip");
+        var zipPath = Path.Combine(input.ReportsFolder, TimeNamedFiles.ReportPrefix + stamp + ".zip");
         for (var n = 2; File.Exists(zipPath); n++)
         {
-            zipPath = Path.Combine(input.ReportsFolder, "darklands-report-" + stamp + "-" + n + ".zip");
+            zipPath = Path.Combine(input.ReportsFolder, TimeNamedFiles.ReportPrefix + stamp + "-" + n + ".zip");
         }
         var temp = zipPath + ".part";
         var pending = new List<(string Entry, string Path, bool Text)>();
@@ -196,19 +196,15 @@ public static class ReportBuilder
         return new ReportResult(zipPath, entries, notes, report);
     }
 
-    /// <summary>Deletes all but the newest <paramref name="keep"/> reports of the folder.</summary>
+    /// <summary>
+    /// Deletes all but the newest <paramref name="keep"/> reports of the folder: <c>walpurgis-report-…zip</c> and, from a version
+    /// before 1.3, <c>darklands-report-…zip</c>, ordered together by their time (<see cref="TimeNamedFiles"/>).
+    /// </summary>
     public static void PruneReports(string folder, int keep)
     {
-        try
+        foreach (var old in TimeNamedFiles.NewestFirst(folder, ".zip", TimeNamedFiles.ReportPrefix, TimeNamedFiles.EarlierReportPrefix).Skip(keep))
         {
-            foreach (var old in Directory.EnumerateFiles(folder, "darklands-report-*.zip")
-                .OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal).Skip(keep))
-            {
-                TryDelete(old);
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
+            TryDelete(old);
         }
     }
 
@@ -244,7 +240,7 @@ public static class ReportBuilder
     {
         var b = new StringBuilder();
         void Line(string key, string? value) => b.Append(key).Append(": ").AppendLine(value);
-        b.AppendLine("Darklands Restoration Project problem report");
+        b.AppendLine("Problem report of " + ProgramNames.Introduction);
         Line("Made", now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture));
         Line("Trigger", input.Crash ? "crash" : "manual" + (input.Source is null ? "" : " (" + input.Source + ")"));
         Line("Version", input.Version);

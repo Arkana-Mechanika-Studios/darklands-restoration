@@ -15,9 +15,9 @@ public sealed class LauncherGameFolderTests : IDisposable
     // a settings file beside the game's program naming the game folder
     private string Program(string? gameFolder)
     {
-        var program = Directory.CreateDirectory(Path.Combine(_root, "DarklandsRP")).FullName;
+        var program = Directory.CreateDirectory(Path.Combine(_root, "Walpurgis")).FullName;
         var value = gameFolder is null ? "" : gameFolder.Replace('\\', '/');
-        File.WriteAllText(Path.Combine(program, "darklands.settings.json"), $$"""{ "gameFolder": "{{value}}" }""");
+        File.WriteAllText(Path.Combine(program, "walpurgis.settings.json"), $$"""{ "gameFolder": "{{value}}" }""");
         return program;
     }
 
@@ -45,14 +45,14 @@ public sealed class LauncherGameFolderTests : IDisposable
     [Fact]
     public void TheLaunchersSettingsInTheApplicationDataAreLookedAtAsTheLauncherDoes()
     {
-        // no settings file beside the program: the launcher reads %APPDATA%\DarklandsRestoration's (SettingsFile.Locate), and so does this
+        // no settings file beside the program: the launcher reads %APPDATA%\Walpurgis's (SettingsFile.Locate), and so does this
         var workshop = Path.Combine(_root, "GOG", "DARKLAND");
         var other = Path.Combine(_root, "Other", "DARKLAND");
         var program = Directory.CreateDirectory(Path.Combine(_root, "Program")).FullName;
         var appData = Path.Combine(_root, "AppData");
         Assert.Null(LauncherGameFolder.Warning(workshop, program, appData));
-        Directory.CreateDirectory(Path.Combine(appData, "DarklandsRestoration"));
-        File.WriteAllText(Path.Combine(appData, "DarklandsRestoration", "darklands.settings.json"), $$"""{ "gameFolder": "{{other.Replace('\\', '/')}}" }""");
+        Directory.CreateDirectory(Path.Combine(appData, "Walpurgis"));
+        File.WriteAllText(Path.Combine(appData, "Walpurgis", "walpurgis.settings.json"), $$"""{ "gameFolder": "{{other.Replace('\\', '/')}}" }""");
         Assert.NotNull(LauncherGameFolder.Warning(workshop, program, appData));
     }
 }

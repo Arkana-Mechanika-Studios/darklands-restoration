@@ -7,26 +7,48 @@ namespace Darklands.Platform;
 public sealed record SettingsLoad(GameSettings Settings, string? Path, IReadOnlyList<string> Problems);
 
 /// <summary>
-/// darklands.settings.json: where it is looked for, how it is read (comments and trailing commas allowed; unknown keys and
+/// walpurgis.settings.json: where it is looked for, how it is read (comments and trailing commas allowed; unknown keys and
 /// invalid values are reported and ignored, never fatal) and the commented template written on the first run.
 /// New code (host configuration, not a reconstruction); docs/SETTINGS.md describes the file.
 /// </summary>
 public static class SettingsFile
 {
-    public const string FileName = "darklands.settings.json";
+    /// <summary>The settings file's name since 1.3 (the rename to Walpurgis, RENAME-Q4).</summary>
+    public const string FileName = "walpurgis.settings.json";
+
+    /// <summary>
+    /// The name before 1.3. The first start renames a portable one in place and copies the per-user one under the new name
+    /// (<see cref="EarlierNames"/>); one next to the program that could not be renamed is still read (<see cref="Locate"/>).
+    /// </summary>
+    public const string EarlierFileName = "darklands.settings.json";
 
     private static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    /// <summary>The places searched after an explicit --settings file, in order: next to the executable, then %APPDATA%\DarklandsRestoration.</summary>
+    /// <summary>
+    /// The places of the settings file after an explicit --settings file, in order: next to the executable, then
+    /// %APPDATA%\Walpurgis. The first run writes its template to the first that can be written.
+    /// </summary>
     public static IReadOnlyList<string> SearchPaths(string? programFolder = null, string? appData = null) =>
     [
         Path.Combine(programFolder ?? AppContext.BaseDirectory, FileName),
-        Path.Combine(appData ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DarklandsRestoration", FileName),
+        Path.Combine(appData ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProgramNames.DataFolder, FileName),
     ];
 
-    /// <summary>The settings file to use: the explicit one (even when missing, so it can be reported), else the first existing of <see cref="SearchPaths"/>.</summary>
-    public static string? Locate(string? explicitFile, string? programFolder = null, string? appData = null) =>
-        explicitFile ?? SearchPaths(programFolder, appData).FirstOrDefault(File.Exists);
+    /// <summary>
+    /// The settings file to use: the explicit one (even when missing, so it can be reported), else the first existing of
+    /// <see cref="SearchPaths"/>, with an older version's <c>darklands.settings.json</c> next to the program read between the two
+    /// (a portable file the first start could not rename, in a folder that cannot be written; or one an older version wrote again).
+    /// </summary>
+    public static string? Locate(string? explicitFile, string? programFolder = null, string? appData = null)
+    {
+        if (explicitFile is not null)
+        {
+            return explicitFile;
+        }
+        var places = SearchPaths(programFolder, appData);
+        var earlierBeside = Path.Combine(programFolder ?? AppContext.BaseDirectory, EarlierFileName);
+        return new[] { places[0], earlierBeside, places[1] }.FirstOrDefault(File.Exists);
+    }
 
     /// <summary>Reads the file; a missing or unreadable one gives the defaults and a problem.</summary>
     public static SettingsLoad Load(string path)
@@ -323,7 +345,7 @@ public static class SettingsFile
             {
                 case "banner": settings.Banner = Boolean(key, property.Value) ?? settings.Banner; break;
                 case "intro": settings.Intro = Boolean(key, property.Value) ?? settings.Intro; break;
-                case "launcher": break; // retired (1.0): the launcher at every start; DarklandsRP Launcher shows it, so old files are read without a warning
+                case "launcher": break; // retired (1.0): the launcher at every start; Walpurgis Launcher shows it, so old files are read without a warning
                 case "commandLine": settings.CommandLine = Tokens(key, property.Value) ?? settings.CommandLine; break;
                 default: Unknown(key); break;
             }
@@ -564,11 +586,11 @@ public static class SettingsFile
 
     /// <summary>The commented file written on the first run: every key, its default and the command-line option that does the same.</summary>
     public const string Template = """
-        // Darklands settings. Comments (// and /* */) and trailing commas are allowed.
+        // Walpurgis settings. Comments (// and /* */) and trailing commas are allowed.
         // Each key shows its default; "" (empty text) means the default described above it, and a key left out takes its default.
         // Precedence: command line > environment variables > this file > defaults.
         // Relative paths are taken relative to this file's folder; %VARIABLES% are expanded.
-        // File lookup: --settings <file>, else next to the program, else %APPDATA%\DarklandsRestoration\darklands.settings.json.
+        // File lookup: --settings <file>, else next to the program, else %APPDATA%\Walpurgis\walpurgis.settings.json.
         {
           // The folder with the original game (DARKLAND.EXE and its data); the GOG or Steam install folder is fine.
           // "": searched (the program's folder and the one above, GOG, Steam, installed programs, usual folders) and written

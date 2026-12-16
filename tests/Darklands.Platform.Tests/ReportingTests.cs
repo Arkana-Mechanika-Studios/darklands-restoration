@@ -49,7 +49,7 @@ public sealed class ReportingTests : IDisposable
         File.WriteAllBytes(Path.Combine(saves, "DKSAVE1.BSV"), [8]);
         File.WriteAllText(Path.Combine(saves, "DKSAVE1.MODS.JSON"), "{}");
         File.SetLastWriteTimeUtc(Path.Combine(saves, "DKSAVE0.SAV"), DateTime.UtcNow.AddHours(-2));
-        var settings = Path.Combine(Folder("program"), "darklands.settings.json");
+        var settings = Path.Combine(Folder("program"), "walpurgis.settings.json");
         File.WriteAllText(settings, "{ \"gameFolder\": \"C:\\\\Users\\\\Zebediah\\\\Games\\\\Darklands\" }");
         var locations = ReportLocations.Choose(settings, canWrite: _ => true);
         Directory.CreateDirectory(locations.Logs);
@@ -102,7 +102,7 @@ public sealed class ReportingTests : IDisposable
         Assert.Equal(result.Entries.OrderBy(n => n), names.OrderBy(n => n));
         foreach (var expected in new[]
         {
-            "report.txt", "settings/darklands.settings.json", "screenshot.png",
+            "report.txt", "settings/walpurgis.settings.json", "screenshot.png",
             "saves/last-used/DKSAVE1.SAV", "saves/last-used/DKSAVE1.BSV", "saves/last-used/DKSAVE1.MODS.JSON",
             "saves/at-load/DKSAVE1.SAV", "saves/at-load/DKSAVE1.BSV", "saves/at-load/DKSAVE1.MODS.JSON",
             "game/CACHE.TMP", "game/CHARACTR.TMP",
@@ -110,7 +110,7 @@ public sealed class ReportingTests : IDisposable
         {
             Assert.Contains(expected, names);
         }
-        Assert.Single(names, n => n.StartsWith("logs/darklands-", StringComparison.Ordinal));
+        Assert.Single(names, n => n.StartsWith("logs/walpurgis-", StringComparison.Ordinal));
         // the newest save is the one last used, so it is not packed twice
         Assert.DoesNotContain(names, n => n.StartsWith("saves/newest/", StringComparison.Ordinal));
         // the load-time copy is the state before the change
@@ -170,7 +170,7 @@ public sealed class ReportingTests : IDisposable
             Assert.DoesNotContain("Zebediah", text, StringComparison.OrdinalIgnoreCase);
         }
         Assert.Contains("<user>", Text(result.Zip, "report.txt"));
-        Assert.Contains("<user>", Text(result.Zip, "settings/darklands.settings.json"));
+        Assert.Contains("<user>", Text(result.Zip, "settings/walpurgis.settings.json"));
         Assert.Contains("<user>", Text(result.Zip, Names(result.Zip).Single(n => n.EndsWith(".log", StringComparison.Ordinal))));
         // saved games are copied as they are
         Assert.Contains("Zebediah", Text(result.Zip, "saves/last-used/DKSAVE1.MODS.JSON"));
@@ -205,8 +205,34 @@ public sealed class ReportingTests : IDisposable
         }
         var names = SessionLog.Logs(logs).Select(Path.GetFileName).ToList();
         Assert.Equal(5, names.Count);
-        Assert.Equal("darklands-20261105-100700.log", names[0]);
-        Assert.Equal("darklands-20261105-100300.log", names[^1]);
+        Assert.Equal("walpurgis-20261105-100700.log", names[0]);
+        Assert.Equal("walpurgis-20261105-100300.log", names[^1]);
+    }
+
+    /// <summary>
+    /// The logs of a version before the 1.3 rename (darklands-….log) count with the new ones (walpurgis-….log), by their time: the
+    /// newest five of both names are kept, and old-named ones are still pruned. Other files in the folder are never touched.
+    /// </summary>
+    [Fact]
+    public void Logs_of_both_names_are_kept_and_pruned_together_by_their_time()
+    {
+        var logs = Folder("logs-both");
+        foreach (var minute in new[] { 0, 1, 2, 3, 4, 5 })
+        {
+            File.WriteAllText(Path.Combine(logs, $"darklands-20261105-10{minute:00}00.log"), "1.2");
+        }
+        File.WriteAllText(Path.Combine(logs, "darklands-report-20261105-100000.log"), "not a log of ours");
+        File.WriteAllText(Path.Combine(logs, "notes.log"), "the player's own");
+        using (SessionLog.Start(logs, ["x"], new DateTime(2026, 11, 5, 10, 6, 0)))
+        {
+        }
+        var names = SessionLog.Logs(logs).Select(Path.GetFileName).ToList();
+        Assert.Equal(["walpurgis-20261105-100600.log", "darklands-20261105-100500.log", "darklands-20261105-100400.log",
+            "darklands-20261105-100300.log", "darklands-20261105-100200.log"], names);
+        Assert.False(File.Exists(Path.Combine(logs, "darklands-20261105-100000.log")));
+        Assert.False(File.Exists(Path.Combine(logs, "darklands-20261105-100100.log")));
+        Assert.True(File.Exists(Path.Combine(logs, "darklands-report-20261105-100000.log")));
+        Assert.True(File.Exists(Path.Combine(logs, "notes.log")));
     }
 
     [Fact]
@@ -270,11 +296,34 @@ public sealed class ReportingTests : IDisposable
             ReportBuilder.Build(new ReportInput(f.Locations.Reports, f.Locations.Logs, "v", "c", false, "t", null, null, [], null, null, [], null, null, TestScrubber,
                 Now: new DateTime(2026, 11, 5, 10, 0, i)));
         }
-        var zips = Directory.GetFiles(f.Locations.Reports, "darklands-report-*.zip").Select(Path.GetFileName).Order().ToList();
+        var zips = Directory.GetFiles(f.Locations.Reports, "walpurgis-report-*.zip").Select(Path.GetFileName).Order().ToList();
         Assert.Equal(10, zips.Count);
-        Assert.Equal("darklands-report-20261105-100003.zip", zips[0]);
-        Assert.Equal("darklands-report-20261105-100012.zip", zips[^1]);
+        Assert.Equal("walpurgis-report-20261105-100003.zip", zips[0]);
+        Assert.Equal("walpurgis-report-20261105-100012.zip", zips[^1]);
         Assert.Empty(Directory.GetFiles(f.Locations.Reports, "*.part"));
+    }
+
+    /// <summary>
+    /// Reports of a version before the 1.3 rename (darklands-report-….zip) count with the new ones by their time: the newest ten of
+    /// both names are kept, the older old-named ones are pruned, and a zip of another name is never touched.
+    /// </summary>
+    [Fact]
+    public void Reports_of_both_names_are_kept_and_pruned_together_by_their_time()
+    {
+        var reports = Folder("reports-both");
+        for (var i = 0; i < 12; i++)
+        {
+            File.WriteAllText(Path.Combine(reports, $"darklands-report-20261105-1000{i:00}.zip"), "1.2");
+        }
+        File.WriteAllText(Path.Combine(reports, "walpurgis-report-20261105-100100.zip"), "1.3");
+        File.WriteAllText(Path.Combine(reports, "my-saves.zip"), "the player's own");
+        ReportBuilder.PruneReports(reports, ReportBuilder.Keep);
+        var kept = Directory.GetFiles(reports, "*-report-*.zip").Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(10, kept.Count);
+        Assert.Contains("walpurgis-report-20261105-100100.zip", kept);
+        Assert.Equal("darklands-report-20261105-100003.zip", kept[0]);
+        Assert.False(File.Exists(Path.Combine(reports, "darklands-report-20261105-100002.zip")));
+        Assert.True(File.Exists(Path.Combine(reports, "my-saves.zip")));
     }
 
     [Fact]
@@ -337,13 +386,13 @@ public sealed class ReportingTests : IDisposable
         {
             return;   // the drive-letter paths below
         }
-        var beside = ReportLocations.Choose(@"D:\Game\darklands.settings.json", appData: @"C:\Roaming", canWrite: _ => true);
+        var beside = ReportLocations.Choose(@"D:\Game\walpurgis.settings.json", appData: @"C:\Roaming", canWrite: _ => true);
         Assert.Equal(@"D:\Game\logs", beside.Logs);
         Assert.Equal(@"D:\Game\reports", beside.Reports);
 
-        var fallback = ReportLocations.Choose(@"D:\Game\darklands.settings.json", appData: @"C:\Roaming", canWrite: p => !p.StartsWith("D:", StringComparison.Ordinal));
-        Assert.Equal(Path.Combine(@"C:\Roaming", "DarklandsRestoration", "logs"), fallback.Logs);
-        Assert.Equal(Path.Combine(@"C:\Roaming", "DarklandsRestoration", "reports"), fallback.Reports);
+        var fallback = ReportLocations.Choose(@"D:\Game\walpurgis.settings.json", appData: @"C:\Roaming", canWrite: p => !p.StartsWith("D:", StringComparison.Ordinal));
+        Assert.Equal(Path.Combine(@"C:\Roaming", "Walpurgis", "logs"), fallback.Logs);
+        Assert.Equal(Path.Combine(@"C:\Roaming", "Walpurgis", "reports"), fallback.Reports);
     }
 
     [Fact]

@@ -21,7 +21,7 @@ public sealed class ArchitectureRulesTests
     private const string DevTools = "Darklands.DevTools";
     private const string Presentation = "Darklands.Presentation";
     private const string Headless = "Darklands.Host.Headless";
-    private const string Sdl = "DarklandsRP"; // Darklands.Host.Sdl builds the program players start
+    private const string Sdl = "Walpurgis"; // Darklands.Host.Sdl builds the program players start
     private const string Localization = "Darklands.Localization";
     private const string WorkshopText = "Darklands.Workshop.Text";
     private const string CardMap = "Darklands.CardMap";

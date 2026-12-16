@@ -1,4 +1,4 @@
-# Modding Darklands Restoration
+# Modding Darklands in Walpurgis
 
 This is the friendly way in. It tells you what you can change, where the files go, how to switch things on and how to
 find out why something does not work. The exact references are [PACKS.md](../PACKS.md) (pictures and sound),
@@ -47,7 +47,7 @@ never needs to (see "Rights" below).
 
 ## Where the files go
 
-The release comes with the program (`DarklandsRP.exe`), a `docs` folder (the players' guides), a `packs` folder with a
+The release comes with the program (`Walpurgis.exe`), a `docs` folder (the players' guides), a `packs` folder with a
 folder per kind (the "HD fonts" font pack, and empty folders for translations and sound packs) and an empty `mods` folder.
 These guides come with the Workshop, in `Workshop/docs`, and so do the examples, on a read-only shelf in
 `Workshop/examples`: a small sound pack (`example-audio-pack`) and a small mod (`example-mod-wayside-shrine`). Copy one into
@@ -55,8 +55,8 @@ the game's `packs/audio` or `mods` folder to try it (the mod as `mods/wayside-sh
 zip of what you make: deleting the game's folder deletes it; unpacking a new version over the old one leaves it alone.
 
 ```text
-DarklandsRP.exe
-darklands.settings.json      (written on the first run)
+Walpurgis.exe
+walpurgis.settings.json      (written on the first run)
 packs/
   fonts/hd-fonts/            (comes with the release)
   languages/                 (translations)
@@ -89,7 +89,7 @@ pictures or sounds it replaces, or what is wrong. **Play** or **Save and quit** 
 The launcher's Advanced tab has the **Language** and **Fonts** rows for language and font packs, and the settings screen in
 the game (Alt-T) has rows for the language, font and sound packs ([SETTINGS.md](../SETTINGS.md)).
 
-**In the settings file** (`darklands.settings.json`, commented template written on the first run; all the keys are in
+**In the settings file** (`walpurgis.settings.json`, commented template written on the first run; all the keys are in
 [SETTINGS.md](../SETTINGS.md)):
 
 ```json
@@ -103,7 +103,7 @@ the game (Alt-T) has rows for the language, font and sound packs ([SETTINGS.md](
 **On the command line**, which wins over the settings file:
 
 ```text
-DarklandsRP --hd-pack packs/my-first-pack --audio-pack packs/my-first-pack --soundfont SOUNDFONT/gm.sf2 --mod wayside-shrine
+Walpurgis --hd-pack packs/my-first-pack --audio-pack packs/my-first-pack --soundfont SOUNDFONT/gm.sf2 --mod wayside-shrine
 ```
 
 `--mod` can be given more than once; mods load in that order. There is also the environment variable
@@ -140,7 +140,7 @@ game to stop.
 You will make a sound pack that replaces the music of the map, and add a picture to it. All you need is a sound file of
 your own (any short recording you made, or a tone from an audio editor) and, for the picture, a PNG you drew.
 
-**1. Make the folder (1 minute).** Next to `DarklandsRP.exe`, inside `packs`, create `my-first-pack`.
+**1. Make the folder (1 minute).** Next to `Walpurgis.exe`, inside `packs`, create `my-first-pack`.
 
 **2. Add a sound (2 minutes).** The map's travel music is cue `travel-2` (the game plays one of two travel pieces,
 `travel-1` and `travel-2`; `travel-2` is also heard in the character creation). Save your sound as Ogg Vorbis or WAV,
@@ -160,7 +160,7 @@ add this `audio.json` beside it:
 `my-first-pack/PICS/STARTSCR.PIC.png`. Keep the proportions of the original (a whole multiple of its size, for
 example four times). [GRAPHICS.md](GRAPHICS.md) shows how to check the size.
 
-**4. Choose it (1 minute).** Start `DarklandsRP.exe` with Shift held, or `DarklandsRP --setup`. In the **HD pack** and
+**4. Choose it (1 minute).** Start `Walpurgis.exe` with Shift held, or `Walpurgis --setup`. In the **HD pack** and
 **Audio pack** rows press the right arrow until `my-first-pack` shows. Check the help line: it says how many pictures
 and sounds the pack replaces. Press **Play**.
 

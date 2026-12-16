@@ -5,14 +5,14 @@ public sealed record SaveLocationChoice(string Folder, bool FellBack);
 
 /// <summary>
 /// The saves folder when the settings name none: the game folder's SAVES (shared with the original) while it can be written,
-/// else %APPDATA%\DarklandsRestoration\SAVES (a game under Program Files: a .NET program gets no VirtualStore there).
+/// else %APPDATA%\Walpurgis\SAVES (a game under Program Files: a .NET program gets no VirtualStore there).
 /// New code (host configuration, not a reconstruction); docs/SETTINGS.md and docs/SAVES.md describe it.
 /// </summary>
 public static class SaveLocation
 {
     /// <summary>The per-user saves folder, beside the per-user settings file (<see cref="SettingsFile.SearchPaths"/>).</summary>
     public static string UserFolder(string? appData = null) =>
-        Path.Combine(appData ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DarklandsRestoration", "SAVES");
+        Path.Combine(appData ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProgramNames.DataFolder, "SAVES");
 
     /// <summary>
     /// The configured folder when there is one (as given, never tested); else the game's folder when <paramref name="canWrite"/>

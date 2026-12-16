@@ -56,7 +56,7 @@ public sealed class InputRecordingSdlTests
                 // the game starts Classic (the interface's row then goes to Comfort)
                 var running = ResolvedSettings.Resolve(new CommandLineOptions { GameFolder = gameFolder }, _ => null, new GameSettings { InterfaceMode = "classic" });
                 var log = settingsLog;
-                var model = new Presentation.Views.SettingsModel(new SettingsScreen(host, Path.Combine(work, "darklands.settings.json"), gameFolder, log.Add),
+                var model = new Presentation.Views.SettingsModel(new SettingsScreen(host, Path.Combine(work, "walpurgis.settings.json"), gameFolder, log.Add),
                     game.Ui, rules => game.Behaviour = rules, running, new GameSettings(), new Dictionary<string, string>());
                 void OpenSettings() => host.OpenView(model.View(Keys.AltT));
                 host.SettingsRequested = OpenSettings;

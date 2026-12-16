@@ -1,15 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Darklands Workshop (decision 13): the modders' and translators' tools, Avalonia; its first editor the translators' text
+  <!-- Walpurgis Workshop (decision 13; named so in the 1.3 rename): the modders' and translators' tools, Avalonia; its first editor the translators' text
        editor (Darklands.Workshop.Text). New code, outside the game: nothing references it, and the game never loads Avalonia. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>DarklandsWorkshop</AssemblyName>
+    <AssemblyName>WalpurgisWorkshop</AssemblyName>
     <!-- the project's emblem with a gold quill on a red seal (the user's choice of three, 2026-11-21): the program's and the window's icon -->
-    <ApplicationIcon>Assets\DarklandsWorkshop.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\WalpurgisWorkshop.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
   </PropertyGroup>
@@ -39,7 +39,7 @@
     <AvaloniaResource Include="Assets\emblem.png" />
     <AvaloniaResource Include="Assets\Fonts\Inter-*.ttf" />
     <None Include="Assets\Fonts\Inter-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="Inter-OFL.txt" />
-    <AvaloniaResource Include="Assets\DarklandsWorkshop.ico" />
+    <AvaloniaResource Include="Assets\WalpurgisWorkshop.ico" />
     <AvaloniaResource Include="..\Darklands.Launcher\Resources\art\background.png" Link="Assets\banner.png" />
     <AvaloniaResource Include="..\Darklands.Launcher\Resources\art\fleuron.png" Link="Assets\fleuron.png" />
     <AvaloniaResource Include="..\Darklands.Launcher\Resources\art\rule-left.png" Link="Assets\rule-left.png" />
@@ -48,12 +48,12 @@
     <AvaloniaResource Include="..\Darklands.Launcher\Resources\GrenzeGotisch-Black.ttf" Link="Assets\Fonts\GrenzeGotisch-Black.ttf" />
   </ItemGroup>
 
-  <!-- on Linux, the icon as a PNG beside the program, for the desktop menu's entry (install-desktop-entries beside DarklandsRP) -->
+  <!-- on Linux, the icon as a PNG beside the program, for the desktop menu's entry (install-desktop-entries beside Walpurgis) -->
   <ItemGroup Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('linux'))">
-    <None Include="Assets\DarklandsWorkshop.png" Link="DarklandsWorkshop.png" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Assets\WalpurgisWorkshop.png" Link="WalpurgisWorkshop.png" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- the translators' and modders' guides beside the Workshop (in a release: DarklandsRP/Workshop/docs), with the players' guides
+  <!-- the translators' and modders' guides beside the Workshop (in a release: Walpurgis/Workshop/docs), with the players' guides
        they link to (copies of the game's docs folder's, so their links hold in the Workshop's own download) -->
   <ItemGroup>
     <None Include="..\..\docs\LOCALISATION.md" Link="docs\LOCALISATION.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -65,7 +65,7 @@
     <None Include="..\..\docs\modding\*.md" Link="docs\modding\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- the makers' examples, a read-only shelf (in a release: DarklandsRP/Workshop/examples; since 1.1 no longer in the player's packs
+  <!-- the makers' examples, a read-only shelf (in a release: Walpurgis/Workshop/examples; since 1.1 no longer in the player's packs
        and mods folders; named so that none looks like a game folder): the example sound pack of generated test tones (docs/PACKS.md)
        and the example mods (docs/MODS.md: new cards; docs/modding/DATA-MODS.md: changed records). Everything a player makes or uses lives in the game's folders -->
   <ItemGroup>

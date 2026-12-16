@@ -30,7 +30,7 @@ internal static class ReportHost
         {
             log = SessionLog.Start(locations.Logs,
             [
-                "Darklands Restoration Project " + version + " (commit " + commit + ")",
+                ProgramNames.Introduction + ", " + version + " (commit " + commit + ")",
                 "Operating system: " + RuntimeInformation.OSDescription + ", " + RuntimeInformation.OSArchitecture,
                 ".NET: " + RuntimeInformation.FrameworkDescription + ", process " + RuntimeInformation.ProcessArchitecture,
                 "Settings file: " + (settingsPath ?? "none"),
@@ -57,7 +57,7 @@ internal static class ReportHost
             ("SoundFont", s.SoundFont ?? "default"),
             ("HD pack", s.HdPack ?? "none"),
             ("Language pack", s.LanguagePack ?? "none"),
-            ("Language pack written by", s.LanguagePack is { } pack ? Darklands.Localization.LanguagePack.WorkshopOf(pack) is { } writer ? "Darklands Workshop " + writer : "not said" : "none"),
+            ("Language pack written by", s.LanguagePack is { } pack ? Darklands.Localization.LanguagePack.WorkshopOf(pack) is { } writer ? ProgramNames.Workshop + " " + writer : "not said" : "none"),
             ("Mods", s.Mods.Count == 0 ? "none (Classic)" : string.Join(", ", s.Mods)),
             // developer mode (loader question 8): its console can set a game's switches by hand, so a report says it was on
             ("Developer mode", s.DevMode ? "on (the inspector; the console's rule and reload)" : "off"),

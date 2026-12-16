@@ -70,7 +70,7 @@ public class SettingsParsingTests
     public void TheHdPackFolderIsAPathAndTheCommandLineWins()
     {
         using var scratch = new Scratch();
-        var path = System.IO.Path.Combine(scratch.Folder("settings"), "darklands.settings.json");
+        var path = System.IO.Path.Combine(scratch.Folder("settings"), "walpurgis.settings.json");
         File.WriteAllText(path, """{ "display": { "hdPack": "packs/hd" } }""");
         var load = SettingsFile.Load(path);
         Assert.Empty(load.Problems);
@@ -85,7 +85,7 @@ public class SettingsParsingTests
     public void TheSoundFontIsAPathAndTheCommandLineWins()
     {
         using var scratch = new Scratch();
-        var path = System.IO.Path.Combine(scratch.Folder("settings"), "darklands.settings.json");
+        var path = System.IO.Path.Combine(scratch.Folder("settings"), "walpurgis.settings.json");
         File.WriteAllText(path, """{ "sound": { "soundFont": "fonts/gm.sf2" } }""");
         var load = SettingsFile.Load(path);
         Assert.Empty(load.Problems);
@@ -102,7 +102,7 @@ public class SettingsParsingTests
     public void TheAudioPackFolderIsAPathAndTheCommandLineWins()
     {
         using var scratch = new Scratch();
-        var path = System.IO.Path.Combine(scratch.Folder("settings"), "darklands.settings.json");
+        var path = System.IO.Path.Combine(scratch.Folder("settings"), "walpurgis.settings.json");
         File.WriteAllText(path, """{ "sound": { "audioPack": "packs/sound" } }""");
         var load = SettingsFile.Load(path);
         Assert.Empty(load.Problems);
@@ -159,7 +159,7 @@ public class SettingsParsingTests
         Assert.All(load.Problems, p => Assert.Contains("unknown key", p));
     }
 
-    /// <summary>startup.launcher (the launcher at every start, before DarklandsRP Launcher) is in the files RC1 and RC2 wrote: read without a word.</summary>
+    /// <summary>startup.launcher (the launcher at every start, before the launcher program, now Walpurgis Launcher) is in the files RC1 and RC2 wrote: read without a word.</summary>
     [Fact]
     public void TheRetiredLauncherKeyIsReadWithoutAProblem()
     {
@@ -639,7 +639,7 @@ public class SettingsTemplateTests
         File.WriteAllText(inProgram, "{}");
         Assert.Equal(inProgram, SettingsFile.Locate(null, program, appData));
         Assert.Equal("explicit.json", SettingsFile.Locate("explicit.json", program, appData));
-        Assert.EndsWith(Path.Combine("DarklandsRestoration", SettingsFile.FileName), inAppData);
+        Assert.EndsWith(Path.Combine("Walpurgis", "walpurgis.settings.json"), inAppData);
     }
 
     [Fact]

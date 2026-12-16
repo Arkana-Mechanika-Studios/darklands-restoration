@@ -16,12 +16,12 @@ internal readonly record struct Use(Type Owner, Type Target, string Member, bool
 /// </summary>
 internal static class Dependencies
 {
-    /// <summary>The product assemblies by simple name (every src project; Darklands.Host.Sdl builds DarklandsRP).</summary>
+    /// <summary>The product assemblies by simple name (every src project; Darklands.Host.Sdl builds Walpurgis).</summary>
     public static readonly string[] Products =
     [
         "Darklands.Core", "Darklands.Persistence", "Darklands.Content", "Darklands.Cards", "Darklands.Simulation",
         "Darklands.Platform", "Darklands.Rendering", "Darklands.Audio", "Darklands.Audio.Mt32", "Darklands.Launcher",
-        "Darklands.DevConsole", "Darklands.Presentation", "Darklands.Host.Headless", "DarklandsRP", "Darklands.Localization",
+        "Darklands.DevConsole", "Darklands.Presentation", "Darklands.Host.Headless", "Walpurgis", "Darklands.Localization",
         "Darklands.DevTools", "Darklands.Workshop.Text", "Darklands.CardMap", "Darklands.Workshop.Cards",
     ];
 

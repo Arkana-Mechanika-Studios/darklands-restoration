@@ -65,7 +65,7 @@ internal sealed class CrashHandler(ReportService reports, Func<CrashNotice, Cras
                     : "The program ran into an unexpected error and has to close.\nA report was saved here; nothing was sent anywhere:\n")
                 + where + "\n\n" + exception.GetType().Name + ": " + exception.Message
                 + "\n\nPlease report it: open the form and attach the file.";
-            var notice = new CrashNotice("Darklands Restoration Project", message, where);
+            var notice = new CrashNotice(Darklands.Platform.ProgramNames.Name, message, where);
             for (var n = 0; n < 5; n++)
             {
                 var choice = CrashChoice.Close;

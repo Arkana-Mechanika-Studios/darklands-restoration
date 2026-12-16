@@ -40,9 +40,9 @@ Put the folder in a `mods` folder next to the program. `mod.json` allows comment
 
 The mod's id is its folder name, and `id` says it again. `engine` is the program versions it runs on, `kinds` what it holds
 (here cards; a mod that changes records adds `"records"`): [MODS.md](../MODS.md#modjson) explains every field.
-`DarklandsRP --check-mod my-first-mod` checks it without starting the game. Play it by naming it, either way:
+`Walpurgis --check-mod my-first-mod` checks it without starting the game. Play it by naming it, either way:
 
-* command line: `DarklandsRP --mod my-first-mod` (once per mod; they load in that order);
+* command line: `Walpurgis --mod my-first-mod` (once per mod; they load in that order);
 * settings file: `"mods": ["my-first-mod"]` ([SETTINGS.md](../SETTINGS.md)).
 
 There is no launcher row for mods yet. When the game starts, the console says what each mod added, replaced or refused.

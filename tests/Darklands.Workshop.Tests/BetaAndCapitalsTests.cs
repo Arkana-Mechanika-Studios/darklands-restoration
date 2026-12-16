@@ -32,7 +32,7 @@ public sealed class BetaAndCapitalsTests
         Assert.Equal(version, WorkshopVersion.Current);
         Assert.Equal("1.2.0-beta.3", WorkshopVersion.Current);
         Assert.True(WorkshopVersion.IsBeta);
-        Assert.Equal("Darklands Workshop " + version, WorkshopVersion.Label);
+        Assert.Equal("Walpurgis Workshop " + version, WorkshopVersion.Label);
         // a pre-release's notes are there (the pre-release workflow refuses one without)
         Assert.True(File.Exists(Path.Combine(Root(), "docs", "workshop-releases", version + ".md")));
     }

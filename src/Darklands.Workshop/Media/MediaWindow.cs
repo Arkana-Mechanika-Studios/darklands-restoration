@@ -60,7 +60,7 @@ internal sealed class MediaWindow : Window
             : "Copy a sound file (.ogg, .wav or .mid) into the mod's sound folder");
         FontFamily = WorkshopTheme.UiFont;
         FontSize = 13;
-        Title = $"Darklands Workshop · {PageName}";
+        Title = $"{Darklands.Platform.ProgramNames.Workshop} · {PageName}";
         Icon = WorkshopTheme.Icon();
         Width = 1280;
         Height = 860;

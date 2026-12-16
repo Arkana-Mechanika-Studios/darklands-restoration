@@ -15,7 +15,7 @@ Rules for anything added here:
 
 * only the pack's own words, by key: never the English text, and nothing from the German edition;
 * fonts: the Latin, Greek and Cyrillic samples ship their pixel font packs (`fonts/`, built from the original fonts by the
-  Workshop's builder, `DarklandsRP --make-font-pack`, in the original format: the user's decision, 2026-11-22); otherwise
+  Workshop's builder, `Walpurgis --make-font-pack`, in the original format: the user's decision, 2026-11-22); otherwise
   only openly licensed TrueType fonts, with their licence (`fonts/` here: Noto Sans CJK, one copy, copied into each CJK
   sample by the build);
 * the money words (`ui.ftl`: `id-rw-money-*`) in every card sample, so its `$Money` amounts read in its language;

@@ -26,7 +26,7 @@ public sealed class GameReplayTests
         {
             var result = GameReplay.Run(older, files, work);
             Assert.False(result.Same);
-            Assert.Contains("made by Darklands Restoration 1.0.0 (commit 1234567)", result.Refused, StringComparison.Ordinal);
+            Assert.Contains("made by version 1.0.0 (commit 1234567)", result.Refused, StringComparison.Ordinal);
             Assert.Equal(0, result.Entries);
             Assert.Empty(result.Saves);
             // nothing was started: no saves folder made

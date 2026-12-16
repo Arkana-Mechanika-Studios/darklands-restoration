@@ -29,7 +29,7 @@ public class SaveLocationTests
     [Fact]
     public void The_user_folder_is_beside_the_per_user_settings_file()
     {
-        Assert.Equal(Path.Combine("C:/AppData", "DarklandsRestoration", "SAVES"), SaveLocation.UserFolder("C:/AppData"));
+        Assert.Equal(Path.Combine("C:/AppData", "Walpurgis", "SAVES"), SaveLocation.UserFolder("C:/AppData"));
         Assert.Equal(Path.GetDirectoryName(SettingsFile.SearchPaths("C:/Program", "C:/AppData")[1]),
             Path.GetDirectoryName(SaveLocation.UserFolder("C:/AppData")));
     }

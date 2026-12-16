@@ -1,4 +1,4 @@
-// Darklands Restoration: the picture filters (docs/SETTINGS.md display.filter) as one fragment shader for SDL3's GPU renderer
+// Walpurgis: the picture filters (docs/SETTINGS.md display.filter) as one fragment shader for SDL3's GPU renderer
 // (SDL_CreateGPURenderState). Written for this project (GPL-3.0-or-later, as the rest of it); no third-party code. It follows
 // src/Darklands.Rendering/PictureFilterReference.cs function by function, and the tests hold it to that reference.
 // Compiled by tools/shaders/build_shaders.py (dxc, shader model 6.0) to picture.frag.dxil (Direct3D 12) and picture.frag.spv

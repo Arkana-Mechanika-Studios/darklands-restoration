@@ -1,7 +1,7 @@
 namespace Darklands.Host.Sdl.Tests;
 
 /// <summary>
-/// DarklandsRP.exe opens no console window of its own (a windowed program); its messages keep going where its output is
+/// Walpurgis.exe opens no console window of its own (a windowed program); its messages keep going where its output is
 /// redirected, and --log-window opens a window for them only when there is neither a redirect nor a terminal.
 /// </summary>
 public sealed class ConsoleWindowTests

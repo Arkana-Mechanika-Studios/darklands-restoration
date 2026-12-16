@@ -411,7 +411,7 @@ public sealed class TextProject
         {
             if (!files.TryGetValue(name, out var text))
             {
-                files[name] = text = new StringBuilder("# Written by the Darklands Workshop's text editor (docs/LOCALISATION.md).\n\n");
+                files[name] = text = new StringBuilder("# Written by Walpurgis Workshop's text editor (docs/LOCALISATION.md).\n\n");
             }
             return text;
         }

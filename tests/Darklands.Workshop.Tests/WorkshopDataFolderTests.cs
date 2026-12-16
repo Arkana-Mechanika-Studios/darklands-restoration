@@ -24,7 +24,7 @@ public sealed class WorkshopDataFolderTests : IDisposable
     public void ThePortableFolderIsUsedWhileItCanBeWritten()
     {
         // the game's own write probe (SaveLocation.CanWrite): a folder not made yet is tested in its nearest parent
-        var choice = WorkshopDataFolder.Choose(Dir("program", "workshop-data"), Dir("local", "DarklandsWorkshop"));
+        var choice = WorkshopDataFolder.Choose(Dir("program", "workshop-data"), Dir("local", "WalpurgisWorkshop"));
         Assert.Equal(Dir("program", "workshop-data"), choice.Folder);
         Assert.False(choice.FellBack);
         // the probe leaves nothing behind
@@ -35,9 +35,9 @@ public sealed class WorkshopDataFolderTests : IDisposable
     public void AFolderThatCannotBeWrittenFallsBackToThePerUserFolder()
     {
         var tested = new List<string>();
-        var choice = WorkshopDataFolder.Choose(Dir("Program Files", "workshop-data"), Dir("local", "DarklandsWorkshop"),
+        var choice = WorkshopDataFolder.Choose(Dir("Program Files", "workshop-data"), Dir("local", "WalpurgisWorkshop"),
             folder => { tested.Add(folder); return false; });
-        Assert.Equal(Dir("local", "DarklandsWorkshop"), choice.Folder);
+        Assert.Equal(Dir("local", "WalpurgisWorkshop"), choice.Folder);
         Assert.True(choice.FellBack);
         Assert.Equal([Dir("Program Files", "workshop-data")], tested);
     }
@@ -45,15 +45,20 @@ public sealed class WorkshopDataFolderTests : IDisposable
     [Fact]
     public void ThePerUserFolderIsLocalAppDataNotRoaming()
     {
-        Assert.Equal(Dir("local", "DarklandsWorkshop"), WorkshopDataFolder.PerUser(Dir("local")));
-        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DarklandsWorkshop"),
+        Assert.Equal(Dir("local", "WalpurgisWorkshop"), WorkshopDataFolder.PerUser(Dir("local")));
+        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WalpurgisWorkshop"),
             WorkshopDataFolder.PerUser());
-        // the earlier versions' folder is the roaming one (on Linux ~/.config); on Windows and Linux the two differ
-        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DarklandsWorkshop"),
-            WorkshopDataFolder.Earlier());
+        // the older Workshops' folders, under the name before the rename (RENAME-Q3): the 1.3 development builds' in the per-user
+        // place, then the released versions' roaming one (on Linux ~/.config); on Windows and Linux none is the new folder
+        Assert.Equal(
+            [
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DarklandsWorkshop"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DarklandsWorkshop"),
+            ],
+            WorkshopDataFolder.EarlierFolders());
         if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
         {
-            Assert.NotEqual(WorkshopDataFolder.Earlier(), WorkshopDataFolder.PerUser());
+            Assert.DoesNotContain(WorkshopDataFolder.PerUser(), WorkshopDataFolder.EarlierFolders());
         }
     }
 
@@ -107,13 +112,51 @@ public sealed class WorkshopDataFolderTests : IDisposable
         Directory.CreateDirectory(Dir("roaming", "DarklandsWorkshop", "scenarios"));
         File.WriteAllText(Dir("roaming", "DarklandsWorkshop", "scenarios", "inn.json"), "{}");
         var choice = WorkshopDataFolder.Decide(Dir("program"), Dir("local"), Dir("roaming"), _ => portableWritable);
-        var expected = portableWritable ? Dir("program", "workshop-data") : Dir("local", "DarklandsWorkshop");
+        var expected = portableWritable ? Dir("program", "workshop-data") : Dir("local", "WalpurgisWorkshop");
         Assert.Equal(expected, choice.Folder);
         Assert.Equal(!portableWritable, choice.FellBack);
         Assert.Equal(Dir("roaming", "DarklandsWorkshop"), choice.CopiedFrom);
         Assert.True(File.Exists(Path.Combine(expected, "scenarios", "inn.json")));
         // a second start copies nothing
         Assert.Null(WorkshopDataFolder.Decide(Dir("program"), Dir("local"), Dir("roaming"), _ => portableWritable).CopiedFrom);
+    }
+
+    /// <summary>
+    /// The rename to Walpurgis (RENAME-Q3): with both older folders present, the newer one (a 1.3 development build's, Local
+    /// DarklandsWorkshop) is the one copied; both are left exactly as they were.
+    /// </summary>
+    [Fact]
+    public void TheNewestOlderFolderIsCopiedAndBothAreLeftAsTheyWere()
+    {
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Dir("local", "DarklandsWorkshop")).FullName, "settings.json"), "dev build");
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Dir("roaming", "DarklandsWorkshop")).FullName, "settings.json"), "1.2");
+        var choice = WorkshopDataFolder.Decide(Dir("program"), Dir("local"), Dir("roaming"), _ => false);
+        Assert.Equal(Dir("local", "WalpurgisWorkshop"), choice.Folder);
+        Assert.Equal(Dir("local", "DarklandsWorkshop"), choice.CopiedFrom);
+        Assert.Equal("dev build", File.ReadAllText(Dir("local", "WalpurgisWorkshop", "settings.json")));
+        Assert.Equal("dev build", File.ReadAllText(Dir("local", "DarklandsWorkshop", "settings.json")));
+        Assert.Equal("1.2", File.ReadAllText(Dir("roaming", "DarklandsWorkshop", "settings.json")));
+    }
+
+    /// <summary>Neither older folder: nothing is copied, and no folder is made for nothing.</summary>
+    [Fact]
+    public void WithoutAnOlderFolderNothingIsCopied()
+    {
+        var choice = WorkshopDataFolder.Decide(Dir("program"), Dir("local"), Dir("roaming"), _ => false);
+        Assert.Null(choice.CopiedFrom);
+        Assert.False(Directory.Exists(Dir("local", "WalpurgisWorkshop")));
+    }
+
+    /// <summary>Both the old and the new folder hold something: the new one is used as it is, nothing is overwritten.</summary>
+    [Fact]
+    public void ANewFolderInUseIsNeverWrittenOver()
+    {
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Dir("roaming", "DarklandsWorkshop")).FullName, "settings.json"), "old");
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Dir("local", "WalpurgisWorkshop")).FullName, "settings.json"), "new");
+        var choice = WorkshopDataFolder.Decide(Dir("program"), Dir("local"), Dir("roaming"), _ => false);
+        Assert.Null(choice.CopiedFrom);
+        Assert.Equal("new", File.ReadAllText(Dir("local", "WalpurgisWorkshop", "settings.json")));
+        Assert.Equal("old", File.ReadAllText(Dir("roaming", "DarklandsWorkshop", "settings.json")));
     }
 
     [Fact]

@@ -46,7 +46,7 @@ internal sealed partial class RecordsWindow : Window
         _statusBar = new Border { Background = B(WorkshopTheme.Surface), Padding = new Thickness(14, 8), IsVisible = false, Child = _status };
         FontFamily = WorkshopTheme.UiFont;
         FontSize = 13;
-        Title = "Darklands Workshop · Records";
+        Title = Darklands.Platform.ProgramNames.Workshop + " · Records";
         Icon = WorkshopTheme.Icon();
         Width = 1360;
         Height = 860;
@@ -669,7 +669,7 @@ internal sealed partial class RecordsWindow : Window
             lines.AddRange(media.Select(f => (f.ToString(), WorkshopTheme.Bad)));
         }
         lines.AddRange(notes.Select(f => ("Note: " + f, WorkshopTheme.Warn)));
-        // what the game reads the mod as (mod spec §3.1, §8; the same lines as DarklandsRP --check-mod), and its author's warnings
+        // what the game reads the mod as (mod spec §3.1, §8; the same lines as Walpurgis --check-mod), and its author's warnings
         var (spec, kinds, kind, hash, warnings) = project.Describe();
         lines.Add(($"spec {spec}; kinds: {(kinds.Count > 0 ? string.Join(", ", kinds) : "none")}; {kind}; content hash {hash[..12]}…", WorkshopTheme.Muted));
         lines.AddRange(warnings.Select(w => ("Note: " + (w.StartsWith(project.Id + ": ", StringComparison.Ordinal) ? w[(project.Id.Length + 2)..] : w), WorkshopTheme.Warn)));

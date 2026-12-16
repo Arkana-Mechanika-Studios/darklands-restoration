@@ -60,18 +60,18 @@ jobs:
         run: dotnet publish src/Darklands.Workshop -p:PublishProfile=${{ matrix.rid }} -p:DarklandsRelease=true
       - name: Pack (Linux)
         if: runner.os == 'Linux'
-        # the archive's root is the Workshop folder: unzipped into the game's folder, it lands in DarklandsRP/Workshop
-        run: tar -czf DarklandsWorkshop-${{ needs.check.outputs.version }}-${{ matrix.rid }}.tar.gz -C artifacts/workshop-${{ matrix.rid }} Workshop
+        # the archive's root is the Workshop folder: unzipped into the game's folder, it lands in Walpurgis/Workshop
+        run: tar -czf WalpurgisWorkshop-${{ needs.check.outputs.version }}-${{ matrix.rid }}.tar.gz -C artifacts/workshop-${{ matrix.rid }} Workshop
       - name: Pack (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive -Path artifacts/workshop-${{ matrix.rid }}/Workshop -DestinationPath DarklandsWorkshop-${{ needs.check.outputs.version }}-${{ matrix.rid }}.zip
+        run: Compress-Archive -Path artifacts/workshop-${{ matrix.rid }}/Workshop -DestinationPath WalpurgisWorkshop-${{ needs.check.outputs.version }}-${{ matrix.rid }}.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: DarklandsWorkshop-${{ matrix.rid }}
+          name: WalpurgisWorkshop-${{ matrix.rid }}
           path: |
-            DarklandsWorkshop-*.tar.gz
-            DarklandsWorkshop-*.zip
+            WalpurgisWorkshop-*.tar.gz
+            WalpurgisWorkshop-*.zip
           if-no-files-found: error
 
   release:
@@ -93,5 +93,5 @@ jobs:
           tag="workshop-v${{ needs.check.outputs.version }}"
           if gh release view "$tag" > /dev/null 2>&1; then echo "$tag exists"; exit 1; fi
           gh release create "$tag" downloads/* --prerelease --target "$GITHUB_SHA" \
-            --title "Darklands Workshop ${{ needs.check.outputs.version }} (beta)" \
+            --title "Walpurgis Workshop ${{ needs.check.outputs.version }} (beta)" \
             --notes-file "docs/workshop-releases/${{ needs.check.outputs.version }}.md"

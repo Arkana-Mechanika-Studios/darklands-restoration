@@ -8,7 +8,7 @@ namespace Darklands.Workshop.Tests;
 /// <summary>
 /// A game older than the Workshop needs beside it (WorkshopVersion.NeedsGame): the start page says so in words, and Play in game
 /// says so instead of starting a game that would refuse its options and quit without a word. Played on a real older release's
-/// folder, DARKLANDS_WORKSHOP_OLD_GAME (the one holding its DarklandsRP, e.g. the 1.0.0 release unzipped); without it, nothing is
+/// folder, DARKLANDS_WORKSHOP_OLD_GAME (the one holding its program, DarklandsRP before 1.3, e.g. the 1.0.0 release unzipped); without it, nothing is
 /// played. With DARKLANDS_WORKSHOP_SHOTS set, the start page and the dialog are saved there as pictures.
 /// </summary>
 [Collection(WorkshopWindowTests.Collection)]
@@ -65,7 +65,7 @@ public sealed class OlderGameTests
                 Assert.Equal(WorkshopVersion.OlderGameLine(version!), status);
                 var dialog = Assert.Single(window.OwnedWindows);
                 Assert.Equal("The game is older than the Workshop", dialog.Title);
-                Assert.Contains("Download Darklands Restoration", Words(dialog), StringComparison.Ordinal);
+                Assert.Contains("Download Walpurgis", Words(dialog), StringComparison.Ordinal);
                 Shot(window, "older-game-2-play-in-game");
                 Shot(dialog, "older-game-3-dialog");
                 dialog.Close();

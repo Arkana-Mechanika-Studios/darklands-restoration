@@ -22,7 +22,7 @@ The folder is the game folder's `SAVES`, as the original uses it, so saved games
 original (`DarklandsGame.SaveDirectory`). The settings file's `savesFolder`, `DARKLANDS_SAVES` or
 `--saves <folder>` put them elsewhere. When none of them is set and the game folder's `SAVES` cannot be
 written (a game under Program Files, such as GOG Galaxy's `C:\Program Files (x86)\GOG Galaxy\Games\Darklands`:
-Windows gives a .NET program no VirtualStore there), the SDL host uses `%APPDATA%\DarklandsRestoration\SAVES`
+Windows gives a .NET program no VirtualStore there), the SDL host uses `%APPDATA%\Walpurgis\SAVES`
 instead (beside the per-user settings file), creates it and says so in one line on the error output
 (`Darklands.Platform.SaveLocation`: a probe file is created and deleted to test the folder). The load screen
 then lists only that folder; to go on with saves of the original, copy its `DKSAVEn.SAV` and `DKSAVEn.BSV`

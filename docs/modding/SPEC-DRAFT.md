@@ -1,4 +1,4 @@
-# Darklands Restoration mod specification, version 1 (public draft for review)
+# The Walpurgis mod specification, version 1 (public draft for review)
 
 Status: **draft for community review**. Nothing here is final. The mod system it describes ships with **release 1.3**,
 the mods release. The engine work it rests on came in 1.1 and 1.2: the settings screen, the rule table and its presets,

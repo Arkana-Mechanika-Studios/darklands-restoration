@@ -5,7 +5,7 @@ using Darklands.Content;
 namespace Darklands.Simulation.Mods;
 
 /// <summary>
-/// The mod check (mod spec §11; <c>DarklandsRP --check-mod &lt;folder or name&gt;</c>, and the Workshop): the game's own reading and
+/// The mod check (mod spec §11; <c>Walpurgis --check-mod &lt;folder or name&gt;</c>, and the Workshop): the game's own reading and
 /// checks of the mods named, in their order, without starting the game, plus the warnings only a mod's author needs (an older
 /// mod.json, a kind declared with nothing behind it, files the game does not read). It says, for each mod, whether the game would
 /// play it, its kinds and class, its content hash, and why it would not.

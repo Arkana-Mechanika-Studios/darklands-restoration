@@ -30,6 +30,6 @@ public static class RecordingBuild
         ArgumentNullException.ThrowIfNull(commit);
         var sameCommit = commit is "" or "unknown" || ownCommit is "" or "unknown" || commit == ownCommit;
         return program == version && sameCommit ? null
-            : $"the recording was made by Darklands Restoration {program} (commit {(commit.Length == 0 ? "unknown" : commit)}); this is {version} (commit {ownCommit}): play it with the build that made it";
+            : $"the recording was made by version {program} (commit {(commit.Length == 0 ? "unknown" : commit)}); this is {version} (commit {ownCommit}): play it with the build that made it";
     }
 }

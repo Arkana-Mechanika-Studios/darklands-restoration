@@ -1,5 +1,5 @@
 // The example mod of docs/MODS.md: a small new place to go before a city's gate by day.
-// Play with it: DarklandsRP --mod wayside-shrine (or "mods": ["wayside-shrine"] in the settings file).
+// Play with it: Walpurgis --mod wayside-shrine (or "mods": ["wayside-shrine"] in the settings file).
 {
   // spec 1 (docs/MODS.md, "mod.json"): the mod's id is its folder's name; engine: the program versions it runs on; kinds: what it holds
   "spec": 1,
@@ -7,7 +7,7 @@
   "name": "The wayside shrine",
   "version": "1.3.0",
   "description": "An old pilgrim keeps a little shrine on the road before a city's gate, and walks the roads between.",
-  "authors": ["Darklands Restoration Project contributors"],
+  "authors": ["Walpurgis contributors"],
   "licence": "MIT",
   "engine": ">=1.3.0 <2.0.0",
   "kinds": ["cards", "records", "pictures", "sound"],

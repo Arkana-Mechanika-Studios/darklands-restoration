@@ -85,7 +85,7 @@ public sealed class GameVersionAndExamplesTests
         Assert.Contains("plays only with version 1.2.0 or later", words, StringComparison.Ordinal);
         // the real reason (the Cards page's play came with 1.2.0) and the release to download
         Assert.Contains("playing a card from the Cards page came with 1.2.0", words, StringComparison.Ordinal);
-        Assert.Contains("Download Darklands Restoration 1.2.0", words, StringComparison.Ordinal);
+        Assert.Contains("Download Walpurgis 1.2.0", words, StringComparison.Ordinal);
         Assert.DoesNotContain("language packs", words, StringComparison.Ordinal);
         Assert.Contains("releases page", words, StringComparison.Ordinal);
         Assert.Contains("saved games and settings stay", words, StringComparison.Ordinal);

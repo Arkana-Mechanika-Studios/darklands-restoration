@@ -166,7 +166,7 @@ public sealed class InputRecordingTests : IDisposable
         // an older build's: refused, with the build to use
         var older = RecordingBuild.Refusal("1.1.3", "6da0fec", "1.2.0", "abc1234");
         Assert.NotNull(older);
-        Assert.Contains("made by Darklands Restoration 1.1.3 (commit 6da0fec)", older, StringComparison.Ordinal);
+        Assert.Contains("made by version 1.1.3 (commit 6da0fec)", older, StringComparison.Ordinal);
         Assert.Contains("play it with the build that made it", older, StringComparison.Ordinal);
         Assert.NotNull(RecordingBuild.Refusal("1.2.0", "0000000", "1.2.0", "abc1234"));
     }

@@ -66,7 +66,7 @@ internal sealed class WorkshopWindow : Window
         _check.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { WorkshopTheme.IconText("check-circle", "Check", 14), _checkPill } };
         FontFamily = WorkshopTheme.UiFont;
         FontSize = 13;
-        Title = "Darklands Workshop";
+        Title = Darklands.Platform.ProgramNames.Workshop;
         Icon = WorkshopTheme.Icon();
         Width = 1280;
         Height = 800;
@@ -721,7 +721,7 @@ internal sealed class WorkshopWindow : Window
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
-                Children = { new TextBlock { Text = "Darklands Workshop", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, WorkshopTheme.BetaBadge() },
+                Children = { new TextBlock { Text = Darklands.Platform.ProgramNames.Workshop, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, WorkshopTheme.BetaBadge() },
             }
             : Crumb(_project);
         _keys.Children.Clear();
@@ -1145,7 +1145,7 @@ internal sealed class WorkshopWindow : Window
     private static string Count(int n, string what) => n.ToString("N0", CultureInfo.InvariantCulture) + " " + what + (n == 1 ? "" : "s");
 
     /// <summary>
-    /// Where the game's translation test starts for <paramref name="entry"/> (DarklandsRP --start-at): a card text's card and passage,
+    /// Where the game's translation test starts for <paramref name="entry"/> (Walpurgis --start-at): a card text's card and passage,
     /// a screen text's screen; null for a text with neither (names, texts no session showed).
     /// </summary>
     internal static string? StartTarget(TextEntry entry) =>
@@ -1223,7 +1223,7 @@ internal sealed class WorkshopWindow : Window
     /// <summary>The program a test game is started with (the tests put a stand-in here); null: the game's own (WorkshopApp.GameProgram).</summary>
     internal static Func<ProcessStartInfo, bool>? StartProcessForTests { get; set; }
 
-    // the game with a pack, as a translation test: at <paramref name="target"/> (DarklandsRP --start-at) or from the start, its saves in
+    // the game with a pack, as a translation test: at <paramref name="target"/> (Walpurgis --start-at) or from the start, its saves in
     //   <paramref name="saves"/>, a font pack if given; false (said in the status line, or a dialog for an older game) when it cannot start
     private bool Launch(string pack, string? target, string saves, string? fontPack)
     {

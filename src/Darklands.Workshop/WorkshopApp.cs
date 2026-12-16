@@ -9,13 +9,18 @@ internal sealed class WorkshopApp : Application
 {
     /// <summary>
     /// The game program's folder: in a release the Workshop is in the <c>Workshop</c> folder inside the game's, so the one above;
-    /// in a developer's build or the tests, its own when DarklandsRP is beside it (Darklands.Platform.PackLayout.GameProgramFolder).
-    /// Its packs folder is where the Workshop lists and makes packs; its DarklandsRP is the program "Play in game" starts.
+    /// in a developer's build or the tests, its own when Walpurgis is beside it (Darklands.Platform.PackLayout.GameProgramFolder).
+    /// Its packs folder is where the Workshop lists and makes packs; its Walpurgis is the program "Play in game" starts.
     /// </summary>
     public static string GameProgramFolder { get; internal set; } = Darklands.Platform.PackLayout.GameProgramFolder(AppContext.BaseDirectory);
 
-    /// <summary>The game's program (DarklandsRP.exe on Windows, DarklandsRP elsewhere) in <see cref="GameProgramFolder"/>.</summary>
-    public static string GameProgram => Path.Combine(GameProgramFolder, OperatingSystem.IsWindows() ? "DarklandsRP.exe" : "DarklandsRP");
+    /// <summary>
+    /// The game's program (Walpurgis.exe on Windows, Walpurgis elsewhere) in <see cref="GameProgramFolder"/>; an older game's
+    /// DarklandsRP when only that is there (a version before the 1.3 rename: the Workshop then says it is too old to play with).
+    /// </summary>
+    public static string GameProgram =>
+        Darklands.Platform.PackLayout.GameProgramIn(GameProgramFolder)
+        ?? Path.Combine(GameProgramFolder, Darklands.Platform.ProgramNames.ProgramFile());
 
     /// <summary>
     /// The sample translation packs that come with the Workshop (its <c>examples/sample-languages</c> folder: short excerpts of the opening,
@@ -34,8 +39,8 @@ internal sealed class WorkshopApp : Application
 
     /// <summary>
     /// The version of the game's program (<see cref="GameProgram"/>), as it says it ("1.0.0"), null when it is not there or cannot
-    /// say. On Windows the program's file version; elsewhere (no such resource) what <c>DarklandsRP --version</c> prints, which every
-    /// release since 0.9 answers ("Darklands Restoration Project 1.0.0"). Read again when the program changes.
+    /// say. On Windows the program's file version; elsewhere (no such resource) what <c>Walpurgis --version</c> prints, which every
+    /// release since 0.9 answers with the version as its last word ("Walpurgis 1.3.0"; before 1.3 "Darklands Restoration Project 1.2.0"). Read again when the program changes.
     /// </summary>
     public static string? GameProgramVersion()
     {

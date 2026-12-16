@@ -46,7 +46,7 @@ public sealed class CrashHandlerTests : IDisposable
 
     private (ReportService Service, SessionLog Log) Service()
     {
-        var locations = ReportLocations.Choose(Path.Combine(_root, "darklands.settings.json"), canWrite: _ => true);
+        var locations = ReportLocations.Choose(Path.Combine(_root, "walpurgis.settings.json"), canWrite: _ => true);
         var log = SessionLog.Start(locations.Logs, ["header"])!;
         return (new ReportService(locations, "1.0.0-test", "abc1234", log, new SaveTracker(locations.Session), new Scrubber(null, null)), log);
     }

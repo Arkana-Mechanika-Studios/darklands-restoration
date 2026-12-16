@@ -192,7 +192,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 
 ## Avalonia and AvaloniaEdit (the Workshop)
 
-The Darklands Workshop (a download of its own, not the game) is built on Avalonia 11.3 (`Avalonia`, `Avalonia.Desktop`,
+The Walpurgis Workshop (a download of its own, not the game) is built on Avalonia 11.3 (`Avalonia`, `Avalonia.Desktop`,
 `Avalonia.Themes.Fluent`) and its translation box on AvaloniaEdit 11.3 (`Avalonia.AvaloniaEdit`, a port of AvalonEdit),
 both under the MIT License: Copyright © The AvaloniaUI Project; AvalonEdit Copyright © AlphaSierraPapa for the SharpDevelop
 Team. https://github.com/AvaloniaUI/Avalonia, https://github.com/AvaloniaUI/AvaloniaEdit

@@ -12,7 +12,7 @@ namespace Darklands.Presentation;
 /// the choices that lead to the passage are replayed in the game (<see cref="CardScreen.Planned"/>). A passage no tried choice and
 /// state reaches opens at the card's start, with a notice (<see cref="Notice"/>).
 /// </summary>
-// Not in the original: the 1.1 Workshop's translation test. Never used in normal play: only with a language pack (DarklandsRP --start-at).
+// Not in the original: the 1.1 Workshop's translation test. Never used in normal play: only with a language pack (Walpurgis --start-at).
 public sealed class StartAt
 {
     /// <summary>The menus a search goes down at most, and the card runs it makes at most for one card text file.</summary>

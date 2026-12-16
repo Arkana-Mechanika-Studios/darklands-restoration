@@ -43,7 +43,7 @@ public sealed class TestWorkshopFolderTests
     [Fact]
     public void NoTestWritesIntoTheUsersRealWorkshopFolders()
     {
-        var real = new[] { WorkshopDataFolder.PerUser(), WorkshopDataFolder.Earlier(), WorkshopDataFolder.Portable() };
+        var real = new[] { WorkshopDataFolder.PerUser(), WorkshopDataFolder.Portable() }.Concat(WorkshopDataFolder.EarlierFolders()).ToArray();
         foreach (var folder in new[] { WorkshopSettings.Folder, ScenarioWindow.Folder, RecordsTry.Folder })
         {
             Assert.StartsWith(TestWorkshopFolder.Folder, folder, StringComparison.Ordinal);

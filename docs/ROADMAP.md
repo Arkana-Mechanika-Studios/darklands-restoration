@@ -52,7 +52,7 @@ The game made translatable, with the rules of 1.0 (shipped, with the patches 1.1
 - **font packs**: pixel fonts in the game's style, and sharp TrueType fonts (the HD fonts pack for English);
 - the **Interface** switch: **Comfort**, the default, changes how orders are given and never what the game decides;
   **Classic** is the 1992 interface;
-- the **Darklands Workshop**, a separate download in beta: the translators' editor, with the game's own check and short
+- the **Walpurgis Workshop**, a separate download in beta: the translators' editor, with the game's own check and short
   sample packs.
 
 ### 1.2: Fixed, Restored and the Workshop

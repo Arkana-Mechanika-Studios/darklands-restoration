@@ -77,7 +77,7 @@ public static class NewGame
     }
 
     /// <summary>
-    /// The start of a translation test (DarklandsRP --start-at, Presentation.StartAt): a Quick Start game with seed
+    /// The start of a translation test (Walpurgis --start-at, Presentation.StartAt): a Quick Start game with seed
     /// <paramref name="seed"/>, its purse 12 fl 5 gr 3 pf (as the screen previews), the remembered cards the city's main street (the
     /// game always has one), and the state variant <paramref name="variant"/>: 0 as it is, 1 the option flags set, 2 those and
     /// 300 florins, 3 by night, 4 by day, 5 the option flags set in another city; at card <paramref name="card"/> when given.

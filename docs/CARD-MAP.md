@@ -129,7 +129,7 @@ The Workshop shows the map as a page of its own, **Cards** (stage 1, the explore
   known way in, Restored only), the themes the filters select, and the pictures each card shows (the card table's picture and the numbered
   pictures of its script). It is built on demand from the player's game folder and the sources, and kept in the Workshop's own
   folder (an SQLite file, `workshop-data/cards/cards.db` next to the Workshop or, where that cannot be written,
-  `DarklandsWorkshop/cards/cards.db` in the per-user Local AppData folder, [TRANSLATING.md](TRANSLATING.md#where-the-workshop-keeps-its-things);
+  `WalpurgisWorkshop/cards/cards.db` in the per-user Local AppData folder, [TRANSLATING.md](TRANSLATING.md#where-the-workshop-keeps-its-things);
   or in the folder given with `--cards-db <folder>`); it is built again when the game
   folder, its MSGFILES, DARKLAND.LOC or DARKLAND.CTY, the card scripts or the tables' version change. It holds the player's
   texts, so it never leaves the player's computer.
@@ -233,7 +233,7 @@ menu choice planned, so the screen it keeps is there. The scenario is a small JS
 ```
 
 The dialog shows it before the game starts; *Play* writes it to the Workshop's folder (`scenarios/`) and starts
-`DarklandsRP --scenario <file> --saves <that folder>/saves <game folder>` (the headless host: the `scenario:<file>` step). The
+`Walpurgis --scenario <file> --saves <that folder>/saves <game folder>` (the headless host: the `scenario:<file>` step). The
 game first shows a short page ("Preview from a scenario: the way here was skipped"), then opens on a Quick Start party at the
 card, the world set as the file says: a preview, since the way there is skipped and what the cards before it would have set
 may be missing or made up (the dialog lists what it assumed). The page never covers the game's screen. *Save scenario…* writes the file to share.

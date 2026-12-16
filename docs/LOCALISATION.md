@@ -269,14 +269,14 @@ variable that uses anything but `$sex`. As Fluent requires, each variant of a ch
 New to it? The translator's guide, [TRANSLATING.md](TRANSLATING.md), walks through it step by step in plain words (the
 start page and the **…** menu link to it). This section is the full reference.
 
-`DarklandsWorkshop` (a download of its own beside the game's: its archive holds a `Workshop` folder; unzip it into the
-`DarklandsRP` folder, so it is `DarklandsRP/Workshop`, and it finds the game one folder up; beside `DarklandsRP` works
+`WalpurgisWorkshop` (a download of its own beside the game's: its archive holds a `Workshop` folder; unzip it into the
+`Walpurgis` folder, so it is `Walpurgis/Workshop`, and it finds the game one folder up; beside `Walpurgis` works
 too) is the translators' editor. It finds your game folder as the launcher does (or the game folder button at the top
 right), and starts on its pack list: every translation pack it finds in the game program's `packs` folder (the one the
 launcher lists: its `languages`, `fonts` and `audio` folders and packs put straight in it),
 in the game folder's `packs` folder and among the packs you opened, each with its language, name, author, progress and
 when it last changed, the last one you opened first (**Enter** continues with it). Under the project's banner are the
-versions ("Workshop 1.1.0-beta.1 · Restoration 1.1.0", and the game program's version when it differs) and the
+versions ("Workshop 1.2.0-beta.3 · Walpurgis 1.2.0", and the game program's version when it differs) and the
 project's website, GitHub and Discord. **Packs** at the top left leads back to the list from a pack.
 
 **An older game.** The Workshop plays your pack with the game beside it, which must be 1.2.0 or later (`WorkshopNeedsGame`
@@ -300,7 +300,7 @@ screen layouts (`interface/layout.json`). Each is named "… (sample)". The star
 order, each with two buttons:
 * **Play**: the game, at the church (`card:$CITYC00#0`), straight from the shelf: nothing is written there, the test
   saves go to the Workshop's own folder (`workshop-data\sample-saves` next to the Workshop, else
-  `%LOCALAPPDATA%\DarklandsWorkshop\sample-saves`; [TRANSLATING.md](TRANSLATING.md#where-the-workshop-keeps-its-things)); its own font draws its letters (a
+  `%LOCALAPPDATA%\WalpurgisWorkshop\sample-saves`; [TRANSLATING.md](TRANSLATING.md#where-the-workshop-keeps-its-things)); its own font draws its letters (a
   pack without one would play with the game's HD fonts, `--font-pack`);
 * **Start from this sample**: asks a name, copies the sample (its font files included) into the game's
   `packs/languages/<name>`, its name losing the "(sample)" mark, and opens the copy. A sample is never opened for
@@ -330,12 +330,12 @@ on with the copy; the folder opened stays as it was. **New pack** makes its pack
 **Keep a copy.** Deleting the game's folder deletes the packs in it: keep a zip of each (**… › Export texts…**, or zip the
 folder). Unpacking a new version of the game over the old one leaves `packs/languages` alone.
 
-**The Workshop's version.** The Workshop has a version of its own, apart from the game's "Restoration x": `1.2.0-beta.3`
+**The Workshop's version.** The Workshop has a version of its own, apart from the game's "Walpurgis x": `1.2.0-beta.3`
 now. Its one source is the build (`WorkshopVersion` in `Directory.Build.props`). A beta shows a **Beta** badge on the
-start page and beside the pack's name, and says so in the title bar ("Darklands Workshop 1.2.0-beta.3 (Beta)"). The
+start page and beside the pack's name, and says so in the title bar ("Walpurgis Workshop 1.2.0-beta.3 (Beta)"). The
 version is recorded:
 * in every pack the Workshop saves: `pack.json`'s `"workshop"` (an older Workshop's pack is stamped when saved again);
-* in every export: the JSON's `"workshop"` field, the CSV's first comment line (`# written by Darklands Workshop …`), the
+* in every export: the JSON's `"workshop"` field, the CSV's first comment line (`# written by Walpurgis Workshop …`), the
   XLIFF file's note of category `workshop` (imports skip them);
 * in a problem report: the game's report says which Workshop wrote the language pack in use ("Language pack written
   by"), and the Workshop's own (**… › Report a problem…**: the same zip as the game's, made beside the program, its
@@ -451,12 +451,12 @@ exists. To make the next beta: raise `WorkshopVersion`, write its notes file, me
     it): at a text and **From the start** alike.
   * **The window's title** says it is a translation test.
   * The small menu beside the button has **From the start** (the title screen, as usual).
-  * **On the command line** it is `DarklandsRP --language-pack <pack> --start-at card:$CITYC00#4` (or
+  * **On the command line** it is `Walpurgis --language-pack <pack> --start-at card:$CITYC00#4` (or
     `screen:BarterScreen`), accepted only with a language pack.
 * **Save** writes the pack's `.ftl` files in the template's layout (only the texts you translated; your pack's own
   variables and anything else in its files are kept). **Check** runs the game's pack check; its findings open below the
   editor (the panel folds away), and a double-click on one shows its text. **Play in game** starts
-  `DarklandsRP --language-pack` on it (at the text chosen, above).
+  `Walpurgis --language-pack` on it (at the text chosen, above).
 
 **Keys.** **Ctrl+Enter** accepts the text (clears its review mark) and goes to the next untranslated one;
 **Ctrl+↓** and **Ctrl+↑** go to the next and the previous untranslated text; **F8** and **Shift+F8** to the next and the
@@ -506,8 +506,8 @@ A pack written by the Workshop is a plain pack: the game reads it as it is, and 
 The program writes the template of your own game files, and checks a pack against them:
 
 ```
-DarklandsRP <game folder> --translator-template <folder>   [--text-boxes <file or folder>]
-DarklandsRP <game folder> --check-language-pack <pack folder>   [--text-boxes <file or folder>]
+Walpurgis <game folder> --translator-template <folder>   [--text-boxes <file or folder>]
+Walpurgis <game folder> --check-language-pack <pack folder>   [--text-boxes <file or folder>]
 ```
 
 **The template** is a pack of the original English (`pack.json` and `text/en/`: `exe.ftl`, `ui.ftl`, `msg/<FILE>.ftl`),
@@ -558,7 +558,7 @@ It ends with a count; the exit code is 1 when there are errors. The boxes come f
 **The pseudo-locale** shows where a longer language will not fit, before any translation exists:
 
 ```
-DarklandsRP <game folder> --pseudo-language-pack <folder>   [--text-boxes <file or folder>]
+Walpurgis <game folder> --pseudo-language-pack <folder>   [--text-boxes <file or folder>]
 ```
 
 writes a `qps` pack of every text a third longer, its vowels marked (a → ä, o → ö, u → ü, so a text from the pack is seen at
@@ -569,7 +569,7 @@ does not fit. Play with it (`--language-pack <folder>`) to see the screens in it
 its card texts for your own use, to see a long language on the screens:
 
 ```
-DarklandsRP <game folder> --edition-pack <folder> --from-edition <the other edition's folder> [--edition-language de]
+Walpurgis <game folder> --edition-pack <folder> --from-edition <the other edition's folder> [--edition-language de]
 ```
 
 It takes each block by its key (the same `.MSG` file and block), keeps those that keep the English block's structure,
@@ -589,7 +589,7 @@ developer's inspector (a development build: hold F9 over a word; see [SETTINGS.m
 **The boxes the program ships.** The program and the Workshop carry the boxes of the last such run without the game's words (each
 recorded argument replaced by filler of its length, so a translation is measured about as the screen drew it); a
 pack's own `boxes.json` wins over them. A developer regenerates them after the run with
-`DarklandsRP --text-boxes <the run's boxes folder> --strip-text-boxes src/Darklands.Presentation/Resources/boxes.json`;
+`Walpurgis --text-boxes <the run's boxes folder> --strip-text-boxes src/Darklands.Presentation/Resources/boxes.json`;
 a test checks that the file holds no text of the game's files.
 
 ## Font packs
@@ -625,7 +625,7 @@ nor the original's has is drawn as `?`.
 **Pixel fonts in the game's own style.** The program makes such a pack from your own `FONTS.FNT`:
 
 ```
-DarklandsRP <game folder> --make-font-pack <folder> [--scripts latin,greek,cyrillic]
+Walpurgis <game folder> --make-font-pack <folder> [--scripts latin,greek,cyrillic]
 ```
 
 It writes `fonts/slot1..3` (the game's three fonts) into the folder, usually your language pack's. Every glyph of the

@@ -239,7 +239,7 @@ Then the base picture alone goes through the season's colour change.
    with a different layout would put the text on the wrong spot.
 4. **Save** as `title-pack/PICS/STARTSCR.PIC.png` (non-interlaced).
 5. **Choose it.** In the launcher's **HD pack** row choose `title-pack`, or put
-   `"display": { "hdPack": "packs/title-pack" }` in `darklands.settings.json`, or start with
+   `"display": { "hdPack": "packs/title-pack" }` in `walpurgis.settings.json`, or start with
    `--hd-pack packs/title-pack`.
 6. **Start the game.** The title screen is yours. The menu entries are still the game's. Check the console for problems
    (a broken PNG is reported, and that picture keeps its original pixels).

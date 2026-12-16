@@ -104,7 +104,7 @@ internal sealed class CardsWindow : Window
         _options = options;
         FontFamily = WorkshopTheme.UiFont;
         FontSize = 13;
-        Title = "Darklands Workshop · Cards";
+        Title = Darklands.Platform.ProgramNames.Workshop + " · Cards";
         Icon = WorkshopTheme.Icon();
         Width = 1440;
         Height = 900;

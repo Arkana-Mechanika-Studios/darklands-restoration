@@ -23,8 +23,8 @@ namespace Darklands.Workshop;
 internal sealed class StartPage
 {
     private const double Column = 920;
-    private static readonly FontFamily Gothic = new("avares://DarklandsWorkshop/Assets/Fonts#Grenze Gotisch");
-    private static readonly FontFamily Grenze = new("avares://DarklandsWorkshop/Assets/Fonts#Grenze");
+    private static readonly FontFamily Gothic = new("avares://WalpurgisWorkshop/Assets/Fonts#Grenze Gotisch");
+    private static readonly FontFamily Grenze = new("avares://WalpurgisWorkshop/Assets/Fonts#Grenze");
 
     private readonly IReadOnlyList<PackSummary> _packs;
     private readonly int _total;
@@ -192,15 +192,18 @@ internal sealed class StartPage
         inner.Children.Add(emblem);
         var cream = WorkshopTheme.Brush(Color.Parse("#efe4c8"));
         var words = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(new StackPanel
+        // the program's name, "Walpurgis" large and "a native engine for Darklands" under it, as on the launcher (the 1.3 rename;
+        // until 1.2 "Darklands" and "Restoration Project" side by side). The line under it is drawn up a little into the room
+        // the name keeps for its descenders, so that the name, the rule and the Workshop's line still fit the band's 128 pixels;
+        // the name's own line height is left as it is, or the "p" and the "g" would be cut off.
+        words.Children.Add(new TextBlock
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
-            Children =
-            {
-                new TextBlock { Text = "Darklands", FontFamily = Gothic, FontWeight = FontWeight.Black, FontSize = 40, Foreground = cream, VerticalAlignment = VerticalAlignment.Bottom },
-                new TextBlock { Text = "Restoration Project", FontFamily = Grenze, FontWeight = FontWeight.Black, FontSize = 22, Foreground = cream, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 5) },
-            },
+            Text = Darklands.Platform.ProgramNames.Name, FontFamily = Gothic, FontWeight = FontWeight.Black, FontSize = 40, Foreground = cream,
+        });
+        words.Children.Add(new TextBlock
+        {
+            Text = Darklands.Platform.ProgramNames.Tagline, FontFamily = Grenze, FontWeight = FontWeight.Black, FontSize = 17, Foreground = cream,
+            Margin = new Thickness(2, -6, 0, 0),
         });
         words.Children.Add(new StackPanel
         {
@@ -250,12 +253,12 @@ internal sealed class StartPage
         return new Border { Child = band, BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line), BorderThickness = new Thickness(0, 0, 0, 1) };
     }
 
-    /// <summary>"Workshop 1.1.0-beta.1 · Restoration 1.1.0", and "· game 1.0.0" when the game beside the Workshop is another version.</summary>
+    /// <summary>"Workshop 1.2.0-beta.3 · Walpurgis 1.2.0", and "· game 1.0.0" when the game beside the Workshop is another version.</summary>
     public static string Versions()
     {
-        // the Workshop's own version (WorkshopVersion), then the Restoration's this build is of (Directory.Build.props)
+        // the Workshop's own version (WorkshopVersion), then the program's (Walpurgis) this build is of (Directory.Build.props)
         var own = WorkshopVersion.Clean(typeof(StartPage).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
-        var words = "Workshop " + WorkshopVersion.Current + " · Restoration " + own;
+        var words = "Workshop " + WorkshopVersion.Current + " · " + Darklands.Platform.ProgramNames.Name + " " + own;
         if (WorkshopApp.GameProgramVersion() is { } game && game != own)
         {
             words += " · game " + game;
@@ -670,7 +673,7 @@ internal sealed class StartPage
 
     private static Bitmap Asset(string name)
     {
-        using var stream = AssetLoader.Open(new Uri("avares://DarklandsWorkshop/Assets/" + name));
+        using var stream = AssetLoader.Open(new Uri("avares://WalpurgisWorkshop/Assets/" + name));
         return new Bitmap(stream);
     }
 }

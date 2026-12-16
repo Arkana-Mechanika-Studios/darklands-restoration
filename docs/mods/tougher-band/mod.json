@@ -1,5 +1,5 @@
 // The example enemy mod of docs/modding/DATA-MODS.md ("Enemies"): no new cards, one kind of enemy made tougher.
-// Play with it: DarklandsRP --mod tougher-band (or "mods": ["tougher-band"] in the settings file).
+// Play with it: Walpurgis --mod tougher-band (or "mods": ["tougher-band"] in the settings file).
 // The format of the records files is provisional (release 1.3, beta): it may still change before the mod format is final.
 {
   // spec 1 (docs/MODS.md, "mod.json"): the mod's id is its folder's name; engine: the program versions it runs on; kinds: what it holds
@@ -8,7 +8,7 @@
   "name": "A tougher band",
   "version": "1.0.0",
   "description": "The road's common bandits are stronger, better trained and better armed. Seven other kinds of foe that fight like them are tougher too.",
-  "authors": ["Darklands Restoration Project contributors"],
+  "authors": ["Walpurgis contributors"],
   "licence": "MIT",
   "engine": ">=1.3.0 <2.0.0",
   "kinds": ["records"]

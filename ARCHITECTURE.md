@@ -1,4 +1,4 @@
-# Darklands Restoration Project — architecture
+# Walpurgis — architecture
 
 A clean, modern C# (.NET 10) implementation of Darklands 483.07. The game's semantics are
 established from the verified reference decompilation (compiles back to the original
@@ -114,7 +114,7 @@ a frame); `OpeningTimingTests` checks the same.
 
 `Darklands.Host.Sdl`: a 720x400 window (the text screen at its own resolution, the 320x200 screen doubled
 to 640x400 and centred, `DisplayLayout`), `--scale N`, `--resolution WxH`, `--fullscreen`, `--sound`,
-`--mt32-roms`; the options also come from a settings file (`darklands.settings.json`, `Darklands.Platform.SettingsFile`, docs/SETTINGS.md): command line > environment > file > defaults. `Darklands.Host.Headless`: scripted play, screenshots, and with `sound:` the drivers in step
+`--mt32-roms`; the options also come from a settings file (`walpurgis.settings.json`, `Darklands.Platform.SettingsFile`, docs/SETTINGS.md): command line > environment > file > defaults; on the first start after the 1.3 rename, `Darklands.Platform.EarlierNames` carries an older version's settings file and per-user folder over to the new names (`Darklands.Platform.ProgramNames` holds the names). `Darklands.Host.Headless`: scripted play, screenshots, and with `sound:` the drivers in step
 with the script's clock (`wav:`, `trace:`).
 
 `Darklands.DevConsole`: the developer console, a host feature outside the game. It references only

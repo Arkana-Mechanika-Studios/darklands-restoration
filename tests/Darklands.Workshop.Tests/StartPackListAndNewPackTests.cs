@@ -35,7 +35,7 @@ public sealed class StartPackListAndNewPackTests
     public async Task TheStartPageListsTranslationPacksOnlyNotTheHdFonts()
     {
         var root = Path.Combine(Path.GetTempPath(), "dl-startpacks-" + Guid.NewGuid().ToString("N"));
-        var program = Path.Combine(root, "DarklandsRP");
+        var program = Path.Combine(root, "Walpurgis");
         var programBefore = WorkshopApp.GameProgramFolder;
         try
         {

@@ -80,7 +80,7 @@ internal static class WorkshopTheme
     }
 
     /// <summary>The UI font: the platform's (Segoe UI Variable on Windows), with the usual fallbacks.</summary>
-    public static readonly FontFamily UiFont = new("avares://DarklandsWorkshop/Assets/Fonts#Inter, Segoe UI Variable Text, Segoe UI, Cantarell, Noto Sans, sans-serif");
+    public static readonly FontFamily UiFont = new("avares://WalpurgisWorkshop/Assets/Fonts#Inter, Segoe UI Variable Text, Segoe UI, Cantarell, Noto Sans, sans-serif");
 
     /// <summary>The colour a chip's text takes (null: words, the text colour).</summary>
     public static Color? ChipColourOf(Darklands.Workshop.Text.TextToken token) => token.Kind switch
@@ -241,14 +241,14 @@ internal static class WorkshopTheme
 
     private static Bitmap LoadEmblem()
     {
-        using var stream = AssetLoader.Open(new Uri("avares://DarklandsWorkshop/Assets/emblem.png"));
+        using var stream = AssetLoader.Open(new Uri("avares://WalpurgisWorkshop/Assets/emblem.png"));
         return new Bitmap(stream);
     }
 
     /// <summary>The Workshop's window icon: the project's emblem.</summary>
     public static WindowIcon Icon()
     {
-        using var stream = AssetLoader.Open(new Uri("avares://DarklandsWorkshop/Assets/DarklandsWorkshop.ico"));
+        using var stream = AssetLoader.Open(new Uri("avares://WalpurgisWorkshop/Assets/WalpurgisWorkshop.ico"));
         return new WindowIcon(stream);
     }
 }

@@ -1,7 +1,7 @@
 namespace Darklands.Platform;
 
 /// <summary>
-/// The player's settings file (darklands.settings.json), host-independent. Every value is optional: null
+/// The player's settings file (walpurgis.settings.json), host-independent. Every value is optional: null
 /// means "not set", so a host can tell what the player chose from what a default fills in.
 /// New code (host configuration, not a reconstruction); docs/SETTINGS.md describes the file.
 /// </summary>

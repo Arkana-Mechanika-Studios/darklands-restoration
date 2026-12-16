@@ -54,7 +54,8 @@ public sealed class FilterPreviewsTests
         }
         var looked = clock.Elapsed.TotalMilliseconds;
         Assert.True(asked < 20, $"Prepare took {asked:F1} ms");
-        Assert.True(looked < 5, $"Get took {looked:F1} ms");
+        // shared CI machines are slow (12 ms seen on GitHub's Linux runner); preparing a preview takes far longer than 50 ms, so this still proves the work is done off the asking thread
+        Assert.True(looked < 50, $"Get took {looked:F1} ms");
         // asking again for the same is nothing
         var work = previews.Work;
         previews.Prepare(GameFolder(), 360, 225, curvature: false);

@@ -35,7 +35,7 @@ public sealed class SettingsScreenHostTests
         var folder = Directory.CreateTempSubdirectory("dk-settings-screen").FullName;
         try
         {
-            var path = Path.Combine(folder, "darklands.settings.json");
+            var path = Path.Combine(folder, "walpurgis.settings.json");
             Assert.True(SettingsFile.TryWriteTemplate(path, out _));
             var before = File.ReadAllLines(path).Length;
             var log = new List<string>();

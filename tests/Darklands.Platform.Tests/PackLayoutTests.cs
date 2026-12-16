@@ -29,14 +29,33 @@ public sealed class PackLayoutTests : IDisposable
     [Fact]
     public void AToolFindsTheGamesProgramBesideItOrOneFolderUp()
     {
-        var name = OperatingSystem.IsWindows() ? "DarklandsRP.exe" : "DarklandsRP";
-        var game = Folder("DarklandsRP");
-        var workshop = Folder("DarklandsRP", "Workshop");
+        var name = ProgramNames.ProgramFile();
+        var game = Folder("Walpurgis");
+        var workshop = Folder("Walpurgis", "Workshop");
         Assert.Equal(workshop, PackLayout.GameProgramFolder(workshop));   // no game anywhere: its own folder
         File.WriteAllBytes(Path.Combine(game, name), []);
         Assert.Equal(game, PackLayout.GameProgramFolder(workshop));       // the release: one folder up
         Assert.Equal(game, PackLayout.GameProgramFolder(workshop + Path.DirectorySeparatorChar));
         File.WriteAllBytes(Path.Combine(workshop, name), []);
         Assert.Equal(workshop, PackLayout.GameProgramFolder(workshop));   // a developer's build: beside it wins
+    }
+
+    /// <summary>
+    /// A game from before the 1.3 rename (DarklandsRP) one folder up is found too, so the Workshop can say it is too old; with both
+    /// programs there, Walpurgis is the one played.
+    /// </summary>
+    [Fact]
+    public void AnOlderGamesProgramIsFoundAndWalpurgisWinsOverIt()
+    {
+        var game = Folder("game");
+        var workshop = Folder("game", "Workshop");
+        Assert.Null(PackLayout.GameProgramIn(game));
+        var older = Path.Combine(game, ProgramNames.ProgramFile("DarklandsRP"));
+        File.WriteAllBytes(older, []);
+        Assert.Equal(game, PackLayout.GameProgramFolder(workshop));
+        Assert.Equal(older, PackLayout.GameProgramIn(game));
+        var current = Path.Combine(game, ProgramNames.ProgramFile());
+        File.WriteAllBytes(current, []);
+        Assert.Equal(current, PackLayout.GameProgramIn(game));
     }
 }

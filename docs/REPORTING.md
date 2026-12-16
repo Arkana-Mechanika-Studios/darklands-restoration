@@ -10,7 +10,7 @@ GitHub issue yourself**: the program uploads nothing, sends nothing, and has no 
    * in the game, press **Ctrl-F12** (the original game does not use it);
    * in the developer console (F11), type `report` (and, if you like, a few words: `report the guard walks through the wall`);
    * on the launcher (`--setup`, or Shift at start), the link "make a problem report" (it uses the logs of your last games).
-2. The program opens the folder with the zip (`reports\darklands-report-<date>-<time>.zip`) and your browser at the issue form,
+2. The program opens the folder with the zip (`reports\walpurgis-report-<date>-<time>.zip`) and your browser at the issue form,
    with the version, the system and the first lines of an error filled in.
 3. Sign in to GitHub, choose the kind (crash, difference from the original game, other bug), say what you did and what happened,
    and **drag the zip into the form**. For a difference from the original, add a screenshot of each side at the same moment
@@ -25,7 +25,7 @@ https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/new/cho
 |---|---|
 | `report.txt` | version, commit, system, .NET, screen and sound settings, packs and mods (and the Workshop version that wrote the language pack), the game program's version and SHA-256, why the report was made (crash or you), the error with its stack, your words, the list of files and what was left out |
 | `logs\` | the log of this run and of the one before (everything the program printed, and the console's lines) |
-| `settings\darklands.settings.json` | your settings file |
+| `settings\walpurgis.settings.json` | your settings file |
 | `screenshot.png` | the last frame, when there is one: always the game's own 320x200 picture, whatever a picture pack, a font pack or a mod's large picture drew over it in the window |
 | `recording\recording.dlrec` | the input recording of this run (below): what you did since the program started, so that it can be played again |
 | `saves\last-used\` | the saved game you last loaded or saved (`DKSAVEn.SAV`, `.BSV`, `.MODS.JSON`), as it is now |
@@ -61,9 +61,10 @@ are; a saved game holds your characters' names. A file over 20 MB is left out (a
 
 ## Where things are
 
-Beside the settings file (`darklands.settings.json`; when that folder cannot be written, in `%APPDATA%\DarklandsRestoration`):
+Beside the settings file (`walpurgis.settings.json`; when that folder cannot be written, in `%APPDATA%\Walpurgis`):
 
-* `logs\darklands-<date>-<time>.log`: one per run, the newest 5 are kept;
+* `logs\walpurgis-<date>-<time>.log`: one per run, the newest 5 are kept (logs and reports of a version before 1.3,
+  named `darklands-…`, count with them and are pruned the same way);
 * `reports\`: the zips, the newest 10 are kept;
 * `logs\session\`: helper files (the last frame, the saved game last loaded).
 

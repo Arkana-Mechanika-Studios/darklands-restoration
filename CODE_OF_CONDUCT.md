@@ -1,7 +1,7 @@
 # Code of conduct
 
-The Darklands Restoration Project is made by people who love an old game and want to share it. These few rules
-keep it a good place to work, on GitHub, on the Discord and anywhere else the project meets.
+Walpurgis and the Darklands Restoration Project are made by people who love an old game and want to share it. These
+few rules keep them a good place to work, on GitHub, on the Discord and anywhere else the projects meet.
 
 ## What we ask
 
