@@ -79,7 +79,7 @@ public sealed class HdRenderer(HdPack pack)
             _text.Erase(_base);
         }
         _base.Changed();
-        var items = new List<DrawItem> { new(_base, output, DrawFilter.Nearest, null) };
+        var items = new List<DrawItem> { new(_base, output, DrawFilter.Nearest, null, FrameArea.Whole) };
         if (pack.IsEmpty)
         {
             return new HdFrame(output, items);
@@ -107,7 +107,8 @@ public sealed class HdRenderer(HdPack pack)
             var texture = Exclusive(d, drawing.Placement)
                 ? Whole(placement, drawing.Replacement, cached)
                 : Masked(placement, drawing.Replacement, cached);
-            items.Add(new DrawItem(texture, Destination(placement, output), DrawFilter.Linear, placement));
+            var area = new FrameArea(placement.X, placement.Y, placement.Width, placement.Height);
+            items.Add(new DrawItem(texture, Destination(area, output), DrawFilter.Linear, placement, area));
         }
         _cache = newCache;
         var (lastOwner, lastMapOwned) = (0, false);
@@ -128,22 +129,34 @@ public sealed class HdRenderer(HdPack pack)
             _overlay.Argb[i] = _drawingAt[i] >= 0 || mapOwned ? 0 : _base.Argb[i];
         }
         _overlay.Changed();
-        items.Add(new DrawItem(_overlay, output, DrawFilter.Nearest, null));
+        items.Add(new DrawItem(_overlay, output, DrawFilter.Nearest, null, FrameArea.Whole));
         return new HdFrame(output, items);
     }
 
-    /// <summary>The same items placed for another output rectangle (the window changed size; the screen did not).</summary>
+    /// <summary>
+    /// The same items placed for another output rectangle (the window was drawn again or changed size; the screen did not): each
+    /// item's destination worked out again from the part of the frame it covers (<see cref="DrawItem.Area"/>), exactly as a render
+    /// for that output places it. The textures are the frame's own: nothing is drawn, sampled or moved on.
+    /// </summary>
     public static HdFrame Relayout(HdFrame frame, DisplayRectangle output) =>
-        new(output, [.. frame.Items.Select(item => item with { Destination = item.Placement is { } p ? Destination(p, output) : output })]);
+        new(output, [.. frame.Items.Select(item => item with { Destination = Destination(item.Area, output) })]);
 
     /// <summary>A drawing's rectangle in output pixels: its screen rectangle with edges where the frame's pixels have theirs.</summary>
-    public static DisplayRectangle Destination(AssetPlacement drawing, DisplayRectangle output)
+    public static DisplayRectangle Destination(AssetPlacement drawing, DisplayRectangle output) =>
+        Destination(new FrameArea(drawing.X, drawing.Y, drawing.Width, drawing.Height), output);
+
+    /// <summary>
+    /// A rectangle of the frame in output pixels. Each of its four edges goes where the frame's pixel edge there goes
+    /// (<see cref="Edge"/>: from the output's origin, rounded down), and its size is the difference of two edges, so items side by
+    /// side meet without a gap or an overlap and the whole frame is exactly <paramref name="output"/>.
+    /// </summary>
+    public static DisplayRectangle Destination(FrameArea area, DisplayRectangle output)
     {
-        var left = Edge(drawing.X, output.X, output.Width, Screen.Width);
-        var top = Edge(drawing.Y, output.Y, output.Height, Screen.Height);
+        var left = Edge(area.X, output.X, output.Width, Screen.Width);
+        var top = Edge(area.Y, output.Y, output.Height, Screen.Height);
         return new DisplayRectangle(left, top,
-            Edge(drawing.X + drawing.Width, output.X, output.Width, Screen.Width) - left,
-            Edge(drawing.Y + drawing.Height, output.Y, output.Height, Screen.Height) - top);
+            Edge(area.X + area.Width, output.X, output.Width, Screen.Width) - left,
+            Edge(area.Y + area.Height, output.Y, output.Height, Screen.Height) - top);
     }
 
     /// <summary>The output coordinate of a screen coordinate (rounded down, as nearest-pixel scaling places pixel edges).</summary>

@@ -91,7 +91,7 @@ public sealed class TextLayer
         }
         if (_image is not null && _image.Width == output.Width && _image.Height == output.Height && signature == _signature)
         {
-            return new DrawItem(_image, output, DrawFilter.Nearest, Whole);
+            return new DrawItem(_image, output, DrawFilter.Nearest, Whole, FrameArea.Whole);
         }
         _signature = signature;
         _erase.Clear();
@@ -117,7 +117,7 @@ public sealed class TextLayer
         }
         image.Changed();
         _image = image;
-        return new DrawItem(image, output, DrawFilter.Nearest, Whole);
+        return new DrawItem(image, output, DrawFilter.Nearest, Whole, FrameArea.Whole);
     }
 
     // a placement for the whole screen: the host draws the layer as a picture (no filter), not as the game's frame

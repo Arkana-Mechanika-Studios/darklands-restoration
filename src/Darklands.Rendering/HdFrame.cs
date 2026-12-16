@@ -35,6 +35,17 @@ public sealed record AssetPlacement(string Asset, int X, int Y, int Width, int H
 }
 
 /// <summary>
+/// A rectangle of the game's 320×200 frame, in frame pixels: what part of the frame a <see cref="DrawItem"/> covers, whatever the
+/// output's size. The output rectangle is always worked out again from it (<see cref="HdRenderer.Destination(FrameArea, DisplayRectangle)"/>),
+/// never from an earlier output rectangle, so a window resized there and back puts every item where it was.
+/// </summary>
+public readonly record struct FrameArea(int X, int Y, int Width, int Height)
+{
+    /// <summary>The whole frame: the game's own picture, the overlay and the text layer.</summary>
+    public static FrameArea Whole => new(0, 0, Screen.Width, Screen.Height);
+}
+
+/// <summary>
 /// One picture for a host to draw: <see cref="Texture"/> stretched over <see cref="Destination"/> (output pixels), blended
 /// by its alpha over what is already there.
 /// </summary>
@@ -46,7 +57,12 @@ public sealed record AssetPlacement(string Asset, int X, int Y, int Width, int H
 /// <param name="Destination">Where it goes, in output pixels (may reach outside the output; the parts outside are transparent).</param>
 /// <param name="Filter">How to scale it.</param>
 /// <param name="Placement">The asset drawing it replaces; null for the base layer (the game's own frame).</param>
-public sealed record DrawItem(RgbaImage Texture, DisplayRectangle Destination, DrawFilter Filter, AssetPlacement? Placement);
+/// <param name="Area">
+/// The part of the frame it covers (frame pixels): <see cref="Destination"/> is this rectangle for the output it was rendered for, and
+/// <see cref="HdRenderer.Relayout"/> places it from this again for another output. The whole frame for the base, the overlay and the
+/// text layer, the drawing's rectangle for a replacement, the map's area (<see cref="MapLayer.Area"/>) for the travel map's layer.
+/// </param>
+public sealed record DrawItem(RgbaImage Texture, DisplayRectangle Destination, DrawFilter Filter, AssetPlacement? Placement, FrameArea Area);
 
 /// <summary>
 /// A frame to show: the items in drawing order, the first being the game's frame over the whole output rectangle; with

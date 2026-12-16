@@ -105,11 +105,9 @@ internal sealed class MapLayerPainter(HdPack pack)
         }
         _last = layer;
         _lastPalette = (uint[])screen.Palette.Clone();
-        var left = HdRenderer.Edge(areaX, output.X, output.Width, Screen.Width);
-        var top = HdRenderer.Edge(areaY, output.Y, output.Height, Screen.Height);
-        var destination = new DisplayRectangle(left, top, HdRenderer.Edge(areaX + areaWidth, output.X, output.Width, Screen.Width) - left,
-            HdRenderer.Edge(areaY + areaHeight, output.Y, output.Height, Screen.Height) - top);
-        return new DrawItem(_texture!, destination, DrawFilter.Linear, null);
+        // the map's area of the frame, also when the host lays the frame out again for another window (HdRenderer.Relayout)
+        var area = new FrameArea(areaX, areaY, areaWidth, areaHeight);
+        return new DrawItem(_texture!, HdRenderer.Destination(area, output), DrawFilter.Linear, null, area);
     }
 
     private static bool SamePalette(uint[]? a, uint[]? b) => a is null ? b is null : b is not null && a.AsSpan().SequenceEqual(b);
