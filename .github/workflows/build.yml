@@ -44,9 +44,26 @@ jobs:
         # no screen on the runner, and SDL 3 picks no video driver by itself there: the window tests ask for the off-screen one.
         # Mesa's EGL is named too: with it SDL's off-screen windows get an OpenGL renderer on the CPU, which can blend the CRT
         # filters' brightening as the reference does (the software renderer leaves it out, a little darker). apt used to bring it
-        # with libsdl3-0; since 2026-12-03 it no longer does, and the CRT filter tests came out 3 to 4 darker
+        # with libsdl3-0; since 2026-12-03 it no longer does, and the CRT filter tests came out 3 to 4 darker.
+        #
+        # Three guards, after the runner's Microsoft package source twice answered 403 (2026-12-16): the failed
+        # "apt-get update" stopped the install, yet the step passed (bash -e ignores a failure on the left of &&),
+        # and every SDL test then failed with "Unable to load shared library 'SDL3'".
+        # 1. Only Ubuntu's own sources are read: the runner's Microsoft source is set aside, as nothing here comes
+        #    from it (.NET comes from setup-dotnet).
+        # 2. Each command stands on its own line, so a failure stops the step; apt retries a dropped download.
+        # 3. The step ends by checking that libSDL3.so.0 is really there, and says so plainly if it is not.
         run: |
-          sudo apt-get update && sudo apt-get install -y libsdl3-0 libegl1 libegl-mesa0
+          for source in $(grep -l 'packages.microsoft.com' /etc/apt/sources.list.d/* 2>/dev/null); do
+            echo "setting aside $source (not needed here)"
+            sudo mv "$source" "$source.disabled"
+          done
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y libsdl3-0 libegl1 libegl-mesa0
+          if ! ldconfig -p | grep -q 'libSDL3\.so\.0'; then
+            echo "::error::libSDL3.so.0 is not installed: the SDL tests cannot run"
+            exit 1
+          fi
           echo "SDL_VIDEODRIVER=offscreen" >> "$GITHUB_ENV"
 
       - name: Build
