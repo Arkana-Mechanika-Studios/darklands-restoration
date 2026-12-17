@@ -586,8 +586,8 @@ public sealed class BuySellPage(GameUi ui, PartyPanel panel)
     /// <param name="keys">The key of each line (a line past the table gives none).</param>
     /// <param name="leaveHeight">The height of the strip un-lit when the pointer leaves the menu (8, 9 on the barter screen).</param>
     // orig: R032+0x00FE..0x023E, R035 and R040's copies of the same tests (byte-matched C; the barter draft checked against the asm):
-    // `if (!(mouse-button-state & 1) && over the menu) { hover } else if ((mouse-button-state & 1) && over the menu) { while (mouse-button-state & 1);
-    // row = (pointer-row - 0x1b) / 8; switch (row) ... } else if (!(mouse-button-state & 1) && lit != -1) { un-light }`; tests: BuySellInputTests
+    // Hovering over the menu highlights a row. A left press there waits for release, then uses the release position
+    // to select an eight-pixel row from y 0x1B. Leaving with the button up clears the highlight. tests: BuySellInputTests
     // C: the row after the release is a signed division truncated toward zero (cwd / sar): a pointer a little above the menu gives row 0.
     // C: with nothing lit (−1) the hover's un-highlight recolours the strip at y 0x13 (the line above the menu), as the original does.
     public int MenuStep(ref int lit, IReadOnlyList<int> keys, int leaveHeight)

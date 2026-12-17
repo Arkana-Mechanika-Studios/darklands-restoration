@@ -6,8 +6,8 @@ using System.Text.RegularExpressions;
 namespace Darklands.Core.Tests;
 
 /// <summary>
-/// No tracked file (text, gzip-compressed fixture or file name) may carry an identifier of the third-party
-/// decompilation the traces were made with: the code cites original coordinates only (docs/TRACEABILITY.md).
+/// Traces cite original coordinates (docs/TRACEABILITY.md). The source-map guide may credit the reference
+/// project once. Check all other tracked text, gzip-compressed fixtures and file names for its identifiers.
 /// The forbidden identifiers are machine-local, like the mapping itself: local/forbidden-identifiers.txt
 /// (git-ignored), one entry per line, <c>re:</c> before a regular expression, otherwise a case-insensitive
 /// substring; <c>#</c> starts a comment. Without that file the test passes and says so.
@@ -58,9 +58,21 @@ public sealed class NoThirdPartyNamesTests
                 continue; // binary
             }
             var number = 0;
+            var inLimits = false;
+            var creditSeen = false;
             foreach (var line in Encoding.UTF8.GetString(bytes).Split('\n'))
             {
                 number++;
+                if (shown == "docs/source-map/README.md" && line.StartsWith('#'))
+                {
+                    inLimits = line.TrimEnd('\r') == "## Limits";
+                }
+                if (inLimits && !creditSeen && Regex.IsMatch(line,
+                    @"^\* Function boundaries and sizes draw on the reference analysis \(Darklands\+\)\.\r?$"))
+                {
+                    creditSeen = true;
+                    continue;
+                }
                 if (patterns.Any(p => p.IsMatch(line)))
                 {
                     problems.Add($"{shown}:{number}");

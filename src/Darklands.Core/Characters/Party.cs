@@ -39,7 +39,7 @@ public sealed class Party
 
     /// <summary>Makes the first able member the leader if the current leader cannot lead.</summary>
     // orig: hours-elapse R029+0x255A (0E76:255A) matched; tests: EventLogTests
-    // C: `if (party[leader][0] != 1)` takes the first status-1 slot of five; with none the leader stays.
+    // C: If the leader cannot act, promote the first able member among the five slots. Keep the current leader if nobody qualifies.
     public void EnsureAbleLeader()
     {
         if (Slots.Count == 0 || Leader.IsAble)

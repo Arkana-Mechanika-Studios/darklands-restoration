@@ -181,14 +181,14 @@ internal sealed partial class MineBuilder
         return 1;
     }
 
-    /// <summary>Small mines 0x66..0x69: one section with one or two groups.</summary>
+    /// <summary>Populates section 0 for types 0x66 to 0x69. Type 0x69 splits the rolled count between two placements.</summary>
     // orig: R009+0x0218 (1432:0218) draft (unmatched draft); tests: Oracle:mine.json
     private int SmallMine(int t)
     {
         var rotation = 0;
         LoadSection(t, 0, 0, ref rotation, false);
         var lore = _g.Context.LoreLevel();
-        // C: `for (g = 0; g < 5; g++) party[g];` reads the party and does nothing.
+        // C: R009+0x023B..0x024D computes five offsets at a stride of 128 bytes. None is used to fetch a party record.
         var s = Roll((lore + 1) / 2) + 1;
         switch (t)
         {
@@ -220,11 +220,11 @@ internal sealed partial class MineBuilder
         return 1;
     }
 
-    /// <summary>Mine 0x0b: the sections 3, 4, 7, 8, 10, 13 and 14 (the others the code names are never loaded).</summary>
+    /// <summary>Builds mine 0x0B in load order 3, 4, 7, 10, 8, 13, 14.</summary>
     // orig: R009+0x0398 (1432:0398) draft (close per the draft notes: stack slot order only);
     // tests: Oracle:mine.json
-    // C: sections 1, 2, 5, 6, 9, 11, 12 are named in joins, party entrances and saves, but never loaded: those calls find no slot and do nothing
-    // (the draft of a bigger mine, cut down).
+    // C: the entrance search falls back to section 3 because 1 and 2 have no slots. The gap from 10 uses 13 because 11
+    // has no slot. A join or save whose source section has no slot returns immediately.
     private int Mine0B(int t)
     {
         var lore = _g.Context.LoreLevel();
@@ -378,10 +378,10 @@ internal sealed partial class MineBuilder
         return 1;
     }
 
-    /// <summary>Mine 0x0d: the sections 1, 2, 3, 5, 7, 8, 11 and 12.</summary>
+    /// <summary>Loads eight maps for mine 0x0D. Sections 7 and 11 both connect to section 5.</summary>
     // orig: R009+0x07E4 (1432:07E4) draft (close per the draft notes: 6.00 constant-propagates k);
     // tests: Oracle:mine.json
-    // C: the sections 6 and 10 are named in a join but never loaded.
+    // C: the joins at R009+0x088B and R009+0x08B2 use the fallback targets 7 and 11. Sections 6 and 10 have no slots.
     private int Mine0D(int t)
     {
         _g.Context.LoreLevel();
@@ -419,10 +419,10 @@ internal sealed partial class MineBuilder
         return k + 1;
     }
 
-    /// <summary>Special one-section mines 0x6c and 0x6d (0x6d: floor tile 7 under the first enemy group).</summary>
-    // orig: R009+0x0990 (1432:0990) draft (close per the draft notes: 6.00 keeps the offset and
-    // segment of DS:E037 across the store); tests: Oracle:mine.json
-    // C: battlefield-group-table->pos is read whether or not a group was made (the first record of level 0: zeros if none).
+    /// <summary>Loads section 0 for 0x6C and 0x6D. Only 0x6D sets floor tile 7 at the first group’s position.</summary>
+    // orig: R009+0x0990 (1432:0990) draft (bytes differ); tests: Oracle:mine.json
+    //   Divide X by 32 and Y by 16 to locate the cell in the level buffer at DS:E037.
+    // C: The original reads the first group on level 0 even when none was placed. Its zero coordinates select cell (0, 0).
     private int SpecialMine(int t)
     {
         var rotation = 0;
@@ -473,7 +473,7 @@ internal sealed partial class MineBuilder
         return 1;
     }
 
-    /// <summary>Mines 0x0e..0x10: nine sections in a chain.</summary>
+    /// <summary>Loads nine maps for mine types 0x0E to 0x10. The five main sections use IDs 1 to 5 and the four branches use 10 to 13.</summary>
     // orig: R009+0x0AF8 (1432:0AF8) draft (byte-matched per the draft notes); tests:
     // Oracle:mine.json
     private int Mine0E(int t)

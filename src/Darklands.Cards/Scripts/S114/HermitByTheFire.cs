@@ -60,7 +60,7 @@ public sealed class HermitByTheFire : Card
     /// The hermit's name: a random personal name in $Named2, and its first word (at most nine
     /// letters) in $Named1.
     /// </summary>
-    // C: made-up-name(time(0), 0, 1), then _fstrncpy(named[0], named[1], clamp(0, 9, strcspn(named[1], " "))) and a terminator.
+    // C: Generate a name in slot 1 using the clock seed. Copy up to nine characters before the first space into slot 0, which DOS then terminates with a zero byte.
     // DIVERGENCE: the seed is the wall clock (time(0)); the game's injected clock seed is used, 0 without one.
     private static void NameTheHermit(CardContext c)
     {

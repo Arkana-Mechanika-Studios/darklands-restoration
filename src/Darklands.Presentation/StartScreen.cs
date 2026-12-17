@@ -67,7 +67,7 @@ public sealed class StartScreen(GameUi ui)
         ui.Wait(150, skippable: false);
     }
 
-    // orig: `mouse-button-state & 1 && pointer-row > 0x32 && pointer-row < 0x96`, `switch (local-in-si = (pointer-row - 0x32) / 0x20) { default: local-in-si = 0; case 0: 0x1051; case 1: 0x2e43; case 2: 0x1454 }`
+    // orig: A left press between y 0x32 and 0x96 (exclusive) starts selection. On release the three 32-pixel bands from y 0x32 give Quickstart (0x1051), creation (0x2E43) or load (0x1454). Other band numbers select nothing.
     private static StartChoice? ChoiceAt(int y)
     {
         if (y <= FirstButtonY || y >= 0x96)

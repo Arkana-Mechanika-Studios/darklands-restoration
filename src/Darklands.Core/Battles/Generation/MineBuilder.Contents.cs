@@ -858,8 +858,8 @@ internal sealed partial class MineBuilder
         pile.Entries++;
     }
 
-    // orig: R009+0x5152 (182C:11B2) draft (an empty switch (6.00A deletes it)); tests:
-    // Oracle:mine.json
+    // orig: R009+0x5152 (182C:11B2) draft (bytes differ); tests: Oracle:mine.json
+    //   The DOS routine still branches on mine type and section. Only the case bodies are empty. Every path returns.
     // DORMANT: an empty switch over the mine type and section (its code was removed in the original; nothing calls it). Nothing is ported.
 
     /// <summary>A random special item or monster code for a wall gap of a section (0x5C when the table has none).</summary>

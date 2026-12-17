@@ -494,12 +494,12 @@ internal sealed partial class MineBuilder
     }
 
     /// <summary>
-    /// An enemy group on the level of <paramref name="section"/>: kinds t1 and t2 with counts n1 and n2 (a value above zero in x1 or x2 gives
-    /// the group a reinforcement record: x % 10 at a time, x / 10 in all); the position comes from marker 6 (mine 0x6c), from the
-    /// given point or from the section's spot record <paramref name="spot"/>.
+    /// Places up to two enemy kinds with their starting counts. For each positive reinforcement value, the last
+    /// decimal digit gives the batch size and the preceding digits give the total pool. Mine 0x6C uses marker 6
+    /// for spots 5 and above. Otherwise a positive Y selects a point, and the remaining cases use a valid wall gap.
     /// </summary>
-    // orig: R009+0x23D6 (1432:23D6) draft (unmatched draft, far off per the draft notes); tests:
-    // Oracle:mine.json
+    // orig: R009+0x23D6 (1432:23D6) draft (bytes differ); tests: Oracle:mine.json
+    //   For example, reinforcement value 32 supplies three enemies in batches of two.
     // DIVERGENCE: the original writes the group into slot group-total of level lvno even past 10 (into the next level's slots); the list grows here.
     private void PlaceGroup(int t, int type1, int count1, int reinforcement1, int type2, int count2, int reinforcement2, int section, bool posted,
         int spot, int pointY, int facing)

@@ -80,7 +80,7 @@ public sealed class Pack : IReadOnlyList<ItemStack>
     /// pack being outside it), then the count goes down, whatever the index was.
     /// </summary>
     // orig: item-erase R031+0x4C56 (18E7:0406) matched
-    // C: `for (i = idx; i < nitems; i++) items[i] = items[i + 1]; nitems--;` (an index at or past the count copies nothing).
+    // C: Shift later stacks down one slot, including the stale entry beyond the last stack. At or beyond the count, skip the copies but still decrement the count.
     public void RemoveAt(int index)
     {
         for (var i = index; i < Stacks; i++)
@@ -95,9 +95,9 @@ public sealed class Pack : IReadOnlyList<ItemStack>
     /// (index+1 .. Stacks − 1) move down one, so the old last stack stays where it was as a stale entry, and the
     /// count goes down (unlike <see cref="RemoveAt"/>, nothing is read past the last stack).
     /// </summary>
-    // orig: R014+0xB434 (18BF:0FA4) and R014+0xB244 (18BF:0DB4) draft, checked against the asm: `if (k < nitems - 1)
-    // for (n = nitems - k - 1, p = &items[k]; n != 0; n--, p++) p[0] = p[1]; nitems--;`; tests: CombatantPackTests
-    // C: nitems is a signed char (cbw), k an int: the shift runs only when nitems − 1 > k (signed).
+    // orig: R014+0xB434 (18BF:0FA4) and R014+0xB244 (18BF:0DB4) draft, checked against asm; tests: CombatantPackTests
+    // C: The original sign-extends the stack count (cbw) before comparing the index with the last occupied slot.
+    //   Removing the last stack skips the shift. In either case the signed count drops by one.
     public void RemoveInBattle(int index)
     {
         if (index < Stacks - 1)

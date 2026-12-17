@@ -332,7 +332,7 @@ public static class BattlefieldBuilder
     public static GeneratedBattlefield Build(BattlefieldContext context, int battlefieldType, int seed, IReadOnlyList<(int Type, int Quality, int Count)> groups)
     {
         var random = context.Random;
-        // C: srand(location-now); r = rand(); srand(seed): r fixes the enemies' colours for this place.
+        // C: Seed from the current location, draw once for the enemy colours, then seed the battle generator with the supplied seed.
         random.Seed((uint)(ushort)context.Location);
         var variantSeed = random.NextRaw();
         random.Seed((uint)(ushort)seed);

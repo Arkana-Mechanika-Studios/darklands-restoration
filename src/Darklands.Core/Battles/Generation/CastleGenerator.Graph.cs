@@ -185,9 +185,9 @@ internal sealed partial class CastleGenerator
         return 0;
     }
 
-    /// <summary>Direction (0..3 the side of a, 4..7 the diagonals, 8 none) and gap from room a to room b.</summary>
+    /// <summary>Classifies the separation of two rooms. Test the four sides before the corners. Code 8 means neither applies.</summary>
     // orig: R005+0x0FB2 (146D:0C02) draft
-    // C: the outputs are left alone when a room is bad; callers read uninitialised locals then (0 here, never happens with valid rooms).
+    // C: R005+0x0FC9..0x0FE6 can return before either output is written. For invalid indices the C# out parameters stay zero.
     private void Direction(int level, int a, int b, out int dir, out int gap)
     {
         dir = 0;
@@ -299,9 +299,9 @@ internal sealed partial class CastleGenerator
     }
 
     /// <summary>
-    /// Where rectangle b touches rectangle a: <paramref name="dir"/> is the side of a (0 north/y−, 1 east/x+, 2 south/y+, 3 west/x−,
-    /// 7 none), [lo, hi] the shared stretch; mode 0 is geometry only, 1 trims it to passable cells, 2 and above also look for
-    /// cells that cannot take a door (returns 2 when one is found); 3 is returned for overlapping rectangles.
+    /// Reports the shared span [lo, hi] on the first rectangle. Directions 0 to 3 run clockwise from north. Direction 7 means no edge.
+    /// Mode 0 checks geometry. Other modes trim blocked ends and return 3 for overlap. A usable span returns 1,
+    /// or 2 in modes 2 and above if a door fits. Returns 0 when no case applies.
     /// </summary>
     // orig: R005+0x0606 (146D:0256) draft
     private int TouchRects(int ax0, int ax1, int ay0, int ay1, int bx0, int bx1, int by0, int by1, ref int dir, ref int lo, ref int hi, int mode)

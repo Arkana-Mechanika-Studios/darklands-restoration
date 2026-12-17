@@ -193,7 +193,7 @@ public sealed class HotKeys(GameUi ui, GameState state, GameOptions options)
     }
 
     /// <summary>F1..F5: the member in that slot, if there is one.</summary>
-    // orig: card-hotkeys: `key = (key >> 8) - 0x3b; if (key < party-headcount && party[key].status) { member-sheet-overlay-entry(key); ... }`
+    // orig: On cards, F1 through F5 use scan codes starting at 0x3B. Open the sheet only for an occupied slot within the party.
     // C: on the map (0c44) the sheet opens without the check; an empty slot's sheet is the screen's business there.
     private int? MemberOf(int key)
     {
@@ -211,7 +211,7 @@ public sealed class HotKeys(GameUi ui, GameState state, GameOptions options)
     }
 
     /// <summary>Ctrl-F1..F5: the member in that slot if he or she is able to act.</summary>
-    // orig: `key = (key >> 8) - 0x5e; if (key < party-headcount && party[key].status == 1) { leader = key; party-panel-row-set(0x100); }` (card-hotkeys and 0c44; the codes 0x5E00..0x6200 are Ctrl-F1..F5)
+    // orig: In card-hotkeys and 0c44, Ctrl-F1 through Ctrl-F5 (0x5E00..0x6200) select the corresponding able member as leader and refresh the panel.
     private int? AbleMemberOf(int key)
     {
         var member = (key - Keys.CtrlF1) >> 8;

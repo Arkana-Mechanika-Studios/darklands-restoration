@@ -215,8 +215,8 @@ public sealed class OverlandPage
     /// Whether 16c6 draws the party after the tiles of row <paramref name="row"/>, for the party's row <paramref name="partyRow"/>: the rows
     /// drawn after it cover it. The sprite can be drawn twice (after the row above and after its own), the second time over the first.
     /// </summary>
-    // orig: R030+0x1B3E..0x1B80: (row == r && tl <= 9) || (row - r == 1 && fy == 0 && tl >= 20) || (row == r && tl >= 15 && fy != 0)
-    //   || (row - r == 1 && tl >= 9 && tl <= 19)
+    // orig: R030+0x1B3E..0x1B80 draws the party after its own row for terrain up to 9, or for terrain 15 and above when fy is nonzero.
+    //   It also draws after the row above for terrain 9 through 19, or for terrain 20 and above when fy is zero.
     public static bool DrawnAfter(int partyRow, int row, int terrain, int fy) =>
         (partyRow == row && terrain <= 9) || (partyRow - row == 1 && fy == 0 && terrain >= 20)
         || (partyRow == row && terrain >= 15 && fy != 0) || (partyRow - row == 1 && terrain >= 9 && terrain <= 19);

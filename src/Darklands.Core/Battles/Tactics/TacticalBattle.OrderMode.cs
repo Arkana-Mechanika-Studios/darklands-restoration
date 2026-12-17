@@ -124,7 +124,7 @@ public sealed partial class TacticalBattle
     }
 
     /// <summary>After the character sheet opened from the panel: every able member readies its weapon again.</summary>
-    // orig: R014+0x3198.. `for (i = 0; i < 5; i++) if (status == 1) R019+0x0B9E(i);` (R019+0x0B9E)
+    // orig: After the sheet closes, R014+0x3198 checks all five party slots and calls R019+0x0B9E for each able member.
     public void ReReadyAbleMembers()
     {
         for (var i = 0; i < Combatant.PartySlots; i++)

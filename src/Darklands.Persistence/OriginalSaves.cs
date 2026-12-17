@@ -116,7 +116,7 @@ public static class OriginalSaves
     // others are skipped), the slot colours, the events, the location block, saved-game-read (which rebuilds charactr.tmp, locs.tmp and an
     // empty cache.tmp and recounts party-headcount from the slots' status), the rest of the file as cache.tmp, then city-description and city-record
     // of location-now from darkland.dsc and darkland.cty, and battle-reload (the .BSV).
-    // C: `if (party[je][1] < 'A') party[je][1] = 'A';` for each party member: a shield letter below A becomes A.
+    // C: Shield letters below 'A' become 'A'. DOS also resets bytes 0x80..0xFF because it reads them as negative. C# keeps them.
     // C: DS:9081 bit 0 (a game saved in a battle) is GameState.ResumeBattle: the game takes the battle up from the .BSV (GameState.BattleFile).
     // DIVERGENCE: the missing-file exits ("load", "cache", "city": printf and exit(1)) are the caller's (a missing .SAV is not listed;
     // the city records come from the game data).
@@ -309,7 +309,7 @@ public static class OriginalSaves
     /// file's first 0x26E bytes (the city count byte and most of city 0); past the last city nothing is
     /// read and the record stays as it was.
     /// </summary>
-    // orig: `fseek(f2b, (long)location-now * 0x26e + 1, 0); _dos_read(hj, city-record, 0x26e, &id);` in R037+0x8ED4
+    // orig: R037+0x8ED4 skips the count byte in DARKLAND.CTY and reads the 0x26E-byte record for the current location.
     // C: the read is CityFile.Read over the running game's record: from the start screen that is the record world-read read at
     // C: start-up for the random first city (NewGame.StartUp, which the game passes as the running state).
     private static void LoadCityRecord(GameState state, GameState? running)
@@ -560,7 +560,7 @@ public static class OriginalSaves
         return record;
     }
 
-    // C: `if (location-now >= 0 && location-now < 0x19e) _fstrcpy(placeb, locations[location-now] + 0x26); else strcpy(placeb, "Wilderness");`
+    // C: DOS takes the name at offset 0x26 for locations 0 through 0x19D. Use "Wilderness" outside that range or when the record is missing.
     private static string PlaceName(GameState state) =>
         state.CurrentLocation >= 0 && state.CurrentLocation < SaveFile.LocationCount && state.CurrentLocation < state.Locations.Count
             ? state.Locations[state.CurrentLocation].Name
@@ -573,7 +573,7 @@ public static class OriginalSaves
     /// After a save to <paramref name="fileName"/>: the written bytes become what the state is compared
     /// with next time (DS:A680, the loaded game's name, is the new file's).
     /// </summary>
-    // orig: `strcpy(DS:A680, "dksave"); itoa(--kh, numk, 10); strcat(DS:A680, numk); strcat(DS:A680, ".sav");` in R037+0x2ACE
+    // orig: R037+0x2ACE stores the first free dksaveN.sav name in DS:A680. Here SaveFolder.NextName selects the name and Saved records it.
     public static void Saved(GameState state, string fileName, byte[] sav)
     {
         var file = SaveFile.Parse(sav);
@@ -586,7 +586,7 @@ public static class OriginalSaves
         };
     }
 
-    // C: `party-headcount.v = ixn = 0; for (; ixn < 5; ixn++) if (idso[ixn] != -1) party-headcount.v = ixn + 1;`
+    // C: The last occupied slot sets the party size. Gaps before it count, and an empty party has size zero.
     private static int PartySizeOf(int[] ids)
     {
         var size = 0;

@@ -60,7 +60,7 @@ public static class GameSounds
 
     /// <summary>True when the battle sound may play under the sound options.</summary>
     // orig: R014+0x465E (0e76:465e) draft -
-    //   (sound-setting == 1 && n >= 10) || n == 0x12 || (music-setting == 1 && n >= 7 && n <= 9).
+    //   Sound effects enable numbers 10 and up. Music enables 7 through 9. Number 0x12 always plays.
     //   tests: GameSoundsTests
     // C: n is a signed int; the options are chars compared with 1 (they only hold 0 or 1).
     public static bool BattleSoundAllowed(int effect, bool effectsOn, bool musicOn) =>

@@ -428,7 +428,7 @@ CityPolitics.ConflictOutcome(),R039+0x0EBE,R039+0x0EBE,matched,,
 CityPolitics.SetUpCity(),R039+0x0558,R039+0x0558,matched,WorldRulesTests,divergence: `while (!place-query(loc d + 3))` loops forever in a city without any shop; here the search
 CityPolitics.DailyPolitics(),R029+0x4180,R029+0x4180,matched,WorldRulesTests; FidelityFixTests,16-bit wrap of seed + day fixed in the fidelity pass | bug: place-side-read/place-side-write and side-*-share work on location-now not the event's city (kept).
 Quests.Resolve(),R029+0x3E06,R029+0x3E06,matched,EventLogTests,divergence: when the log is full the original writes f2e/f2c through events[-1]; here nothing is writt
-Quests.ResolveAt(),R029+0x4378,R029+0x4378,matched,,write through uninitialised k left out | divergence: `events[k]->f2e = events[i]->f2e` writes through the uninitialised local k; left out.
+Quests.ResolveAt(),R029+0x4378,R029+0x4378,matched,,divergence: DOS copies the quest's Data3 word (+0x2E) to a destination selected by an uninitialised event index. Walpurgis skips that write.
 Quests.StartDragon(),R039+0x11FC,R039+0x11FC,matched,WorldRulesTests,
 Quests.StartMine(),R039+0x15C2,R039+0x15C2,matched,,
 Quests.StartSabbat(),R039+0x1B0C,R039+0x1B0C,matched,PracticeAndItemsTests,

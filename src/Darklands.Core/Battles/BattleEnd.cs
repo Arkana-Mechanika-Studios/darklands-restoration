@@ -132,7 +132,7 @@ public static class BattleEnd
         }
         if (b.RealCombat)
         {
-            // Nobody standing on the enemies' floor but somebody elsewhere: go there.
+            // If no able member remains on the enemy floor, switch to the first eligible party member’s floor.
             noAbleOnEnemyLevel = true;
             var elsewhere = 0;
             foreach (var m in party)

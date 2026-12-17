@@ -354,9 +354,9 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
                 if (ownCase && key != Keys.Center && Memory.StepDirection != 0)
                 {
                     // orig: R030+0x10AB..0x10DC after every case but the direction keys and 0x4C35 (the default 0x109E: key 0, letters, Enter, Esc;
-                    //   Alt-Q after "no"; the rest's and the camp's end): `if (DS:8676) { kf = 1300(DS:2866, DS:2868); if (kf >= 0) { DS:8676 = 0;
-                    //   return kf; } }`: a step in place in the last pass's direction (its time and roll); then the scroll block, the marker
-                    //   drawn with DS:8676, and `if (key) DS:2910++` (R030+0x12E5: key 0, the Ctrl-Break's, leaves the frame)
+                    //   Alt-Q after declining, or the end of resting or camping). With a direction in DS:8676, take a timed step in place at DS:2866 and DS:2868.
+                    //   A nonnegative result clears DS:8676 and returns immediately. Otherwise scroll, draw the marker using DS:8676
+                    //   and advance DS:2910 only for a nonzero key (R030+0x12E5). Ctrl-Break leaves the frame unchanged.
                     // C: lockstep sessions kbreak-map-walk (key 0 after a walk: 12E7 taken) and tk-map-walk-key (a letter after a walk)
                     _markerDirection = Memory.StepDirection;
                     var inPlace = travel.Step(_markerX, _markerY);
@@ -475,7 +475,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     }
 
     /// <summary>Opens a member's character sheet (a click on the portrait), if the slot holds someone.</summary>
-    // orig: the `pointer-column <= 0x3c` arm at the top of world-map-loop: `sel = pointer-row / 40; if (party[sel].present) { free the map icons; member-sheet-overlay-entry(sel); redraw ... }`
+    // orig: On the world map, clicks through column 0x3C select a 40-pixel party row. For an occupied slot, release the map buffer, open the sheet and redraw the map.
     public Action<int>? CharacterSheet { get; init; }
 
     /// <summary>Camps on the map (C or F8). Receives the party's watch value (<see cref="WorldMap.CampWatch"/>); the screen it opens advances the clock itself.</summary>
@@ -512,8 +512,8 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         }
     }
 
-    // orig: R030+0x0C44 case 0x1E41: `goto test; do { if (mouse-button-state & 3) break; wait-ticks(75); kf = 1300(...); DS:A891 = 3;
-    //   if (kf != -1) return kf; 16c6(..., 9); wait-ticks(75); test: } while (!key-waiting-test());` (wait-ticks R030+0x3096 spins on the
+    // orig: R030+0x0C44 case 0x1E41 rests until a key or mouse button intervenes. Wait 75 clock units, step in place and set DS:A891 to 3.
+    //   Return a result other than -1 immediately. Otherwise draw the waiting pose (direction 9) and wait another 75 clock units (R030+0x3096 polls the
     //   clock without an input test): a key pressed during the first delay still lets that step's time pass, and the key stays in the
     //   buffer for the map's next pass (key-waiting-test only looks); tests: OverlandKeyTests.AKeyInTheRestsFirstDelayStillLetsTheStepHappen; lockstep sessions with the rest key agree (replay)
     private int? RestLoop(GameState state, OverlandTravel travel)
@@ -563,7 +563,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
 
     private static bool IsCampKey(int key) => key == Keys.F8 || Keys.IsLetter(key, 'c') && (key >> 8) == 0x2E;
 
-    // orig: sprintf(bufk, "character X:%02d Y:%02d", colh, rowo) in world-map-loop
+    // orig: The map diagnostic labels the coordinates "character X" and "Y" and pads each number with leading zeros to at least two digits.
     // C: the numbers are NOT the party's cell: the row is (DS:2868 + 11) / 4 + DS:286E + DS:286C (one more than party-map-row, no - 1) and the column uses +9 (odd rows) or +17 (even rows) where the party's cell uses +16 / +24 and -1; the display is a debugging aid and keeps its own arithmetic.
     private string CoordinateText()
     {
@@ -899,7 +899,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         ui.PointerVisible = pointer;
     }
 
-    // orig: fseek(f, msg * 400 + 1), fread(buf, 400, 1, f) on darkland.msg (the first byte is skipped by fgetc)
+    // orig: Skip the first byte of DARKLAND.MSG, then read the selected 400-byte message record.
     // C: the record is a 400-byte block read raw, with no terminator check: the text ends at its first zero byte; a message past the end of the file draws whatever fread left in the local buffer (garbage).
     // DIVERGENCE: a message number past the end of the file shows an empty box.
     private byte[] MapMessageText(int message)

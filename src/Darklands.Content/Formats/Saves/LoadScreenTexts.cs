@@ -6,7 +6,7 @@ namespace Darklands.Content.Formats.Saves;
 /// The three button texts of the load screen in DARKLAND.EXE ("Load Saved Game", "Delete Saved
 /// Game", "Return to Main Menu", with the colour codes of their key letters).
 /// </summary>
-// orig: R136+0x8690.s[0..2], the far pointers at 290E:1DD3 (the struct the C declares as `{ char _p[0x1dd3]; char far *s[3]; } R136+0x8690`),
+// orig: R136+0x8690 holds three consecutive far pointers at 290E:1DD3 for the load screen labels,
 // drawn by R037+0x8B0E (1C7D:095E) matched; the table is the one CreationDataDecoder reads
 // from 290E:1DDF on (three entries earlier); tests: LoadScreenTests
 public static class LoadScreenTexts

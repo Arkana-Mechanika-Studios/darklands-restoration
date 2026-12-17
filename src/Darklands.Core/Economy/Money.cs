@@ -5,7 +5,7 @@ namespace Darklands.Core.Economy;
 /// 1 groschen = 12 pfennigs). Components are 16-bit like the original purse, and every
 /// operation follows the original carry and borrow rules, including their wrap-around.
 /// </summary>
-// orig: purse-duplicate R029+0x50DE (1367:01CE) matched: d->pf = s->pf, d->gr = s->gr, d->fl = s->fl;
+// orig: purse-duplicate R029+0x50DE (1367:01CE) matched. Copy pfennigs, groschen and florins as separate words.
 //   copying a purse is the assignment of this value type (no normalisation, as in the original).
 public readonly record struct Money(short Florins, short Groschen, short Pfennigs) : IComparable<Money>
 {
@@ -141,7 +141,7 @@ public readonly record struct Money(short Florins, short Groschen, short Pfennig
 
     /// <summary>"3 florins, 2 groschen and 1 pfennig".</summary>
     // orig: purse-to-text R029+0x5286 (1367:0376) matched; number-with-separators root 0265:09B2 (0265:09B2) matched; tests: CoreValueRulesTests
-    // C: in `if (fl == 1) if (m->pf) ", " else " and "` the else belongs to the inner if: after florins ", " when pfennigs follow, else " and ".
+    // C: Between florins and groschen, use a comma and space if pfennigs follow. Otherwise use " and ".
     // C: number-with-separators (root 0265:09B2, assembly only) groups thousands with ',': the asm writes 0x2C before the third digit from the right; agrees with the original in the oracles (9 of 10 blocks hit).
     public override string ToString()
     {

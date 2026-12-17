@@ -81,7 +81,7 @@ public sealed class StoreTable : IReadOnlyList<StoredItem>
     }
 
     /// <summary>Removes entry <paramref name="index"/> as <c>stash-take</c> does: the entries after it move down, the stale one after the last too.</summary>
-    // C: `for (i = idx; i < DS:89F6; i++) e[i] = e[i + 1]; DS:89F0 = --DS:89F6;` (unsigned indexes: R035+0x116A
+    // C: Shift entries down through the old end, decrement DS:89F6 and copy the new count to DS:89F0 (unsigned comparison at R035+0x116A,
     // `cmp bx, dx; jb`, so a negative index moves nothing and the count still drops).
     public void RemoveAt(int index)
     {

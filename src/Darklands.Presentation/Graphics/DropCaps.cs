@@ -4,7 +4,7 @@ using Darklands.Content.Formats.Graphics;
 namespace Darklands.Presentation.Graphics;
 
 /// <summary>The illuminated capitals that open card texts: 26 letters of 20×20 cut from ILLMCAPS.PIC.</summary>
-// orig: root 03A1:000A matched: pics\Illmcaps.pic is drawn to page 1 (root 0617:0230), then for i in 0..25 `DS:A6E0[i] = gfx-rect-save(1, i % 15 * 21, i / 15 * 21, 20, 20)` (the letters sit on a 21-pixel grid, 15 to a row); text-paint-wrapped root 0265:0134 draws DS:A65E[letter] for a first letter 'A'..'Z'; tests: none (needs the game files)
+// orig: root 03A1:000A matched. Load pics\Illmcaps.pic on page 1 (root 0617:0230). DS:A6E0 holds 26 handles for 20 by 20 images spaced 21 pixels apart, 15 per row. For an initial A to Z, root 0265:0134 indexes from DS:A65E by character code. tests: none (needs the game files)
 // DIVERGENCE: the original cuts the 26 pictures once at start-up into DOS memory; here they are cut on first use. A letter outside A..Z, or a missing ILLMCAPS.PIC, draws the plain character (the original has no such case: a first byte outside '@'..'[' is not a drop cap).
 public static class DropCaps
 {

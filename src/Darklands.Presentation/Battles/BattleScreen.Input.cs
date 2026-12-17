@@ -455,7 +455,7 @@ public sealed partial class BattleScreen
     }
 
     /// <summary>The front-most party member whose hot spot holds the point (the hot spots scanned from the last drawn), −1 none.</summary>
-    // orig: the member loops of the mouse handler (R014+0xB632.., R014+0xB87E..): `for (k = mouse-zone-total - 1; k >= 0; k--) if (mouse-zone-fighter[k] < 5 && HIT(k, x, y))`
+    // orig: R014+0xB632 and R014+0xB87E search hit zones in reverse drawing order. The first matching fighter in slots 0 through 4 wins.
     private int MemberHotSpotAt(int x, int y)
     {
         for (var k = _hotSpots.Count - 1; k >= 0; k--)
@@ -477,7 +477,7 @@ public sealed partial class BattleScreen
     /// </summary>
     // orig: R014+0xB576 (19CD:0006) draft, checked against the asm: the hover R014+0xB632.., the release count R014+0xB814 (INT 33h
     // function 6 into DS:C4FE, its count into DS:C62A when none is pending), the keyboard click DS:D73B (the pointer where it is now),
-    // `ex -= 60; if (ex < 0) return;` before DS:C62A = 0, the Ctrl-click R014+0xB87E..; tests: BattleUiTests
+    // and the Ctrl-click path at R014+0xB87E. A release left of x 60 returns before clearing DS:C62A. tests: BattleUiTests
     // C: the menu bar shown (DS:9409, F10's keyboard mode) returns at once: the releases stay counted.
     private void CombatMouse()
     {
@@ -582,9 +582,9 @@ public sealed partial class BattleScreen
     /// A release over the party panel (x &lt; 60): the sheet of the member of the release's row when that member stands able on
     /// the field (every able member then readies his weapon again), else "You can't view …"; with Ctrl the member is activated.
     /// </summary>
-    // orig: R014+0x3198..0x3238 (R014+0x3166) draft, checked against the asm: `if (DS:C62A > 0 && DS:C4FE[2] < 0x3c) { if (!(KBFLAGS & 4))
-    // { i = y / 40; if (status == 1 && fighter-floor-level[i] != -99) { R022+0x0000(y); for (...) if (status == 1) R019+0x0B9E(i); } else
-    // R022+0x04E4(i); } else R016+0x09BC(y / 40); DS:C62A = 0; }`; tests: BattleUiTests
+    // orig: R014+0x3198..0x3238 (R014+0x3166) draft, checked against the asm. A pending release (DS:C62A) left of x 60 (DS:C4FE) selects a 40-pixel row.
+    // For an able member still in battle, R022+0x0000 opens the sheet and R019+0x0B9E readies each able member again.
+    // Otherwise R022+0x04E4 shows a message. Ctrl selects the member via R016+0x09BC instead. Clear DS:C62A afterwards. tests: BattleUiTests
     // C: an empty, dead or absent member's row also gives the message (with its record's name).
     private void PanelRelease()
     {

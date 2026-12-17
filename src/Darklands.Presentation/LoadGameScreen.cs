@@ -407,9 +407,9 @@ public sealed class LoadGameScreen(GameUi ui, SaveFolder folder, IReadOnlyList<s
 
     /// <summary>The list of saved games from the first shown, nine at most, and the cursor's highlight.</summary>
     // orig: R037+0x8896 (1C7D:06E6): the list area (0xc3, 0x14, 0x7d x 0x91) from the page, then for each saves\*.sav
-    // after the first DS:8C52: sprintf("%s %d/%d/%d  %d", name, year, month + 1, day, hour) and the comment, each in colour 0x11 at
-    // (0xc6, row * 16 + 7 / + 0xf) and in colour 0x10 one pixel up and left; `if (DS:8C4C <= DS:8C50) DS:8C50 = DS:8C54 - 1;` and the
-    // highlight (0x10 -> 0x12 in 0xc4, row * 16 + 0x16, 0x7b x 0x10)
+    // after skipping DS:8C52 entries, show the place, year/month/day (month starts at 1) and hour above the comment.
+    // Draw both at x 0xC6 in 0x11 at row offsets 7 and 15, then one pixel up and left in 0x10. If the selection DS:8C50
+    // reaches the save count DS:8C4C, select the last displayed row (DS:8C54 minus one). Highlight it by changing 0x10 to 0x12.
     // C: the rows are counted from 1 when drawn (DS:8C54 is incremented first), so row r is at y = (r + 1) * 16 + 6.
     // C: with no saved game the function returns before its pointer-show: the pointer stays hidden (the driver counts hides).
     // DIVERGENCE: the pointer stays visible (the host's pointer has no hide count).

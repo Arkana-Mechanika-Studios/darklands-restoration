@@ -35,7 +35,7 @@ public sealed record StartUpResult(bool NoAnimations, string SoundDriver)
 public sealed class StartUp(GameUi ui, GameFiles files, IReadOnlyList<string> commandLine)
 {
     /// <summary>The banner stays while the clock's whole seconds advance by at most this.</summary>
-    // orig: the end of R000+0x1150: `t0 = time(0); while (time(0) - t0 <= 3) ;` - a busy wait of 3 to 4 s that reads no key
+    // orig: R000+0x1150 ends by polling the clock until four whole-second boundaries have passed. The wait takes three to four seconds and ignores the keyboard.
     private const int BannerSeconds = 3;
 
     /// <summary>633K: what DOSBox leaves free in a 640K PC.</summary>
@@ -322,7 +322,7 @@ public sealed class StartUp(GameUi ui, GameFiles files, IReadOnlyList<string> co
     }
 
     /// <summary>Before the opening: its samples are missing and the driver wants them: the program stops.</summary>
-    // orig: R043+0x09C8 matched (the sound file loader): `if (_dos_findfirst(name, 0, &ft) != 0) { printf("snd"); exit(1); }`
+    // orig: R043+0x09C8 matched. On lookup failure DOS prints "snd" and exits with status 1. Here we wait for input and return false to stop startup.
     public bool CheckOpeningSamples(StartUpResult started)
     {
         if (!started.LoadsOpeningSamples || files.Exists("opendark.dgt"))

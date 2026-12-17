@@ -57,7 +57,7 @@ internal static class ScreenDrawing
     /// The game's framed box: filled with <paramref name="background"/>, a dark outline, a light one a
     /// pixel inside it, and the four corner pieces of COMMONSP.IMG over the corners.
     /// </summary>
-    // orig: framed-box-paint root 0000:2286 draft (bytes match): gfx-rect-fill(w, x, y, cw, ch, bg); x1 = x + cw - 1, y1 = y + ch - 1; four gfx-line-draw of colour 0x86 around (x, y) .. (x1, y1), four of 0x82 around (x + 1, y + 1) .. (x1 - 1, y1 - 1); then gfx-picture-draw of DS:A660 at (x, y), DS:A662 at (x, y1 - 3), DS:A664 at (x1 - 3, y), DS:A666 at (x1 - 3, y1 - 3)
+    // orig: framed-box-paint root 0000:2286 draft (bytes match). The inclusive outer border uses 0x86 and the inset uses 0x82. Draw DS:A660 and DS:A662 down the left edge, then DS:A664 and DS:A666 down the right. Right and bottom corners start three pixels before the last column and row respectively.
     public static void FrameBox(Canvas canvas, Content.Formats.Graphics.CommonSprites sprites, int x, int y, int width, int height, byte background)
     {
         const byte Dark = 0x86;

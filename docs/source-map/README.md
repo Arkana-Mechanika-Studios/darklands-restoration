@@ -101,14 +101,19 @@ record NNN (9653 overlay functions).
   `0E76`), so `SSSS:OOOO` alone is ambiguous without the record.
 * `asm` means the reference has no C for the function; it may still be a C-compiled original, a
   library routine or RTLink run-time code.
-* Function boundaries, sizes and the pairing of compiled functions to originals come from the
-  reference's analysis (the byte comparison pairs compiled and original functions in order, per
-  source file); a source file whose function count differs from the original unit leaves the rest `asm`.
+* Function boundaries and sizes draw on the reference analysis (Darklands+).
+  The byte comparison pairs compiled functions with the originals in order within each source
+  file. If the function counts differ, the remaining original functions are marked `asm`.
 * `draft` includes drafts known to misbehave in play; "draft bytes match" is a byte comparison, not a
   behavioural claim.
 * The status is tied to the toolchain (MSC 6.00A) and to the reference revision recorded in the local
   mapping; rebuild the mapping after reference changes.
 
-## Credit
+## Sources and verification
 
-The semantics were read from a verified reference decompilation, kept machine-local; only coordinates, statuses and our own descriptions are published here.
+Walpurgis's rules were written from readings of the original program, including a reference C
+reconstruction kept machine-local. Every rule is verified against the original DOS executable,
+version 483.07, which remains the authority for behaviour.
+
+Byte-comparison results describe the reference C reconstruction. Walpurgis behaviour is
+verified separately against the original DOS executable.

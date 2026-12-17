@@ -63,7 +63,7 @@ public sealed class MarchingOrderChoice
     public int Count { get; }
 
     /// <summary>The prompts ("Select first" ...): one fewer than the able members (none for one or none).</summary>
-    // orig: R022+0x051C: `for (k = 0; k < cnt - 1; k++)`
+    // orig: R022+0x051C leaves the last able member in the only remaining position.
     public int Prompts => Math.Max(0, Count - 1);
 
     /// <summary>A click on slot <paramref name="slot"/>'s row picks it only if it is able and still marked.</summary>

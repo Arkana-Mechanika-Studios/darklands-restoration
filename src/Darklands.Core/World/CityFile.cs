@@ -2,7 +2,7 @@ namespace Darklands.Core.World;
 
 /// <summary>
 /// The read of a city record from DARKLAND.CTY into the working copy <c>city-record</c>, as every
-/// reader does it: <c>fseek(f, (long)city * 0x26e + 1, 0)</c> then <c>_dos_read(city-record, 0x26e)</c> on
+/// reader does it. Skip the count byte and one 0x26E-byte record per preceding city, then read 0x26E bytes from
 /// a file just opened. For a city of the file the record is that city's; for a negative number
 /// the seek fails and the read starts at the file's beginning (the count byte and most of city
 /// 0); past the last city the read returns nothing and the working copy keeps what it held.

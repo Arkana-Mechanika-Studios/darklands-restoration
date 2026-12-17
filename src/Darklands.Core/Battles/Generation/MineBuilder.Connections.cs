@@ -27,10 +27,10 @@ internal sealed partial class MineBuilder
         return (section, slot);
     }
 
-    /// <summary>Connects section <paramref name="a"/> with section <paramref name="b"/> (or <paramref name="c"/> if b has no slot) through an exit on each side.</summary>
-    // orig: R009+0x2964 (1432:2964) draft (unmatched draft, far off per the draft notes); tests:
-    // Oracle:mine.json
-    // C: if neither b nor c has a slot the first section still gets its exit marked (a dead end); `bs` is read only when a slot was found.
+    /// <summary>Links exits in both directions. Tries section <paramref name="b"/> first, then <paramref name="c"/>.</summary>
+    // orig: R009+0x2964 (1432:2964) draft (bytes differ); tests: Oracle:mine.json
+    //   Without a source slot, nothing changes. With no destination, the source exit stays marked as a dead end.
+    //   A connected pair exchanges arrival rooms, positions and facings.
     private void Join(int t, int a, int b, int c)
     {
         var slotA = a is >= 0 and < SectionCount ? _slotOfSection[a] : -1;
@@ -70,11 +70,11 @@ internal sealed partial class MineBuilder
     }
 
     /// <summary>
-    /// Opens a passage from a section through one of its wall-gap objects (type 8): carves the wall cell, adds a part list for it,
-    /// makes an exit to section b (or c), or a dead end with a guard group for some sections.
+    /// Chooses a type 8 marker, preferring a north or west opening after rotation. Carves through the facing wall
+    /// and links to section <paramref name="b"/> or its fallback <paramref name="c"/>. With neither slot, the exit leads back to itself.
     /// </summary>
-    // orig: R009+0x2C98 (1432:2C98) draft (unmatched draft, far off per the draft notes); checked
-    // against asm (the four direction arms); tests: Oracle:mine.json
+    // orig: R009+0x2C98 (1432:2C98) draft (bytes differ), checked all four wall directions against asm
+    //   tests: Oracle:mine.json covers the north and west paths.
     // C: with no wall-gap object at all the search leaves i at 55 and reads the bytes after the object table; they are not type 8.
     private void CarveGap(int t, int section, int b, int c, int rotation)
     {
@@ -366,9 +366,9 @@ internal sealed partial class MineBuilder
             gap.X + 16, gap.Y + 8, lastList);
     }
 
-    /// <summary>The party's entrance: an exit of section <paramref name="section"/> (or b, c) becomes the start rectangle and position.</summary>
-    // orig: R009+0x37B4 (1432:37B4) draft (unmatched draft, far off per the draft notes); tests:
-    // Oracle:mine.json
+    /// <summary>Tries section, b and c in order. The first loaded section supplies the entrance.</summary>
+    // orig: R009+0x37B4 (1432:37B4) draft (bytes differ); tests: Oracle:mine.json
+    //   Use the exit bounds for the start rectangle. Place the party at the arrival point facing away from the exit.
     private void PlaceParty(int t, int section, int b, int c)
     {
         var u = -1;
@@ -422,11 +422,11 @@ internal sealed partial class MineBuilder
     }
 
     /// <summary>
-    /// Picks one of the section's exits from the map file (the fixed one for some mines) and moves it to the end of the used exits
-    /// (<paramref name="add"/>) or of the unused ones; returns its index.
+    /// Moves the chosen exit to the end of the used list when <paramref name="add"/> is true. Otherwise
+    /// shrinks the unused list from the far end and puts the exit there. Returns its new index.
     /// </summary>
-    // orig: R009+0x3A90 (1432:3A90) draft (close per the draft notes: frame 1 word larger, sub
-    // ax,ax; inc ax); checked against asm (the type dispatch and the 0x82 fall-through); tests: Oracle:mine.json
+    // orig: R009+0x3A90 (1432:3A90) draft (bytes differ), checked type dispatch and 0x82 fall-through against asm; tests: Oracle:mine.json
+    //   Section 13 uses index 1 for types 0x0B and 0x82. Without a fixed or forced choice, roll among the unused exits.
     private int PickExit(int t, int section, bool add)
     {
         var slot = SlotIndexOf(section);

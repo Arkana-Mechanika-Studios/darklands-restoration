@@ -242,7 +242,7 @@ public sealed class CardTextLayout(TextPainter painter)
                         more = false;
                         break;
                     }
-                    // orig: `if (color == 1) w->color = 0x380;` at an option marker: from here on colour 0x80, drawn by xor (TextMode)
+                    // orig: At an option marker, DOS replaces colour 1 with 0x380 for XOR drawing in colour 0x80. The layout uses the configured option colour and mode.
                     color = settings.OptionColor ?? color;
                     mode = settings.OptionColor is null ? mode : settings.OptionMode;
                     var state = optionNumber < settings.Options.Count ? settings.Options[optionNumber] : OptionState.Enabled;

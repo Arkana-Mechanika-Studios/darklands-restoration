@@ -79,7 +79,7 @@ internal sealed partial class CastleGenerator
         return false;
     }
 
-    /// <summary>How many open cells there are from (x, y) in direction dir (−1 for a bad start).</summary>
+    /// <summary>Counts traversable steps before the first blocked edge. An invalid starting cell or direction returns -1.</summary>
     // orig: R005+0x16CA (1551:04DA) draft
     private int OpenRun(int x, int y, int dir)
     {

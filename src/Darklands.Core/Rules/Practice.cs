@@ -56,7 +56,7 @@ public static class Practice
     /// Basic and ×3/2 at Expert, added to the party's fame. Returns the new fame.
     /// </summary>
     // orig: award-prize-inner R039+0x1E06 (1462:1E06) matched; tests: MemberRulesTests
-    // C: `party-write(4, v = party-read(4) + v); return v;` returns the new fame (16-bit), not the reward.
+    // C: Add the reward to party field 4 and return the updated 16-bit fame total.
     public static int GiveReward(GameState s, int size)
     {
         int[] sizes = [0, 3, 10, 25, 64];

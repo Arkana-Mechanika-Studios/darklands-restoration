@@ -11,7 +11,7 @@ namespace Darklands.Core.Characters.Creation;
 // made in the slot (heraldry) is lost when the character leaves the party and joins again.
 public sealed class CreationRoster
 {
-    /// <summary>Slots the menu fills (<c>for (il = 0; il &lt; 4; il++)</c>).</summary>
+    /// <summary>The creation menu fills the first four party slots.</summary>
     public const int MenuSlots = 4;
 
     private readonly int[] _slots = [-1, -1, -1, -1, -1];
@@ -148,7 +148,7 @@ public sealed class CreationRoster
     }
 
     /// <summary>"Heraldry" (H): the next shield, A..O, of the character's party copy.</summary>
-    // orig: R037+0x0444 case 0x2348/0x2368 (H): if (++party[il][1] >= 'P') party[il][1] = 'A'
+    // orig: R037+0x0444 cases 0x2348/0x2368 (H) cycle the party copy's shield from A through O and back to A.
     public bool NextShield(int character)
     {
         var slot = SlotOf(character);

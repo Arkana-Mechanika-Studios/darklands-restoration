@@ -10,7 +10,7 @@ namespace Darklands.Presentation;
 /// The party column on the left of card and map screens: for each member a 40-pixel row with
 /// shield, name and three bars (endurance, strength, divine favour).
 /// </summary>
-// orig: party-panel-row-set root 0000:1716 draft (matches the bytes) + member-gauge-bars root 0000:1A9C (draft, "cannot match": 6.00 saves SI/DI around the inline strcpy/strcat; written for documentation) + party-panel-frame-set root 0000:1588 (matches); tests: none (drawing)
+// orig: party-panel-row-set root 0000:1716 draft (bytes match) + member-gauge-bars root 0000:1A9C draft (bytes differ) + party-panel-frame-set root 0000:1588 draft (bytes match); tests: PanelBarsCallsTests (bars only)
 // C: member-gauge-bars shows the "???? ???? ????" text instead of the bars for an away member (DrawUnknownBars); the combat extras of member-gauge-bars (the carried member's bars, the status-letter column of member-status-glyph root 0000:18FA) are BattleScreen.DrawPanel's.
 // DIVERGENCE: the original copies each finished row from the off-screen page to the screen (blit-clipped) and hides the mouse while it does; here it is drawn straight into the screen.
 public sealed class PartyPanel(GameAssets assets)
@@ -261,7 +261,7 @@ public sealed class PartyPanel(GameAssets assets)
         }
     }
 
-    // orig: `for (k = 5; k < 0x69; k += 10) gfx-line-draw(DS:0168, k, 0, 0, k, 7)` inside a clip window at (3, y) of 0x36 x 0x27 pixels: eleven parallel diagonal lines (k, 0) -> (0, k) in grey, for a dead member (an X was drawn here before)
+    // orig: For a dead member, DOS requests ten grey diagonals on DS:0168 at offsets 5 through 95 in steps of ten. The last lies outside the 0x36 by 0x27 clip at (3, y).
     // C: the row then goes to the screen through a clipped copy of 0x36 x 0x26 pixels at (3, y): the clip window's last line (y + 0x26) stays
     //   on the page (vis10 session D-56a675: after D the frame's bottom line shows there, not the hatching); in a battle the page itself is
     //   shown (R017+0x0000's page flip), all 0x27 lines (vis10 session D-09fbc1)

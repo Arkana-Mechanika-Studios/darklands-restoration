@@ -32,7 +32,7 @@ public sealed partial class CardScreen
 
         public int Highlight { get; set; } = -1;
 
-        // orig: INSIDE(x, y, w, h, mx, my) of card-mouse-handler: x + 0x3c <= mx <= w + x + 0x3c and y <= my <= y + h, both ends included, first hit wins
+        // orig: The card mouse handler shifts the rectangle 60 pixels right for the party panel. Both edges on each axis count, and the first hit wins.
         public int At(int mx, int my) => Lines.FindIndex(a => X <= mx && mx <= X + Width && a.Y <= my && my <= a.Y + a.Height);
     }
 
@@ -188,7 +188,7 @@ public sealed partial class CardScreen
             }
         }
 
-        // orig: the Shift part of card-mouse-handler: show = (Shift held, BIOS flags 0040:0017 bits 0 and 1) && DS:ED6C == 1 && menu-line-highlight != -1; `if (show && menu-line-highlight != DS:5202)`: the panel is redrawn first when a hint was up (not at Expert), menu-owner-member = opt / 4, menu-choice-index = opt % 4, r = card-option-handler[opt]() (in the box the box's handlers: item-handler-table / saint-handler-table), DS:5202 = menu-line-highlight, R043+0x27E6(r.a, r.b); `if (DS:5202 != -10 && !show)` DS:5202 = -10 and the panel is redrawn (not at Expert)
+        // orig: With Shift held (0040:0017, bits 0 or 1), DS:ED6C set to 1 and a line highlighted, show a hint when the line changes. DS:5202 remembers the line. Select the member and slot from the option number and pass the handler result to R043+0x27E6. Clear the old hint on change or exit, redrawing the panel except at Expert. Reset DS:5202 to -10 on exit.
         // C: menu-owner-member and menu-choice-index are set from the option number of a main line too (option / 4, option % 4): a Shift hint over line 5 leaves member 1, slot 1 behind.
         void Hint(bool over, int mx)
         {

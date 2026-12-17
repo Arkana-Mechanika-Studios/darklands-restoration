@@ -91,11 +91,11 @@ internal sealed partial class CastleGenerator
     }
 
     /// <summary>
-    /// The wall bits of a cell: a side is walled towards solid cells and towards rooms of another kind (corridors and towers are kept apart;
-    /// buildings and the gate path open onto anything), and the neighbour's facing bit is set or cleared to match.
+    /// Wall off neighbours outside kinds 2 to 8. Within that range, separate kind 7 from other kinds except 5,
+    /// and kind 3 from other kinds except 6. Mirror the result on the adjacent cell.
     /// </summary>
     // orig: R006+0x4D28 (1A57:02A8) draft
-    // C: the draft packs its locals into a struct only to pin the compiler's stack layout; none of that is behaviour.
+    // C: R006+0x4E06..0x4E65 tests the two boundaries separately. If either rule requires a wall, the edge stays closed.
     private void ComputeWalls(int level, int x, int y)
     {
         if (x < 1 || x >= 39 || y < 1 || y >= 39)

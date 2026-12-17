@@ -85,8 +85,8 @@ public sealed class PartyInfoScreen(GameUi ui, PartyPanel panel)
                     shown = -1;
                 }
             }
-            // orig: R034+0x0EE6 matched C: `if (root 047C:073D()) key = root 047C:0744(); if ((key == 0 || key == 0x0F09 || key == 0x0F00) &&
-            // !(mouse-button-state & 1)) { if (key) R034+0x144C(key); continue; } R034+0x119C(); return;` (no menu bar, no hot keys;
+            // orig: R034+0x0EE6 matched. Poll with root 047C:073D and read a pending key with root 047C:0744. With the left button up,
+            // wait for input or pass Tab (0x0F09) and Shift-Tab (0x0F00) to R034+0x144C. Otherwise close via R034+0x119C (no menu bar or hot keys,
             // the button is a level test: held, the screen closes, Tab or not); tests: ScreenInputTests
             // C: hosts may not deliver Shift-Tab as 0x0F00 (the BIOS code); then only Tab steps.
             var key = ui.PollKeyOnly();

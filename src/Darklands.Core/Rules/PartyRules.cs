@@ -145,10 +145,10 @@ public static class PartyRules
     /// to the first other able member, the character is left here, and the slot is emptied.
     /// </summary>
     // orig: party-leave R037+0x3B58 (1462:3B58) draft (fn matched); tests: MemberRulesTests
-    // C: if (leader == p) the first i != p of status 1 leads; ids[p] = -1; if (party[p][0] != 5) party[p][0] = 0; the record's first word
-    //   = location-now; the record goes back to charactr.tmp (status 0, or 5 for a member who went away); then party[p][0] = 0 and party-headcount =
-    //   one past the last occupied slot. The roster keeps the record (Character.RosterLocation, its status); the slot keeps a copy of
-    //   its bytes with status 0 (Party.TrimToSize keeps a dropped slot's).
+    // C: If the leader leaves, the first other able member takes over. Mark the departing member's party ID as vacant (-1).
+    //   Save the current location in the roster record. Keep status 5 for an away member and use 0 for everyone else.
+    //   The party slot keeps a separate copy with status 0. Party.TrimToSize retains its bytes even if the slot drops
+    //   out of the party size, which ends at the last occupied slot.
     // DIVERGENCE: the shield picture is the party panel's (loaded on demand).
     public static void RemoveFromParty(GameState s, int slot)
     {

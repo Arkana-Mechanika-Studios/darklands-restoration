@@ -4,10 +4,10 @@ namespace Darklands.Core.Battles.Generation;
 // side and with one bend between rooms that are diagonal.
 internal sealed partial class CastleGenerator
 {
-    /// <summary>Joins rooms of the current level with corridors until every room is reachable (or the passes run out).</summary>
+    /// <summary>Tries room pairs in passes and can reconsider rejected links once.</summary>
     // orig: R006+0x230A (17DF:000A) draft
-    // C: masks and link sets are 32-bit longs (a room count below 29 keeps every shift inside them); the pass counter is reset to 3 once
-    // all rooms had a turn, which re-runs the passes with the rejected pairs wanted again.
+    // C: the mask records rooms that met the reachability test. If progress stops with a bit still clear, restore rejected
+    // links once. R006+0x27DE sets the counter to 3 and R006+0x284C increments it, so the next pass is 4.
     private void BuildCorridors(int kind)
     {
         var l = _level;
@@ -169,9 +169,9 @@ internal sealed partial class CastleGenerator
         }
     }
 
-    /// <summary>A straight corridor between rooms a and b side by side (dir 0: they are side by side along x, 2: along y).</summary>
+    /// <summary>Searches the span shared by the facing room edges, extended by one cell at each end within the bounds.</summary>
     // orig: R006+0x2880 (17DF:0580) draft
-    // C: u is the axis the corridor runs along and v the one across it; the caller swaps the output variables to suit the direction.
+    // C: Search rows for a horizontal corridor (dir 0) or columns for a vertical one (dir 2). In both cases u runs along the corridor and v across it.
     private bool StraightCorridor(int a, int b, int dir, ref int u0, ref int u1, ref int v0, ref int v1, int flag)
     {
         int q;
@@ -526,9 +526,9 @@ internal sealed partial class CastleGenerator
         return i;
     }
 
-    /// <summary>Can a corridor occupy x0..x1 × y0..y1 between rooms ra and rb?</summary>
+    /// <summary>Returns true if the strip clears the room and stair checks and both rooms can open onto it.</summary>
     // orig: R006+0x31C4 (17DF:0EC4) draft
-    // C: bad is unsigned; the neighbour tests walk along the corridor's long side and look for a solid wall on both sides.
+    // C: With flag zero, each long side needs a solid neighbour. A single cell needs at least two solid neighbours out of four.
     private bool CorridorFits(int x0, int x1, int y0, int y1, int ra, int rb, int flag)
     {
         var l = _level;

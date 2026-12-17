@@ -92,7 +92,7 @@ public static class CreationDataDecoder
         }
     }
 
-    /// <summary>One 0x3A-byte entry: int years; char attr[6]; char skill[19]; u8 maxsk[19]; 12 more bytes (savings word at +0x38).</summary>
+    /// <summary>Each 0x3A-byte entry holds a years word, six attribute changes, 19 skill changes, 19 skill limits and 12 trailing bytes including the savings word at +0x38.</summary>
     // C: attr and skill are signed chars (the tables hold −1), the limits unsigned.
     private static Occupation Entry(ProgramData data, int table, int index, string name)
     {

@@ -834,9 +834,9 @@ public sealed partial class TacticalBattle
     }
 
     /// <summary>
-    /// The party left the level through stairs record <paramref name="exit"/>: in real combat the
-    /// enemy kinds that saw the party follow after a delay; otherwise the weakest are dropped and the
-    /// rest wait at the stairs as an encounter.
+    /// In real combat, if any enemy kind can follow, the nearest pursuer’s distance sets a delay of 60 to 240 ticks.
+    /// Otherwise, reduce the group by endurance, removing the weakest eligible enemies first. Record any survivors
+    /// as an encounter at the position of the enemy who was nearest before losses.
     /// </summary>
     // orig: level-exit R023+0x17D2 (1EF8:17D2) draft
     // DIVERGENCE: the encounter record it adds keeps undefined memory, not modelled. Its kinds (+0x08..+0x0A) are the local words of slots 4..6

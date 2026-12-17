@@ -138,8 +138,8 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
             key = Keys.Down;
             _s.UseList(store: true);
         }
-        // C: the original loops `row = pointer-row / 0x28; while (row != -1) { row = member-sheet-overlay-entry(row); panel redrawn }`; member-sheet-screen returns -1 on every
-        //   path (its only two returns give -1), the member shown changing inside the sheet: the loop runs once, as here, and IGameScreens.CharacterSheet
+        // C: A 40-pixel party row opens the sheet. DOS redraws the panel after each return and would reopen the sheet
+        //   for a new row, but both exits return -1. Member changes happen inside the sheet, so IGameScreens.CharacterSheet
         //   needs no result.
         if (page.HeldRow(page.Member) is { } member)
         {

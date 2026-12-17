@@ -61,7 +61,7 @@ public static class Quests
     /// undefined slot; that write is left out.
     /// </summary>
     // orig: R029+0x4378 (0E76:4378) matched
-    // DIVERGENCE: `events[k]->f2e = events[i]->f2e` writes through the uninitialised local k; left out.
+    // DIVERGENCE: DOS copies the quest's Data3 word (+0x2E) to a destination selected by an uninitialised event index. Walpurgis skips that write.
     public static void ResolveAt(GameState s, TimedEvent expiring)
     {
         var log = s.Events;

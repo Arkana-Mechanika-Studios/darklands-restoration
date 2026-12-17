@@ -179,9 +179,9 @@ internal sealed partial class CastleGenerator
         d.SetTile(TileKind.Furniture, 15, 4);
     }
 
-    /// <summary>Where the party starts: the level (and, for some types, a second level that holds the enemy leader), by battlefield type.</summary>
+    /// <summary>Selects the entry floor and, where required, the floor used to place the first group.</summary>
     // orig: R007+0x1A5E (15AF:1A5E) draft
-    // C: the second level (side) is -1 for the types that do not set it.
+    // C: R007+0x1A75 initializes side to -1. Types 0 and 8 only assign the entry floor.
     private void ChooseStart(int battlefieldType, out int start, out int side)
     {
         var n = _highestLevel - _lowestLevel + 1;

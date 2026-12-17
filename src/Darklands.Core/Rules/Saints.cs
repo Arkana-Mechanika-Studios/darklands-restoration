@@ -50,7 +50,7 @@ public static class Saints
     /// formula byte 2 + saint / 8 gets bit 0x80 &gt;&gt; (saint % 8).
     /// </summary>
     // orig: member-flag-set R029+0x1302 (0E76:1302) matched; tests: OriginalMemoryTests
-    // C: `saints-learned[who][bit >> 3] |= 0x80 >> (bit & 7)` at 2E38:082C + who * 0x14: saints-learned[-1] = 2E38:0818..082B, the
+    // C: At 2E38:082C each member has 0x14 bytes of saint flags, most significant bit first. Index -1 writes to 2E38:0818..082B, the
     // C: formula bytes 2..21 of member 4 (2E38:07BE + 4 * 0x16 = 0816), absent or not (Party.SetMemoryByte).
     // BUG: "learn the saint of this place" (R056 19c4) and the teaching saints pass -1 and teach nobody (FixSaintLearnedByLeader).
     //   The cathedral half (learning a cathedral's patron saint) cannot be met with the shipped data, no cathedral has one: kept, to revisit with any row that gives cathedrals patron saints (the user's choice, 2026-11-25).

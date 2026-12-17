@@ -79,7 +79,7 @@ public static class LootSharing
     // orig: R040+0x01C8 (1462:01C8) draft (byte-matched function), the cash lines; tests: TradingAndLootTests
     public static Money TakeCash(GameState s, ref Money found)
     {
-        // C: cash[0] = 0; cash[1] = limit-to-range(0, 10, cash[1]); cash[2] = limit-to-range(0, 10, cash[2]) (right-to-left arguments, no draws), then purse-add-parts(party-purse, cash[0] re-read = 0, cash[1], cash[2]).
+        // C: Discard florins and limit groschen and pfennigs separately to 0 through 10 without a random draw. Write the adjusted amounts back before adding them to the party purse.
         // C: the three words are written back through the caller's far pointer (the battle's R136+0xE4E0 or a floor tile's cash).
         var cash = new Money(0, (short)Math.Clamp((int)found.Groschen, 0, 10), (short)Math.Clamp((int)found.Pfennigs, 0, 10));
         found = cash;

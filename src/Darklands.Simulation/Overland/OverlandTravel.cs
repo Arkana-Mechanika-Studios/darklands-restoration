@@ -434,7 +434,7 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
 
     /// <summary>The encounter tables by terrain; 0 when the roll finds nothing.</summary>
     // orig: the switch (DS:D843) arm of the sel == 1000 branch: one roll-below(n) per table, the cases of the C in order (each range below was compared with its C case list); terrain 1, 2, 3 and anything not listed (25 to 28 and above) draw nothing and find nothing.
-    // C: "Winter()" is the C's `if (month-now < 3 || month-now > 9) return 0x117; break;`: the winter encounter 0x117 is possible in months 0..2 and 10..11 (January to March, November and December); the highlands table (22, 23) uses months below 4 or above 8 instead.
+    // C: Encounter 0x117 can occur in January through March and November through December (months 0..2 and 10..11). The highlands tables for 22 and 23 also include April and October.
     private int TerrainEncounter()
     {
         var winter = state.Date.Month < 3 || state.Date.Month > 9;

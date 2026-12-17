@@ -253,7 +253,7 @@ internal sealed partial class CastleGenerator
         }
     }
 
-    /// <summary>Is side dir of room r free of stairs (cell kinds 9 and 10)?</summary>
+    /// <summary>Returns false as soon as the selected room edge contains a stair tile of kind 9 or 10.</summary>
     // orig: R007+0x3372 (15AF:3372) draft
     private bool SideFreeOfStairs(int l, int room, int dir)
     {
@@ -867,7 +867,7 @@ internal sealed partial class CastleGenerator
         }
     }
 
-    /// <summary>May group k (1..3) of the request be placed on level l?</summary>
+    /// <summary>Checks the floor limits and the placement rule for the requested group. Type 8 also checks the first room.</summary>
     // orig: R007+0x30E6 (15AF:30E6) draft; checked against asm
     private bool MayPlaceGroup(int battlefieldType, int l, int k, int side)
     {

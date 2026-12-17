@@ -137,7 +137,7 @@ public sealed partial class CardContext
     /// (CHARACTR.TMP) for good.
     /// </summary>
     // orig: R037+0x3F30 party-member-erase R037+0x3F30 (1462:3F30) draft; tests: DeleteMemberTests (the original's bytes run on twelve parties, local/batch/nmB)
-    // C: event-search/event-release of kinds 0x43 and 0x47 for the slot; party[p][0] = 0; `if (leader == p)` the first of the five slots with
+    // C: Release events 0x43 and 0x47 for the departing slot and clear its status. If it held the leader, the first of the five slots with
     //   status 1 (other than p) becomes the leader byte DS:907B, and with none the byte keeps p (Party.Leader then reads the emptied slot,
     //   as the original's party[leader]); R037+0x4048(ids[p]) drops the character from charactr.tmp; party-headcount DS:A67E becomes one past the
     //   last slot whose status is not 0. A slot past the party (status 0 already) still passes the leadership on when it is the leader's.

@@ -67,8 +67,8 @@ public sealed class MessageBox(GameUi ui)
     }
 
     /// <summary>"question y/n": waits for Y or N; true for yes.</summary>
-    // orig: yes-no-prompt(question) root 0000:2522: the box shows question + " y/n"; `c = getch(); if (c >= 0x60) c -= 0x20;` repeated until c is 'Y' (1) or 'N' (0)
-    // C: c is a char; a lower-case letter (0x60 and up) loses 0x20, so only y/Y and n/N answer; any other key, mouse clicks included, is ignored. getch() of an extended key returns 0 first and the scan code next, both ignored.
+    // orig: yes-no-prompt root 0000:2522 appends " y/n" to the question and reads key bytes until Y or y returns 1, or N or n returns 0.
+    // C: The keyboard supplies bytes. An extended key yields zero followed by a scan code. The same test applies to each byte.
     // C: getch() reads the keyboard itself: no hot keys, no menu bar, and the mouse is not looked at (a release made meanwhile stays
     // in the mouse driver's count for later).
     // C: root 0000:2522 hides the pointer (0x257A, root 047C:12C3) before the box and shows it again (0x25E4, root 047C:1293) after the
@@ -99,7 +99,7 @@ public sealed class MessageBox(GameUi ui)
         {
             foreach (var b in GetchBytes())
             {
-                // C: `if (c >= 0x60) c -= 0x20;` with c a signed char: bytes 0x80 and up are negative and stay
+                // C: Only bytes 0x60..0x7F lose 0x20. The signed comparison leaves bytes 0x80..0xFF unchanged.
                 var c = (sbyte)b;
                 if (c >= 0x60)
                 {

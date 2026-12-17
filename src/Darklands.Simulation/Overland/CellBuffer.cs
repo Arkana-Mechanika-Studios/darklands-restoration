@@ -41,11 +41,11 @@ public sealed class CellBuffer
     /// Fills the buffer for a view (first column, first row of the row buffer, first shown row), as the map drawing does: the terrain of
     /// the window, decoded from the row buffer as it stands, then the place icons in list order.
     /// </summary>
-    // orig: R030+0x20D2(col = DS:286A, row = DS:286C): `if (col == 0) col = 1; if (row == 0) row = 1;` then for y = 0..49 the run-length slot
-    //   (row + y - 1) of the row buffer (map row DS:286E + row - 1 + y when the buffer holds the rows from DS:286E) gives G[y][0..18] = map
-    //   columns col - 1 .. col + 17 (RowBuffer.Decode)
-    // orig: then `tope = row + DS:286E - 1` and for each entry of the icon list R136+0x10168 (until flag -1) with y >= tope, x >= col - 1,
-    //   x <= col + 18 and y <= tope + 50: G[y - tope][x - col + 1] = icon
+    // orig: R030+0x20D2 uses column DS:286A and row DS:286C. DOS substitutes 1 for a zero in either position.
+    //   C# also raises negative inputs to 1. RowBuffer.Decode reads 50 rows of 19 cells from the current buffer,
+    //   starting at the adjusted row and column minus one. The buffer may still hold rows from an earlier DS:286E.
+    // orig: Use the current DS:286E for icons. The top map row is DS:286E plus the adjusted row minus one. Read R136+0x10168
+    //   in list order up to the -1 flag. The inclusive bounds admit an extra column on the right and row at the bottom.
     // BUG: the icon loop's bounds are one row and one column too wide: an icon in column col + 18 is written at G[y - tope][19], which is
     //   G[y - tope + 1][0] (the next row's first cell, over its terrain, or past the buffer for the last row), and one in row tope + 50 at
     //   G[50][..], the bytes after the buffer, which no fill clears. Reproduced (the camp watch and the party drawing's masks read both).

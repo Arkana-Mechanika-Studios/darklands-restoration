@@ -211,7 +211,7 @@ public sealed class BrewingBench
 /// <summary>Brewing rules used outside the alchemy screen.</summary>
 public static class Brewing
 {
-    // orig: R033+0x094A / R033+0x1390: m = n > 2 ? 100 / (n >> 1) : 100; Int + (Alchemy - mystic) + stone + m, 0 if negative or no batches, at most 99
+    // orig: R033+0x094A and R033+0x1390 use a base of 100 for one or two batches. For larger batches, halve the count before dividing 100, discarding the remainder at each step.
     /// <summary>
     /// The chance of a brew of <paramref name="batches"/> batches: base 100 (100 / (batches / 2)
     /// for more than two) + Intelligence + Alchemy − the formula's mystic number + the
@@ -245,7 +245,7 @@ public static class Brewing
     /// How many of each ingredient the formula page counts: every party slot below the party size,
     /// even one whose member has left (status 0, the pack still in the slot), and the codes 0x48..0x5F.
     /// </summary>
-    // orig: alchemy-data-load R033+0x17F6 (15D1:0106) matched: for (i = 0; i < party-headcount; i++) if (nitems > 0) for (j < nitems) if (0x48 <= id <= 0x5f) DS:E7A6[id - 0x48] += qty
+    // orig: alchemy-data-load R033+0x17F6 (15D1:0106) matched. Sum each party inventory by item ID from 0x48 through 0x5F inclusive, starting at DS:E7A6 for ID 0x48.
     // C: DS:E7A6 has 0x17 entries (0x48..0x5E): the count of 0x5F (the first potion) is added to the word after it, DS:E7D4 = DS:E7D4, the
     // C: brewing bench's row, which the bench sets to 0 when it opens (R033+0x0000) before reading it; the formula page never shows it.
     public static int[] IngredientsOnTheFormulaPage(GameState s)

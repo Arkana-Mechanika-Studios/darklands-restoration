@@ -104,7 +104,7 @@ public sealed class SaveFolder(string path)
     }
 
     /// <summary>The name the next save takes: dksaveN.sav for the first N without a file.</summary>
-    // orig: `do { strcpy(pathh, "saves\\dksave"); itoa(kh++, numk, 10); strcat(pathh, numk); strcat(pathh, ".sav"); } while (!_dos_findfirst(pathh, 0, &ffc));`
+    // orig: Start at slot zero and skip existing names regardless of case.
     // C: the name kept in DS:A680 is lower case ("dksave3.sav"); DOS stores it upper case.
     public string NextName()
     {
@@ -294,7 +294,7 @@ public sealed class SaveFolder(string path)
         return true;
     }
 
-    // C: `path[strlen(path) - 3] = 0; strcat(path, "bsv");` (the delete) and sprintf("saves\\%s.bsv", name less its last 4 characters) (battle-store).
+    // C: For a .sav file, keep the base name and use .bsv for the battle file. DOS replaces the last three letters on deletion and appends .bsv to the base name on save.
     private static string BattleFileOf(string fileName) => fileName.Length >= 3 ? fileName[..^3] + "bsv" : fileName + ".bsv";
 
     /// <summary>The file of that name in the folder, whatever the case of its letters (DOS names are case-blind).</summary>

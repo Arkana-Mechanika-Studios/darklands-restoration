@@ -446,7 +446,7 @@ public sealed partial class CardContext
     /// The usual item pop-up handler: the member picked in the box becomes $ChosenOneName and the
     /// message (by default "Success is assured.") is shown beside them, with no chance.
     /// </summary>
-    // orig: the item-handler-table handlers most card files install (e.g. R059+0x0BFC, R119+0x0670 matched): strcpy(text-bank-buffer, ...); r.a = -1; text-slot-chosen-one = r.b = menu-owner-member
+    // orig: The item handlers in R059+0x0BFC and R119+0x0670 (matched) copy the message and select the menu owner as both the chosen member and the recipient of the popup.
     public OptionHint MemberPopupHint(string message = CardTexts.SuccessAssured)
     {
         Variables.Chosen[0] = MenuMember;

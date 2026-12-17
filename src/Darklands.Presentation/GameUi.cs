@@ -1675,8 +1675,8 @@ public sealed class GameUi
     /// <see cref="Poll"/>), then a waiting key, which replaces the key the mouse gave in this pass; a frame passes when no key is
     /// waiting. A left click is not taken here: the loop's own tests read the button.
     /// </summary>
-    // orig: `root 0000:0000(DS:9419, 0); if (DS:9C46) { DS:9C46 = 0; <the screen drawn again>; key = 0; } if (root 047C:073D()) key = root 047C:0744();`
-    //   at the end of the screens' loops
+    // orig: Poll via root 0000:0000 with DS:9419 and zero. A redraw clears DS:9C46 and normally cancels the mouse selection.
+    //   At the end of the pass, root 047C:073D checks for a queued key and root 047C:0744 reads it in preference to the mouse selection.
     /// <param name="mouseKey">The key the pass's mouse tests gave.</param>
     /// <param name="redrawIfDirty">The screen's redraw for <see cref="PartyIconsDirty"/>, for the screens whose loop has that test.</param>
     /// <param name="redrawKeepsTheKey">The screen's redraw leaves the mouse's key as it is (barter, R032+0x06BF; the others set it to 0).</param>

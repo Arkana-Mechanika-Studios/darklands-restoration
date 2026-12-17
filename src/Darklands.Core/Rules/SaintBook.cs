@@ -212,8 +212,8 @@ public static class SaintBook
     /// the place (or the nearest city) is one of the Bohemian ones (Prague included, which only
     /// the nearest-city case can reach).
     /// </summary>
-    // orig: if (location-now == 0x46) place-standing-adjust(u, 15, 0x19); else { what = ...; switch (what) { case 0x44..0x47,
-    //   0x49, 0x4a: place-standing-adjust(what, 10, 0x14); } } (R039+0x619A)
+    // orig: In Prague (0x46) the standing adjustment uses 15 and 25. Elsewhere it uses 10 and 20 only for
+    //   cities 0x44 through 0x47, 0x49 or 0x4A, including a nearest city selected in the countryside (R039+0x619A).
     // BUG: in Prague the standing goes to u, a local the function never sets (165C:42D4 pushes [bp-2]; its frame's other words
     //   are the what-table), not to Prague: Prague's own standing never changes by this saint.
     // DIVERGENCE: u is whatever the stack slot holds: for a prayer for the party (R034+0x0000) the return offset 0x0C84 that
@@ -243,7 +243,7 @@ public static class SaintBook
     private static Boon EventHere(int kind, int hours) => (s, _, _) => s.Events.CreateHere(kind, hours);
 
     /// <summary>The help depends on whether the member is a woman (record byte +0x03).</summary>
-    // orig: if (party[who].f03 == 0) ... else ...
+    // orig: A zero at record offset 0x03 selects the male branch. Any other value selects the female branch.
     // C: +0x03 is taken as "is a woman" as elsewhere in the port (party-able-total counts it).
     // C: who as given: party[-1].f03 is DS:9BEC, inside the menu-item records, 0 unless the menu code stored there: the f03 == 0 branch.
     private static Boon IfWoman(Boon[] woman, Boon[] man) => (s, who, given) =>
@@ -273,8 +273,8 @@ public static class SaintBook
     private static Boon Teach(int saint) => (s, _, given) => Saints.Learn(s, given, saint);
 
     /// <summary>The member's battle charms keep their low nibble and get <paramref name="high"/> as the high one.</summary>
-    // orig: party[who].f41 = (party[who].f41 & 0xf) - 0x60
-    // C: computed as int and stored into a char: (low nibble − 0x60) mod 256 = low nibble + 0xA0.
+    // orig: For Charity, Erasmus and Pantaleon, keep the low four charm bits and set the high four to 0xA.
+    // C: DOS masks the charm byte to its low nibble, then subtracts 0x60 in AL. The byte wraps into the range 0xA0..0xAF.
     // C: who as given: party[-1].f41 is DS:9C2A, the high byte of the UI word DS:9C29 (not modelled): no member changes.
     // C: the only charm St.Charity, St.Erasmus and St.Pantaleon give (their rows have the BUG marker).
     private static Boon SetCharm(int high) => (s, _, given) =>
@@ -438,7 +438,7 @@ public static class SaintBook
     };
 
     /// <summary>St.Polycarp: every present member gets the charm 0xB (high nibble) at a strength of 90.</summary>
-    // orig: for (i = 0; i < 5; i++) if (party[i].status) { f41 = (f41 & 0xf) - 0x50; f10 = 0x5a; }
+    // orig: Set the high nibble of +0x41 to 0xB, preserving the low nibble. Store strength 90 at +0x10.
     private static readonly Boon FirewallForAll = (s, _, _) =>
     {
         foreach (var m in s.Party.Occupied)
@@ -449,8 +449,8 @@ public static class SaintBook
     };
 
     /// <summary>St.Crispin: the body and limb armour of every present member gain 10 quality.</summary>
-    // orig: for (i = 0; i < 5; i++) if (party[i].status) { party[i].f3b += 10; party[i].f3c += 10; }
-    // C: +0x3b/+0x3c are the signed char qualities of the vital and limb armour (also when none is worn):
+    // orig: Skip empty party slots. Both armour fields gain 10 even when the member wears no armour.
+    // C: The quality fields at +0x3b and +0x3c are signed bytes. For example,
     //   125 + 10 wraps to −121.
     // C: St.Crispin's row has the BUG marker.
     private static readonly Boon MendArmor = (s, _, _) =>
@@ -486,10 +486,10 @@ public static class SaintBook
     /// St.Edward the Confessor: every present member's Virtue is raised to at least 20; then
     /// (when anyone is present) the purse loses a quarter of its pfennig total.
     /// </summary>
-    // orig: for (flag = i = 0, p = party; p < party + 5; i++, p++) if (p->status) { if (member-ability(i, 9) < 0x14)
-    //   ability-assign(i, 9, 0x14); flag = 1; } if (flag) purse-subtract-parts(&party-purse, 0, 0, (unsigned)purse-in-pfennigs(&party-purse) >> 2)
-    // C: purse-in-pfennigs returns a long; the (unsigned) cast keeps its low 16 bits before the shift, so a purse
-    //   of 65536 pfennigs or more loses a quarter of the remainder only.
+    // orig: Charge once after checking all five slots if anyone is present, even if everyone already has
+    //   at least 20 Virtue. An empty party pays nothing.
+    // C: The original takes the low 16 bits of the purse total before dividing by four.
+    //   With 65,540 pfennigs the party pays just one pfennig.
     // BUG: R039+0x4375..0x4394 shifts only AX of purse-in-pfennigs (root 1367:00F2, DX:AX) right by two (`shr ax,2` at R039+0x4384) and
     //   pays that: the quarter wraps at 65536 pfennigs (about 273 florins), a larger purse pays far less than a quarter.
     //   Fixed (FixEdwardPurse): a true quarter of the whole purse from its 32-bit pfennig total (the purse is set from the total, not

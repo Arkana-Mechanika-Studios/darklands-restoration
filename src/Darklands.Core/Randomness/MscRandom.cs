@@ -73,7 +73,7 @@ public sealed class MscRandom(uint seed = 1) : IRandomSource
     public int Below(int n) => NextRaw() % (n > 1 ? n : 2);
 
     // orig: roll-n root 0410:0008 (0410:0008) matched; tests: CoreValuesOracleTests (Oracle:core.json)
-    // C: ((unsigned long)(unsigned)(rand() << 1) * (unsigned)n) >> 16: the doubled value and n are unsigned 16-bit.
+    // C: Double the 15-bit draw and multiply it by the low 16 bits of n. Return the high word of the unsigned product.
     public int Scaled(int n)
     {
         var doubled = (ushort)(NextRaw() << 1);

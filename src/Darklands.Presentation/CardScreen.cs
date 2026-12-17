@@ -27,7 +27,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     internal static (int X, int Y, int Width, int Height) TextArea => (TextAreaX, TextAreaY, TextAreaWidth, TextAreaHeight);
 
     /// <summary>Option lines are drawn as this colour by xor (colour word 0x380), invisible until the fade (see GreyThePicture).</summary>
-    // orig: `if (color == 1) w->color = 0x380;` in text-paint-wrapped root 0265:0134 at the first option marker: colour 0x80, and bits 8..9 = 3 make the driver xor it in (TextMode)
+    // orig: At the first option marker, text-paint-wrapped root 0265:0134 changes colour 1 to 0x380. The low byte selects 0x80 and bits 8 and 9 select XOR drawing (TextMode).
     private const byte OptionColor = 0x80;
 
     private enum Mode
@@ -1065,7 +1065,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     }
 
     /// <summary>The background of the side window behind a message: one member's row, or the whole column.</summary>
-    // orig: in R043+0x27E6 and R043+0x29D0: for the whole column `for (v = 0; v < 0xc6; v += 0xb) gfx-picture-draw(screen-memory-pointer, 3, v, DS:A628)` then gfx-rect-copy(screen-memory-pointer, 3, 1, 0x36, 0xc6, side-window, 3, 1); for member `who` gfx-picture-draw(side-window, 3, who * 0x28 + 1, DS:A626)
+    // orig: R043+0x27E6 and R043+0x29D0 draw DS:A628 every 11 pixels down the column at x 3, starting at y 0. For a single member, draw DS:A626 at x 3, one pixel below the top of the 40-pixel row.
     // C: the column strips are drawn on the picture page (screen-memory-pointer) and only its rows 1 .. 0xC6, columns 3 .. 0x38 are copied to the screen; the strips stay on that page's panel column, which nothing here copies back (Redraw draws the panel again).
     private static void SideWindowBackground(GameUi ui, int member)
     {
@@ -1140,7 +1140,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         }
     }
 
-    // orig: R043+0x1E30 (150B:13A0): `if (pointer-column < 0x3c) { m = pointer-row / 0x28; if (party-headcount > m && party[m].status) { member-sheet-overlay-entry(m); party-panel-frame-set; party-panel-row-set; 13f2(); return 1; } } return 0`
+    // orig: R043+0x1E30 (150B:13A0) handles clicks left of x 60. An occupied 40-pixel row opens the sheet and returns success. DOS redraws the panel and card afterwards.
     private bool OpenSheetAt(int y, bool refresh)
     {
         var member = y / PartyPanel.RowHeight;

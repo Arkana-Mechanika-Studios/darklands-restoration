@@ -56,7 +56,7 @@ public sealed class Cinematics(GameUi ui)
     ];
 
     /// <summary>Music cue played with the death animation.</summary>
-    // orig: the tune 12h then, unless DS:0BF2, root 030B:0004("death") and `if (kbhit()) getch();` in the "everybody is down" branch of
+    // orig: In the branch where everyone is down, play tune 12h. Unless DS:0BF2 is set, run root 030B:0004("death") and consume a pending key. See
     //   root 03A1:000A (the cue plays even when the animations are switched off)
     private const int DeathCue = 0x12;
 

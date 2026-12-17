@@ -42,7 +42,7 @@ public sealed class ItemStores
 
     /// <summary>Copies store <paramref name="handle"/> into the working table (none for −1); the table's entries after it stay.</summary>
     // orig: stash-load R035+0x1350 (1462:1350) matched; tests: TradingAndLootTests
-    // C: `q++; q += handle * 2 - 1; p += *q; p += *++q << 8; DS:89F6 = *p++;` then {id word, qual, cnt} per entry (p a far pointer: 16-bit offsets).
+    // C: The 16-bit little-endian offset at twice the handle locates the count copied to DS:89F6. Each entry has a word ID and one byte each for quality and quantity.
     // DORMANT: "No cache file" (cache.tmp missing) prints and exits to DOS; the file is always present here.
     // DIVERGENCE: a store read past the file's end reads the heap after its buffer in the original (handle 0's offset is bytes 0..1, a handle past
     // the table a zero offset word or the stores' bytes); an empty store here.
@@ -143,7 +143,7 @@ public sealed class ItemStores
     /// a known store rewrites the file.
     /// </summary>
     // orig: stash-screen-close R035+0x04BC (1462:04BC) and stash-store R035+0x1468 (1462:1468) matched; tests: TradingAndLootTests
-    // C: `if (DS:89F6 != 0) stash-store(locations[location-now]->cache); else locations[location-now]->cache = -1;` (DS:89F0, the count written, is DS:89F6).
+    // C: If DS:89F6 is nonzero, save the store at this location with that count in DS:89F0. Otherwise mark the location as having no store (handle -1).
     // BUG: OriginalBehaviour.FixInnCacheRewrite - a known store's rewrite (stash-store R035+0x1468) lays the file out with a 101-byte header over offsets of a 198-byte one.
     // BUG: OriginalBehaviour.FixCacheStoreLimit - the append (stash-store(-1) R035+0x1468, the offset written at R035+0x1532) has no limit: the 99th store's offset lands at 198..199, over store 1's count byte and its first item.
     public void Close(Location place, IReadOnlyList<StoredItem> items, OriginalBehaviour? behaviour = null, IReadOnlyList<Location>? places = null)
@@ -252,8 +252,8 @@ public sealed class ItemStores
     /// <summary>Adds a store at the end of the file (as a place without one does when its screen closes); returns its handle.</summary>
     public int Add(IEnumerable<StoredItem> items) => Append([.. items]);
 
-    // C: stash-store(-1): `fgetc(fp); ncache = fgetc(fp); fseek(fp, 0L, 2); pos = ftell(fp); fputc(DS:89F0, fp); _dos_write(entries);
-    // C: fseek(fp, (long)((ncache + 1) * 2), 0); fputc(pos); fputc(pos >> 8); fseek(fp, 1L, 0); fputc(++ncache, fp); locations[location-now]->cache = ncache;`
+    // C: Read the store count at byte 1. Append the entry count (DS:89F0) and entries at the old end of the file.
+    // C: Write that starting offset as a little-endian word at twice the new handle, then update byte 1 with the handle.
     // C: no limit: the 99th store's offset lands at 198..199, on the first store's count byte and the low byte of its first item.
     private int Append(IReadOnlyList<StoredItem> items)
     {
@@ -270,10 +270,10 @@ public sealed class ItemStores
         return (short)ncache;
     }
 
-    // C: stash-store(handle) on a known store: the file read into a buffer, reopened without truncation (fdopen "wb" on a handle opened for
-    // C: writing: bytes past the new end stay), `n = *q++; ncache = *q++; p += (char)*q;`, n and ncache written, n zero bytes, then each store
-    // C: i < ncache in turn at the file position reached, its offset written at (i + 1) * 2: store `handle` from the working table
-    // C: (`k = *p++; p += k << 2;` skips its old bytes), the others copied from p (`k = *p; _dos_write(p, (k << 2) + 1); p += (k << 2) + 1;`).
+    // C: For an existing store, read the old file and reopen it without truncation. Locate the first store using
+    // C: the signed low byte of its offset. Write the table length and store count, then clear the table to that length.
+    // C: Visit stores in handle order and record each new offset as a little-endian word. Replace the selected store
+    // C: with the working items. For each other store, copy its count byte and four bytes per item from the old file.
     // BUG: the rewrite finds store 1 by the signed low byte of its offset (p = buf + (signed char)buf[2], cbw R035+0x1615 after the load at R035+0x15A2): with store 1 at 0x80 or later (a table of 128 bytes or more, the 198-byte one of a game's file too) the other stores are copied from the wrong bytes; and it reopens the file without truncating it (R035+0x15DD, mode 1), so bytes left after a shrunk store stay and a store appended after them is later copied into an earlier one. The compact layout (126-byte table, store 1 at 126) avoids the first; the second is reproduced.
     //   Decision: covered, by the data-safety switches FixInnCacheRewrite and FixCacheStoreLimit, on in Original and Fixed (the user's choice, 2026-11-25).
     // C: The header becomes n + 2 = 101 bytes; p starts at the low byte of store 1's offset taken as a signed char, which for the 198-byte
