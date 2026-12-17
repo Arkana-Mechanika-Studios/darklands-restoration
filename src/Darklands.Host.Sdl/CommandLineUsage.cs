@@ -44,6 +44,8 @@ internal static class CommandLineUsage
           --no-natural-terrain       a picture pack's taller terrain pictures not used (its standard ones are)
           --no-smooth-travel         a picture pack's traveller atlas not used (the eight original frames, original order)
           --no-traveller-shadow      no shadow under a picture pack's traveller
+          --terrain-layering | --no-terrain-layering   a picture pack's foreground masks put the traveller behind
+                                     trees, ridges and roofs | not (the default)
           --no-banner | --no-intro   skip the start-up screen | the opening animation
           --saves <folder>           where the saved games go
           --screenshots <folder>     where the screenshots go

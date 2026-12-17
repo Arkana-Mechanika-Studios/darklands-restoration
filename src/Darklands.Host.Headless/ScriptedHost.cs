@@ -55,7 +55,10 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
 
     private static HdRenderer? _hdRenderer;
 
-    /// <summary>The travel-art options of the shots (the settings' display.naturalTerrain, smoothTravel, travellerShadow; the travelart step).</summary>
+    /// <summary>
+    /// The travel-art options of the shots (the settings' display.naturalTerrain, smoothTravel, travellerShadow, terrainLayering; the
+    /// travelart and layering steps).
+    /// </summary>
     public static TravelArtOptions TravelArt
     {
         get => _travelArt;

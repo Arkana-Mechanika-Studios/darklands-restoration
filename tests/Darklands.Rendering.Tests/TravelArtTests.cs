@@ -8,7 +8,7 @@ namespace Darklands.Rendering.Tests;
 /// smooth movement on the renderer's own clock, and partial repaints equal to full ones. Every fixture is synthetic: small solid
 /// pictures made here.
 /// </summary>
-public sealed class TravelArtTests
+public sealed partial class TravelArtTests
 {
     private const uint Red = 0xFFFF0000, Blue = 0xFF0000FF, Orange = 0xFFFF8000, White = 0xFFFFFFFF, Green = 0xFF00A000;
     private const byte Back = 2;

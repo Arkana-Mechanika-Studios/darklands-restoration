@@ -22,6 +22,11 @@ namespace Darklands.Rendering;
 /// place in the order; with a traveller atlas the party's pictures are left out of the order and the figure is drawn once after
 /// all of them, its shadow first (<see cref="TravelMotion"/>). The rectangles painted again then include the raised tops and the
 /// figure's previous and current extent. Without travel art, or with every option off, the painting is exactly the one above.</para>
+/// <para>Terrain layering (<see cref="TravelArtOptions.TerrainLayering"/>, off by default): where a taller picture of the traveller's
+/// own pack has a foreground mask (<see cref="ForegroundMasks"/>), the part of it in front of the figure's boots is laid back over
+/// the figure and its shadow (<see cref="ForegroundCover"/>), inside the figure's cell only. A party at rest fades into full view
+/// (<see cref="TravelMotion.Cover"/>, on the renderer's own clock) and the cover comes back smoothly when it walks on. Without such
+/// masks, or off, nothing changes.</para>
 /// New code (replacement graphics, not part of the game; MAPTILES-Q2; DESIGN-canopy-travel-art-2026-12-16). Deterministic for the
 /// same layers and the same clock readings.
 /// </remarks>
@@ -31,7 +36,9 @@ internal sealed class MapLayerPainter(HdPack pack)
     private const int MaxScale = 8;
 
     private readonly Dictionary<(int Owner, string? Season), RgbaImage?> _pictures = [];
-    private readonly Dictionary<(int Owner, string? Season), (RgbaImage Picture, TerrainArt Art)?> _taller = [];
+    private readonly Dictionary<(int Owner, string? Season), (RgbaImage Picture, TerrainArt Art, string Name)?> _taller = [];
+    private readonly Dictionary<(int Owner, string? Season), ForegroundMask?> _foreground = [];
+    private readonly ForegroundCover _cover = new();
     private readonly Dictionary<int, PaletteEffect?> _effects = [];
     private readonly Dictionary<int, (int Heading, int Frame)?> _poses = [];
     private RgbaImage? _texture;
@@ -45,6 +52,8 @@ internal sealed class MapLayerPainter(HdPack pack)
     private TravellerArt? _travellerArt;
     private TravelMotion? _motion;
     private TravelMotion.Pose? _pose;
+    // the strength of terrain layering's cover for the figure shown last (TravelMotion.Cover: it fades at rest)
+    private float _coverStrength = 1;
 
     /// <summary>The travel-art display options (presentation only; a change paints the layer again and snaps the figure).</summary>
     public TravelArtOptions Options { get; set; } = TravelArtOptions.Standard;
@@ -81,7 +90,10 @@ internal sealed class MapLayerPainter(HdPack pack)
         }
         // the figure: snapped on a new visit, a repaint of everything, a change of options, or when the map moved under the marker
         var shownBefore = _pose;
-        _pose = Traveller() is { } motion ? Pose(motion, layer, discontinuity: full || terrainMoved) : null;
+        var coverBefore = _coverStrength;
+        var motion = Traveller();
+        _pose = motion is not null ? Pose(motion, layer, discontinuity: full || terrainMoved) : null;
+        _coverStrength = _pose is not null ? motion!.Cover : 1;
         if (full)
         {
             _texture = new RgbaImage(areaWidth * scale, areaHeight * scale);
@@ -96,6 +108,11 @@ internal sealed class MapLayerPainter(HdPack pack)
             if (shownBefore != _pose)
             {
                 changed = Union(Union(changed, Extent(shownBefore)), Extent(_pose));
+            }
+            // the figure standing while the cover fades (or comes back): only its cell is painted again
+            if (_coverStrength != coverBefore && Layering)
+            {
+                changed = Union(changed, Extent(_pose));
             }
             if (changed is { } dirty)
             {
@@ -162,6 +179,7 @@ internal sealed class MapLayerPainter(HdPack pack)
         {
             Array.Fill(texture.Argb, background, y * texture.Width + x0, x1 - x0);
         }
+        var cover = BeginCover(scale, (x0, y0, x1, y1));
         foreach (var item in layer.Items)
         {
             // with the traveller drawn after the map, the party's pictures are not drawn in the order (one figure, no second marker)
@@ -185,6 +203,7 @@ internal sealed class MapLayerPainter(HdPack pack)
             {
                 // the companion in its own colours (season files: never recoloured; it is not used with palette seasons, see Raise)
                 var picture = taller.Picture;
+                cover?.Picture(picture, Foreground(item.Owner, layer.Season), left, top, width, height);
                 for (var y = first; y < last; y++)
                 {
                     var v = (int)((long)(y - top) * picture.Height / height);
@@ -198,6 +217,7 @@ internal sealed class MapLayerPainter(HdPack pack)
             {
                 var effect = layer.OwnPalette is { } own ? Effect(item.Owner, own, palette) : null;
                 var pixels = ScreenOwners.PixelsOf(item.Owner);
+                cover?.Picture(picture, null, left, top, width, height);
                 for (var y = first; y < last; y++)
                 {
                     var v = (int)((long)(y - top) * picture.Height / height);
@@ -227,6 +247,7 @@ internal sealed class MapLayerPainter(HdPack pack)
                         if (index != 0)
                         {
                             texture.Argb[y * texture.Width + x] = palette[index] | 0xFF000000u;
+                            cover?.Opaque(x, y);
                         }
                     }
                 }
@@ -235,8 +256,50 @@ internal sealed class MapLayerPainter(HdPack pack)
         // the traveller once, over every map picture (the frame's text and pointer stay above it), only inside the painted rectangle
         if (_pose is { } pose)
         {
+            // with terrain layering, the terrain in front of the boots is laid back over the figure and its shadow
+            cover?.Keep(texture);
             _motion!.Draw(pose, texture, scale, (x0, y0, x1, y1), _options.TravellerShadow && _travellerArt is { Shadow: true });
+            cover?.LayBack(texture);
         }
+    }
+
+    /// <summary>
+    /// The foreground cover for a painting of the texture rectangle <paramref name="painted"/>, started where it meets the figure's cell;
+    /// null without terrain layering (the option off, no taller pictures, no smooth traveller) or when the figure is not in it.
+    /// </summary>
+    private ForegroundCover? BeginCover(int scale, (int X0, int Y0, int X1, int Y1) painted)
+    {
+        if (!Layering || _coverStrength <= 0 || _pose is not { } shown || _travellerArt is not { } art || Extent(shown) is not { } cell)
+        {
+            return null;
+        }
+        var (areaX, areaY, _, _) = MapLayer.Area;
+        var (x0, y0) = (Math.Max((cell.X - areaX) * scale, painted.X0), Math.Max((cell.Y - areaY) * scale, painted.Y0));
+        var (x1, y1) = (Math.Min((cell.X + cell.Width - areaX) * scale, painted.X1), Math.Min((cell.Y + cell.Height - areaY) * scale, painted.Y1));
+        if (x1 <= x0 || y1 <= y0)
+        {
+            return null;
+        }
+        // the boots' row on the texture: the marker's anchor of the same pose the figure is drawn at
+        _cover.Begin(x0, y0, x1, y1, (shown.Y + art.AnchorY * shown.Size / TravellerArt.MarkerUnits - areaY) * scale, _coverStrength);
+        return _cover;
+    }
+
+    /// <summary>Whether terrain layering is asked for and can be drawn (it needs the taller pictures of natural terrain).</summary>
+    private bool Layering => _options.TerrainLayering && _options.NaturalTerrain;
+
+    /// <summary>
+    /// The foreground mask of an icon's taller picture in a season step, when it comes from the pack of the traveller being drawn
+    /// (<see cref="HdPack.Foreground"/>); null for none.
+    /// </summary>
+    private ForegroundMask? Foreground(int owner, string? season)
+    {
+        if (!_foreground.TryGetValue((owner, season), out var mask))
+        {
+            mask = _travellerArt is { } art && Taller(owner, season) is { } taller ? pack.Foreground(taller.Name, art) : null;
+            _foreground[(owner, season)] = mask;
+        }
+        return mask;
     }
 
     // ---- travel art (New code, DESIGN-canopy-travel-art-2026-12-16) ----
@@ -258,7 +321,7 @@ internal sealed class MapLayerPainter(HdPack pack)
     /// The taller companion of an icon in a season step: the companion of the very name the standard picture was found by (step, season
     /// or base; <see cref="Picture"/>), from the layer that supplied it (<see cref="HdPack.Taller"/>); null for none.
     /// </summary>
-    private (RgbaImage Picture, TerrainArt Art)? Taller(int owner, string? season)
+    private (RgbaImage Picture, TerrainArt Art, string Name)? Taller(int owner, string? season)
     {
         if (!_taller.TryGetValue((owner, season), out var taller))
         {
@@ -267,7 +330,7 @@ internal sealed class MapLayerPainter(HdPack pack)
             {
                 // the first candidate with a picture is the one drawn: only its own companion goes with it
                 var winner = MapSeasons.Candidates(name, season).FirstOrDefault(candidate => pack.Find(candidate) is { Width: > 0, Height: > 0 });
-                taller = winner is null ? null : pack.Taller(winner);
+                taller = winner is not null && pack.Taller(winner) is { } found ? (found.Picture, found.Art, winner) : null;
             }
             _taller[(owner, season)] = taller;
         }

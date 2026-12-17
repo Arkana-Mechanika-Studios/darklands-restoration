@@ -253,6 +253,49 @@ names are no game picture's). They do count and load them (more memory, a higher
 A minimal working example (16x12, one taller tree and a 9x8-cell traveller, all written by hand) is
 `docs/travel-art-example/`.
 
+### Terrain layering (optional)
+
+Since 1.3, off by default (`display.terrainLayering`, `--terrain-layering`; [SETTINGS.md](SETTINGS.md)). With taller
+terrain pictures and the smooth traveller, the traveller is always drawn over the map's pictures (`"aboveTerrain"`), also when
+it walks behind a tree, a ridge or a roof. A pack may add **foreground masks** for its taller pictures; with the setting on,
+the part of a taller picture that stands in front of the traveller's boots is then drawn over the traveller and its shadow:
+
+```text
+my-map-style/
+  travel-art.json           unchanged (version 1, "layer": "aboveTerrain")
+  travel-art/
+    PICS/                   the taller pictures
+    foreground-v1.bin       their foreground masks (optional)
+```
+
+* For each taller picture that has one, a mask gives per picture pixel its **coverage** (0: not part of a foreground object; up
+  to 255: wholly) and its **root row**, the picture row where that object meets the ground (a clump of trees, a peak, a group
+  of roofs; ground, roads and fields have coverage 0). The traveller is behind a pixel when that row lies below the row of its
+  boots on the picture, eased over seven rows of a 96-row picture (a taller picture's rows count in proportion: fourteen at 192
+  rows); a picture drawn later over it (a road, a lower row's tree) takes the cover away by its own alpha.
+* The file, version 1 (little-endian): `WPFGMASK`, version (uint16, 1), 0 (uint16), the number of masks (uint32); then for each
+  mask the name's length (uint16) and the name (UTF-8: the taller picture's file inside the terrain directory, `/` between
+  folders, with `.png`: `MAPICONS.PIC#r9c0.winter.png`), its width and height (uint16 each: the taller pictures' size, at most
+  2048), the SHA-256 of the decoded picture it was made for (32 bytes: its pixels row by row, 4 bytes each in the order blue,
+  green, red, alpha), the length of the packed data (uint32) and the data: raw DEFLATE of the `width * height` coverage bytes
+  row by row, then the `width * height` root rows (uint16 each, 0 to the height).
+* A mask belongs to one taller picture under its exact name, size and pixels: a season file's picture needs its own mask (a
+  winter picture never takes the summer one's), and a mask is used only when the traveller drawn comes from the same pack. A
+  picture changed in place keeps no foreground (said once on the console) until its mask is made again.
+* Without the file, with the setting off, with `naturalTerrain` or `smoothTravel` off, or for the waiting pose (the original's
+  own frames), the drawing is exactly as without terrain layering. A file of another version, too large (over 64 MB, or masks
+  that would take over 128 MB unpacked), or broken is said once on the console and not used; a mask that does not fit its
+  picture is left out alone (one line says how many); the taller pictures, the traveller, its shadow and the pack work as before
+  either way. A mask is unpacked only when terrain layering first draws its picture.
+* A peak or a roof may hide the traveller wholly for a moment while it walks, as a tree in front of it would. **A resting party
+  fades into full view**: about half a second after its last step the cover starts to fade, and half a second later the
+  traveller and its shadow are drawn whole; when it walks on, the cover comes back over the same half second. This runs on the
+  window's own clock and changes nothing in the game (a headless shot, which has no clock, draws the cover as the masks say).
+
+**Builds without terrain layering** never read `foreground-v1.bin` (it is no picture: the launcher does not count it) and draw the
+pack as before. In a zip, list it in `CONTENTS.sha256` like every other file; the pack's content hash then changes, as with any
+added file.
+
 ### `pack.json`
 
 Optional; it names files that are not called after their asset, and its entries win over the file names:

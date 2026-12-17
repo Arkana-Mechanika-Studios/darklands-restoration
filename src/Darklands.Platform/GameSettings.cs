@@ -47,6 +47,9 @@ public sealed class GameSettings
     /// <summary>false: the traveller casts no shadow (null/true: it does when the pack allows it).</summary>
     public bool? TravellerShadow { get; set; }
 
+    /// <summary>true: terrain layering, a pack's foreground masks put the traveller behind trees, ridges and roofs (null/false: off).</summary>
+    public bool? TerrainLayering { get; set; }
+
     /// <summary>One of <see cref="SoundCards"/>.</summary>
     public string? SoundCard { get; set; }
 

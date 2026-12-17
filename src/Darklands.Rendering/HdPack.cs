@@ -29,6 +29,8 @@ public sealed class HdPack
     private readonly Dictionary<string, RgbaImage?> _loaded = new(StringComparer.Ordinal);
     private readonly List<string> _problems;
     private readonly Lock _gate = new();
+    // where a problem found after the start is told as it is found (ReportProblems); none until a host asks
+    private Action<string>? _later;
     // the travel art (travel-art.json) of each picture layer in load order, and the layer each key's file comes from (a key added by
     //   WithLayer: none); a picture's enhancement is only ever taken from the layer that supplied the picture (DESIGN-canopy-travel-art)
     private readonly IReadOnlyList<TravelArt?> _art;
@@ -72,6 +74,27 @@ public sealed class HdPack
                 return [.. _problems];
             }
         }
+    }
+
+    /// <summary>
+    /// The problems found so far (<see cref="Problems"/>), and from now on each new one told to <paramref name="later"/> as it is
+    /// found: a travel art picture or a foreground mask is read only when first drawn, long after a host printed the pack's problems
+    /// at the start. Both in one step, so a host that prints the list and passes its console misses none and tells none twice.
+    /// </summary>
+    public IReadOnlyList<string> ReportProblems(Action<string> later)
+    {
+        lock (_gate)
+        {
+            _later = later;
+            return [.. _problems];
+        }
+    }
+
+    /// <summary>A problem found, kept with the others and told where the host asked (<see cref="ReportProblems"/>); under the gate.</summary>
+    private void AddProblem(string problem)
+    {
+        _problems.Add(problem);
+        _later?.Invoke(problem);
     }
 
     /// <summary>The key an asset name or a file path is found by: <c>/</c> for <c>\</c>, <c>_</c> for <c>:</c>, upper case.</summary>
@@ -289,7 +312,11 @@ public sealed class HdPack
         lock (_gate)
         {
             // the added pictures come from no picture layer: they never take a layer's travel art
-            return new HdPack(Folder, files, [.. _problems], Map, _art, new Dictionary<string, int>(_origin, StringComparer.Ordinal)) { _declaresMap = _declaresMap };
+            // (the problems found later are told where this pack's were: the travel art and its masks are shared)
+            return new HdPack(Folder, files, [.. _problems], Map, _art, new Dictionary<string, int>(_origin, StringComparer.Ordinal))
+            {
+                _declaresMap = _declaresMap, _later = _later,
+            };
         }
     }
 
@@ -372,7 +399,7 @@ public sealed class HdPack
             }
             if (problem is not null)
             {
-                _problems.Add(problem);
+                AddProblem(problem);
             }
             _loaded[path] = image;
             return image;
@@ -428,6 +455,29 @@ public sealed class HdPack
         }
     }
 
+    /// <summary>
+    /// The foreground mask of the taller picture of an asset name exactly as the pack resolved it (<see cref="Taller"/>), for terrain
+    /// layering: only when the layer that supplied the standard picture has that taller picture, a mask for it, and the very traveller
+    /// <paramref name="traveller"/> being drawn (the figure and the objects that hide it come from one pack), and the mask was made
+    /// for that picture's very pixels (<see cref="ForegroundMasks.MaskOf"/>); null otherwise. Unpacked on the first call only.
+    /// </summary>
+    internal ForegroundMask? Foreground(string assetName, TravellerArt traveller)
+    {
+        if (ArtOf(assetName) is not { Terrain: { } terrain, Foreground: { } masks } art || !ReferenceEquals(art.Traveller, traveller)
+            || terrain.FileOf(assetName) is not { } file
+            || LoadSized(file, terrain.FootprintWidth, terrain.FootprintHeight + terrain.ExtraTop, TallerPicture) is not { } picture)
+        {
+            return null;
+        }
+        return masks.MaskOf(file, picture, problem =>
+        {
+            lock (_gate)
+            {
+                AddProblem($"travel art: {problem}");
+            }
+        });
+    }
+
     /// <summary>The traveller's atlas picture (read once; null when it cannot be read, told once).</summary>
     internal RgbaImage? Atlas(TravellerArt traveller) =>
         LoadSized(traveller.Atlas, traveller.CellWidth * traveller.Columns, traveller.CellHeight * traveller.Rows, TravellerAtlas);
@@ -451,7 +501,7 @@ public sealed class HdPack
                 {
                     if (_loaded.TryAdd(path, null))
                     {
-                        _problems.Add($"travel art: {path}: {what} is {w}x{h}, not {width}x{height}; the standard picture is drawn");
+                        AddProblem($"travel art: {path}: {what} is {w}x{h}, not {width}x{height}; the standard picture is drawn");
                     }
                 }
                 return null;
@@ -463,7 +513,7 @@ public sealed class HdPack
             {
                 if (_loaded.TryAdd(path, null))
                 {
-                    _problems.Add($"travel art: {path}: {e.Message}; the standard picture is drawn");
+                    AddProblem($"travel art: {path}: {e.Message}; the standard picture is drawn");
                 }
             }
             return null;

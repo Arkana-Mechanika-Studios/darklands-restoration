@@ -162,6 +162,8 @@ var cli = new CommandLineOptions
     NoNaturalTerrain = arguments.Remove("--no-natural-terrain"),
     NoSmoothTravel = arguments.Remove("--no-smooth-travel"),
     NoTravellerShadow = arguments.Remove("--no-traveller-shadow"),
+    TerrainLayering = arguments.Remove("--terrain-layering"),
+    NoTerrainLayering = arguments.Remove("--no-terrain-layering"),
     NoConsole = arguments.Remove("--no-console"),
     Dev = arguments.Remove("--dev"),
     NoMouseWheel = arguments.Remove("--no-mouse-wheel"),
@@ -379,7 +381,10 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     host.Filter = settings.Filter;   // the picture filter (docs/SETTINGS.md, display.filter): only how the window shows the frame
     host.Curvature = settings.CrtCurvature;
     // a picture pack's travel art (docs/PACKS.md "Travel art"): presentation only, every renderer the host gets follows these
-    host.TravelArt = new TravelArtOptions(settings.NaturalTerrain, settings.SmoothTravel, settings.TravellerShadow);
+    host.TravelArt = new TravelArtOptions(settings.NaturalTerrain, settings.SmoothTravel, settings.TravellerShadow)
+    {
+        TerrainLayering = settings.TerrainLayering,
+    };
     // input.mouseWheel (docs/SETTINGS.md): the wheel gives up / down where they move a selection; the game plays the same
     host.MouseWheelArrows = settings.MouseWheel;
     var textFont = settings.TextFont ?? LocalPaths.Get("textfont", "DARKLANDS_TEXT_FONT");
@@ -440,7 +445,8 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     if ((settings.HdPack is { } hdPack ? [hdPack] : Array.Empty<string>()).Concat(mods.PictureLayers).ToList() is { Count: > 0 } pictureFolders)
     {
         var pack = HdPack.Load(pictureFolders);
-        pack.Problems.ToList().ForEach(Console.Error.WriteLine);
+        // what is wrong now, and what is found when first drawn (travel art pictures, foreground masks)
+        pack.ReportProblems(Console.Error.WriteLine).ToList().ForEach(Console.Error.WriteLine);
         _ = pack.PreloadAsync();
         host.Renderer = new HdRenderer(pack);
     }
@@ -599,7 +605,8 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
         // the pictures: the picture pack, the mods' layers over it, the gameplay mods' card pictures as at the start
         var pictureFolders = (settings.HdPack is { } hd ? [hd] : Array.Empty<string>()).Concat(again.PictureLayers).ToList();
         var pictures = pictureFolders.Count > 0 ? HdPack.Load(pictureFolders) : HdPack.Empty;
-        lines.AddRange(pictures.Problems);
+        // (what is found later, when first drawn, goes to the console)
+        lines.AddRange(pictures.ReportProblems(Console.Error.WriteLine));
         var cardPictures = settings.ModPictures == Darklands.Platform.ModPictureMode.Full && game.Ui.ModPictures.All.Count > 0;
         if (cardPictures)
         {

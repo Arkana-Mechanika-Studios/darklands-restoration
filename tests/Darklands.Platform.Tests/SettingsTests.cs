@@ -82,6 +82,22 @@ public class SettingsParsingTests
 
     /// <summary>The SoundFont file: relative to the settings file's folder; --soundfont replaces it.</summary>
     [Fact]
+    public void TerrainLayeringIsOffUnlessTheFileOrTheCommandLineTurnsItOn()
+    {
+        static ResolvedSettings With(CommandLineOptions cli, bool? file) => ResolvedSettings.Resolve(cli, _ => null, new GameSettings { TerrainLayering = file });
+        Assert.False(With(new CommandLineOptions(), null).TerrainLayering);
+        Assert.True(SettingsFile.Parse("""{ "display": { "terrainLayering": true } }""").Settings.TerrainLayering);
+        Assert.True(With(new CommandLineOptions(), true).TerrainLayering);
+        Assert.True(With(new CommandLineOptions { TerrainLayering = true }, null).TerrainLayering);
+        Assert.False(With(new CommandLineOptions { NoTerrainLayering = true }, true).TerrainLayering);
+        Assert.False(With(new CommandLineOptions { TerrainLayering = true, NoTerrainLayering = true }, null).TerrainLayering);
+        // either option fixes the key for the launcher; the other travel-art keys keep their defaults
+        Assert.Equal("--terrain-layering", new CommandLineOptions { TerrainLayering = true }.Overrides(_ => null)["display.terrainLayering"]);
+        var standard = With(new CommandLineOptions(), null);
+        Assert.True(standard.NaturalTerrain && standard.SmoothTravel && standard.TravellerShadow);
+    }
+
+    [Fact]
     public void TheSoundFontIsAPathAndTheCommandLineWins()
     {
         using var scratch = new Scratch();

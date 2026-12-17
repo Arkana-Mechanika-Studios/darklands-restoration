@@ -34,7 +34,9 @@ using Darklands.Rendering;
 //                                shot also saves <name>.hd.png, the frame with the replacements at hdscale:<n> (default 4) x 320x200,
 //                                and <name>.assets.txt, the asset names on the screen (the names a pack's PNG files take)
 //   travelart:<parts>            a picture pack's travel art in the HD shots (docs/PACKS.md): the parts on among terrain,
-//                                traveller, shadow (e.g. travelart:terrain,traveller; travelart:off for none); default: the settings' display keys
+//                                traveller, shadow, layering (e.g. travelart:terrain,traveller; travelart:off for none); default: the settings'
+//                                display keys
+//   layering:on|off              terrain layering in the HD shots alone (display.terrainLayering), the other parts as above
 //   languagepack:<folder>        a translation pack (docs/LOCALISATION.md; also from --settings): the screens' words in its language
 //   fontpack:<folder>            a font pack (pack.json "fonts": true; also from --settings): the text in its fonts
 //
@@ -264,15 +266,20 @@ var romsStep = TakeStep("mt32roms:") ?? resolved.Mt32Roms;
 var hdPackStep = TakeStep("hdpack:") ?? fileSettings.HdPack;
 var hdScaleStep = TakeStep("hdscale:");
 // a picture pack's travel art in the HD shots (docs/PACKS.md "Travel art"): the settings' display keys, or travelart:<list> naming the
-//   parts on (terrain, traveller, shadow; "off" for none)
+//   parts on (terrain, traveller, shadow, layering; "off" for none); layering:on|off sets terrain layering alone
 ScriptedHost.TravelArt = TakeStep("travelart:") is { } travelArtStep
     ? new TravelArtOptions(travelArtStep.Contains("terrain", StringComparison.Ordinal), travelArtStep.Contains("traveller", StringComparison.Ordinal),
-        travelArtStep.Contains("shadow", StringComparison.Ordinal))
-    : new TravelArtOptions(resolved.NaturalTerrain, resolved.SmoothTravel, resolved.TravellerShadow);
+        travelArtStep.Contains("shadow", StringComparison.Ordinal)) { TerrainLayering = travelArtStep.Contains("layering", StringComparison.Ordinal) }
+    : new TravelArtOptions(resolved.NaturalTerrain, resolved.SmoothTravel, resolved.TravellerShadow) { TerrainLayering = resolved.TerrainLayering };
+if (TakeStep("layering:") is { } layeringStep)
+{
+    ScriptedHost.TravelArt = ScriptedHost.TravelArt with { TerrainLayering = layeringStep == "on" };
+}
 if (hdPackStep is not null)
 {
     var pack = HdPack.Load(hdPackStep);
-    pack.Problems.ToList().ForEach(Console.Error.WriteLine);
+    // what is wrong now, and what is found when first drawn (travel art pictures, foreground masks)
+    pack.ReportProblems(Console.Error.WriteLine).ToList().ForEach(Console.Error.WriteLine);
     ScriptedHost.HdRenderer = new HdRenderer(pack);
     ScriptedHost.HdScale = hdScaleStep is null ? 4 : int.Parse(hdScaleStep, System.Globalization.CultureInfo.InvariantCulture);
 }
@@ -630,7 +637,7 @@ if (modSteps.Count > 0)
     if (game.Mods.PictureLayers.Count > 0)
     {
         var pictures = HdPack.Load([.. hdPackStep is null ? Array.Empty<string>() : [hdPackStep], .. game.Mods.PictureLayers]);
-        pictures.Problems.ToList().ForEach(Console.Error.WriteLine);
+        pictures.ReportProblems(Console.Error.WriteLine).ToList().ForEach(Console.Error.WriteLine);
         ScriptedHost.HdRenderer = new HdRenderer(pictures);
         ScriptedHost.HdScale = hdScaleStep is null ? 4 : int.Parse(hdScaleStep, System.Globalization.CultureInfo.InvariantCulture);
     }

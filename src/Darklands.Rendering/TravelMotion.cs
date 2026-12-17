@@ -21,12 +21,29 @@ internal sealed class TravelMotion
     /// <summary>A longer gap between two samples (a menu, a pause, a load) snaps the figure to the marker.</summary>
     internal const double GapMilliseconds = 180;
 
+    /// <summary>
+    /// How long the figure stands still (after its last step has arrived) before terrain layering's cover starts to fade: long enough
+    /// that the short halts of a walk (a turn, a slower step, a camera shift) never show, short enough that a party that has stopped
+    /// is seen whole about a second later. The user's choice of 2026-12-17: a resting party is always fully visible.
+    /// </summary>
+    internal const double RestDelayMilliseconds = 500;
+
+    /// <summary>
+    /// How long the cover takes to fade away at rest, and to come back once the party walks again: half a second reads as a calm
+    /// fade and never as a pop.
+    /// </summary>
+    internal const double CoverFadeMilliseconds = 500;
+
     private readonly TravellerArt _art;
     private readonly RgbaImage _atlas;
     private readonly Dictionary<int, byte[]> _shadows = [];
     private Anchor? _last;
     private Point _from, _to;
     private double _start, _observed, _changed;
+    // the cover's strength (1: the terrain in front as it is; 0: none, the figure whole), when it was last brought up to date, and
+    //   when the marker last took a step to another place (frames turning on the spot, the settling after a stop and a snap are no
+    //   steps: the rest is counted from the last step)
+    private double _level = 1, _levelAt, _movedAt;
 
     /// <summary>The marker as the layer committed it: its frame rectangle's corner and side, its direction row and walking frame.</summary>
     internal readonly record struct Anchor(int X, int Y, int Size, int Heading, int Frame);
@@ -72,6 +89,14 @@ internal sealed class TravelMotion
     internal void Reset() => _last = null;
 
     /// <summary>
+    /// How strongly terrain layering lays the terrain in front back over the figure and its shadow for the last sample: 1 while the
+    /// party walks and for <see cref="RestDelayMilliseconds"/> after it stops, then down to 0 over <see cref="CoverFadeMilliseconds"/>
+    /// (eased), and back up the same way when it walks again. Always 1 without a clock (the committed pose, the same picture each
+    /// time). Counted in the renderer's own milliseconds, never in frames; presentation only.
+    /// </summary>
+    internal float Cover => (float)(_level * _level * (3 - 2 * _level));
+
+    /// <summary>
     /// The pose to draw for the committed marker <paramref name="now"/> (renderer milliseconds; null: no clock, the committed pose).
     /// <paramref name="discontinuity"/>: the map moved under the marker (a camera shift, a new visit): the figure snaps.
     /// </summary>
@@ -81,7 +106,13 @@ internal sealed class TravelMotion
         if (now is not { } time)
         {
             _last = null;
+            _level = 1;
             return Shown(new Point(marker.X, marker.Y, target), marker);
+        }
+        if (_last is null)
+        {
+            // first sight (a new visit, a reload, a new renderer): the cover as for a party that has just arrived
+            (_level, _levelAt, _movedAt) = (1, time, time);
         }
         var unit = Math.Ceiling(marker.Size / TravellerArt.MarkerUnits);
         if (_last is not { } previous || discontinuity || previous.Size != marker.Size || time - _observed > GapMilliseconds || time < _observed
@@ -113,6 +144,11 @@ internal sealed class TravelMotion
             _from = shown with { Phase = phase };
             _to = new Point(marker.X, y, target);
             _start = _changed = time;
+            // a step across the map (the party standing still keeps turning its frames on the spot: that is rest)
+            if (marker.X != previous.X || marker.Y != previous.Y)
+            {
+                _movedAt = time;
+            }
         }
         else if (time - _changed >= 2 * StepMilliseconds && (_to.X != marker.X || _to.Y != marker.Y))
         {
@@ -123,7 +159,28 @@ internal sealed class TravelMotion
         }
         _observed = time;
         _last = marker;
+        Fade(time);
         return Shown(Evaluate(time), marker);
+    }
+
+    /// <summary>
+    /// Brings the cover's strength up to <paramref name="time"/>: towards 0 for the part of the time since the last sample that the
+    /// figure has been at rest longer than the delay, towards 1 otherwise, at one whole fade per <see cref="CoverFadeMilliseconds"/>.
+    /// A long pause simply finishes the fade; a snap (a jump, the camera moving, a pause) is no step; the clock going back changes
+    /// nothing.
+    /// </summary>
+    private void Fade(double time)
+    {
+        var elapsed = time - _levelAt;
+        _levelAt = time;
+        if (elapsed <= 0)
+        {
+            return;
+        }
+        var restingSince = _movedAt + StepMilliseconds + RestDelayMilliseconds;
+        var resting = Math.Clamp(time - restingSince, 0, elapsed);
+        _level = Math.Min(1, _level + (elapsed - resting) / CoverFadeMilliseconds);
+        _level = Math.Max(0, _level - resting / CoverFadeMilliseconds);
     }
 
     // the atlas column of the marker's frame (row 0, the idle pose, has one)

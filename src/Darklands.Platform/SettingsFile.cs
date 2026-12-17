@@ -270,6 +270,7 @@ public static class SettingsFile
                 case "naturalTerrain": settings.NaturalTerrain = Boolean(key, property.Value) ?? settings.NaturalTerrain; break;
                 case "smoothTravel": settings.SmoothTravel = Boolean(key, property.Value) ?? settings.SmoothTravel; break;
                 case "travellerShadow": settings.TravellerShadow = Boolean(key, property.Value) ?? settings.TravellerShadow; break;
+                case "terrainLayering": settings.TerrainLayering = Boolean(key, property.Value) ?? settings.TerrainLayering; break;
                 case "modPictures":
                     if (Text(key, property.Value) is { } modPictures && !string.IsNullOrWhiteSpace(modPictures))
                     {

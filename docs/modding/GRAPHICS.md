@@ -231,6 +231,9 @@ put the taller ones, under the same file names, in a separate folder such as `tr
 small `travel-art.json` beside `pack.json`. Never put a taller picture in `PICS/` under a standard name: a build without
 travel art would squeeze it into the cell. The file's format, the atlas layout and the fallback rules are in
 [PACKS.md, "Travel art"](../PACKS.md#travel-art-optional); a minimal example is in `docs/travel-art-example/`.
+Such a pack may also carry foreground masks for its taller pictures (`travel-art/foreground-v1.bin`), so that a player who
+turns on terrain layering sees the traveller walk behind trees, ridges and roofs (a resting party fades into full view); see
+[PACKS.md, "Terrain layering"](../PACKS.md#terrain-layering-optional). Make a picture's mask again whenever you change the picture.
 
 Draw a taller picture as the standard one with room above it: the bottom part (96x72 at 32x24) must match the cell
 exactly, the extra rows on top (24 for 96x96) are for crowns, roofs and peaks, transparent where the ground shows.

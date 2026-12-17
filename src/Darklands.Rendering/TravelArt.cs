@@ -31,11 +31,12 @@ public sealed class TravelArt
 
     private static readonly JsonDocumentOptions Options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    private TravelArt(TerrainArt? terrain, TravellerArt? traveller, IReadOnlyList<string> refused)
+    private TravelArt(TerrainArt? terrain, TravellerArt? traveller, IReadOnlyList<string> refused, ForegroundMasks? foreground)
     {
         Terrain = terrain;
         Traveller = traveller;
         Refused = refused;
+        Foreground = foreground;
     }
 
     /// <summary>The taller terrain pictures (null: none, or not valid).</summary>
@@ -43,6 +44,12 @@ public sealed class TravelArt
 
     /// <summary>The traveller's atlas (null: none, or not valid).</summary>
     public TravellerArt? Traveller { get; }
+
+    /// <summary>
+    /// The foreground masks of the taller pictures (<see cref="ForegroundMasks.FileName"/>, read with them; null: none, not valid, or
+    /// no valid taller pictures). Used for terrain layering only (<see cref="TravelArtOptions.TerrainLayering"/>).
+    /// </summary>
+    public ForegroundMasks? Foreground { get; }
 
     /// <summary>
     /// The pictures the sidecar names but refused by their header (an atlas of another size, or one that cannot be read): never
@@ -103,7 +110,9 @@ public sealed class TravelArt
                         break;
                 }
             }
-            return terrain is null && traveller is null && refused.Count == 0 ? null : new TravelArt(terrain, traveller, refused);
+            // the optional foreground masks of the taller pictures (named by nothing in the sidecar: version 1 stays as it is)
+            var foreground = terrain is not null ? ForegroundMasks.Read(layer, terrain, what => problems.Add($"travel art: {what}")) : null;
+            return terrain is null && traveller is null && refused.Count == 0 ? null : new TravelArt(terrain, traveller, refused, foreground);
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -413,8 +422,16 @@ public sealed record TravellerArt(
 /// <param name="NaturalTerrain">Taller terrain pictures drawn from their cell's bottom up (else the standard pictures).</param>
 /// <param name="SmoothTravel">The traveller from the atlas, moving smoothly and drawn over the map (else the original's eight frames in the original's order).</param>
 /// <param name="TravellerShadow">The traveller's ground shadow (with <paramref name="SmoothTravel"/> and a pack that allows it).</param>
+/// <remarks>Also <see cref="TerrainLayering"/> (<c>display.terrainLayering</c>), set apart so that the three above keep their meaning.</remarks>
 public sealed record TravelArtOptions(bool NaturalTerrain, bool SmoothTravel, bool TravellerShadow)
 {
+    /// <summary>
+    /// Terrain layering (setting <c>display.terrainLayering</c>; off by default and in <see cref="Standard"/>): with the taller terrain
+    /// pictures and the smooth traveller of one pack that has foreground masks (<see cref="ForegroundMasks"/>), the traveller walking
+    /// behind a tree's, a ridge's or a roof's foot is drawn under it. Without such masks, or off, the drawing is exactly as without it.
+    /// </summary>
+    public bool TerrainLayering { get; init; }
+
     /// <summary>The defaults: everything a pack's travel art offers.</summary>
     public static TravelArtOptions Standard { get; } = new(true, true, true);
 

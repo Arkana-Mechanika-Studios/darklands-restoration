@@ -34,6 +34,12 @@ public sealed class CommandLineOptions
     /// <summary>--no-traveller-shadow: no shadow under the traveller (display.travellerShadow false).</summary>
     public bool NoTravellerShadow { get; set; }
 
+    /// <summary>--terrain-layering: terrain layering on (display.terrainLayering true).</summary>
+    public bool TerrainLayering { get; set; }
+
+    /// <summary>--no-terrain-layering: terrain layering off (display.terrainLayering false); wins over --terrain-layering.</summary>
+    public bool NoTerrainLayering { get; set; }
+
     public string? Sound { get; set; }
 
     public bool NoAudio { get; set; }
@@ -116,6 +122,8 @@ public sealed class CommandLineOptions
         By("display.naturalTerrain", NoNaturalTerrain, "--no-natural-terrain");
         By("display.smoothTravel", NoSmoothTravel, "--no-smooth-travel");
         By("display.travellerShadow", NoTravellerShadow, "--no-traveller-shadow");
+        By("display.terrainLayering", NoTerrainLayering, "--no-terrain-layering");
+        By("display.terrainLayering", TerrainLayering, "--terrain-layering");
         By("sound.card", NoAudio, "--no-audio");
         By("sound.card", Given(Sound), "--sound");
         By("sound.mt32Roms", Given(Mt32Roms), "--mt32-roms");
@@ -179,6 +187,12 @@ public sealed class ResolvedSettings
 
     /// <summary>The traveller's ground shadow, when the pack allows it (display.travellerShadow; presentation only; default true).</summary>
     public bool TravellerShadow { get; private init; } = true;
+
+    /// <summary>
+    /// Terrain layering: the traveller drawn behind the foreground of a pack's taller pictures that have foreground masks
+    /// (display.terrainLayering; presentation only; default false).
+    /// </summary>
+    public bool TerrainLayering { get; private init; }
 
     /// <summary>adlib, sb, sbpro2, mt32, cm32l or speaker; null: the game's own choice from CONFIG.DRK.</summary>
     public string? SoundChoice { get; private init; }
@@ -328,6 +342,7 @@ public sealed class ResolvedSettings
             NaturalTerrain = !cli.NoNaturalTerrain && (file.NaturalTerrain ?? true),
             SmoothTravel = !cli.NoSmoothTravel && (file.SmoothTravel ?? true),
             TravellerShadow = !cli.NoTravellerShadow && (file.TravellerShadow ?? true),
+            TerrainLayering = !cli.NoTerrainLayering && (cli.TerrainLayering || (file.TerrainLayering ?? false)),
             SoundChoice = sound is null or "config" or "none" ? null : sound,
             // no audio device at all: from --no-audio, from --sound none, or from sound.card none in the settings file (unless --sound names a card)
             NoAudio = cli.NoAudio || (cli.Sound is null && sound == "none") || cli.Sound == "none",
