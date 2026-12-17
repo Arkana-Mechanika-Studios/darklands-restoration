@@ -80,7 +80,7 @@ the game is included.
 ### Fixed: what changed
 
 Fixed now mends **91 places** where the 1992 game does not do what its own texts, the manual or the clue book say: **19
-more** than in 1.2, in **18 new entries** of [the list of fixes](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/blob/master/docs/FIXED.md).
+more** than in 1.2, in **18 new entries** of [the list of fixes](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/FIXED.md).
 Each entry says what the 1992 game does, why that is wrong, what happens now and where
 to see it. Original keeps the 1992 behaviour for all of these.
 
@@ -119,7 +119,7 @@ Original included; only the testers' exact mode keeps them.
 ### Restored
 
 - **A prayer on the saint's own day** gives back half of the Divine Favor offered, as the manual and the clue book
-  promise; the 1992 game never did ([how to see it](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/blob/master/docs/restored/saint-day-refund.md)).
+  promise; the 1992 game never did ([how to see it](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/restored/saint-day-refund.md)).
   Restored now holds **5** things of the **96** the restoration register lists (5 built, 14 candidates, 61 need research,
   4 wait for something, 9 rejected for now, 3 fixed elsewhere). Original and Fixed are unchanged.
 
@@ -201,7 +201,7 @@ it says so and why, and which release to download, instead of starting a game th
   next to it (or in `%LOCALAPPDATA%\WalpurgisWorkshop` when that cannot be written); a 1.2 Workshop's data is copied over
   once.
 - **An empty folder on the command line** no longer stops the Workshop at its start.
-- What changed, in full: [the Workshop's notes](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/blob/master/docs/workshop-releases/1.3.0-beta.1.md).
+- What changed, in full: [the Workshop's notes](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop-releases/1.3.0-beta.1.md).
 
 ## Faithfulness
 
@@ -223,7 +223,7 @@ and credit: Chris Fincham and bemaddog (the relics), tiny2884 (Trevor Young) and
 Sami R and merle (the javelin's training), Harry and merle (the spare armour), and, in fixes of 1.2 whose entries now
 credit them, nech_neb, Carl H Howard, cjarvis and Opher Lubzens (the dwarf king's iron door), diogopdias, Matt Wirkkala
 and thsimons (St. Polycarp) and Mary-Lou Quick (the D key). Each entry in
-[the list of fixes](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/blob/master/docs/FIXED.md) links
+[the list of fixes](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/FIXED.md) links
 their messages. [FILL: any GitHub issue or pull request of the 1.3 test round, with its link, as earlier notes do; none
 so far]
 

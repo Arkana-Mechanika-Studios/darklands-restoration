@@ -7,7 +7,7 @@ namespace Darklands.Platform.Reporting;
 /// </summary>
 public static class IssueForm
 {
-    public const string Repository = "https://github.com/Arkana-Mechanika-Studios/darklands-restoration";
+    public const string Repository = "https://github.com/Arkana-Mechanika-Studios/walpurgis";
 
     public const string Template = "bug_report.yml";
 

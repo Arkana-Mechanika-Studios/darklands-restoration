@@ -17,7 +17,7 @@ GitHub issue yourself**: the program uploads nothing, sends nothing, and has no 
    (F12 here, DOSBox's capture key in the original) if you can.
 
 If the browser or the folder does not open, the program prints the path and the address; open
-https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/new/choose yourself.
+https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/new/choose yourself.
 
 ## What the zip holds
 

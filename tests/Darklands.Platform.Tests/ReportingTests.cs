@@ -400,7 +400,7 @@ public sealed class ReportingTests : IDisposable
     {
         var url = IssueForm.Url(IssueForm.KindCrash, "1.0.0-rc1 (commit abc1234)", "Windows 11, .NET 10", "line one\nline two & more = 100%", "Crash: X");
 
-        Assert.StartsWith("https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/new?template=bug_report.yml&", url);
+        Assert.StartsWith("https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/new?template=bug_report.yml&", url);
         Assert.Contains("&kind=Crash&", url);
         Assert.Contains("&version=1.0.0-rc1%20%28commit%20abc1234%29&", url);
         Assert.Contains("&system=Windows%2011%2C%20.NET%2010&", url);

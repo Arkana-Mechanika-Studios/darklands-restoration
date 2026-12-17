@@ -12,7 +12,7 @@ body:
         With it we can usually replay exactly what you saw; without it, many reports cannot be acted on.
         (Also on the launcher: "make a problem report"; after a crash the program offers it by itself.)
 
-        Nothing is sent from your computer: the zip is a file you attach here yourself. What it holds: [docs/REPORTING.md](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/blob/master/docs/REPORTING.md).
+        Nothing is sent from your computer: the zip is a file you attach here yourself. What it holds: [docs/REPORTING.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/REPORTING.md).
   - type: dropdown
     id: kind
     attributes:

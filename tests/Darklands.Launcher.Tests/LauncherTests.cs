@@ -718,7 +718,7 @@ public sealed class LauncherTests
         Shot("typing-720x400", Context(), 720, 400, Tab, Tab, Enter, new TextTyped(@"Q:\Games"));
         Shot("wide-1920x1080", Context(), 1920, 1080, Escape);
         var real = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", "releases", "0.9.1", "release-notes.md");
-        var link = "https://github.com/Arkana-Mechanika-Studios/darklands-restoration/releases/tag/v0.9.1";
+        var link = "https://github.com/Arkana-Mechanika-Studios/walpurgis/releases/tag/v0.9.1";
         if (File.Exists(real))
         {
             Shot("real-notes-1440x800", Context(tests: []) with { ReleaseNotes = File.ReadAllText(real), ReleaseNotesLink = link, Version = "0.9.1" }, 1440, 800, Escape);

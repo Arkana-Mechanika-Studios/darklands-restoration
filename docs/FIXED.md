@@ -1112,7 +1112,7 @@ a word of the message and, after Enter, the party went on to the clicked point; 
 | ![After Enter: the party walked on to the clicked point](screenshots/fixed/map-message-box/before-after-enter.png) | ![After Enter: the party stands where the message stopped it](screenshots/fixed/map-message-box/after-after-enter.png) |
 
 ### Groningen after a game loaded in the wilderness
-*Reported by senner007 ([#7](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/7)).*
+*Reported by senner007 ([#7](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/7)).*
 
 Save the game on the world map, load it again, and go straight to Groningen, and the city looks wrong. A stray letter Ö
 stands in front of its name. The main street has no Stadtplatz and no Markt, the inn has no name, and the city lord's title
@@ -1382,7 +1382,7 @@ failed in its own way as well, and those say so. All of them are fixed in every 
 
   *Rules:* Original, Fixed, Restored. *Since:* 0.9.5. *Register:* [B-d71b85](faithfulness/ORIGINAL_BUGS.md).
 
-- **A lone member's Use Stairs.** *Reported by senner007 ([#3](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/3)), against 1.0.0-rc2.*
+- **A lone member's Use Stairs.** *Reported by senner007 ([#3](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/3)), against 1.0.0-rc2.*
   When one member is alone on another level and you give him the Use Stairs order while the screen shows the rest of
   the party's level, the 1992 game looks up his stairs on the level shown. (This and the entries that follow have one
   cause: in a dungeon or mine the party can split over two levels in a battle, the screen shows only one of them, and the
@@ -1641,7 +1641,7 @@ them.
   **To see it:** open the party information during a battle.
 
   *Rules:* Original, Fixed, Restored. *Since:* 1.0.0. *Register:* [B-587744](faithfulness/ORIGINAL_BUGS.md).
-- **The character sheet's skill values are out of line.** *Reported by senner007 ([#4](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/4)).*
+- **The character sheet's skill values are out of line.** *Reported by senner007 ([#4](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/4)).*
   On the character sheet of the 1992 game, the values of the skills from Healing down are printed 3 pixels to the left
   of the other two columns, so the column looks crooked.
 
@@ -1654,7 +1654,7 @@ them.
   | Before (the 1992 game; 4x) | Now (4x) |
   |---|---|
   | ![The values from Healing down stand 3 pixels left of the others](screenshots/fixed/sheet-skill-column/before.png) | ![The values from Healing down in line with the others](screenshots/fixed/sheet-skill-column/after.png) |
-- **Pointing at a town on the party information map shows the wrong town or none.** *Reported by senner007 ([#8](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/8)).*
+- **Pointing at a town on the party information map shows the wrong town or none.** *Reported by senner007 ([#8](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/8)).*
   On the small map in the party information, the 1992 game finds the town under the pointer with a different scale from
   the one it uses to draw the dots, so the area that names a town lies a few pixels off its dot. With the tip of the
   hand right on the dot, 19 of the 92 towns, Erfurt and Wien among them, show nothing or a neighbouring town.
@@ -1668,7 +1668,7 @@ them.
   | Before (the 1992 game; 3x) | Now (3x) |
   |---|---|
   | ![The tip of the hand on a town's dot, and the town box stays empty](screenshots/fixed/party-info-town-hover/before.png) | ![The tip of the hand on a town's dot, and the town box names the town](screenshots/fixed/party-info-town-hover/after.png) |
-- **After the travel map the hand is drawn beside the mouse.** *Reported by senner007 ([#11](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/11)).*
+- **After the travel map the hand is drawn beside the mouse.** *Reported by senner007 ([#11](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/11)).*
   The 1992 game draws the hand 5 pixels further left on the travel map, and never puts it back when the map is left. From
   then on, on the cards, in the camp, at the inn and in the shops, the hand is drawn 5 pixels left of where the mouse
   acts: a card's line lights up while the hand stands beside its end, and with the card menu keys the hand stands on the
@@ -1684,7 +1684,7 @@ them.
   | Before (the 1992 game's drawing; 3x) | Now (3x) |
   |---|---|
   | ![The line lit, and the hand drawn 5 pixels left of the mouse, on the line's last letters](screenshots/fixed/pointer-after-map/before.png) | ![The line lit, and the tip of the hand at the mouse, clear of the words](screenshots/fixed/pointer-after-map/after.png) |
-- **On party creation the figure does not follow a click, Delete or Kill.** *Reported by senner007 ([#17](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/17)).*
+- **On party creation the figure does not follow a click, Delete or Kill.** *Reported by senner007 ([#17](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/17)).*
   In the menu where you create characters and put the party together (Create a Character, Add to the Party ...), the 1992
   game shows the highlighted member's figure at the bottom of the party column only after ↑ or ↓. A click on a name in the
   list moves the highlight but leaves the figure as it was, and after Delete from the Party or Kill Character the figure of
@@ -1702,13 +1702,13 @@ them.
   | ![Gretchen deleted from the party, and her figure still stands below the empty party column](screenshots/fixed/creation-figure-preview/before.png) | ![Gretchen deleted from the party, and the figure place is empty](screenshots/fixed/creation-figure-preview/after.png) |
   | ![A click on Gretchen's name, a member: the highlight moves, the figure place stays empty](screenshots/fixed/creation-figure-preview/click-before.png) | ![A click on Gretchen's name: her figure is shown](screenshots/fixed/creation-figure-preview/click-after.png) |
 
-- **On the character sheet, a dropped item stays on the figure until the sheet is drawn again.** *Reported by senner007 ([pull request 16](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/pull/16)).*
+- **On the character sheet, a dropped item stays on the figure until the sheet is drawn again.** *Reported by senner007 ([pull request 16](https://github.com/Arkana-Mechanika-Studios/walpurgis/pull/16)).*
   With the Pack open on a character sheet, D drops the lit item (Shift-D the whole stack) and the figure is drawn without it.
   In the 1992 game, closing the Pack then puts back the sheet as it was when the Pack opened: a dropped worn armour or weapon
   is still on the figure, although the equipment box already says it is gone, until another member's sheet or the sheet
   again is shown. With every worn item dropped, the figure even lost the top of its helmet: the part above the Pack was drawn
   again without it, the rest put back with it (also reported by senner007 on
-  [#18](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/18)).
+  [#18](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/18)).
 
   **Now:** after a drop, closing the Pack shows the member as they now are, as it already did after giving an item to
   another member.
@@ -1721,7 +1721,7 @@ them.
   |---|---|
   | ![The chainmail dropped and the Pack closed: Hans still wears it, the equipment box says No V:Armor](screenshots/fixed/sheet-drop-figure/before.png) | ![The chainmail dropped and the Pack closed: Hans without it](screenshots/fixed/sheet-drop-figure/after.png) |
 
-- **On the character sheet, the equipment and load boxes show old letters under the new ones after a scroll was open.** *Reported by senner007 ([#18](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/18)).*
+- **On the character sheet, the equipment and load boxes show old letters under the new ones after a scroll was open.** *Reported by senner007 ([#18](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/18)).*
   When a scroll opens on a character sheet (the Pack, Formulae, Saints), the 1992 game keeps what was on the screen under it,
   text included, in the clean background it redraws the boxes from. When an item is then readied, unreadied, dropped, given
   or drunk, the equipment box is written again over that copy: its first letter stands on a column of the old one, and the
@@ -1741,7 +1741,7 @@ them.
   | ![The armour unreadied and the Pack closed: the N of No V:Armor stands on a column of the old V, the box's top line is gone](screenshots/fixed/sheet-panel-leftovers/equipment-before.png) | ![The same: the equipment box clean, with its frame](screenshots/fixed/sheet-panel-leftovers/equipment-after.png) |
   | ![Saints opened and closed, then the Pack and U: Normal Load 39/45 drawn over Heavy Load 62/45](screenshots/fixed/sheet-panel-leftovers/load-before.png) | ![The same: Normal Load 39/45 alone](screenshots/fixed/sheet-panel-leftovers/load-after.png) |
 
-- **On the character sheet, after a Pack item is dragged to another line, the highlight stays behind.** *Reported by senner007 ([#18](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/18)).*
+- **On the character sheet, after a Pack item is dragged to another line, the highlight stays behind.** *Reported by senner007 ([#18](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/18)).*
   In the Pack, an item can be dragged with the mouse to another line to reorder the list. In the 1992 game the item moves, but
   the highlight stays on the line it was picked from, which now holds another item. U, A, D and P then act on that other item.
 

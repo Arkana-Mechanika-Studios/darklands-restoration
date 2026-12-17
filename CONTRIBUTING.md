@@ -494,7 +494,7 @@ files, or anything copied out of them, in a contribution.
 ## 7. Getting help
 
 * **Discord:** https://discord.gg/HjzWvmHhqZ for questions, ideas and discussion before an issue.
-* **GitHub issues:** https://github.com/Arkana-Mechanika-Studios/darklands-restoration for bug reports, proposals
+* **GitHub issues:** https://github.com/Arkana-Mechanika-Studios/walpurgis for bug reports, proposals
   and work in progress.
 
 When you are unsure which track something belongs to, or whether a behaviour is a bug or the original's way, ask

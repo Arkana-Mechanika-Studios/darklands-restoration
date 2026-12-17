@@ -54,7 +54,7 @@ and their own decorated capitals. Put a pack in `packs/languages` and choose it 
 </p>
 
 **The Walpurgis Workshop** is the translators' editor, a separate download:
-**[Workshop 1.3.0-beta.1](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/releases/tag/v1.3.0)**,
+**[Workshop 1.3.0-beta.1](https://github.com/Arkana-Mechanika-Studios/walpurgis/releases/tag/v1.3.0)**,
 in the files of the 1.3.0 release; it needs the game 1.3.0 or later (Windows; Linux experimental). Unzip it into the
 game's folder; it makes a `Workshop` folder there. It:
 

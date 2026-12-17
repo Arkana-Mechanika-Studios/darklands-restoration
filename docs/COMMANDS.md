@@ -37,7 +37,7 @@ an item or saint line's box never opened). On the box's line Down is `PointAt` t
 with no line of the box lit and Left close the box and are `PointAt` the menu's line above or below. In a box the point is at
 the box's right edge, past its words; when the box of the line the keys reached opens, the pointer is moved at once into the
 box's top corner, above its first row (as the original's own keys move it), so the hand covers no word. Reported by
-senner007 ([#15](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/15)), fix by senner007. On a host that cannot move
+senner007 ([#15](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/15)), fix by senner007. On a host that cannot move
 the pointer those Up / Down do nothing (the digits still choose: the click is at the line).
 
 Walking on, a comfort feature of the Interface switch ([SETTINGS.md](SETTINGS.md), "The Interface switch"), is built on them too:

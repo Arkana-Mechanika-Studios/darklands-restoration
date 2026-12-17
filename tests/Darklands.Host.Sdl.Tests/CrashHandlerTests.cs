@@ -92,7 +92,7 @@ public sealed class CrashHandlerTests : IDisposable
         Assert.Empty(answers);
         // the file once; then the folder and the browser
         Assert.Equal(3, _started.Count);
-        Assert.Contains(_started, s => s.FileName.StartsWith("https://github.com/Arkana-Mechanika-Studios/darklands-restoration/issues/new", StringComparison.Ordinal)
+        Assert.Contains(_started, s => s.FileName.StartsWith("https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/new", StringComparison.Ordinal)
             || s.ArgumentList.Any(a => a.StartsWith("https://github.com/", StringComparison.Ordinal)));
     }
 

@@ -854,7 +854,7 @@ You do not need the code to be ready to start useful work.
 * **Note UI space limits.** While playing, record where English text already fills a button, a menu line or a panel.
   These are the places where a longer translation will not fit.
 * **Join the Discord**: <https://discord.gg/HjzWvmHhqZ>, to talk with others working on your language.
-* **Open a GitHub issue** at <https://github.com/Arkana-Mechanika-Studios/darklands-restoration>, labelled for your
+* **Open a GitHub issue** at <https://github.com/Arkana-Mechanika-Studios/walpurgis>, labelled for your
   language (for example "translation: French"), to say you are working on one, share your glossary, or ask a
   question. One issue per language keeps coordination in one place.
 

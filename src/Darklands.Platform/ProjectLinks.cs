@@ -11,7 +11,7 @@ public static class ProjectLinks
     public const string Website = "https://arkana-mechanika-labs.github.io/";
 
     /// <summary>The repository on GitHub.</summary>
-    public const string Repository = "https://github.com/Arkana-Mechanika-Studios/darklands-restoration";
+    public const string Repository = "https://github.com/Arkana-Mechanika-Studios/walpurgis";
 
     /// <summary>The releases page (the release notes and the downloads).</summary>
     public const string Releases = Repository + "/releases";
