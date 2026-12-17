@@ -444,7 +444,9 @@ colon and a name of lower-case letters, digits and `-`:
 **In the Workshop.** On the Records page, with the mod open, *Items* ends with **New items**: each of the mod's new items
 with its fields (empty: the stand-in's), its stand-in picked by name (the items that cannot stand in are greyed, with the
 reason), *Remove*, and *Carry it there*, which starts the game with the first member carrying it at a city's gate or at one
-of the mod's cards. *Add a new item* makes one standing in as the item shown. *Load a saved game without the mod* and
+of the mod's cards. *Add a new item* makes one standing in as the item chosen in its *Stand-in* list, which starts at the
+iron spike (`item:60`, the example's: an ordinary item), never at the item shown; the line under the list says what the
+chosen stand-in makes the new item (a hand weapon fights as one, an armour is worn as one). *Load a saved game without the mod* and
 *…with the mod* open the game's load screen on the Try's saved games, so a game saved while carrying the item can be
 loaded both ways.
 

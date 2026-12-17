@@ -98,6 +98,46 @@ public sealed class GameVersionAndExamplesTests
         Assert.DoesNotContain("abc1234", words, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Every example mod beside the Workshop is its folder of docs/mods, file for file (rough spot 1 of the 1.3 dry run: the Windows
+    /// package of 1.3.0-beta.1 lacked the wayside shrine's picture): none missing, none extra.
+    /// </summary>
+    [Fact]
+    public void TheExampleModsAreTheirDocsFoldersFileForFile()
+    {
+        var source = Path.Combine(Root(), "docs", "mods");
+        var examples = Path.Combine(AppContext.BaseDirectory, "examples");
+        var expected = Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories)
+            .Select(f => "example-mod-" + Path.GetRelativePath(source, f).Replace('\\', '/')).Order(StringComparer.Ordinal).ToList();
+        var shipped = Directory.EnumerateDirectories(examples, "example-mod-*")
+            .SelectMany(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories))
+            .Select(f => Path.GetRelativePath(examples, f).Replace('\\', '/')).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(expected, shipped);
+        Assert.Contains("example-mod-wayside-shrine/pictures/shrine.png", shipped);
+        foreach (var file in expected)
+        {
+            Assert.Equal(File.ReadAllBytes(Path.Combine(source, file["example-mod-".Length..])), File.ReadAllBytes(Path.Combine(examples, file)));
+        }
+    }
+
+    /// <summary>
+    /// The single-file publish keeps every example a loose file (ExcludeFromSingleFile on each examples item of the Workshop's project),
+    /// and the publish checks it (the CheckExamplesAreLoose target, after Publish): the tests build, never publish, so they read the project.
+    /// </summary>
+    [Fact]
+    public void EveryExampleIsKeptOutOfTheSingleFileProgramAndThePublishChecksIt()
+    {
+        var project = XDocument.Load(Path.Combine(Root(), "src", "Darklands.Workshop", "Darklands.Workshop.csproj"));
+        var examples = project.Descendants("None").Where(n => ((string?)n.Attribute("Link") ?? "").StartsWith("examples", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(examples);
+        Assert.All(examples, n => Assert.Equal("true", (string?)n.Attribute("ExcludeFromSingleFile")));
+        // every example mod comes from docs/mods whole (one item), so a new one cannot be left out by a missing line
+        Assert.Contains(examples, n => (string?)n.Attribute("Include") == @"..\..\docs\mods\**\*");
+        var check = Assert.Single(project.Descendants("Target"), t => (string?)t.Attribute("Name") == "CheckExamplesAreLoose");
+        Assert.Equal("Publish", (string?)check.Attribute("AfterTargets"));
+        Assert.Equal(2, check.Descendants("Error").Count());
+    }
+
     [Fact]
     public void TheExamplesComeWithTheWorkshopNotWithThePlayersDownload()
     {

@@ -55,6 +55,25 @@ internal sealed partial class RecordsProject
         }
     }
 
+    /// <summary>
+    /// What Check and Pack note about the mod's own words while they are a new mod's placeholders (they do not stop the mod): a
+    /// description still the placeholder or empty, and no author. The packed README.txt begins with the description.
+    /// </summary>
+    public IReadOnlyList<string> AboutNotes()
+    {
+        var about = ModManifestAbout.Read(Folder);
+        var notes = new List<string>();
+        if (about.Description.Trim().Length == 0 || about.Description.Trim() == ModManifestAbout.PlaceholderDescription)
+        {
+            notes.Add("the mod's description is still to be written (About, on the toolbar): the packed README.txt begins with it");
+        }
+        if (about.Authors.Count == 0)
+        {
+            notes.Add("the mod names no author (About, on the toolbar)");
+        }
+        return notes;
+    }
+
     /// <summary>Changes not written to the mod's files yet.</summary>
     public bool Dirty { get; private set; }
 
@@ -83,10 +102,12 @@ internal sealed partial class RecordsProject
     }
 
     /// <summary>
-    /// Makes a new mod in <paramref name="folder"/> (made if missing; it must not hold a mod.json yet): a spec-1 mod.json (mod spec
-    /// §3.1, release 1.3 L1) with its id (the folder's name, which must be one: 3 to 40 lowercase letters, digits or '-'), its name,
-    /// version 1.0.0, a description to fill in, the program versions it runs on (from 1.3 to before 2.0) and its kind, records (the
-    /// pages that add pictures, sounds or cards add their kinds when they do).
+    /// Makes a new mod in <paramref name="folder"/> (made if missing; an existing one must be empty: <see cref="NewFolderProblem"/>):
+    /// a spec-1 mod.json (mod spec §3.1, release 1.3 L1) with its id (the folder's name, which must be one: 3 to 40 lowercase letters,
+    /// digits or '-'), its name, version 1.0.0, a description to fill in (<see cref="ModManifestAbout.PlaceholderDescription"/>), no
+    /// author or licence yet (the page's About sets them), the program versions it runs on (from 1.3 to before 2.0) and its
+    /// kind, records (the pages that add pictures, sounds or cards add their kinds when they do). The file is written with readable
+    /// characters (">=1.3.0 &lt;2.0.0", not "\u003E=1.3.0 \u003C2.0.0").
     /// </summary>
     public static RecordsProject Create(string folder, string name, GameData game)
     {
@@ -95,26 +116,52 @@ internal sealed partial class RecordsProject
         {
             throw new IOException($"\"{id}\" cannot be a mod's id, and a mod's folder is named as its id: choose a folder named with 3 to 40 lowercase letters, digits or '-' (as wayside-shrine)");
         }
+        if (NewFolderProblem(folder) is { } problem)
+        {
+            throw new IOException(problem);
+        }
         Directory.CreateDirectory(folder);
         var manifest = Path.Combine(folder, ModFolders.ManifestName);
-        if (File.Exists(manifest))
-        {
-            throw new IOException($"{folder} already holds a mod: open it instead");
-        }
         var json = new JsonObject
         {
             ["spec"] = ModInfo.LatestSpec,
             ["id"] = id,
-            ["name"] = name,
+            ["name"] = string.IsNullOrWhiteSpace(name) ? id : name.Trim(),
             ["version"] = "1.0.0",
-            ["description"] = "What the mod changes, in a sentence.",
+            ["description"] = ModManifestAbout.PlaceholderDescription,
             ["authors"] = new JsonArray(),
             ["licence"] = "",
             ["engine"] = $">={ModOrder.FirstSpec1Release} <2.0.0",
             ["kinds"] = new JsonArray("records"),
         };
-        File.WriteAllText(manifest, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        File.WriteAllText(manifest, json.ToJsonString(ModManifestAbout.Written) + "\n");
         return Open(folder, game);
+    }
+
+    /// <summary>
+    /// Why a new mod cannot be made in <paramref name="folder"/>, in words, or null: it may not exist yet or be empty. A folder that
+    /// holds a mod.json is a mod already; one whose folders hold mod.json files is a folder of mods (the game's mods folder itself,
+    /// whose mod.json would sit beside the other mods: rough spot 2 of the 1.3 dry run); any other file means the folder is someone's.
+    /// </summary>
+    public static string? NewFolderProblem(string folder)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return null;
+        }
+        if (File.Exists(Path.Combine(folder, ModFolders.ManifestName)))
+        {
+            return $"{folder} already holds a mod: open it with Open mod… instead";
+        }
+        if (Directory.EnumerateDirectories(folder).Any(d => File.Exists(Path.Combine(d, ModFolders.ManifestName))))
+        {
+            return $"{folder} holds mods (it is a mods folder): a new mod goes in a folder of its own inside it";
+        }
+        if (Directory.EnumerateFileSystemEntries(folder).Any())
+        {
+            return $"{folder} is not empty: a new mod needs a new or empty folder";
+        }
+        return null;
     }
 
     /// <summary>The value the mod gives a field, or null when it leaves the game's.</summary>

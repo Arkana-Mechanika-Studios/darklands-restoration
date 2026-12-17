@@ -24,10 +24,37 @@ internal static class RecordsTry
         (6, 0x57, "the tinker (the artificers)"),
     ];
 
-    /// <summary>The scenario of a visit to one of a city's shops, by day: the quarter's card, its first line taken (the shop opens).</summary>
-    public static GameScenario Shop(int city, (int Shop, int Card, string Words) shop, string mod) => new()
+    /// <summary>
+    /// The quality of one of a city's shops as <paramref name="game"/> has it (the game's records with the mod's changes): the city
+    /// record's quality byte for the shop, a signed byte; 0 when the city has no such shop (RecordCatalogue's "0: no such shop").
+    /// </summary>
+    public static int ShopQuality(GameData game, int city, int shop) => game.World.LoadCity(city).Shop((Darklands.Core.World.CityShop)(0x62 + shop));
+
+    /// <summary>
+    /// The shops of <see cref="Shops"/> that city <paramref name="city"/> has (a quality above 0), as <paramref name="game"/> has them:
+    /// the only ones Try offers there (rough spot 6 of the 1.3 dry run: a visit to a shop the city lacks opened a shop that is not there).
+    /// </summary>
+    public static IReadOnlyList<(int Shop, int Card, string Words)> ShopsOf(GameData game, int city) =>
+        [.. Shops.Where(s => ShopQuality(game, city, s.Shop) > 0)];
+
+    /// <summary>
+    /// The city Try proposes for a shop visit: the one with the most of the Try's shops (the lowest number of those), so most shops can
+    /// be chosen without changing the city.
+    /// </summary>
+    public static int ShopCity(GameData game)
     {
-        Title = $"{shop.Words} of city {city}, with the mod {mod}",
+        var cities = game.World.Cities.Cities.Count;
+        return Enumerable.Range(0, cities).OrderByDescending(c => ShopsOf(game, c).Count).ThenBy(c => c).FirstOrDefault();
+    }
+
+    /// <summary>A city by its name and number, as Try's words give it ("Köln (city 3)").</summary>
+    public static string CityWords(GameData game, int city) =>
+        game.World.Cities.Find(city) is { } c && c.ShortName.Length > 0 ? $"{c.ShortName} (city {city})" : $"city {city}";
+
+    /// <summary>The scenario of a visit to one of a city's shops, by day: the quarter's card, its first line taken (the shop opens).</summary>
+    public static GameScenario Shop(int city, (int Shop, int Card, string Words) shop, GameData game, string mod) => new()
+    {
+        Title = $"{shop.Words} of {CityWords(game, city)}, with the mod {mod}",
         Card = shop.Card,
         Place = city,
         Hour = 12,
@@ -53,7 +80,7 @@ internal static class RecordsTry
     /// <summary>The scenario of arriving in a city: its arrival card, by day.</summary>
     public static GameScenario Arrive(int city, GameData game, string mod) => new()
     {
-        Title = $"arriving in city {city}, with the mod {mod}",
+        Title = $"arriving in {CityWords(game, city)}, with the mod {mod}",
         Card = game.World.CreateLocations()[city].ArrivalCard,
         Place = city,
         Hour = 12,

@@ -67,14 +67,15 @@
 
   <!-- the makers' examples, a read-only shelf (in a release: Walpurgis/Workshop/examples; since 1.1 no longer in the player's packs
        and mods folders; named so that none looks like a game folder): the example sound pack of generated test tones (docs/PACKS.md)
-       and the example mods (docs/MODS.md: new cards; docs/modding/DATA-MODS.md: changed records). Everything a player makes or uses lives in the game's folders -->
+       and the example mods (docs/MODS.md: new cards; docs/modding/DATA-MODS.md: changed records). Everything a player makes or uses lives in the game's folders.
+       Every example mod is the folder of docs/mods of the same name, taken whole (docs/mods/<name> -> examples/example-mod-<name>), so a
+       new example or a new file of one ships without a line here.
+       ExcludeFromSingleFile: every example file stays a loose file beside the program. Without it the single-file publish may pack a file
+       into WalpurgisWorkshop.exe (the Windows package of 1.3.0-beta.1 lost the wayside shrine's pictures/shrine.png so), where a modder
+       copying the example cannot find it. CheckExamplesAreLoose below refuses a publish that lost one. -->
   <ItemGroup>
-    <None Include="..\..\docs\audio-pack-example\**\*" Link="examples\example-audio-pack\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\docs\mods\wayside-shrine\**\*" Link="examples\example-mod-wayside-shrine\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\docs\mods\dearer-roads\**\*" Link="examples\example-mod-dearer-roads\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\docs\mods\tougher-band\**\*" Link="examples\example-mod-tougher-band\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\docs\mods\feast-and-brew\**\*" Link="examples\example-mod-feast-and-brew\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\docs\mods\moved-village\**\*" Link="examples\example-mod-moved-village\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\docs\audio-pack-example\**\*" Link="examples\example-audio-pack\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\..\docs\mods\**\*" Link="examples\example-mod-%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <!-- the sample translation packs (docs/language-samples: short excerpts of the opening, a deliberate exception to the project
@@ -83,9 +84,25 @@
        licence beside it, so each pack plays when copied alone into the game's packs/languages (kept out of the single-file
        program: a font file is otherwise bundled into it) -->
   <ItemGroup>
-    <None Include="..\..\docs\language-samples\sample-*\**\*" Link="examples\sample-languages\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\docs\language-samples\sample-*\**\*" Link="examples\sample-languages\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="..\..\docs\language-samples\fonts\NotoSansCJK-Regular.ttc;..\..\docs\language-samples\fonts\LICENSE-OFL.txt" Link="examples\sample-languages\sample-ja\fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="..\..\docs\language-samples\fonts\NotoSansCJK-Regular.ttc;..\..\docs\language-samples\fonts\LICENSE-OFL.txt" Link="examples\sample-languages\sample-ko\fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
+
+  <!-- The packaging check (RS 1 of the 1.3 dry run): after a publish, every file of the examples' sources (docs/mods, the example sound
+       pack, the language samples) must be a loose file in the published Workshop/examples, file for file; one that is missing (left
+       behind, or packed into the program) stops the publish with its name. The tests check the same of a build
+       (GameVersionAndExamplesTests). -->
+  <Target Name="CheckExamplesAreLoose" AfterTargets="Publish">
+    <ItemGroup>
+      <_ExampleShipped Include="@(None)" Condition="$([System.String]::Copy('%(None.Link)').StartsWith('examples'))" />
+      <_ExampleNotLoose Include="@(_ExampleShipped->'$(PublishDir)%(Link)')" Condition="!Exists('$(PublishDir)%(_ExampleShipped.Link)')" />
+      <_ExampleModSource Include="..\..\docs\mods\**\*" />
+      <_ExampleModNotLoose Include="@(_ExampleModSource)" Condition="!Exists('$(PublishDir)examples\example-mod-%(RecursiveDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Error Condition="'@(_ExampleNotLoose)' != ''" Text="The published Workshop lacks example files as loose files (bundled into the program, or not copied): @(_ExampleNotLoose, ', ')" />
+    <Error Condition="'@(_ExampleModNotLoose)' != ''" Text="The published Workshop/examples lacks these files of docs/mods: @(_ExampleModNotLoose, ', ')" />
+    <Message Importance="high" Text="Examples check: @(_ExampleShipped->Count()) example file(s), each a loose file in $(PublishDir)examples." />
+  </Target>
 
 </Project>

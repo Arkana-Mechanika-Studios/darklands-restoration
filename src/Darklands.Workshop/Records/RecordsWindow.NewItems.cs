@@ -11,7 +11,9 @@ namespace Darklands.Workshop.RecordsPage;
 /// The Records page's new items (release 1.3 R5; design note "R5 decisions"): with a mod open, under the items, the items the mod
 /// adds. Each is a game item, its stand-in, under the mod's own name and fields: it keeps the stand-in's type and kind (what it is
 /// and does), and a saved game holds the stand-in, so the game loads without the mod. The stand-in is chosen among the game's items;
-/// those the game or its cards test by number are greyed, with the reason. Try starts the game with the first member carrying the
+/// those the game or its cards test by number are greyed, with the reason. A new item starts from a neutral stand-in, the one the
+/// wayside shrine's example uses (<see cref="DefaultStandIn"/>), never the item on screen (rough spot 4 of the 1.3 dry run: a charm
+/// added while a sword was shown fought as a sword), and the form says in words what the chosen stand-in makes the item. Try starts the game with the first member carrying the
 /// item, at a city's gate or one of the mod's cards; and opens the load screen on the Try's saved games with the mod or without it.
 /// </summary>
 // Not in the original: the Workshop's Records page.
@@ -28,6 +30,37 @@ internal sealed partial class RecordsWindow
         (NewItems.RarityField, "Rarity"),
     ];
 
+    /// <summary>
+    /// The stand-in a new item starts from: item 60, an ordinary carried item the game and its cards never test by number (the
+    /// stand-in of the wayside shrine's pilgrim badge, docs/MODS.md "New items"). The modder changes it in the list.
+    /// </summary>
+    internal const int DefaultStandIn = 60;
+
+    // the kind bits that make an item worn or carried in a battle, as the game's own item list sets them (every armour has 0x40, metal,
+    //   or 0x04000000, the others; every shield 0x80) and the arrows, quarrels and balls (0x40000, 0x100000, 0x200000); the weapons'
+    //   and the mounts' bits are the rules' own (Darklands.Core.Items.ItemFlags)
+    private const uint ArmourBits = 0x0400_0040;
+    private const uint ShieldBits = 0x0000_0080;
+    private const uint AmmunitionBits = 0x0034_0000;
+
+    /// <summary>
+    /// What a stand-in makes a new item, in words, from the stand-in's kind bits: a hand weapon, a missile weapon, ammunition,
+    /// armour, a shield, a mount, or an ordinary item (the tests and the form).
+    /// </summary>
+    internal static string StandInWords(Darklands.Content.Formats.World.DarklandItemDefinition item)
+    {
+        var bits = (uint)(item.Flags[0] | item.Flags[1] << 8 | item.Flags[2] << 16) | (uint)item.Flags[3] << 24;
+        var name = item.Name.Length > 0 ? item.Name : $"item {item.Code.ToString(CultureInfo.InvariantCulture)}";
+        var what = (bits & Darklands.Core.Items.ItemFlags.HandWeapon) != 0 ? "a hand weapon: the new item fights as one in a battle"
+            : (bits & Darklands.Core.Items.ItemFlags.MissileWeapon) != 0 ? "a missile weapon: the new item shoots or is thrown as one in a battle"
+            : (bits & AmmunitionBits) != 0 ? "ammunition: the new item is shot as it is"
+            : (bits & ArmourBits) != 0 ? "armour: the new item is worn as it is, and protects as it does"
+            : (bits & ShieldBits) != 0 ? "a shield: the new item is carried in a battle as one"
+            : (bits & Darklands.Core.Items.ItemFlags.Mount) != 0 ? "a mount: the new item is ridden as one"
+            : "an ordinary item, no weapon, armour, shield or mount: the new item is carried as one";
+        return $"The stand-in decides what the new item is and does. {name} is {what}.";
+    }
+
     // the choices of "not traded": the stand-in's, traded, not traded
     private static readonly string[] TradeChoices = ["as the stand-in", "traded", "not traded"];
 
@@ -42,7 +75,8 @@ internal sealed partial class RecordsWindow
             return "no mod is open";
         }
         var (item, refused) = project.AddNewItem(name, standIn);
-        Say([refused is null ? ($"Added the new item {item!.Id}, standing in as item:{standIn.ToString(CultureInfo.InvariantCulture)}.", WorkshopTheme.Ok)
+        var standInName = standIn >= 0 && standIn < project.Game.World.Items.Items.Count ? project.Game.World.Items.Items[standIn].Name : "";
+        Say([refused is null ? ($"Added the new item {item!.Id}, standing in as item:{standIn.ToString(CultureInfo.InvariantCulture)} ({standInName}): it is and does what that item is and does.", WorkshopTheme.Ok)
             : ("Not added: " + refused, WorkshopTheme.Bad)]);
         ModButtons();
         if (refused is null)
@@ -84,8 +118,9 @@ internal sealed partial class RecordsWindow
         return said;
     }
 
-    // the mod's new items: what a new item is, one block per item, a way to add one (the stand-in proposed: the item shown, when it may be)
-    private Control NewItemsPanel(int shown)
+    // the mod's new items: what a new item is, one block per item, a way to add one (the stand-in a choice of its own, proposed neutral,
+    //   with what it makes the item in words)
+    private Control NewItemsPanel()
     {
         var project = Project!;
         var body = new StackPanel { Spacing = 10 };
@@ -100,7 +135,15 @@ internal sealed partial class RecordsWindow
         }
 
         var name = new TextBox { Watermark = "Name, like Pilgrim's badge", Width = 200, Padding = new Thickness(6, 3) };
-        var standIn = StandInList(NewItems.StandInProblem(shown) is null ? shown : 60);
+        var standIn = StandInList(DefaultStandIn);
+        var standInSays = Words(StandInWords(project.Game.World.Items.Items[DefaultStandIn]), 11.5, WorkshopTheme.Muted);
+        standIn.SelectionChanged += (_, _) =>
+        {
+            if (standIn.SelectedIndex >= 0 && standIn.SelectedIndex < project.Game.World.Items.Items.Count)
+            {
+                standInSays.Text = StandInWords(project.Game.World.Items.Items[standIn.SelectedIndex]);
+            }
+        };
         var add = WorkshopTheme.Outline(new TextBlock { Text = "Add a new item" });
         var why = Words("", 11, WorkshopTheme.Bad);
         add.Click += (_, _) =>
@@ -110,7 +153,8 @@ internal sealed partial class RecordsWindow
                 why.Text = refused;
             }
         };
-        body.Children.Add(Row(name, Words("standing in as", 12.5), standIn, add));
+        body.Children.Add(Row(name, Words("Stand-in (what it is and does):", 12.5), standIn, add));
+        body.Children.Add(standInSays);
         body.Children.Add(why);
 
         var without = WorkshopTheme.Outline(new TextBlock { Text = "Load a saved game without the mod" });
@@ -253,7 +297,8 @@ internal sealed partial class RecordsWindow
                 Spacing = 6,
                 Children =
                 {
-                    Row(new TextBlock { Text = item.Name, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.SemiBold }, Code(item.Id, 11), Words("standing in as", 12.5), standIn, remove),
+                    Row(new TextBlock { Text = item.Name, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.SemiBold }, Code(item.Id, 11), Words("Stand-in (what it is and does):", 12.5), standIn, remove),
+                    Words(StandInWords(definition), 11.5, WorkshopTheme.Muted),
                     fields,
                     why,
                     Row(Words("Try: the first member carries it at", 12, WorkshopTheme.Muted), card, Words("of", 12, WorkshopTheme.Muted), city, carry),

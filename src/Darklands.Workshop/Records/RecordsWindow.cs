@@ -110,20 +110,22 @@ internal sealed partial class RecordsWindow : Window
         var beta = Badge("Beta", WorkshopTheme.Accent, strong: true);
         ToolTip.SetTip(beta, "The items', cities' and enemies' fields can be changed by a mod. The format of the mod's files is provisional: it may change before the mod format is final.");
         beta.VerticalAlignment = VerticalAlignment.Center;
-        var newMod = WorkshopTheme.Ghost(new TextBlock { Text = "New mod…" }, "Make a new mod in an empty folder (its name is the mod's id)");
+        var newMod = WorkshopTheme.Ghost(new TextBlock { Text = "New mod…" }, "Make a new mod: its name, its id, and its own folder in the game's mods folder");
         var openMod = WorkshopTheme.Ghost(new TextBlock { Text = "Open mod…" }, "Open a mod folder (one with a mod.json)");
-        newMod.Click += async (_, _) => await PickFolder(create: true);
-        openMod.Click += async (_, _) => await PickFolder(create: false);
+        newMod.Click += async (_, _) => await AskNewMod();
+        openMod.Click += async (_, _) => await PickModFolder();
         _save.Click += (_, _) => Save();
         _check.Click += (_, _) => RunCheck();
         _pack.Click += (_, _) => PackBeside();
         _copyKeys.Click += async (_, _) => await CopyKeys();
         _stateButton.Click += (_, _) => ShowModState();
+        _aboutButton.Click += (_, _) => ShowAbout();
+        ToolTip.SetTip(_aboutButton, "The mod's name, version, description, authors and licence, as its mod.json gives them to players");
         ToolTip.SetTip(_stateButton, "The mod's declared values and quests, the quests of the games played with Try, and a Try that starts a quest where you choose");
         ToolTip.SetTip(_copyKeys, "Copies the mod's card texts as a Fluent file in English, to paste into text/<language>/cards.ftl and translate");
-        ToolTip.SetTip(_check, "Checks the mod as the game will when it starts with it");
+        ToolTip.SetTip(_check, "Checks the mod's files as saved, as the game will when it starts with it (Save first: changes not saved are not in the files)");
         ToolTip.SetTip(_pack, "Saves, checks, and packs the mod into <id>-<version>.zip beside its folder, ready to share");
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { newMod, openMod, _save, _check, _copyKeys, _stateButton, _pack, beta } };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { newMod, openMod, _aboutButton, _save, _check, _copyKeys, _stateButton, _pack, beta } };
         var bar = new DockPanel { Height = 52, Margin = new Thickness(14, 0) };
         DockPanel.SetDock(brand, Dock.Left);
         DockPanel.SetDock(actions, Dock.Right);
@@ -231,6 +233,7 @@ internal sealed partial class RecordsWindow : Window
     private void ShowSelected()
     {
         StateShown = false;
+        AboutShown = false;
         if (_records.SelectedIndex < 0 || _records.SelectedIndex >= Listed.Count)
         {
             _detail.Content = new StackPanel { Children = { About(), Rule(), None("No record matches the search.") } };
@@ -319,7 +322,7 @@ internal sealed partial class RecordsWindow : Window
         // the items the mod adds (release 1.3 R5), under the game's items
         if (Project is not null && _kind.Word == "item" && _detail.Content is StackPanel added)
         {
-            added.Children.Add(NewItemsPanel(row.Index));
+            added.Children.Add(NewItemsPanel());
         }
         // the enemy types the mod adds (release 1.3 R5a), under the game's enemies
         if (Project is not null && _kind.Word == "enemy" && _detail.Content is StackPanel addedEnemies)
@@ -368,9 +371,21 @@ internal sealed partial class RecordsWindow : Window
     /// <summary>Opens a mod folder (one with a mod.json) to edit its records (the tests and Open mod…).</summary>
     internal void OpenMod(string folder) => Use(RecordsProject.Open(folder, _data));
 
-    /// <summary>Makes a new mod in an empty or new folder, named after the folder (the tests and New mod…).</summary>
-    internal void NewMod(string folder) => Use(RecordsProject.Create(folder, Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), _data));
+    /// <summary>
+    /// Makes a new mod in a new or empty folder, its id the folder's name, its name <paramref name="name"/> (the id when not given)
+    /// (the tests, and New mod… once its form is filled in). A folder that holds a mod, mods or other files is refused
+    /// (<see cref="RecordsProject.NewFolderProblem"/>).
+    /// </summary>
+    internal void NewMod(string folder, string? name = null)
+    {
+        var project = RecordsProject.Create(folder, name ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), _data);
+        Use(project);
+        // the mod's own words are placeholders yet: say where they are changed
+        Say([($"Made the mod {project.Id} in {project.Folder}. About, on the toolbar, sets its description, authors and licence; the records you change are saved into it.", WorkshopTheme.Ok)]);
+    }
 
+    // a mod opened or made: the toolbar, the strip, and the page as it was (rough spot 10 of the 1.3 dry run: the kind, the search
+    //   and the record stay, so a modder stays on the enemy or item they were changing); a kind no mod can change gives way to the items
     private void Use(RecordsProject project)
     {
         Project = project;
@@ -379,14 +394,49 @@ internal sealed partial class RecordsWindow : Window
         Say(project.OpenFindings.Count == 0 ? [($"Opened {project.Folder}: {project.Patches.Count} field(s) changed{NewItemWords(project)}.", WorkshopTheme.Muted)]
             : [($"Opened {project.Folder}. Some of its record files could not be read; saving writes what the page shows:", WorkshopTheme.Warn),
                 .. project.OpenFindings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
-        ShowKind(_kind.CanPatch ? _kind : RecordCatalogue.Kind("item")!);
+        if (!_kind.CanPatch)
+        {
+            ShowKind(RecordCatalogue.Kind("item")!);
+            return;
+        }
+        var shown = Shown?.Index;
+        List();
+        if (shown is { } index)
+        {
+            ShowRecord(index);
+        }
     }
 
-    private async Task PickFolder(bool create)
+    // New mod…: the form (name, id, place), then the mod made where it says
+    private async Task AskNewMod()
+    {
+        var dialog = new NewModDialog(DefaultModsFolder);
+        if (!await dialog.ShowDialog<bool>(this))
+        {
+            return;
+        }
+        try
+        {
+            NewMod(dialog.Folder, dialog.ModName);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Say([(e.Message, WorkshopTheme.Bad)]);
+        }
+    }
+
+    /// <summary>
+    /// The folder New mod… proposes: the game's mods folder, next to the game's program (the first place the game looks for mods,
+    /// docs/MODS.md), which the launcher's Mods tab lists.
+    /// </summary>
+    internal static string DefaultModsFolder => Path.Combine(WorkshopApp.GameProgramFolder, "mods");
+
+    // Open mod…: a folder with a mod.json
+    private async Task PickModFolder()
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
         {
-            Title = create ? "An empty folder for the new mod (its name is the mod's id)" : "A mod folder (one with a mod.json)",
+            Title = "A mod folder (one with a mod.json)",
             AllowMultiple = false,
         });
         if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder)
@@ -395,14 +445,7 @@ internal sealed partial class RecordsWindow : Window
         }
         try
         {
-            if (create && !File.Exists(Path.Combine(folder, ModFolders.ManifestName)))
-            {
-                NewMod(folder);
-            }
-            else
-            {
-                OpenMod(folder);
-            }
+            OpenMod(folder);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -413,7 +456,7 @@ internal sealed partial class RecordsWindow : Window
     // the toolbar's mod buttons and the mod's name, as the mod stands
     private void ModButtons()
     {
-        _save.IsEnabled = _check.IsEnabled = _pack.IsEnabled = _copyKeys.IsEnabled = _stateButton.IsEnabled = Project is not null;
+        _save.IsEnabled = _check.IsEnabled = _pack.IsEnabled = _copyKeys.IsEnabled = _stateButton.IsEnabled = _aboutButton.IsEnabled = Project is not null;
         if (Project is { } project)
         {
             var (name, version, _) = project.About;
@@ -536,7 +579,9 @@ internal sealed partial class RecordsWindow : Window
             return 0;
         }
         var changed = project.ChangeBy(_kind, Listed.Select(r => r.Index), field, percent);
-        Say([($"{field.Label}: {changed} of the {Listed.Count} listed record(s) changed by {percent.ToString("+0.##;-0.##", System.Globalization.CultureInfo.InvariantCulture)}% of the game's value.", WorkshopTheme.Ok)]);
+        var also = ManyAlsoChanged();
+        Say([($"{field.Label}: {changed} of the {Listed.Count} listed record(s) changed by {percent.ToString("+0.##;-0.##", System.Globalization.CultureInfo.InvariantCulture)}% of the game's value.", WorkshopTheme.Ok),
+            .. also.Count == 0 ? Array.Empty<(string, Color)>() : [(AlsoChangedWords(also), WorkshopTheme.Warn)]]);
         ModButtons();
         ShowSelected();
         foreach (var index in _marks.Keys)
@@ -568,33 +613,130 @@ internal sealed partial class RecordsWindow : Window
             c.VerticalAlignment = VerticalAlignment.Center;
         }
         var body = new StackPanel { Spacing = 6, Children = { Words("Each listed record gets the game's value changed by the percentage, rounded; the mod's file holds the resulting values.", 11.5, WorkshopTheme.Muted), row } };
+        // enemies: the types the list leaves out that fight with a listed type's kind change too; said before Apply, not after
+        if (EnemiesShown)
+        {
+            var also = ManyAlsoChanged();
+            body.Children.Add(also.Count == 0
+                ? Words("No enemy type outside the list fights with a listed type's kind: Apply changes the listed types only.", 11.5, WorkshopTheme.Muted)
+                : Words(AlsoChangedWords(also), 12, WorkshopTheme.Warn));
+        }
         return Panel("Change many", body);
     }
 
-    // try the mod in the game: a city's shop, or arriving in it (the city shown, or chosen for an item)
+    /// <summary>
+    /// The enemy types Change many reaches without listing them (rough spot 8 of the 1.3 dry run): an enemy type's record changes the
+    /// sheets of its kind, so every type that fights with the kind of a listed type changes too. Each such type, by number and name,
+    /// with the listed type whose kind it shares; empty for other kinds of record (the tests and the panel).
+    /// </summary>
+    internal IReadOnlyList<(int Type, string Name, int Through, string ThroughName)> ManyAlsoChanged()
+    {
+        if (!EnemiesShown)
+        {
+            return [];
+        }
+        var enm = _data.Original.FileBytes("DARKLAND.ENM");
+        var names = _data.Original.Enemies.Types;
+        var listed = Listed.Select(r => r.Index).ToHashSet();
+        var also = new List<(int, string, int, string)>();
+        foreach (var type in Listed.Select(r => r.Index))
+        {
+            foreach (var other in EnemySheets.Sharing(enm, type).Where(t => !listed.Contains(t) && also.All(a => a.Item1 != t)))
+            {
+                also.Add((other, names[other].Name, type, names[type].Name));
+            }
+        }
+        return also;
+    }
+
+    // "Also changed: …" in words, each type with the listed type whose kind it fights with
+    private static string AlsoChangedWords(IReadOnlyList<(int Type, string Name, int Through, string ThroughName)> also) =>
+        $"Also changed: {also.Count} enemy type(s) not in the list fight with the kind of a listed type, so Apply changes them too: "
+        + string.Join(", ", also.Select(a => $"{a.Name} ({a.Type}, the kind of {a.ThroughName})"))
+        + ". To leave them as they are, narrow the search so that the listed type whose kind they share is not in the list.";
+
+    // the city and the shop last chosen in Try (kept while the page shows other records; null: the proposed ones)
+    private int? _tryCity;
+    private int _tryShop = 1;
+
+    // try the mod in the game: a city's shop, or arriving in it (the city shown, or chosen for an item). The cities are named; the
+    //   shops listed are only those the chosen city has, with the mod's changes (rough spot 6 of the 1.3 dry run)
     private Control TryPanel(int index)
     {
+        var game = Project!.Layered;
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
-        var city = new ComboBox { ItemsSource = cities.Select(c => $"{c.Index} {c.Title}").ToList(), SelectedIndex = _kind.Word == "city" ? index : 0, MinWidth = 170, IsEnabled = _kind.Word != "city" };
-        var shop = new ComboBox { ItemsSource = RecordsTry.Shops.Select(s => s.Words).ToList(), SelectedIndex = 1, MinWidth = 220 };
+        var chosen = _kind.Word == "city" ? index : _tryCity ?? RecordsTry.ShopCity(game);
+        var city = new ComboBox { ItemsSource = cities.Select(c => c.Title.Length > 0 ? c.Title : $"city {c.Index}").ToList(), SelectedIndex = chosen, MinWidth = 170, IsEnabled = _kind.Word != "city" };
+        var shop = new ComboBox { MinWidth = 220 };
+        var offered = new List<(int Shop, int Card, string Words)>();
+        // the shop list of the city chosen: the shop chosen before when the city has it, else the merchant (every city has one)
+        void Shops()
+        {
+            var keep = offered.Count > 0 && shop.SelectedIndex >= 0 ? offered[shop.SelectedIndex].Shop : RecordsTry.Shops[_tryShop].Shop;
+            offered = [.. RecordsTry.ShopsOf(game, city.SelectedIndex)];
+            shop.ItemsSource = offered.Select(s => s.Words).ToList();
+            shop.SelectedIndex = offered.FindIndex(s => s.Shop == keep) is >= 0 and var at ? at : Math.Max(0, offered.FindIndex(s => s.Shop == 1));
+        }
+        Shops();
+        city.SelectionChanged += (_, _) =>
+        {
+            if (city.SelectedIndex >= 0 && _kind.Word != "city")
+            {
+                _tryCity = city.SelectedIndex;
+                Shops();
+            }
+        };
+        shop.SelectionChanged += (_, _) =>
+        {
+            if (shop.SelectedIndex >= 0 && shop.SelectedIndex < offered.Count)
+            {
+                _tryShop = RecordsTry.Shops.ToList().FindIndex(s => s.Shop == offered[shop.SelectedIndex].Shop);
+            }
+        };
         var visit = WorkshopTheme.Outline(new TextBlock { Text = "Visit the shop" });
         var arrive = WorkshopTheme.Outline(new TextBlock { Text = "Arrive in the city" });
-        visit.Click += (_, _) => TryShop(city.SelectedIndex, shop.SelectedIndex);
+        visit.Click += (_, _) =>
+        {
+            if (shop.SelectedIndex >= 0 && shop.SelectedIndex < offered.Count)
+            {
+                TryShop(city.SelectedIndex, RecordsTry.Shops.ToList().FindIndex(s => s.Shop == offered[shop.SelectedIndex].Shop));
+            }
+        };
         arrive.Click += (_, _) => TryArrive(city.SelectedIndex);
         var body = new StackPanel
         {
             Spacing = 6,
             Children =
             {
-                Words("Starts the game with the mod (saved first) at a city's shop by day, or arriving in the city. Its saved games go to the Workshop's own folder.", 11.5, WorkshopTheme.Muted),
+                Words("Starts the game with the mod (saved first) at a city's shop by day, or arriving in the city. The shops listed are the ones the "
+                    + "city has (a shop quality above 0, with the mod's changes). Its saved games go to the Workshop's own folder.", 11.5, WorkshopTheme.Muted),
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { city, shop, visit, arrive } },
             },
         };
         return Panel("Try in the game", body);
     }
 
-    /// <summary>Saves the mod, checks it, and starts the game at one of a city's shops (the tests and Try). Returns what happened.</summary>
-    internal string TryShop(int city, int shop) => Try(() => RecordsTry.Shop(city, RecordsTry.Shops[shop], Project!.Id));
+    /// <summary>
+    /// Saves the mod, checks it, and starts the game at one of a city's shops (<paramref name="shop"/>: its place in
+    /// <see cref="RecordsTry.Shops"/>) (the tests and Try). A shop the city does not have (with the mod's changes) is refused, with the
+    /// city's name. Returns what happened.
+    /// </summary>
+    internal string TryShop(int city, int shop)
+    {
+        if (Project is not { } project)
+        {
+            return "";
+        }
+        var game = project.Layered;
+        var wanted = RecordsTry.Shops[shop];
+        if (RecordsTry.ShopQuality(game, city, wanted.Shop) <= 0)
+        {
+            var refused = $"Not started: {RecordsTry.CityWords(game, city)} has no {(wanted.Words.StartsWith("the ", StringComparison.Ordinal) ? wanted.Words[4..] : wanted.Words)} (its quality there is 0). Choose a shop the city has.";
+            Say([(refused, WorkshopTheme.Bad)]);
+            return refused;
+        }
+        return Try(() => RecordsTry.Shop(city, wanted, game, project.Id));
+    }
 
     /// <summary>Saves the mod, checks it, and starts the game arriving in a city (the tests and Try). Returns what happened.</summary>
     internal string TryArrive(int city) => Try(() => RecordsTry.Arrive(city, _data, Project!.Id));
@@ -640,7 +782,9 @@ internal sealed partial class RecordsWindow : Window
     /// <summary>
     /// The game's check of the mod's files as saved on disk (what the game reads), shown in the status strip (the tests and Check).
     /// When those files no longer hold what the page shows (changes not saved yet, or the files edited outside the Workshop), the
-    /// strip says so first, so a finding is never mistaken for the value in a box. Empty: the game plays the files as saved.
+    /// strip says so first, so a finding is never mistaken for the value in a box. With changes not saved yet the verdict is never
+    /// the green "the game plays the mod" (rough spot 5 of the 1.3 dry run): it says plainly that only the saved files passed, and
+    /// that the changes on the page were not checked. Empty: the game plays the files as saved.
     /// </summary>
     internal IReadOnlyList<RecordFinding> RunCheck()
     {
@@ -650,16 +794,19 @@ internal sealed partial class RecordsWindow : Window
         }
         var findings = project.Check();
         var lines = new List<(string, Color)>();
-        if (project.Dirty)
+        var unsaved = project.Dirty;
+        if (unsaved)
         {
-            lines.Add(("The page has changes not saved yet: the check is of the files as last saved (Save, then Check).", WorkshopTheme.Warn));
+            lines.Add(("The page has changes not saved yet: this check is of the files as last saved, without them. Save, then Check again.", WorkshopTheme.Warn));
         }
         else if (!project.SavedFilesMatch())
         {
             lines.Add(("The mod's files were changed outside the Workshop and no longer hold what the page shows: the check is of the files. "
                 + "Open mod… reads them again; Save writes the page's values over them.", WorkshopTheme.Warn));
         }
-        lines.AddRange(findings.Count == 0 ? [($"The check of the files as saved found nothing: the game plays the mod.", WorkshopTheme.Ok)]
+        lines.AddRange(findings.Count == 0
+            ? [unsaved ? ("The files as last saved pass the game's check; the changes not saved yet are not in them and were not checked.", WorkshopTheme.Warn)
+                : ("The check of the files as saved found nothing: the game plays the mod.", WorkshopTheme.Ok)]
             : [($"The check of the files as saved found {findings.Count} mistake(s): the game would not play the mod.", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
         // the mod's own pictures and sounds (the Pictures and Sounds pages check them the same way)
         var (media, notes) = project.CheckMedia();
@@ -669,6 +816,8 @@ internal sealed partial class RecordsWindow : Window
             lines.AddRange(media.Select(f => (f.ToString(), WorkshopTheme.Bad)));
         }
         lines.AddRange(notes.Select(f => ("Note: " + f, WorkshopTheme.Warn)));
+        // what the mod says about itself, while it is still the new mod's placeholders
+        lines.AddRange(project.AboutNotes().Select(n => ("Note: " + n, WorkshopTheme.Warn)));
         // what the game reads the mod as (mod spec §3.1, §8; the same lines as Walpurgis --check-mod), and its author's warnings
         var (spec, kinds, kind, hash, warnings) = project.Describe();
         lines.Add(($"spec {spec}; kinds: {(kinds.Count > 0 ? string.Join(", ", kinds) : "none")}; {kind}; content hash {hash[..12]}…", WorkshopTheme.Muted));
@@ -705,7 +854,8 @@ internal sealed partial class RecordsWindow : Window
             return null;
         }
         var (zip, findings) = project.Pack(into);
-        Say(zip is not null ? [($"Packed: {zip}", WorkshopTheme.Ok), .. project.ChangeList().Select(l => ("  " + l, WorkshopTheme.Muted))]
+        Say(zip is not null ? [($"Packed: {zip}", WorkshopTheme.Ok), .. project.AboutNotes().Select(n => ("Note: " + n, WorkshopTheme.Warn)),
+                .. project.ChangeList().Select(l => ("  " + l, WorkshopTheme.Muted))]
             : [($"Not packed: the check found {findings.Count} mistake(s).", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
         ModButtons();
         return zip;

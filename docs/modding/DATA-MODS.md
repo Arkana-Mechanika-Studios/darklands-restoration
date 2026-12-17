@@ -323,11 +323,19 @@ leaves the whole mod out, and the console says which file, record and field. Two
 not played, unless it names the earlier in its `loadAfter` or `requires`; then its value wins, and the console says so
 ([MODS.md](../MODS.md#two-mods-on-one-card-or-one-field)).
 
-**In the Workshop.** The Records page (the "…" menu, *Records… (beta)*) edits these files for you: *New mod…* or *Open
-mod…*, then pick an item or a city and type the new values (*↺ game's value* takes one back). *Change many* changes one field
-of every record listed (a search narrows the list) by a percentage and writes the resulting values. *Check* gives the game's
-own messages, and the check of the mod's own pictures and sounds (above); *Try in the game* starts the game with the mod at one of a city's shops, or arriving in the city; *Pack…*
-checks the mod and makes `<id>-<version>.zip` beside its folder, ready to share: one folder inside, a `README.txt` and a
+**In the Workshop.** The Records page (the "…" menu, *Records… (beta)*) edits these files for you. *New mod…* asks the
+mod's name, proposes its id from it (`My first mod` → `my-first-mod`; you may type another) and makes the mod's own folder,
+`mods/<id>`, in the game's `mods` folder (*Browse…* chooses another place); it refuses a folder that is already a mod, holds
+mods (the `mods` folder itself) or holds other files. *Open mod…* opens a mod folder; either keeps the record you were on.
+*About* (on the toolbar) edits the mod's name, version, description, authors and licence in `mod.json` (the file's other lines and
+comments stay); until you write them, *Check* and *Pack…* note the placeholder description and the missing author. Pick an
+item or a city and type the new values (*↺ game's value* takes one back). *Change many* changes one field of every record
+listed (a search narrows the list) by a percentage and writes the resulting values. *Save* writes the record files; *Check*
+gives the game's own messages about the files as saved, and the check of the mod's own pictures and sounds (above): with
+changes not saved yet it says so first, and that they were not checked, never that the game plays the mod. *Try in the
+game* (which saves first) starts the game with the mod at one of a city's shops, or arriving in the city: the cities are
+listed by name, and only the shops the chosen city has (a quality above 0, with the mod's changes). *Pack…* saves, checks
+the mod and makes `<id>-<version>.zip` beside its folder, ready to share: one folder inside, a `README.txt` and a
 `CONTENTS.sha256` with each file's checksum. The values the page shows are read from your game folder; a packed mod holds
 only the numbers it sets.
 
@@ -351,7 +359,8 @@ A record names an **enemy type** (`enemy:7`) and changes the sheets of the kind 
 * **Variants.** An enemy's kind has one to five sheets; a battle picks one by the band's quality. A record changes them
   all, or only one with `"variant": n` (`{ "enemy:7": { "variant": 3, … } }`).
 * **Shared kinds.** Several types fight with the same kind, and a change reaches all of them. The example's type 7 shares
-  its kind with seven other types, so they get tougher too. The Workshop lists them before you change anything.
+  its kind with seven other types, so they get tougher too. The Workshop lists them before you change anything: on the
+  enemy's form, and in *Change many*, which names every type outside the list that a listed type's kind reaches.
 * **Weapons and armour** are written as item numbers; the game puts the item's type beside each one, as it keeps them.
 * **From the next battle.** A battle saved in progress keeps its own enemies. How many foes a band has is a battle's, not
   an enemy's: a card's battle page gives it ([Battles](../MODS.md#battles)), and its foes of a changed type are the
