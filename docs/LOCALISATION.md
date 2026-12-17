@@ -276,15 +276,17 @@ right), and starts on its pack list: every translation pack it finds in the game
 launcher lists: its `languages`, `fonts` and `audio` folders and packs put straight in it),
 in the game folder's `packs` folder and among the packs you opened, each with its language, name, author, progress and
 when it last changed, the last one you opened first (**Enter** continues with it). Under the project's banner are the
-versions ("Workshop 1.2.0-beta.3 · Walpurgis 1.2.0", and the game program's version when it differs) and the
+versions ("Workshop 1.3.0-beta.1 · Walpurgis 1.3.0", and the game program's version when it differs) and the
 project's website, GitHub and Discord. **Packs** at the top left leads back to the list from a pack.
 
-**An older game.** The Workshop plays your pack with the game beside it, which must be 1.2.0 or later (`WorkshopNeedsGame`
-in `Directory.Build.props`; a 1.2.0 release candidate will do): playing a card from the Cards page came with 1.2.0 (language
-packs and starting at a text with 1.1.0), and an older game refuses an option it does not know and quits. With an older one
-(the version its program says), the start page says so in a box over the pack list, with the releases page a click away;
-**Play in game** says so in a dialog, and the Cards page's **Play this card** in its status line, instead of starting it. The
-editor and the Cards page work as usual.
+**An older game.** The Workshop plays your pack with the game beside it, which must be 1.3.0 or later (`WorkshopNeedsGame`
+in `Directory.Build.props`; only the numbers count, so a 1.3.0 release candidate such as 1.3.0-rc1 will do): the Records
+page's **Try in the game** came with 1.3.0 (it passes `--no-mods` or `--mod` and a scenario with a battle, a screen, items
+or saints), playing a card from the Cards page with 1.2.0, and language packs and starting at a text with 1.1.0; an older
+game refuses an option it does not know and quits. With an older one (the version its program says), the start page says so
+in a box over the pack list, with the releases page a click away; **Play in game** says so in a dialog, and the Cards page's
+**Play this card** and the Records page's **Try in the game** in their status lines, instead of starting it. The editor, the
+Cards page and the Records page work as usual.
 
 **The examples.** The Workshop's download also holds the makers' examples, on a read-only shelf in `Workshop/examples`
 (named so that none looks like a game folder): a sound pack of generated test tones (`example-audio-pack`,
@@ -330,9 +332,9 @@ on with the copy; the folder opened stays as it was. **New pack** makes its pack
 **Keep a copy.** Deleting the game's folder deletes the packs in it: keep a zip of each (**… › Export texts…**, or zip the
 folder). Unpacking a new version of the game over the old one leaves `packs/languages` alone.
 
-**The Workshop's version.** The Workshop has a version of its own, apart from the game's "Walpurgis x": `1.2.0-beta.3`
+**The Workshop's version.** The Workshop has a version of its own, apart from the game's "Walpurgis x": `1.3.0-beta.1`
 now. Its one source is the build (`WorkshopVersion` in `Directory.Build.props`). A beta shows a **Beta** badge on the
-start page and beside the pack's name, and says so in the title bar ("Walpurgis Workshop 1.2.0-beta.3 (Beta)"). The
+start page and beside the pack's name, and says so in the title bar ("Walpurgis Workshop 1.3.0-beta.1 (Beta)"). The
 version is recorded:
 * in every pack the Workshop saves: `pack.json`'s `"workshop"` (an older Workshop's pack is stamped when saved again);
 * in every export: the JSON's `"workshop"` field, the CSV's first comment line (`# written by Walpurgis Workshop …`), the

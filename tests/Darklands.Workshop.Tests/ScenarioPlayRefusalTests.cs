@@ -63,6 +63,7 @@ public sealed class ScenarioPlayRefusalTests
     [Theory]
     [InlineData("1.1.0")]
     [InlineData("1.1.5")]
+    [InlineData("1.2.0")]
     public async Task AnOlderGameIsNotStartedAndTheWordsSayWhy(string version)
     {
         var started = false;
@@ -78,8 +79,8 @@ public sealed class ScenarioPlayRefusalTests
             Assert.Equal(WorkshopVersion.OlderGameWords(version), status);
             Assert.False(started);
         }
-        // a 1.2.0 release candidate plays: only the numbers count
-        using (new StandIns("1.2.0-rc1", NewFolder(), Start))
+        // a 1.3.0 release candidate plays: only the numbers count
+        using (new StandIns("1.3.0-rc1", NewFolder(), Start))
         {
             var (played, status) = await Play();
             Assert.True(played);
@@ -102,7 +103,7 @@ public sealed class ScenarioPlayRefusalTests
                 started = true;
                 return true;
             }
-            using (new StandIns("1.2.0", Path.Combine(blocker, "scenarios"), Start))
+            using (new StandIns("1.3.0", Path.Combine(blocker, "scenarios"), Start))
             {
                 var (played, status) = await Play();
                 Assert.False(played);
@@ -120,7 +121,7 @@ public sealed class ScenarioPlayRefusalTests
     public async Task AGameThatCannotBeStartedIsSaidAsSuch()
     {
         // Process.Start refused by the system
-        using (new StandIns("1.2.0", NewFolder(), _ => throw new System.ComponentModel.Win32Exception(5, "Access is denied")))
+        using (new StandIns("1.3.0", NewFolder(), _ => throw new System.ComponentModel.Win32Exception(5, "Access is denied")))
         {
             var (played, status) = await Play();
             Assert.False(played);

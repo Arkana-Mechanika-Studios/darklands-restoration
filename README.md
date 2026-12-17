@@ -54,8 +54,8 @@ and their own decorated capitals. Put a pack in `packs/languages` and choose it 
 </p>
 
 **The Walpurgis Workshop** is the translators' editor, a separate download:
-**[Workshop 1.2.0-beta.3](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/releases/tag/v1.2.0)**,
-in the files of the 1.2.0 release; it needs the game 1.2.0 or later (Windows; Linux experimental). Unzip it into the
+**[Workshop 1.3.0-beta.1](https://github.com/Arkana-Mechanika-Studios/darklands-restoration/releases/tag/v1.3.0)**,
+in the files of the 1.3.0 release; it needs the game 1.3.0 or later (Windows; Linux experimental). Unzip it into the
 game's folder; it makes a `Workshop` folder there. It:
 
 - shows every text of the game, grouped by screen and by card, and draws your translation as the game will, in your
@@ -67,6 +67,9 @@ game's folder; it makes a `Workshop` folder there. It:
 - has a **Cards** page that shows how the game's cards fit together (their texts, exits and the world's state, as a
   graph and card by card) and starts the game at a chosen card (**Play this card**); its database is built from your own
   game folder and stays on your computer;
+- (since 1.3, beta) has a **Records** page for mods that change the game's items, cities, places, enemies, formulae and
+  saints or add new ones, with the game's own check, **Try in the game** and **Pack…**, and **Pictures** and **Sounds**
+  pages for a mod's own card pictures and sounds;
 - comes with short samples of the game's opening in French, Spanish, Polish, Russian, Greek, Japanese and Korean, to
   play or to start your own pack from, the translator's guide, and the example sound pack and mod.
 
@@ -155,7 +158,9 @@ also beside the program and linked from the launcher ("how to make a pack").
 
 A mod adds new cards (scenes with a text and choices) or replaces one of the game's: unlike a pack it changes the game,
 so its saved games are marked modded (a companion file beside the `.SAV`, which itself stays loadable by the original
-game). Mods are played only when named: `--mod <name>` or `"mods"` in the settings. A small example comes with
+game). Mods are played only when named: ticked on the launcher's **Mods** tab (since 1.3), `--mod <name>` or `"mods"` in
+the settings. Since 1.3 a mod can also change the game's records (items, cities, places, enemies, formulae, saints), add
+new ones and draw enemies anew for the battles (`docs/modding`). A small example comes with
 the Workshop, `Workshop/examples/example-mod-wayside-shrine` (copy it into `mods` as `wayside-shrine`); how to write one, card by card: [`docs/MODS.md`](docs/MODS.md), also beside the program.
 
 ## Settings
@@ -179,13 +184,18 @@ want:
 Everything else is in `docs/SETTINGS.md`, which also lists the command-line forms (`--fullscreen`,
 `--scale 2`, `--no-intro` and so on).
 
-## Status: version 1.2.0
+## Status: version 1.3.0
 
-1.2 lets you choose the rules: **Fixed**, the default for new games, mends the 1992 game's gameplay bugs so that it does
-what its own texts and the manual say; **Original** keeps the 1992 rules; **Restored** adds four things the 1992 game
-holds but never lets you reach. A game saved before 1.2 loads with the Original rules and can be switched in the new
-settings screen (Alt+T). 1.1 made the game translatable (language packs, the Workshop beta) and added HD fonts for
-English and the Interface switch. The release notes are in [`releases/1.2.0`](releases/1.2.0/release-notes.md).
+1.3 opens the game to mods: a mod can add cards, change the game's records and add new items, enemies, saints and
+potions, quests and encounters, and the launcher's new **Mods** tab ticks and orders them; picture packs can redraw the
+travel map, its tiles and the traveller. The Fixed rules mend more of the battles, a few bugs that damage a saved game
+or stop the program are fixed in every rule set, and the program is now called Walpurgis (its first start copies your
+settings and saves over from the old name). 1.2 brought the rules presets: **Fixed**, the default for new games, mends
+the 1992 game's gameplay bugs so that it does what its own texts and the manual say; **Original** keeps the 1992 rules;
+**Restored** adds things the 1992 game holds but never lets you reach. A game saved before 1.2 loads with the Original
+rules and can be switched in the settings screen (Alt+T). 1.1 made the game translatable (language packs, the Workshop
+beta) and added HD fonts for English and the Interface switch. The release notes are in
+[`releases/1.3.0`](releases/1.3.0/release-notes.md).
 The whole game plays: character creation, cities and their streets, inns and shops, guilds, banks and
 churches, the world map and its encounters, battles, camping, saints and alchemy, saving and loading.
 If anything plays differently from what you expect, please report it (above, "Reporting a problem").

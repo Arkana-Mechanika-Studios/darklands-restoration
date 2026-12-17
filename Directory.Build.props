@@ -5,12 +5,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <!-- the release version of every project and of the program players start (shown on the start screen) -->
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <!-- the Workshop's own version (docs/LOCALISATION.md): its one source; the Workshop shows it, packs and exports record it -->
-    <WorkshopVersion>1.2.0-beta.3</WorkshopVersion>
-    <!-- the oldest game program the Workshop plays with (the Cards page's play, its scenario option, came in 1.2.0; Play in game's options in
-         1.1.0): an older one beside it is said so in words; only the numbers count, so a 1.2.0 release candidate plays -->
-    <WorkshopNeedsGame>1.2.0</WorkshopNeedsGame>
+    <WorkshopVersion>1.3.0-beta.1</WorkshopVersion>
+    <!-- the oldest game program the Workshop plays with: 1.3.0, since the Records page's "Try in the game" passes 1.3's options
+         (no-mods, mod) and scenario fields (battle, screen, items, saints) that an older game refuses (the Cards page's play came in 1.2.0,
+         Play in game's options in 1.1.0); an older one beside it is said so in words; only the numbers count, so a 1.3.0 release
+         candidate (1.3.0-rc1) plays -->
+    <WorkshopNeedsGame>1.3.0</WorkshopNeedsGame>
     <!-- this version's release notes, at one fixed place from the repository's top (the same on the main checkout, a worktree and
          CI): copied next to the program for the launcher's What's new. A release build (DarklandsRelease=true: CI on a v* tag)
          fails without them; an ordinary build goes on without (docs/RC-CHECKLIST.md, A0) -->

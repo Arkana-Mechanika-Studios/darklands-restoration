@@ -22,24 +22,26 @@ public static class WorkshopVersion
     /// <summary>A beta: the Workshop shows its Beta badge.</summary>
     public static bool IsBeta => Current.Contains("-beta", StringComparison.Ordinal);
 
-    /// <summary>The name and version, as an export records it: "Walpurgis Workshop 1.2.0-beta.3".</summary>
+    /// <summary>The name and version, as an export records it: "Walpurgis Workshop 1.3.0-beta.1".</summary>
     public static string Label => Darklands.Platform.ProgramNames.Workshop + " " + Current;
 
     /// <summary>
-    /// The oldest game program the Workshop plays with (the build's <c>WorkshopNeedsGame</c>, 1.2.0): the Cards page's "Play this
-    /// card" passes <c>--scenario</c>, which came with 1.2.0 (Play in game's <c>--language-pack</c>, <c>--saves</c> and
-    /// <c>--start-at</c> came with 1.1.0); an older game refuses an option it does not know and quits without a word. One version
-    /// for all the Workshop's play, so that a translator is told once which game to have. The fallback is only for a build that
-    /// did not say it (a test sees that the build does).
+    /// The oldest game program the Workshop plays with (the build's <c>WorkshopNeedsGame</c>, 1.3.0): the Records page's "Try in the
+    /// game" passes <c>--no-mods</c> or <c>--mod</c> and a scenario with fields (<c>battle</c>, <c>screen</c>, <c>items</c>,
+    /// <c>saints</c>) that came with 1.3.0 (the Cards page's "Play this card", <c>--scenario</c>, came with 1.2.0; Play in game's
+    /// <c>--language-pack</c>, <c>--saves</c> and <c>--start-at</c> with 1.1.0); an older game refuses an option it does not know and
+    /// quits without a word. One version for all the Workshop's play, so that a translator is told once which game to have. Only
+    /// the numbers are compared (<see cref="IsOlderGame"/>), so a 1.3.0 release candidate plays. The fallback is only for a build
+    /// that did not say it (a test sees that the build does).
     /// </summary>
     public static string NeedsGame { get; } =
         typeof(WorkshopVersion).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "WorkshopNeedsGame")?.Value is { Length: > 0 } v
             ? v
-            : "1.2.0";
+            : "1.3.0";
 
     /// <summary>
     /// The game's version as its program says it ("1.0.0", "1.1.0-rc1", "1.1.0+abc"): older than <see cref="NeedsGame"/>?
-    /// Only the numbers count (a 1.2.0 release candidate, "1.2.0-rc1", plays with a Workshop that needs 1.2.0); a version that cannot be read is not
+    /// Only the numbers count (a 1.3.0 release candidate, "1.3.0-rc1", plays with a Workshop that needs 1.3.0); a version that cannot be read is not
     /// called older (the game is tried as it is).
     /// </summary>
     public static bool IsOlderGame(string? game) =>
@@ -51,10 +53,16 @@ public static class WorkshopVersion
     /// </summary>
     public static string OlderGameWords(string game) =>
         $"The game beside the Workshop is version {Clean(game)}, and this Workshop plays only with version {NeedsGame} or later: "
-        + $"playing a card from the Cards page came with {NeedsGame}, and an older game does not know the Workshop's ways of "
+        + $"{Reason} came with {NeedsGame}, and an older game does not know the Workshop's ways of "
         + $"starting it, so it quits at once. Download {Darklands.Platform.ProgramNames.Name} {NeedsGame} (or a later release) from the project's "
-        + "releases page and unzip it over the old one: your saved games and settings stay. Until then the editor and the Cards "
-        + "page work as usual; only playing waits.";
+        + "releases page and unzip it over the old one: your saved games and settings stay. Until then the editor, the Cards "
+        + "page and the Records page work as usual; only playing waits.";
+
+    /// <summary>
+    /// What came with <see cref="NeedsGame"/> that an older game cannot do, as the words say it: trying a mod from the Records page
+    /// (1.3.0). Change it with <c>WorkshopNeedsGame</c>.
+    /// </summary>
+    private const string Reason = "trying a mod in the game from the Records page";
 
     /// <summary>
     /// The status line when a play is not started for an older game (<paramref name="game"/>): short, with the same reason as
@@ -62,7 +70,7 @@ public static class WorkshopVersion
     /// alone would work with an older game; the Workshop asks for one version for all its play.
     /// </summary>
     public static string OlderGameLine(string game) =>
-        $"Not started: this Workshop plays only with the game {NeedsGame} or later (playing a card from the Cards page came with "
+        $"Not started: this Workshop plays only with the game {NeedsGame} or later ({Reason} came with "
         + $"{NeedsGame}); the one beside the Workshop is {Clean(game)}.";
 
     /// <summary>"1.0.0" from "1.0.0-rc6+abc1234".</summary>

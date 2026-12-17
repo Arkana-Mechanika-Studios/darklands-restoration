@@ -22,12 +22,12 @@ public sealed class GameVersionAndExamplesTests
     }
 
     [Fact]
-    public void TheReleaseIs120AndTheWorkshopNeedsThe120Game()
+    public void TheReleaseIs130AndTheWorkshopNeedsThe130Game()
     {
         var props = XDocument.Load(Path.Combine(Root(), "Directory.Build.props"));
-        Assert.Equal("1.2.0", props.Descendants("Version").Single().Value);
+        Assert.Equal("1.3.0", props.Descendants("Version").Single().Value);
         Assert.Equal(props.Descendants("WorkshopNeedsGame").Single().Value, WorkshopVersion.NeedsGame);
-        Assert.Equal("1.2.0", WorkshopVersion.NeedsGame);
+        Assert.Equal("1.3.0", WorkshopVersion.NeedsGame);
         // the version comes from the build (the assembly's metadata), not from WorkshopVersion's fallback
         var fromBuild = typeof(WorkshopVersion).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
             .OfType<System.Reflection.AssemblyMetadataAttribute>().SingleOrDefault(a => a.Key == "WorkshopNeedsGame");
@@ -39,8 +39,8 @@ public sealed class GameVersionAndExamplesTests
     public void ThePlayNotStartedLineGivesTheRealReason()
     {
         var line = WorkshopVersion.OlderGameLine("1.1.0+abc1234");
-        Assert.Equal("Not started: this Workshop plays only with the game 1.2.0 or later (playing a card from the Cards page came with "
-            + "1.2.0); the one beside the Workshop is 1.1.0.", line);
+        Assert.Equal("Not started: this Workshop plays only with the game 1.3.0 or later (trying a mod in the game from the Records page came with "
+            + "1.3.0); the one beside the Workshop is 1.1.0.", line);
         Assert.DoesNotContain("Play in game needs", line, StringComparison.Ordinal);
     }
 
@@ -65,11 +65,15 @@ public sealed class GameVersionAndExamplesTests
     [InlineData("1.1.3", true)]
     [InlineData("1.1.4", true)]
     [InlineData("1.1.5", true)]
-    [InlineData("1.2.0", false)]
-    [InlineData("1.2.0-rc1", false)]
-    [InlineData("1.2.0-rc2+abc1234", false)]
-    [InlineData("1.2.1", false)]
-    [InlineData("1.2", false)]
+    [InlineData("1.2.0", true)]
+    [InlineData("1.2.0-rc2+abc1234", true)]
+    [InlineData("1.2.1", true)]
+    [InlineData("1.2", true)]
+    // a 1.3.0 release candidate plays with a Workshop that needs 1.3.0: only the numbers count
+    [InlineData("1.3.0-rc1", false)]
+    [InlineData("1.3.0-rc1+abc1234", false)]
+    [InlineData("1.3.0", false)]
+    [InlineData("1.3.1", false)]
     [InlineData("2.0.0", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
@@ -77,15 +81,17 @@ public sealed class GameVersionAndExamplesTests
     public void AGameOlderThanTheWorkshopNeedsIsToldApart(string? game, bool older) =>
         Assert.Equal(older, WorkshopVersion.IsOlderGame(game));
 
-    [Fact]
-    public void AnOlderGameIsSaidSoInWords()
+    [Theory]
+    [InlineData("1.0.0+abc1234", "1.0.0")]
+    [InlineData("1.2.0", "1.2.0")]
+    public void AnOlderGameIsSaidSoInWords(string game, string said)
     {
-        var words = WorkshopVersion.OlderGameWords("1.0.0+abc1234");
-        Assert.Contains("version 1.0.0,", words, StringComparison.Ordinal);
-        Assert.Contains("plays only with version 1.2.0 or later", words, StringComparison.Ordinal);
-        // the real reason (the Cards page's play came with 1.2.0) and the release to download
-        Assert.Contains("playing a card from the Cards page came with 1.2.0", words, StringComparison.Ordinal);
-        Assert.Contains("Download Walpurgis 1.2.0", words, StringComparison.Ordinal);
+        var words = WorkshopVersion.OlderGameWords(game);
+        Assert.Contains($"version {said},", words, StringComparison.Ordinal);
+        Assert.Contains("plays only with version 1.3.0 or later", words, StringComparison.Ordinal);
+        // the real reason (the Records page's Try came with 1.3.0) and the release to download
+        Assert.Contains("trying a mod in the game from the Records page came with 1.3.0", words, StringComparison.Ordinal);
+        Assert.Contains("Download Walpurgis 1.3.0", words, StringComparison.Ordinal);
         Assert.DoesNotContain("language packs", words, StringComparison.Ordinal);
         Assert.Contains("releases page", words, StringComparison.Ordinal);
         Assert.Contains("saved games and settings stay", words, StringComparison.Ordinal);

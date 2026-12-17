@@ -253,7 +253,7 @@ internal sealed class StartPage
         return new Border { Child = band, BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line), BorderThickness = new Thickness(0, 0, 0, 1) };
     }
 
-    /// <summary>"Workshop 1.2.0-beta.3 · Walpurgis 1.2.0", and "· game 1.0.0" when the game beside the Workshop is another version.</summary>
+    /// <summary>"Workshop 1.3.0-beta.1 · Walpurgis 1.3.0", and "· game 1.0.0" when the game beside the Workshop is another version.</summary>
     public static string Versions()
     {
         // the Workshop's own version (WorkshopVersion), then the program's (Walpurgis) this build is of (Directory.Build.props)
