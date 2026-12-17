@@ -5,8 +5,9 @@
 Walpurgis 1.3 opens the game to mods. A mod can now add cards, change the game's items, cities, places, enemies,
 formulae and saints, add new items, enemy types, saints and potions, start quests and meet the party on the road, and
 redraw enemies for the battles; the launcher's new **Mods** tab ticks and orders them. Picture packs can redraw the travel
-map, its tiles and the traveller. The **Fixed** rules mend 19 more of the 1992 game's bugs, most of them in battles, and
-seven more bugs that damage a game or stop it are fixed in every rule set. And the program has a new name: **Walpurgis, a
+map, its tiles and the traveller. 1.3 fixes **26 more of the 1992 game's bugs**, almost all of them in battles: 20 in
+the **Fixed** rules, and 6 that damage a game or stop it in every rule set; two mistakes of our own program are mended
+too. And the program has a new name: **Walpurgis, a
 native engine for Darklands** (below, "A new name").
 
 **Your saved games and settings carry over.** On its first start 1.3 copies your settings and saves over from the old
@@ -80,7 +81,7 @@ the game is included.
 ### Fixed: what changed
 
 Fixed now mends **91 places** where the 1992 game does not do what its own texts, the manual or the clue book say: **19
-more** than in 1.2, in **18 new entries** of [the list of fixes](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/FIXED.md).
+more** than in 1.2 (20 bugs: one of them mends two), in **18 new entries** of [the list of fixes](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/FIXED.md).
 Each entry says what the 1992 game does, why that is wrong, what happens now and where
 to see it. Original keeps the 1992 behaviour for all of these.
 
